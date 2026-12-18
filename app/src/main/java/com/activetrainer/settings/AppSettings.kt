@@ -1,0 +1,542 @@
+package com.activetrainer.settings
+
+import com.activetrainer.i18n.AppLanguage
+import com.activetrainer.i18n.AppLocale
+import com.activetrainer.i18n.tr
+import java.util.Locale
+import kotlin.math.roundToInt
+
+enum class CameraChoice(private val enLabel: String, private val faLabel: String) {
+    REAR_WIDEST("Rear, widest (ultrawide)", "پشت، فوق‌عریض (اولتراواید)"),
+    REAR("Rear, main", "پشت، اصلی"),
+    FRONT("Front", "جلو");
+
+    val label: String get() = tr(enLabel, faLabel)
+}
+
+enum class AnalysisResolution(private val enLabel: String, private val faLabel: String, val width: Int, val height: Int) {
+    SD("640×480 (faster)", "۶۴۰×۴۸۰ (سریع‌تر)", 640, 480),
+    HD("1280×720 (sharper on TV)", "۱۲۸۰×۷۲۰ (واضح‌تر روی تلویزیون)", 1280, 720);
+
+    val label: String get() = tr(enLabel, faLabel)
+}
+
+enum class PoseBackend(private val enLabel: String, private val faLabel: String) {
+    MEDIAPIPE("MediaPipe BlazePose (33-pt)", "MediaPipe BlazePose (۳۳ نقطه)"),
+    YOLO26_LITERT("YOLO26-Pose LiteRT (Multi-player NPU)", "YOLO26-Pose LiteRT (چندنفره NPU)");
+
+    val label: String get() = tr(enLabel, faLabel)
+}
+
+enum class PoseModel(private val enLabel: String, private val faLabel: String, val assetName: String) {
+    LITE("Lite (fastest)", "سبک (سریع‌ترین)", "pose_landmarker_lite.task"),
+    FULL("Full (more accurate)", "کامل (دقیق‌تر)", "pose_landmarker_full.task"),
+    HEAVY("Heavy (highest accuracy)", "سنگین (بیشترین دقت)", "pose_landmarker_heavy.task");
+
+    val label: String get() = tr(enLabel, faLabel)
+}
+
+enum class Processor(private val enLabel: String, private val faLabel: String) {
+    NPU("NPU (Tensor / AI)", "NPU (تنسور / هوش مصنوعی)"),
+    GPU("GPU", "GPU (پردازنده گرافیکی)"),
+    CPU("CPU", "CPU (پردازنده مرکزی)");
+
+    val label: String get() = tr(enLabel, faLabel)
+}
+
+enum class YogaDuration(private val enLabel: String, private val faLabel: String, val minutes: Int) {
+    MIN_15("15 min", "۱۵ دقیقه", 15),
+    MIN_20("20 min", "۲۰ دقیقه", 20),
+    MIN_30("30 min", "۳۰ دقیقه", 30);
+
+    val label: String get() = tr(enLabel, faLabel)
+}
+
+enum class WorkoutDuration(private val enLabel: String, private val faLabel: String, val minutes: Int) {
+    MIN_10("10 min", "۱۰ دقیقه", 10),
+    MIN_15("15 min", "۱۵ دقیقه", 15),
+    MIN_20("20 min", "۲۰ دقیقه", 20),
+    MIN_30("30 min", "۳۰ دقیقه", 30);
+
+    val label: String get() = tr(enLabel, faLabel)
+}
+
+enum class GameDifficulty(
+    private val enLabel: String,
+    private val faLabel: String,
+    private val enShortLabel: String,
+    private val faShortLabel: String,
+    val accentColor: Int,
+    val goalMultiplier: Float,
+) {
+    EASY("Easy", "آسان", "Easy", "آسان", 0xFF4ADE80.toInt(), 0.75f),
+    MEDIUM("Medium", "متوسط", "Medium", "متوسط", 0xFF38BDF8.toInt(), 1.0f),
+    HARD("Hard", "سخت", "Hard", "سخت", 0xFFFB7185.toInt(), 1.35f);
+
+    val label: String get() = tr(enLabel, faLabel)
+    val shortLabel: String get() = tr(enShortLabel, faShortLabel)
+
+    fun offset(delta: Int): GameDifficulty = entries[(ordinal + delta).mod(entries.size)]
+}
+
+/** Every tunable that changes how Active Trainer behaves. Defaults live here; the Settings screen edits them. */
+data class AppSettings(
+    val language: AppLanguage = AppLanguage.ENGLISH,
+    val camera: CameraChoice = CameraChoice.REAR_WIDEST,
+    val resolution: AnalysisResolution = AnalysisResolution.HD,
+    val poseBackend: PoseBackend = PoseBackend.MEDIAPIPE,
+    val model: PoseModel = PoseModel.FULL,
+    val processor: Processor = Processor.GPU,
+    val maxPlayers: Int = 3,
+    val detectionDepthPercent: Int = 65,
+    val closestDepthPercent: Int = 20,
+    val playerJoinZonePercent: Int = 60,
+    val pauseWhenTooClose: Boolean = true,
+    val pauseWhenPlayerLeaves: Boolean = true,
+    val prioritizeSmallerBodies: Boolean = true,
+    val showPlayerDividerLines: Boolean = true,
+    val showDepthZoneGuides: Boolean = true,
+    val detectionConfidence: Float = 0.5f,
+    val trackingConfidence: Float = 0.5f,
+    val motionResponse: Float = 85f,
+    val landmarkVisibility: Float = 0.5f,
+    val playerLockPercent: Int = 75,
+    val playerSignalGapSeconds: Float = 0.35f,
+    val playerLossToleranceSeconds: Float = 2f,
+    val roundSeconds: Int = 120,
+    val countdownSeconds: Int = 3,
+    val poseTolerancePercent: Float = 30f,
+    val yogaSessionDuration: YogaDuration = YogaDuration.MIN_15,
+    val yogaFlowHoldSeconds: Int = 25,
+    val yogaFlowRestSeconds: Int = 6,
+    val yogaTrainerHoldSeconds: Float = 6f,
+    val workoutDuration: WorkoutDuration = WorkoutDuration.MIN_15,
+    val workoutWorkSeconds: Int = 35,
+    val workoutRestSeconds: Int = 15,
+    val goalRates: Map<String, Int> = emptyMap(),
+    val menuHoldSeconds: Float = 0.8f,
+    val menuReachPercent: Float = 45f,
+    val menuLeftReachPercent: Float = menuReachPercent,
+    val menuRightReachPercent: Float = menuReachPercent,
+    val menuCenterWidthPercent: Float = 40f,
+    val menuGridNeutralSeconds: Float = 0.22f,
+    val menuGridHoldSeconds: Float = 1.2f,
+    val menuGridColumnPercent: Float = 38f,
+    val menuGridRowPercent: Float = 28f,
+    val menuGridAimTolerancePercent: Float = 10f,
+    val menuGridScrollReachPercent: Float = 74f,
+    val menuGridScrollHoldSeconds: Float = 0.75f,
+    val menuGridScrollCooldownSeconds: Float = 0.45f,
+    val exitPoseTolerancePercent: Float = 12f,
+    val menuRaiseGraceSeconds: Float = 0.65f,
+    val menuTrackingGraceSeconds: Float = 0.45f,
+    val cameraBrightnessPercent: Int = 45,
+    val showCameraPicture: Boolean = true,
+    val showSkeleton: Boolean = true,
+    val skeletonOpacityPercent: Int = 45,
+    val sceneryOpacityPercent: Int = 65,
+    val mirrorView: Boolean = true,
+    val gameDifficulties: Map<String, GameDifficulty> = emptyMap(),
+    val preferHdmiAudio: Boolean = true,
+    val soundOn: Boolean = true,
+    val musicOn: Boolean = true,
+    val voiceCoachOn: Boolean = true,
+    val musicVolumePercent: Float = 45f,
+    val effectsVolumePercent: Float = 90f,
+    val voiceVolumePercent: Float = 95f,
+    val exitGestureEnabled: Boolean = true,
+    val exitHoldSeconds: Float = 2.5f,
+    val idleAutoCloseMinutes: Int = 10,
+) {
+    val playerLossToleranceMs: Long get() = (playerLossToleranceSeconds * 1000).toLong()
+
+    /** Minimum apparent torso height (fraction of frame height) required to track a person; 0 means unlimited depth. */
+    val minPlayerTorsoHeight: Float
+        get() = if (detectionDepthPercent >= 100) 0f else ((100f - detectionDepthPercent) / 100f) * 0.34f
+
+    /** Maximum apparent torso height before warning a person that they are too close to the camera; +Inf when Off (0). */
+    val maxPlayerTorsoHeight: Float
+        get() = if (closestDepthPercent <= 0) {
+            Float.POSITIVE_INFINITY
+        } else {
+            val raw = 0.43f - (closestDepthPercent / 100f) * 0.45f
+            maxOf(raw, minPlayerTorsoHeight + 0.06f)
+        }
+
+    fun difficultyFor(name: String): GameDifficulty = gameDifficulties[name] ?: GameDifficulty.MEDIUM
+
+    fun withDifficulty(name: String, difficulty: GameDifficulty): AppSettings =
+        copy(gameDifficulties = gameDifficulties + (name to difficulty))
+
+    fun withAllDifficulties(difficulty: GameDifficulty): AppSettings =
+        copy(gameDifficulties = GoalSetting.entries.associate { it.name to difficulty })
+}
+
+/** Describes one numeric setting: its label, allowed range and how to read/write it. */
+class NumberSpec(
+    val key: String,
+    private val enLabel: String,
+    private val enHelp: String,
+    val min: Float,
+    val max: Float,
+    val step: Float,
+    private val enUnit: String = "",
+    val decimals: Int = 0,
+    private val enZeroLabel: String? = null,
+    private val faLabel: String = enLabel,
+    private val faHelp: String = enHelp,
+    val read: (AppSettings) -> Float,
+    val write: (AppSettings, Float) -> AppSettings,
+) {
+    val label: String get() = tr(enLabel, faLabel)
+    val help: String get() = tr(enHelp, faHelp)
+    val unit: String get() = if (AppLocale.isPersian) translateUnit(enUnit) else enUnit
+    val zeroLabel: String? get() = enZeroLabel?.let { if (AppLocale.isPersian && it == "Off") "خاموش" else it }
+
+    val sliderSteps: Int get() = ((max - min) / step).roundToInt() - 1
+
+    fun validate(value: Float): String? = when {
+        value.isNaN() || value.isInfinite() ->
+            tr("$label must be a number", "$label باید یک عدد باشد")
+        value < min - EPSILON || value > max + EPSILON ->
+            tr(
+                "$label must be between ${format(min)} and ${format(max)}$unit",
+                "$label باید بین ${AppLocale.digits(format(min))} تا ${AppLocale.digits(format(max))}$unit باشد",
+            )
+        else -> null
+    }
+
+    fun snap(value: Float): Float = (min + ((value - min) / step).roundToInt() * step).coerceIn(min, max)
+
+    fun format(value: Float): String = if (decimals == 0) value.roundToInt().toString() else String.format(Locale.US, "%.${decimals}f", value)
+
+    fun display(value: Float): String {
+        val zl = zeroLabel
+        return if (zl != null && value <= EPSILON) zl else AppLocale.digits(format(value)) + unit
+    }
+
+    private companion object {
+        const val EPSILON = 1e-4f
+
+        fun translateUnit(en: String): String = when (en) {
+            " %" -> " ٪"
+            " s" -> " ثانیه"
+            " ms" -> " میلی‌ثانیه"
+            " min" -> " دقیقه"
+            else -> en
+        }
+    }
+}
+
+object SettingSpecs {
+    private fun number(
+        key: String,
+        label: String,
+        help: String,
+        faLabel: String,
+        faHelp: String,
+        range: ClosedFloatingPointRange<Float>,
+        step: Float,
+        unit: String,
+        read: (AppSettings) -> Float,
+        write: (AppSettings, Float) -> AppSettings,
+    ) = NumberSpec(
+        key, label, help, range.start, range.endInclusive, step, unit,
+        decimals = when {
+            step >= 1f -> 0
+            (step * 10f).roundToInt() / 10f == step -> 1
+            else -> 2
+        },
+        faLabel = faLabel, faHelp = faHelp,
+        read = read, write = write,
+    )
+
+    val maxPlayers = NumberSpec(
+        "maxPlayers",
+        "Participants at once",
+        "How many people the camera tracks.",
+        1f, 4f, 1f,
+        faLabel = "تعداد افراد هم‌زمان",
+        faHelp = "حداکثر تعداد افرادی که دوربین به‌صورت هم‌زمان ردیابی می‌کند.",
+        read = { it.maxPlayers.toFloat() }, write = { s, v -> s.copy(maxPlayers = v.roundToInt()) },
+    )
+    val detectionDepthPercent = NumberSpec(
+        "detectionDepthPercent",
+        "Detection depth range",
+        "How far from the camera people are detected (the back line). Lower this to ignore people in the background; 100% detects at any distance.",
+        15f, 100f, 5f, enUnit = " %",
+        faLabel = "محدوده عمق تشخیص",
+        faHelp = "حداکثر فاصله تشخیص افراد از دوربین (خط عقب). با کاهش آن افراد در پس‌زمینه نادیده گرفته می‌شوند؛ ۱۰۰٪ همه فاصله‌ها را تشخیص می‌دهد.",
+        read = { it.detectionDepthPercent.toFloat() },
+        write = { s, v -> s.copy(detectionDepthPercent = v.roundToInt()) },
+    )
+    val closestDepthPercent = NumberSpec(
+        "closestDepthPercent",
+        "Closest distance limit",
+        "How close to the TV/camera people can stand before the eye-safety warning and auto-pause trigger. Set to Off to disable.",
+        0f, 50f, 5f, enUnit = " %", enZeroLabel = "Off",
+        faLabel = "حداقل فاصله از تلویزیون",
+        faHelp = "نزدیک‌ترین فاصله مجاز تا تلویزیون/دوربین پیش از فعال شدن هشدار ایمنی چشم و توقف خودکار. برای غیرفعال‌سازی روی خاموش بگذارید.",
+        read = { it.closestDepthPercent.toFloat() },
+        write = { s, v -> s.copy(closestDepthPercent = v.roundToInt()) },
+    )
+    val playerJoinZonePercent = NumberSpec(
+        "playerJoinZonePercent",
+        "New-participant zone",
+        "Width of the middle of the camera view where new people are picked up. 100 % uses the whole view.",
+        30f, 100f, 5f, enUnit = " %",
+        faLabel = "ناحیه ورود فرد جدید",
+        faHelp = "پهنای بخش میانی تصویر دوربین برای پذیرش افراد جدید. ۱۰۰٪ کل کادر را پوشش می‌دهد.",
+        read = { it.playerJoinZonePercent.toFloat() },
+        write = { s, v -> s.copy(playerJoinZonePercent = v.roundToInt()) },
+    )
+    val detectionConfidence = NumberSpec(
+        "detectionConfidence",
+        "Detection confidence",
+        "Higher means fewer false people, but harder to detect.",
+        0.1f, 0.9f, 0.05f, decimals = 2,
+        faLabel = "اطمینان تشخیص فرد",
+        faHelp = "مقدار بالاتر تشخیص اشتباه را کم می‌کند، اما تشخیص افراد را سخت‌تر می‌کند.",
+        read = { it.detectionConfidence }, write = { s, v -> s.copy(detectionConfidence = v) },
+    )
+    val trackingConfidence = NumberSpec(
+        "trackingConfidence",
+        "Tracking confidence",
+        "How sure tracking must be before re-detecting a person.",
+        0.1f, 0.9f, 0.05f, decimals = 2,
+        faLabel = "اطمینان ردیابی",
+        faHelp = "میزان اطمینان لازم برای حفظ ردیابی پیش از تشخیص مجدد فرد.",
+        read = { it.trackingConfidence }, write = { s, v -> s.copy(trackingConfidence = v) },
+    )
+    val motionResponse = NumberSpec(
+        "motionResponse",
+        "Motion response",
+        "Higher values follow fast movements sooner. Lower values steady jittery tracking.",
+        0f, 120f, 1f,
+        faLabel = "سرعت واکنش به حرکت",
+        faHelp = "مقدار بیشتر حرکت سریع را زودتر دنبال می‌کند. مقدار کمتر لرزش را کاهش می‌دهد.",
+        read = { it.motionResponse }, write = { s, v -> s.copy(motionResponse = v) },
+    )
+    val landmarkVisibility = NumberSpec(
+        "landmarkVisibility",
+        "Body-point visibility",
+        "Hide hands/joints the model is less sure about than this.",
+        0.1f, 0.9f, 0.05f, decimals = 2,
+        faLabel = "وضوح نقاط بدن",
+        faHelp = "مفاصل و دست‌هایی را که اطمینان مدل از آن‌ها کمتر از این مقدار باشد پنهان می‌کند.",
+        read = { it.landmarkVisibility }, write = { s, v -> s.copy(landmarkVisibility = v) },
+    )
+    val countdownSeconds = NumberSpec(
+        "countdownSeconds",
+        "Countdown",
+        "3-2-1 before the session starts.",
+        0f, 10f, 1f, enUnit = " s",
+        faLabel = "شمارش معکوس",
+        faHelp = "شمارش ۳-۲-۱ پیش از شروع تمرین.",
+        read = { it.countdownSeconds.toFloat() }, write = { s, v -> s.copy(countdownSeconds = v.roundToInt()) },
+    )
+    val poseTolerancePercent = NumberSpec(
+        "poseTolerancePercent",
+        "Pose tolerance",
+        "How closely your arms and legs need to match the guide. Bigger is more forgiving.",
+        15f, 45f, 5f, enUnit = " %",
+        faLabel = "محدوده انعطاف حالت بدن",
+        faHelp = "میزان دقت لازم برای تطبیق دست و پا با راهنما. مقدار بیشتر بخشنده‌تر است.",
+        read = { it.poseTolerancePercent }, write = { s, v -> s.copy(poseTolerancePercent = v) },
+    )
+    val cameraBrightnessPercent = NumberSpec(
+        "cameraBrightnessPercent",
+        "Camera brightness",
+        "How visible the camera picture is behind the session.",
+        0f, 100f, 5f, enUnit = " %",
+        faLabel = "روشنایی تصویر دوربین",
+        faHelp = "میزان وضوح تصویر دوربین در پس‌زمینه.",
+        read = { it.cameraBrightnessPercent.toFloat() },
+        write = { s, v -> s.copy(cameraBrightnessPercent = v.roundToInt()) },
+    )
+    val skeletonOpacityPercent = NumberSpec(
+        "skeletonOpacityPercent",
+        "Skeleton opacity",
+        "How visible the body outlines are during a session.",
+        15f, 85f, 5f, enUnit = " %",
+        faLabel = "شفافیت اسکلت بدن",
+        faHelp = "میزان نمایان بودن خطوط اسکلت هنگام تمرین.",
+        read = { it.skeletonOpacityPercent.toFloat() },
+        write = { s, v -> s.copy(skeletonOpacityPercent = v.roundToInt()) },
+    )
+    val sceneryOpacityPercent = NumberSpec(
+        "sceneryOpacityPercent",
+        "Scenery opacity",
+        "How solid studio backgrounds look. Lower values let your camera picture show through.",
+        40f, 100f, 5f, enUnit = " %",
+        faLabel = "شفافیت پس‌زمینه",
+        faHelp = "میزان غلظت پس‌زمینه. مقدار کمتر تصویر دوربین را نمایان می‌کند.",
+        read = { it.sceneryOpacityPercent.toFloat() },
+        write = { s, v -> s.copy(sceneryOpacityPercent = v.roundToInt()) },
+    )
+    val playerLossTolerance = NumberSpec(
+        "playerLossToleranceSeconds",
+        "Tracking loss tolerance",
+        "How long everyone can be untracked before auto-pause asks for a raised hand.",
+        0.5f, 5f, 0.5f, enUnit = " s", decimals = 1,
+        faLabel = "مهلت قطع ردیابی",
+        faHelp = "مدتی که افراد می‌توانند از کادر خارج باشند پیش از آن‌که تمرین متوقف شود.",
+        read = { it.playerLossToleranceSeconds }, write = { s, v -> s.copy(playerLossToleranceSeconds = v) },
+    )
+    val playerLock = NumberSpec(
+        "playerLockPercent",
+        "Identity lock strength",
+        "Higher values are more cautious when two people overlap.",
+        50f, 100f, 5f, enUnit = " %",
+        faLabel = "قدرت قفل هویت",
+        faHelp = "مقدار بالاتر هنگام عبور دو نفر از جلوی هم محتاط‌تر عمل می‌کند.",
+        read = { it.playerLockPercent.toFloat() }, write = { s, v -> s.copy(playerLockPercent = v.roundToInt()) },
+    )
+    val playerSignalGap = NumberSpec(
+        "playerSignalGapSeconds",
+        "Camera input grace",
+        "How long a session uses the last confirmed pose while waiting for a camera frame.",
+        0.15f, 0.6f, 0.05f, enUnit = " s", decimals = 2,
+        faLabel = "مهلت فریم دوربین",
+        faHelp = "مدتی که برنامه هنگام انتظار برای فریم جدید از آخرین حالت تأییدشده استفاده می‌کند.",
+        read = { it.playerSignalGapSeconds }, write = { s, v -> s.copy(playerSignalGapSeconds = v) },
+    )
+
+    val playZone = listOf(detectionDepthPercent, closestDepthPercent, playerJoinZonePercent)
+    val playerLossToleranceList = listOf(playerLossTolerance)
+    val tracking = listOf(maxPlayers, motionResponse, detectionConfidence, trackingConfidence, landmarkVisibility, playerLock, playerSignalGap)
+    val round = listOf(countdownSeconds)
+    val display = listOf(cameraBrightnessPercent, skeletonOpacityPercent, sceneryOpacityPercent)
+    val audio = listOf(
+        number("musicVolumePercent", "Music volume", "Background music during yoga and workouts.",
+            "صدای موسیقی", "میزان صدای موسیقی پس‌زمینه در یوگا و ورزش.",
+            0f..100f, 5f, " %", { it.musicVolumePercent }, { s, v -> s.copy(musicVolumePercent = v) }),
+        number("effectsVolumePercent", "Effects volume", "Countdown, rep chimes, and completion sounds.",
+            "صدای افکت‌ها", "صدای شمارش معکوس، ثبت تکرار و پایان تمرین.",
+            0f..100f, 5f, " %", { it.effectsVolumePercent }, { s, v -> s.copy(effectsVolumePercent = v) }),
+        number("voiceVolumePercent", "Voice coach volume", "Spoken Persian & English coaching for yoga breathing, workouts, countdowns, and safety alerts.",
+            "صدای مربی و گوینده", "صدای فارسی و انگلیسی مربی برای تنفس یوگا، ورزش، شمارش معکوس و هشدارهای ایمنی.",
+            0f..100f, 5f, " %", { it.voiceVolumePercent }, { s, v -> s.copy(voiceVolumePercent = v) }),
+    )
+    val menuLeftReach = number(
+        "menuLeftReachPercent",
+        "Left arm reach (back / previous)",
+        "How far to hold your left arm out past your shoulder to go back or browse previous options, relative to torso height.",
+        "گستره دست چپ (بازگشت / قبلی)",
+        "میزان باز کردن دست چپ به کنار برای بازگشت یا گزینه قبلی نسبت به قد بالاتنه.",
+        25f..75f, 5f, " %", { it.menuLeftReachPercent }, { s, v -> s.copy(menuLeftReachPercent = v) },
+    )
+    val menuRightReach = number(
+        "menuRightReachPercent",
+        "Right arm reach (next)",
+        "How far to hold your right arm out past your shoulder to browse next options, relative to torso height.",
+        "گستره دست راست (بعدی)",
+        "میزان باز کردن دست راست به کنار برای گزینه بعدی نسبت به قد بالاتنه.",
+        25f..75f, 5f, " %", { it.menuRightReachPercent }, { s, v -> s.copy(menuRightReachPercent = v) },
+    )
+    val gestureMenu = listOf(
+        menuLeftReach,
+        menuRightReach,
+        number("menuCenterWidthPercent", "Menu control area", "Width of the area centered on the screen that can control the menu.",
+            "ناحیه کنترل منو", "پهنای بخش میانی صفحه که می‌تواند منو را کنترل کند.",
+            20f..60f, 5f, " %", { it.menuCenterWidthPercent }, { s, v -> s.copy(menuCenterWidthPercent = v) }),
+        number("menuGridNeutralSeconds", "Hands-down time", "How long to rest your hands before pointing at a session card.",
+            "زمان پایین بودن دست‌ها", "مدت پایین نگه داشتن دست‌ها پیش از اشاره به کارت تمرین.",
+            0.1f..0.6f, 0.02f, " s", { it.menuGridNeutralSeconds }, { s, v -> s.copy(menuGridNeutralSeconds = v) }),
+        number("menuGridHoldSeconds", "Point to open time", "How long to keep pointing at a card to open it.",
+            "زمان اشاره برای باز کردن", "مدت اشاره به کارت برای باز کردن آن.",
+            0.6f..3f, 0.1f, " s", { it.menuGridHoldSeconds }, { s, v -> s.copy(menuGridHoldSeconds = v) }),
+        number("menuGridColumnPercent", "Menu column width", "How far to point left or right, relative to torso height, to pick the left or right card.",
+            "پهنای ستون‌های منو", "میزان اشاره به چپ یا راست نسبت به قد بالاتنه برای انتخاب کارت کناری.",
+            20f..70f, 2f, " %", { it.menuGridColumnPercent }, { s, v -> s.copy(menuGridColumnPercent = v) }),
+        number("menuGridRowPercent", "Menu row height", "Vertical tolerance relative to torso height.",
+            "ارتفاع ردیف منو", "محدوده عمودی نسبت به قد بالاتنه.",
+            14f..44f, 2f, " %", { it.menuGridRowPercent }, { s, v -> s.copy(menuGridRowPercent = v) }),
+        number("menuGridAimTolerancePercent", "Pointing tolerance", "How far your hand can wobble at a card edge, as a percentage of torso height.",
+            "تلورانس اشاره", "میزان لرزش مجاز دست در لبه کارت، به درصدی از قد بالاتنه.",
+            0f..12f, 1f, " %", { it.menuGridAimTolerancePercent }, { s, v -> s.copy(menuGridAimTolerancePercent = v) }),
+        number("exitPoseTolerancePercent", "Exit pose tolerance", "How much crossed wrists can overlap or vary in height during the X gesture.",
+            "انعطاف حرکت خروج", "میزان اختلاف ارتفاع مجاز مچ دست‌ها هنگام حرکت ضربدر (X).",
+            0f..15f, 1f, " %", { it.exitPoseTolerancePercent }, { s, v -> s.copy(exitPoseTolerancePercent = v) }),
+        number("menuHoldSeconds", "Gesture hold time", "How long to hold a menu gesture to go back, start, or replay.",
+            "زمان نگه داشتن حرکت منو", "مدت نگه داشتن حرکت دست برای بازگشت، شروع یا تکرار.",
+            0.4f..2f, 0.1f, " s", { it.menuHoldSeconds }, { s, v -> s.copy(menuHoldSeconds = v) }),
+        number("menuReachPercent", "Raise-hand reach", "How high to raise your hand to start or replay.",
+            "ارتفاع بالا بردن دست", "ارتفاع لازم بالا بردن دست برای شروع یا تکرار.",
+            25f..75f, 5f, " %", { it.menuReachPercent }, { s, v -> s.copy(menuReachPercent = v) }),
+        number("menuRaiseGraceSeconds", "Raised hand tracking gap", "How long to keep a start or replay hold when the camera briefly loses the raised hand.",
+            "مهلت قطع ردیابی دست بالا", "مدت حفظ پیشرفت شروع یا تکرار در صورت گم شدن لحظه‌ای دست بالا رفته.",
+            0.15f..1.0f, 0.05f, " s", { it.menuRaiseGraceSeconds }, { s, v -> s.copy(menuRaiseGraceSeconds = v) }),
+        number("menuTrackingGraceSeconds", "Gesture tracking gap", "How long the menu accepts a gap between camera poses before restarting the hold.",
+            "مهلت وقفه ردیابی حرکت", "مدت پذیرش وقفه کوتاه در ردیابی پیش از ریست شدن حرکت منو.",
+            0.15f..1.0f, 0.05f, " s", { it.menuTrackingGraceSeconds }, { s, v -> s.copy(menuTrackingGraceSeconds = v) }),
+        number("exitHoldSeconds", "Exit hold time", "How long to hold crossed arms (X) over your chest to exit back to the menu.",
+            "زمان نگه داشتن برای خروج", "مدت ضربدری نگه داشتن دست‌ها (X) روی سینه برای خروج به منو.",
+            1.5f..5f, 0.5f, " s", { it.exitHoldSeconds }, { s, v -> s.copy(exitHoldSeconds = v) }),
+    )
+    val yogaSessions = listOf(
+        poseTolerancePercent,
+        NumberSpec(
+            "yogaFlowHoldSeconds",
+            "Flow pose hold time",
+            "How long you hold each pose during a 15, 20, or 30-minute Yoga Flow class.",
+            15f, 45f, 5f, enUnit = " s",
+            faLabel = "مدت نگه‌داشتن هر حرکت یوگا فلو",
+            faHelp = "مدت ماندن در هر حرکت در کلاس‌های ۱۵، ۲۰ یا ۳۰ دقیقه‌ای یوگا فلو.",
+            read = { it.yogaFlowHoldSeconds.toFloat() }, write = { s, v -> s.copy(yogaFlowHoldSeconds = v.roundToInt()) },
+        ),
+        NumberSpec(
+            "yogaFlowRestSeconds",
+            "Transition breath time",
+            "Time to step into the next pose between Yoga Flow holds.",
+            4f, 12f, 2f, enUnit = " s",
+            faLabel = "زمان تنفس و تغییر حرکت",
+            faHelp = "فرصت آماده‌سازی برای حرکت بعدی بین حرکات یوگا فلو.",
+            read = { it.yogaFlowRestSeconds.toFloat() }, write = { s, v -> s.copy(yogaFlowRestSeconds = v.roundToInt()) },
+        ),
+        NumberSpec(
+            "yogaTrainerHoldSeconds",
+            "Trainer mastery hold",
+            "How long to hold good form to master each pose in Yoga Trainer.",
+            3f, 12f, 1f, enUnit = " s",
+            faLabel = "زمان تسلط بر حرکت مربی یوگا",
+            faHelp = "مدت حفظ فرم درست برای تکمیل هر حرکت در مربی یوگا.",
+            read = { it.yogaTrainerHoldSeconds }, write = { s, v -> s.copy(yogaTrainerHoldSeconds = v) },
+        ),
+    )
+    val morningWorkout = listOf(
+        NumberSpec(
+            "workoutWorkSeconds",
+            "Exercise interval",
+            "Seconds of active exercise per station in Morning Workout.",
+            20f, 60f, 5f, enUnit = " s",
+            faLabel = "مدت هر تمرین",
+            faHelp = "مدت انجام هر حرکت ورزشی در ورزش صبحگاهی.",
+            read = { it.workoutWorkSeconds.toFloat() }, write = { s, v -> s.copy(workoutWorkSeconds = v.roundToInt()) },
+        ),
+        NumberSpec(
+            "workoutRestSeconds",
+            "Rest between exercises",
+            "Seconds to catch your breath and preview the next exercise.",
+            5f, 30f, 5f, enUnit = " s",
+            faLabel = "استراحت بین تمرین‌ها",
+            faHelp = "فرصت نفس‌گیری و مشاهده حرکت بعدی.",
+            read = { it.workoutRestSeconds.toFloat() }, write = { s, v -> s.copy(workoutRestSeconds = v.roundToInt()) },
+        ),
+    )
+    val idleAutoCloseMinutes = NumberSpec(
+        "idleAutoCloseMinutes",
+        "Auto-close when idle",
+        "Closes the app to save battery and cool the phone after this many minutes without an active session. Set to Off to stay open.",
+        0f, 30f, 1f, enUnit = " min", enZeroLabel = "Off",
+        faLabel = "بستن خودکار در حالت بیکار",
+        faHelp = "پس از این تعداد دقیقه بدون فعالیت، برنامه برای حفظ باتری و خنک ماندن گوشی بسته می‌شود. روی خاموش بگذارید تا باز بماند.",
+        read = { it.idleAutoCloseMinutes.toFloat() },
+        write = { s, v -> s.copy(idleAutoCloseMinutes = v.roundToInt()) },
+    )
+    val power = listOf(idleAutoCloseMinutes)
+    val all = playZone + playerLossToleranceList + tracking + round + yogaSessions + morningWorkout + gestureMenu + display + audio + power
+}
+
+/** All validation problems, or an empty list when the settings are usable. */
+fun AppSettings.validationErrors(): List<String> = SettingSpecs.all.mapNotNull { it.validate(it.read(this)) }

@@ -1,0 +1,529 @@
+package com.activetrainer.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.activetrainer.ActiveTrainerApp
+import com.activetrainer.BuildConfig
+import com.activetrainer.core.Notice
+import com.activetrainer.core.NoticeLevel
+import com.activetrainer.display.TvDisplayController.TvState
+import com.activetrainer.game.ArcadePage
+import com.activetrainer.game.EngineStatus
+import com.activetrainer.game.GameKind
+import com.activetrainer.game.GameView
+import com.activetrainer.game.difficultyFor
+import com.activetrainer.game.withDifficulty
+import com.activetrainer.i18n.AppLanguage
+import com.activetrainer.i18n.AppLocale
+import com.activetrainer.i18n.tr
+import com.activetrainer.pose.CameraController
+import com.activetrainer.pose.PoseTracker
+import com.activetrainer.settings.GameDifficulty
+import com.activetrainer.settings.WorkoutDuration
+import com.activetrainer.settings.YogaDuration
+import kotlinx.coroutines.flow.StateFlow
+import java.util.Locale
+
+@Composable
+fun AppRoot(
+    app: ActiveTrainerApp,
+    permission: StateFlow<CameraPermission>,
+    cameraStatus: StateFlow<CameraController.Status>,
+    trackerStatus: StateFlow<PoseTracker.Status>,
+    tvState: StateFlow<TvState>,
+    onRequestPermission: () -> Unit,
+    simStatus: StateFlow<Boolean>? = null,
+    onToggleSim: (() -> Unit)? = null,
+) {
+    val perm by permission.collectAsStateWithLifecycle()
+    val menu by app.engine.status.collectAsStateWithLifecycle()
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        if (perm == CameraPermission.DENIED) {
+            PermissionScreen(onRequestPermission)
+        } else {
+            BackHandler(enabled = menu.menuPage == ArcadePage.GAMES && menu.canGoBackInMenu) {
+                app.engine.goBackInMenu()
+            }
+            Box(Modifier.fillMaxSize()) {
+                HomeScreen(app, cameraStatus, trackerStatus, tvState, onOpenSettings = app.engine::openSettings, simStatus = simStatus, onToggleSim = onToggleSim)
+                if (menu.menuPage == ArcadePage.SETTINGS) {
+                    Surface(Modifier.fillMaxSize()) {
+                        SettingsScreen(app.settings, app.playStats, onBack = app.engine::closeSettings)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PermissionScreen(onRequestPermission: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().padding(32.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            tr("Active Trainer needs the camera", "اکتیو ترینر به دوربین نیاز دارد"),
+            style = MaterialTheme.typography.headlineMedium,
+        )
+        Spacer(Modifier.height(12.dp))
+        Text(
+            tr(
+                "The camera tracks your body alignment and workout reps. Video is processed on this phone only and is never saved or uploaded.",
+                "دوربین فرم بدن و تکرار تمرین‌ها را ردیابی می‌کند. ویدیو فقط روی همین گوشی پردازش می‌شود و هرگز ذخیره یا ارسال نمی‌گردد.",
+            ),
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        Spacer(Modifier.height(24.dp))
+        Button(onClick = onRequestPermission) { Text(tr("Allow camera", "اجازه دسترسی به دوربین")) }
+    }
+}
+
+@Composable
+private fun HomeScreen(
+    app: ActiveTrainerApp,
+    cameraStatus: StateFlow<CameraController.Status>,
+    trackerStatus: StateFlow<PoseTracker.Status>,
+    tvState: StateFlow<TvState>,
+    onOpenSettings: () -> Unit,
+    simStatus: StateFlow<Boolean>? = null,
+    onToggleSim: (() -> Unit)? = null,
+) {
+    val tv by tvState.collectAsStateWithLifecycle()
+    val cam by cameraStatus.collectAsStateWithLifecycle()
+    val trk by trackerStatus.collectAsStateWithLifecycle()
+    val engine by app.engine.status.collectAsStateWithLifecycle()
+    val notices by app.notices.items.collectAsStateWithLifecycle()
+    val currentSettings by app.settings.settings.collectAsStateWithLifecycle()
+    val simRunning = if (simStatus != null) simStatus.collectAsStateWithLifecycle().value else false
+    var panelHidden by rememberSaveable { mutableStateOf(true) }
+    val showPanel = tv.connected || !panelHidden
+    val toggleLanguage: () -> Unit = {
+        val next = if (currentSettings.language == AppLanguage.PERSIAN) AppLanguage.ENGLISH else AppLanguage.PERSIAN
+        app.settings.update { it.copy(language = next) }
+    }
+
+    Row(Modifier.fillMaxSize()) {
+        if (showPanel) {
+            Column(
+                Modifier.width(360.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        tr("Active Trainer", "اکتیو ترینر"),
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    OutlinedButton(
+                        onClick = toggleLanguage,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                    ) {
+                        Text(
+                            if (currentSettings.language == AppLanguage.PERSIAN) "English" else "فارسی",
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                        )
+                    }
+                }
+                val difficulty = engine.difficultySelection
+                if (difficulty != null) {
+                    Text(
+                        tr("${engine.selectedGame.title} — Difficulty", "${engine.selectedGame.title} — درجه سختی"),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    SettingDropdownRow(
+                        label = tr("Difficulty", "سختی"),
+                        options = GameDifficulty.entries,
+                        selectedLabel = difficulty.label,
+                        isSelected = { it == difficulty },
+                        optionLabel = { it.label },
+                        onSelect = app.engine::selectDifficulty,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { app.engine.browseGames(-1) }) { Text(tr("Easier", "آسان‌تر")) }
+                        OutlinedButton(onClick = { app.engine.browseGames(1) }) { Text(tr("Harder", "سخت‌تر")) }
+                    }
+                    Button(onClick = { app.engine.startGame(engine.selectedGame) }) {
+                        Text(tr("Start ${engine.selectedGame.title} (${difficulty.shortLabel})", "شروع ${engine.selectedGame.title} (${difficulty.shortLabel})"))
+                    }
+                    TextButton(onClick = app.engine::cancelDifficultySelection) { Text(tr("Back", "بازگشت")) }
+                } else {
+                    SessionCard(
+                        engine = engine,
+                        selected = engine.selectedGame,
+                        yogaDuration = currentSettings.yogaSessionDuration,
+                        onYogaDurationChange = { dur -> app.settings.update { it.copy(yogaSessionDuration = dur) } },
+                        workoutDuration = currentSettings.workoutDuration,
+                        onWorkoutDurationChange = { dur -> app.settings.update { it.copy(workoutDuration = dur) } },
+                        difficulty = currentSettings.difficultyFor(engine.selectedGame),
+                        onDifficultyChange = { diff ->
+                            app.settings.update { it.withDifficulty(engine.selectedGame, diff) }
+                        },
+                        onSelect = app.engine::selectGame,
+                        onStart = app.engine::startGame,
+                        onStop = app.engine::stopGame,
+                    )
+                }
+                NoticeList(notices, onDismiss = app.notices::clear)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = onOpenSettings,
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                    ) {
+                        Text(tr("Settings", "تنظیمات"), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    if (!tv.connected) {
+                        OutlinedButton(
+                            onClick = { panelHidden = true },
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                        ) {
+                            Text(tr("Full screen", "تمام‌صفحه"), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+                if (BuildConfig.DEBUG && onToggleSim != null) {
+                    OutlinedButton(onClick = onToggleSim) {
+                        Text(if (simRunning) tr("Stop Sim", "توقف شبیه‌ساز") else tr("Sim Participant", "شبیه‌سازی"))
+                    }
+                }
+                StatusCard(tv, cam, trk, engine)
+            }
+        }
+        Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+            AndroidView(factory = { GameView(it, app.engine) }, modifier = Modifier.fillMaxSize())
+            if (!showPanel && !app.engine.previewCapture) {
+                Row(
+                    Modifier.align(Alignment.TopStart).padding(start = 10.dp, top = 46.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Box(
+                        Modifier
+                            .background(Color(0x990D182A), RoundedCornerShape(10.dp))
+                            .clickable { panelHidden = false }
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                    ) { Text(tr("Phone controls", "کنترل گوشی"), color = Color(0xFFDCE8FA), fontSize = 11.sp) }
+                    Box(
+                        Modifier
+                            .background(Color(0x990D182A), RoundedCornerShape(10.dp))
+                            .clickable(onClick = toggleLanguage)
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                    ) {
+                        Text(
+                            if (currentSettings.language == AppLanguage.PERSIAN) "EN" else "فارسی",
+                            color = Color(0xFFFACC15),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatusCard(tv: TvState, cam: CameraController.Status, trk: PoseTracker.Status, engine: EngineStatus) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            StatusLine(
+                tr("TV", "تلویزیون"),
+                if (tv.connected) "${tv.name} (${AppLocale.digits(tv.size.orEmpty())})"
+                else tr(
+                    "Not connected. Plug in a USB-C → HDMI adapter. The session shows on this phone for now.",
+                    "متصل نیست. مبدل USB-C به HDMI را وصل کنید. فعلاً روی گوشی نمایش داده می‌شود.",
+                ),
+                ok = tv.connected,
+            )
+            val zoom = cam.zoomRatio?.let { " · ${AppLocale.decimal(it, 2)}×" } ?: ""
+            StatusLine(
+                tr("Camera", "دوربین"),
+                cam.label + zoom + (cam.resolution?.let { " · ${AppLocale.digits(it)}" } ?: ""),
+                ok = cam.active,
+            )
+            val tracking = when {
+                trk.failed -> tr("Failed to start", "خطا در راه‌اندازی")
+                !trk.ready -> tr("Starting…", "در حال راه‌اندازی…")
+                else -> {
+                    val engineName = when (trk.backend) {
+                        com.activetrainer.settings.PoseBackend.YOLO26_LITERT -> "yolo26n"
+                        else -> "mediapipe ${trk.model?.name?.lowercase() ?: ""}".trim()
+                    }
+                    val procName = trk.processorInUse?.name ?: trk.processorInUse?.label
+                    val fpsText = AppLocale.digits(String.format(Locale.US, "%.0f", engine.trackingFps))
+                    val latText = AppLocale.num(engine.latencyMs)
+                    tr(
+                        "$engineName on $procName · $fpsText fps · $latText ms",
+                        "$engineName روی $procName · $fpsText فریم/ث · $latText میلی‌ث",
+                    )
+                }
+            }
+            StatusLine(tr("Tracking", "ردیابی"), tracking, ok = trk.ready && !trk.failed)
+            StatusLine(tr("Tracked", "ردیابی‌شده"), AppLocale.num(engine.playersSeen), ok = engine.playersSeen > 0)
+        }
+    }
+}
+
+@Composable
+private fun StatusLine(label: String, value: String, ok: Boolean) {
+    Row {
+        Text(if (ok) "● " else "○ ", color = if (ok) Color(0xFF4ADE80) else WarningColor)
+        Text("$label: ", fontWeight = FontWeight.SemiBold)
+        Text(value)
+    }
+}
+
+@Composable
+private fun SessionCard(
+    engine: EngineStatus,
+    selected: GameKind,
+    yogaDuration: YogaDuration,
+    onYogaDurationChange: (YogaDuration) -> Unit,
+    workoutDuration: WorkoutDuration,
+    onWorkoutDurationChange: (WorkoutDuration) -> Unit,
+    difficulty: GameDifficulty,
+    onDifficultyChange: (GameDifficulty) -> Unit,
+    onSelect: (GameKind) -> Unit,
+    onStart: (GameKind) -> Unit,
+    onStop: () -> Unit,
+) {
+    val running = engine.game
+    if (running != null) {
+        val summary = engine.summary
+        Card {
+            Column(Modifier.padding(12.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(running.title, style = MaterialTheme.typography.titleLarge)
+                if (summary != null) {
+                    val timeLabel = if (summary.secondsLeft > 0) AppLocale.timerText(summary.secondsLeft) else null
+                    val phaseText = AppLocale.phaseLabel(summary.phase)
+                    Text(if (timeLabel != null) "$phaseText · $timeLabel" else phaseText)
+                    if (engine.proximityPaused) {
+                        Text(
+                            tr("⚠ Paused — too close to TV/camera", "⚠ متوقف شد — فاصله تا دوربین کم است"),
+                            color = WarningColor,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                    if (engine.playerPaused) {
+                        Text(
+                            tr(
+                                "⏸ Tracking paused — face the camera & raise one hand to continue",
+                                "⏸ ردیابی متوقف شد — رو به دوربین بایستید و یک دست را بالا ببرید",
+                            ),
+                            color = WarningColor,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                    Text(summary.scores.mapIndexed { i, s -> "${AppLocale.playerTag(i)}: ${AppLocale.num(s)}" }.joinToString("   "))
+                    summary.goal?.let { Text(AppLocale.digits(it), style = MaterialTheme.typography.bodyMedium) }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { onStart(running) }) {
+                        Text(tr("Start again", "شروع مجدد"))
+                    }
+                    OutlinedButton(onClick = onStop) { Text(tr("Sessions", "تمرین‌ها")) }
+                }
+            }
+        }
+        return
+    }
+    var choosing by remember { mutableStateOf(false) }
+    Card {
+        Column(Modifier.padding(12.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(selected.title, style = MaterialTheme.typography.titleLarge)
+            Text(selected.description, style = MaterialTheme.typography.bodyMedium)
+            SettingDropdownRow(
+                label = tr("Difficulty", "سختی"),
+                options = GameDifficulty.entries,
+                selectedLabel = difficulty.label,
+                isSelected = { it == difficulty },
+                optionLabel = { it.label },
+                onSelect = onDifficultyChange,
+            )
+            if (selected == GameKind.YOGA_FLOW) {
+                SettingDropdownRow(
+                    label = tr("Duration", "مدت"),
+                    options = YogaDuration.entries,
+                    selectedLabel = yogaDuration.label,
+                    isSelected = { it == yogaDuration },
+                    optionLabel = { it.label },
+                    onSelect = onYogaDurationChange,
+                )
+            }
+            if (selected == GameKind.MORNING_WORKOUT) {
+                SettingDropdownRow(
+                    label = tr("Duration", "مدت"),
+                    options = WorkoutDuration.entries,
+                    selectedLabel = workoutDuration.label,
+                    isSelected = { it == workoutDuration },
+                    optionLabel = { it.label },
+                    onSelect = onWorkoutDurationChange,
+                )
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = { onStart(selected) },
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                ) {
+                    Text(tr("Start", "شروع"), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Box(Modifier.weight(1.25f)) {
+                    OutlinedButton(
+                        onClick = { choosing = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                    ) {
+                        Text(tr("Choose session ▾", "انتخاب تمرین ▾"), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    DropdownMenu(expanded = choosing, onDismissRequest = { choosing = false }) {
+                        GameKind.entries.forEach { kind ->
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        if (kind == selected) "✓ ${kind.title}" else kind.title,
+                                        fontWeight = if (kind == selected) FontWeight.Bold else FontWeight.Normal,
+                                    )
+                                },
+                                onClick = {
+                                    onSelect(kind)
+                                    choosing = false
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun <T> SettingDropdownRow(
+    label: String,
+    options: List<T>,
+    selectedLabel: String,
+    isSelected: (T) -> Boolean,
+    optionLabel: (T) -> String,
+    onSelect: (T) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(0.38f),
+        )
+        Box(Modifier.weight(0.62f)) {
+            OutlinedButton(
+                onClick = { expanded = true },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(10.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+            ) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        selectedLabel,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text("▾")
+                }
+            }
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                options.forEach { option ->
+                    val chosen = isSelected(option)
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                if (chosen) "✓ ${optionLabel(option)}" else optionLabel(option),
+                                fontWeight = if (chosen) FontWeight.Bold else FontWeight.Normal,
+                            )
+                        },
+                        onClick = {
+                            onSelect(option)
+                            expanded = false
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NoticeList(notices: List<Notice>, onDismiss: (String) -> Unit) {
+    notices.forEach { n ->
+        val color = when (n.level) {
+            NoticeLevel.ERROR -> MaterialTheme.colorScheme.error
+            NoticeLevel.WARNING -> WarningColor
+            NoticeLevel.INFO -> MaterialTheme.colorScheme.primary
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = color.copy(alpha = 0.16f))) {
+            Row(Modifier.padding(start = 12.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    (if (n.fallback) tr("Fallback: ", "حالت جایگزین: ") else "") + n.message,
+                    color = color,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = { onDismiss(n.key) }) { Text(tr("Dismiss", "بستن")) }
+            }
+        }
+    }
+}

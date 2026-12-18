@@ -1,0 +1,199 @@
+package com.activetrainer.settings
+
+import android.content.Context
+import android.content.SharedPreferences
+import com.activetrainer.core.NoticeCenter
+import com.activetrainer.i18n.AppLanguage
+import com.activetrainer.i18n.AppLocale
+import com.activetrainer.i18n.tr
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+/** Stores [AppSettings] in SharedPreferences. Bad stored values fall back to defaults, with a visible notice. */
+class SettingsRepository(context: Context, private val notices: NoticeCenter) {
+    private val prefs: SharedPreferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private val _settings = MutableStateFlow(load())
+    val settings: StateFlow<AppSettings> = _settings
+
+    fun update(transform: (AppSettings) -> AppSettings): String? {
+        val next = transform(_settings.value)
+        next.validationErrors().firstOrNull()?.let { return it }
+        if (!save(next)) return tr("Could not save settings. Try again.", "ذخیره تنظیمات ممکن نشد. دوباره تلاش کنید.")
+        AppLocale.set(next.language)
+        _settings.value = next
+        return null
+    }
+
+    fun resetToDefaults(): String? = update { AppSettings(language = _settings.value.language) }
+
+    private fun load(): AppSettings {
+        val difficulties = buildMap {
+            for (g in GoalSetting.entries) {
+                val key = "$KEY_DIFFICULTY_PREFIX${g.name}"
+                if (prefs.contains(key)) {
+                    put(g.name, readEnum(key, GameDifficulty.MEDIUM))
+                }
+            }
+        }
+        val initialLanguage = if (prefs.contains(KEY_LANGUAGE)) {
+            readEnum(KEY_LANGUAGE, AppLanguage.systemDefault())
+        } else {
+            AppLanguage.systemDefault()
+        }
+        AppLocale.set(initialLanguage)
+        var s = AppSettings(
+            language = initialLanguage,
+            camera = readEnum(KEY_CAMERA, AppSettings().camera),
+            resolution = readEnum(KEY_RESOLUTION, AppSettings().resolution),
+            poseBackend = readEnum(KEY_POSE_BACKEND, AppSettings().poseBackend),
+            model = readEnum(KEY_MODEL, AppSettings().model),
+            processor = readEnum(KEY_PROCESSOR, AppSettings().processor),
+            yogaSessionDuration = readEnum(KEY_YOGA_DURATION, AppSettings().yogaSessionDuration),
+            workoutDuration = readEnum(KEY_WORKOUT_DURATION, AppSettings().workoutDuration),
+            showCameraPicture = readBool(KEY_CAMERA_PICTURE, AppSettings().showCameraPicture),
+            showSkeleton = readBool(KEY_SKELETON, AppSettings().showSkeleton),
+            prioritizeSmallerBodies = readBool(KEY_PRIORITIZE_SMALLER_BODIES, AppSettings().prioritizeSmallerBodies),
+            showPlayerDividerLines = readBool(KEY_SHOW_PLAYER_DIVIDER_LINES, AppSettings().showPlayerDividerLines),
+            showDepthZoneGuides = readBool(KEY_SHOW_DEPTH_ZONE_GUIDES, AppSettings().showDepthZoneGuides),
+            pauseWhenTooClose = readBool(KEY_PAUSE_WHEN_TOO_CLOSE, AppSettings().pauseWhenTooClose),
+            pauseWhenPlayerLeaves = readBool(KEY_PAUSE_WHEN_PLAYER_LEAVES, AppSettings().pauseWhenPlayerLeaves),
+            mirrorView = readBool(KEY_MIRROR, AppSettings().mirrorView),
+            gameDifficulties = difficulties,
+            preferHdmiAudio = readBool(KEY_HDMI_AUDIO, AppSettings().preferHdmiAudio),
+            soundOn = readBool(KEY_SOUND, AppSettings().soundOn),
+            musicOn = readBool(KEY_MUSIC, AppSettings().musicOn),
+            voiceCoachOn = readBool(KEY_VOICE_COACH, AppSettings().voiceCoachOn),
+            exitGestureEnabled = readBool(KEY_EXIT_GESTURE_ENABLED, AppSettings().exitGestureEnabled),
+        )
+        for (spec in SettingSpecs.all) {
+            val stored = readNumber(spec, spec.key)
+            if (stored != null) s = spec.write(s, stored)
+        }
+        if (!prefs.contains(SettingSpecs.menuLeftReach.key)) {
+            s = s.copy(menuLeftReachPercent = s.menuReachPercent)
+        }
+        if (!prefs.contains(SettingSpecs.menuRightReach.key)) {
+            s = s.copy(menuRightReachPercent = s.menuReachPercent)
+        }
+        return s
+    }
+
+    private fun readNumber(spec: NumberSpec, key: String): Float? {
+        if (!prefs.contains(key)) return null
+        val stored = try {
+            prefs.getFloat(key, Float.NaN)
+        } catch (e: ClassCastException) {
+            Float.NaN
+        }
+        val problem = spec.validate(stored) ?: return stored
+        notices.fallback(
+            key = "settings-$key",
+            userMessage = tr(
+                "Saved setting “${spec.label}” was invalid, so the default (${AppLocale.digits(spec.format(spec.read(AppSettings())))}${spec.unit}) is used.",
+                "تنظیم ذخیره‌شده «${spec.label}» نامعتبر بود؛ مقدار پیش‌فرض (${AppLocale.digits(spec.format(spec.read(AppSettings())))}${spec.unit}) استفاده شد.",
+            ),
+            area = "settings",
+            attempted = "load $key",
+            reason = problem,
+            fallback = "default",
+        )
+        return null
+    }
+
+    private fun save(s: AppSettings): Boolean {
+        val editor = prefs.edit()
+            .putString(KEY_LANGUAGE, s.language.name)
+            .putString(KEY_CAMERA, s.camera.name)
+            .putString(KEY_RESOLUTION, s.resolution.name)
+            .putString(KEY_POSE_BACKEND, s.poseBackend.name)
+            .putString(KEY_MODEL, s.model.name)
+            .putString(KEY_PROCESSOR, s.processor.name)
+            .putString(KEY_YOGA_DURATION, s.yogaSessionDuration.name)
+            .putString(KEY_WORKOUT_DURATION, s.workoutDuration.name)
+            .putBoolean(KEY_CAMERA_PICTURE, s.showCameraPicture)
+            .putBoolean(KEY_SKELETON, s.showSkeleton)
+            .putBoolean(KEY_PRIORITIZE_SMALLER_BODIES, s.prioritizeSmallerBodies)
+            .putBoolean(KEY_SHOW_PLAYER_DIVIDER_LINES, s.showPlayerDividerLines)
+            .putBoolean(KEY_SHOW_DEPTH_ZONE_GUIDES, s.showDepthZoneGuides)
+            .putBoolean(KEY_PAUSE_WHEN_TOO_CLOSE, s.pauseWhenTooClose)
+            .putBoolean(KEY_PAUSE_WHEN_PLAYER_LEAVES, s.pauseWhenPlayerLeaves)
+            .putBoolean(KEY_MIRROR, s.mirrorView)
+            .putBoolean(KEY_HDMI_AUDIO, s.preferHdmiAudio)
+            .putBoolean(KEY_SOUND, s.soundOn)
+            .putBoolean(KEY_MUSIC, s.musicOn)
+            .putBoolean(KEY_VOICE_COACH, s.voiceCoachOn)
+            .putBoolean(KEY_EXIT_GESTURE_ENABLED, s.exitGestureEnabled)
+        for (g in GoalSetting.entries) {
+            editor.putString("$KEY_DIFFICULTY_PREFIX${g.name}", s.difficultyFor(g.name).name)
+        }
+        SettingSpecs.all.forEach { editor.putFloat(it.key, it.read(s)) }
+        val ok = editor.commit()
+        if (!ok) {
+            notices.error("settings-save", tr("Could not save settings.", "ذخیره تنظیمات ممکن نشد."), "settings", "SharedPreferences commit returned false")
+        } else {
+            notices.clear("settings-save")
+        }
+        return ok
+    }
+
+    private inline fun <reified E : Enum<E>> readEnum(key: String, default: E): E {
+        val raw = try {
+            prefs.getString(key, null)
+        } catch (e: ClassCastException) {
+            "<wrong type>"
+        } ?: return default
+        return enumValues<E>().firstOrNull { it.name == raw } ?: default.also {
+            notices.fallback(
+                key = "settings-$key",
+                userMessage = tr(
+                    "A saved setting ($key) was not recognized, so the default is used.",
+                    "یک تنظیم ذخیره‌شده ($key) قابل شناسایی نبود؛ مقدار پیش‌فرض استفاده شد.",
+                ),
+                area = "settings",
+                attempted = "load $key",
+                reason = "unknown value \"$raw\"",
+                fallback = default.name,
+            )
+        }
+    }
+
+    private fun readBool(key: String, default: Boolean): Boolean = try {
+        prefs.getBoolean(key, default)
+    } catch (e: ClassCastException) {
+        notices.fallback(
+            "settings-$key",
+            tr(
+                "A saved setting ($key) was unreadable, so the default is used.",
+                "یک تنظیم ذخیره‌شده ($key) خوانا نبود؛ مقدار پیش‌فرض استفاده شد.",
+            ),
+            "settings", "load $key", "wrong type", default.toString(),
+        )
+        default
+    }
+
+    private companion object {
+        const val PREFS = "active_trainer_settings"
+        const val KEY_LANGUAGE = "language"
+        const val KEY_CAMERA = "camera"
+        const val KEY_RESOLUTION = "resolution"
+        const val KEY_POSE_BACKEND = "poseBackend"
+        const val KEY_MODEL = "model"
+        const val KEY_PROCESSOR = "processor"
+        const val KEY_YOGA_DURATION = "yogaSessionDuration"
+        const val KEY_WORKOUT_DURATION = "workoutDuration"
+        const val KEY_CAMERA_PICTURE = "showCameraPicture"
+        const val KEY_SKELETON = "showSkeleton"
+        const val KEY_PRIORITIZE_SMALLER_BODIES = "prioritizeSmallerBodies"
+        const val KEY_SHOW_PLAYER_DIVIDER_LINES = "showPlayerDividerLines"
+        const val KEY_SHOW_DEPTH_ZONE_GUIDES = "showDepthZoneGuides"
+        const val KEY_PAUSE_WHEN_TOO_CLOSE = "pauseWhenTooClose"
+        const val KEY_PAUSE_WHEN_PLAYER_LEAVES = "pauseWhenPlayerLeaves"
+        const val KEY_MIRROR = "mirrorView"
+        const val KEY_DIFFICULTY_PREFIX = "difficulty_"
+        const val KEY_HDMI_AUDIO = "preferHdmiAudio"
+        const val KEY_SOUND = "soundOn"
+        const val KEY_MUSIC = "musicOn"
+        const val KEY_VOICE_COACH = "voiceCoachOn"
+        const val KEY_EXIT_GESTURE_ENABLED = "exitGestureEnabled"
+    }
+}
