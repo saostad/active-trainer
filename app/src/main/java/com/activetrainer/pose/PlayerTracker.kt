@@ -11,6 +11,8 @@ data class TrackedPlayer(
     val trackId: Int = slot,
     val canEnroll: Boolean = true,
     val sampleIntervalMs: Long? = null,
+    /** Hands found at this person's wrists, keyed by the body wrist landmark index. */
+    val hands: Map<Int, HandObservation> = emptyMap(),
 )
 
 /**

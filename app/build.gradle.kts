@@ -5,7 +5,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-// MediaPipe pose models are downloaded at build time (not committed) into a generated assets folder.
+// MediaPipe pose and hand models are downloaded at build time (not committed) into a generated assets folder.
 // Pinned to model version 1 so builds are reproducible.
 val poseModels = mapOf(
     "pose_landmarker_lite.task" to
@@ -14,6 +14,9 @@ val poseModels = mapOf(
         "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task",
     "pose_landmarker_heavy.task" to
         "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_heavy/float16/1/pose_landmarker_heavy.task",
+    // Finger tracking: palm detector plus 21-point hand landmarks (the current MediaPipe hand model, version 1).
+    "hand_landmarker.task" to
+        "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
 )
 val unsignedRelease = providers.gradleProperty("unsignedRelease").map(String::toBoolean).orElse(false)
 val emulatorBuild = providers.gradleProperty("emulatorBuild").map(String::toBoolean).orElse(false)

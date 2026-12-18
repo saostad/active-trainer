@@ -6,6 +6,8 @@ import android.graphics.Paint
 import android.graphics.RectF
 import com.activetrainer.game.GameSpace
 import com.activetrainer.game.Studio
+import com.activetrainer.i18n.tr
+import com.activetrainer.pose.HandLandmarks
 import kotlin.math.atan2
 import kotlin.math.hypot
 
@@ -28,12 +30,17 @@ internal class AngleOverlay {
     private val oval = RectF()
 
     fun draw(canvas: Canvas, pose: MotionPose, report: FormReport, neutral: Set<AngleTarget> = emptySet()) {
-        for (result in report.results) {
-            val color = when {
-                result.target in neutral -> Studio.TEXT
-                result.ok -> Studio.GOOD
-                else -> Studio.WARN
-            }
+        fun colorOf(result: FormCheckResult) = when {
+            result.target in neutral -> Studio.TEXT
+            result.ok -> Studio.GOOD
+            else -> Studio.WARN
+        }
+        val (hand, body) = report.results.partition { it.target.angle.handAngle }
+        for ((screenLeft, results) in hand.groupBy { it.target.angle.screenLeft == true }) {
+            drawHand(canvas, pose, if (screenLeft) pose.left else pose.right, results, ::colorOf)
+        }
+        for (result in body) {
+            val color = colorOf(result)
             when (result.target.angle) {
                 BodyAngle.TRUNK -> if (!result.ok || result.target.target != 0f) drawTrunk(canvas, pose, result, color)
                 BodyAngle.SHOULDER_LINE -> if (!result.ok) drawShoulderLine(canvas, pose, result, color)
@@ -94,6 +101,26 @@ internal class AngleOverlay {
         label(canvas, FormCheckResult.degrees(result.measured), joint.x + dx / length * 74f, joint.y + dy / length * 74f, color)
     }
 
+    /** A hand is too small on screen for arcs, so its readouts stack beside it, each with what it measures. */
+    private fun drawHand(canvas: Canvas, pose: MotionPose, arm: Arm, results: List<FormCheckResult>, colorOf: (FormCheckResult) -> Int) {
+        val anchor = arm.fingers?.points?.getOrNull(HandLandmarks.MIDDLE_MCP) ?: arm.hand ?: return
+        // Beyond the outermost point of the arm, so hands held in front of the chest don't cover the arm's labels.
+        val outward = if (arm.shoulder.x >= pose.hipCenter.x) 1f else -1f
+        val xs = listOfNotNull(anchor.x, arm.elbow?.x, arm.shoulder.x)
+        val edge = if (outward > 0f) xs.max() else xs.min()
+        val top = anchor.y - (results.size - 1) * HAND_ROW / 2f
+        results.forEachIndexed { i, result ->
+            val name = when (result.target.angle) {
+                BodyAngle.LEFT_FINGERS, BodyAngle.RIGHT_FINGERS -> tr("Fingers", "انگشت")
+                BodyAngle.LEFT_FINGER_SPREAD, BodyAngle.RIGHT_FINGER_SPREAD -> tr("Spread", "باز")
+                else -> tr("Wrist", "مچ")
+            }
+            val text = "$name ${FormCheckResult.degrees(result.measured)}"
+            val width = Studio.measure(text, LABEL_SIZE, Studio.Weight.SEMIBOLD, tabular = true) + 30f
+            label(canvas, text, edge + outward * (HAND_GAP + width / 2f), top + i * HAND_ROW, colorOf(result))
+        }
+    }
+
     private fun drawTrunk(canvas: Canvas, pose: MotionPose, result: FormCheckResult, color: Int) {
         val hip = pose.hipCenter
         val neck = pose.shoulderCenter
@@ -117,7 +144,7 @@ internal class AngleOverlay {
     }
 
     private fun label(canvas: Canvas, value: String, cx: Float, cy: Float, color: Int) {
-        val size = 30f
+        val size = LABEL_SIZE
         val height = 48f
         val width = Studio.measure(value, size, Studio.Weight.SEMIBOLD, tabular = true) + 30f
         val left = (cx - width / 2f).coerceIn(8f, GameSpace.WIDTH - width - 8f)
@@ -132,5 +159,10 @@ internal class AngleOverlay {
 
     private companion object {
         const val LABEL_BACKGROUND = 0xE00B0D10.toInt()
+        const val LABEL_SIZE = 30f
+
+        /** Space between the hand and its readouts, and between stacked readouts. */
+        const val HAND_GAP = 40f
+        const val HAND_ROW = 56f
     }
 }

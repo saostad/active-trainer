@@ -44,6 +44,8 @@ interface Game {
     val roundFinished: Boolean get() = false
     val firstPersonRideActive: Boolean get() = false
     val musicActive: Boolean get() = false
+    /** The current exercise checks fingers or wrists, so hands should be tracked. */
+    val wantsHands: Boolean get() = false
     val currentMusic: SoundFx.Music? get() = if (musicActive) kind.backgroundMusic else null
     val currentMusicPlaylist: List<SoundFx.Music> get() = if (musicActive) kind.backgroundPlaylist else emptyList()
     fun update(dtMs: Long, players: List<TrackedPlayer>, transform: FrameTransform?, settings: AppSettings)

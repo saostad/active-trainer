@@ -54,6 +54,7 @@ class SettingsRepository(context: Context, private val notices: NoticeCenter) {
             showCameraPicture = readBool(KEY_CAMERA_PICTURE, AppSettings().showCameraPicture),
             showSkeleton = readBool(KEY_SKELETON, AppSettings().showSkeleton),
             showJointAngles = readBool(KEY_SHOW_JOINT_ANGLES, AppSettings().showJointAngles),
+            fingerTracking = readBool(KEY_FINGER_TRACKING, AppSettings().fingerTracking),
             prioritizeSmallerBodies = readBool(KEY_PRIORITIZE_SMALLER_BODIES, AppSettings().prioritizeSmallerBodies),
             showPlayerDividerLines = readBool(KEY_SHOW_PLAYER_DIVIDER_LINES, AppSettings().showPlayerDividerLines),
             showDepthZoneGuides = readBool(KEY_SHOW_DEPTH_ZONE_GUIDES, AppSettings().showDepthZoneGuides),
@@ -116,6 +117,7 @@ class SettingsRepository(context: Context, private val notices: NoticeCenter) {
             .putBoolean(KEY_CAMERA_PICTURE, s.showCameraPicture)
             .putBoolean(KEY_SKELETON, s.showSkeleton)
             .putBoolean(KEY_SHOW_JOINT_ANGLES, s.showJointAngles)
+            .putBoolean(KEY_FINGER_TRACKING, s.fingerTracking)
             .putBoolean(KEY_PRIORITIZE_SMALLER_BODIES, s.prioritizeSmallerBodies)
             .putBoolean(KEY_SHOW_PLAYER_DIVIDER_LINES, s.showPlayerDividerLines)
             .putBoolean(KEY_SHOW_DEPTH_ZONE_GUIDES, s.showDepthZoneGuides)
@@ -189,6 +191,7 @@ class SettingsRepository(context: Context, private val notices: NoticeCenter) {
         const val KEY_CAMERA_PICTURE = "showCameraPicture"
         const val KEY_SKELETON = "showSkeleton"
         const val KEY_SHOW_JOINT_ANGLES = "showJointAngles"
+        const val KEY_FINGER_TRACKING = "fingerTracking"
         const val KEY_PRIORITIZE_SMALLER_BODIES = "prioritizeSmallerBodies"
         const val KEY_SHOW_PLAYER_DIVIDER_LINES = "showPlayerDividerLines"
         const val KEY_SHOW_DEPTH_ZONE_GUIDES = "showDepthZoneGuides"

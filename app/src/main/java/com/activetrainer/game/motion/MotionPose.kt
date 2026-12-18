@@ -1,6 +1,7 @@
 package com.activetrainer.game.motion
 
 import com.activetrainer.pose.FrameTransform
+import com.activetrainer.pose.HandPoint3
 import com.activetrainer.pose.PoseLandmarks
 import com.activetrainer.pose.TrackedPlayer
 import kotlin.math.hypot
@@ -9,7 +10,10 @@ internal data class Point(val x: Float, val y: Float) {
     fun distanceTo(other: Point): Float = hypot(x - other.x, y - other.y)
 }
 
-internal data class Arm(val shoulder: Point, val hand: Point?, val elbow: Point? = null)
+/** A hand's 21 points on the canvas, and the same points in metres for true finger angles. */
+internal class HandShape(val points: List<Point>, val world: List<HandPoint3>)
+
+internal data class Arm(val shoulder: Point, val hand: Point?, val elbow: Point? = null, val fingers: HandShape? = null)
 
 internal data class Leg(val hip: Point, val knee: Point?, val ankle: Point?, val foot: Point? = ankle)
 
@@ -75,8 +79,8 @@ internal fun TrackedPlayer.motionPose(transform: FrameTransform, visibility: Flo
     val torsoHeight = hipCenter.y - (leftShoulder.y + rightShoulder.y) / 2f
     if (torsoHeight <= 0f) return null
 
-    val left = Arm(leftShoulder, point(PoseLandmarks.LEFT_WRIST), point(PoseLandmarks.LEFT_ELBOW))
-    val right = Arm(rightShoulder, point(PoseLandmarks.RIGHT_WRIST), point(PoseLandmarks.RIGHT_ELBOW))
+    val left = Arm(leftShoulder, point(PoseLandmarks.LEFT_WRIST), point(PoseLandmarks.LEFT_ELBOW), handShape(PoseLandmarks.LEFT_WRIST, transform))
+    val right = Arm(rightShoulder, point(PoseLandmarks.RIGHT_WRIST), point(PoseLandmarks.RIGHT_ELBOW), handShape(PoseLandmarks.RIGHT_WRIST, transform))
     val leftAnkle = point(PoseLandmarks.LEFT_ANKLE)
     val rightAnkle = point(PoseLandmarks.RIGHT_ANKLE)
     val leftLeg = Leg(leftHip, point(PoseLandmarks.LEFT_KNEE), leftAnkle, point(PoseLandmarks.LEFT_FOOT_INDEX) ?: leftAnkle)
@@ -136,8 +140,8 @@ internal fun TrackedPlayer.resilientMotionPose(
         else -> return null
     }
 
-    val left = Arm(leftShoulder, pt(PoseLandmarks.LEFT_WRIST, handVis), pt(PoseLandmarks.LEFT_ELBOW, handVis))
-    val right = Arm(rightShoulder, pt(PoseLandmarks.RIGHT_WRIST, handVis), pt(PoseLandmarks.RIGHT_ELBOW, handVis))
+    val left = Arm(leftShoulder, pt(PoseLandmarks.LEFT_WRIST, handVis), pt(PoseLandmarks.LEFT_ELBOW, handVis), handShape(PoseLandmarks.LEFT_WRIST, transform))
+    val right = Arm(rightShoulder, pt(PoseLandmarks.RIGHT_WRIST, handVis), pt(PoseLandmarks.RIGHT_ELBOW, handVis), handShape(PoseLandmarks.RIGHT_WRIST, transform))
     val leftAnkle = pt(PoseLandmarks.LEFT_ANKLE)
     val rightAnkle = pt(PoseLandmarks.RIGHT_ANKLE)
     val leftLeg = Leg(lh ?: hipCenter, pt(PoseLandmarks.LEFT_KNEE), leftAnkle, pt(PoseLandmarks.LEFT_FOOT_INDEX) ?: leftAnkle)
@@ -147,4 +151,9 @@ internal fun TrackedPlayer.resilientMotionPose(
     } else {
         MotionPose(right, left, hipCenter, torsoHeight, rightLeg, leftLeg, sampleIntervalMs, measuredTorso = false, measuredHip = measuredHip)
     }
+}
+
+/** The hand found at the body wrist [wristIndex], on the canvas. */
+private fun TrackedPlayer.handShape(wristIndex: Int, transform: FrameTransform): HandShape? = hands[wristIndex]?.let { hand ->
+    HandShape(hand.points.map { Point(transform.mapX(it.x), transform.mapY(it.y)) }, hand.world)
 }

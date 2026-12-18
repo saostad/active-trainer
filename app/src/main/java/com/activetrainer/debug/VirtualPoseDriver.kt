@@ -18,9 +18,11 @@ import com.activetrainer.game.motion.Point
 import com.activetrainer.game.motion.PoseGuide
 import com.activetrainer.game.motion.YogaFlowGame
 import com.activetrainer.game.motion.YogaTrainerGame
+import com.activetrainer.pose.HandFrame
 import com.activetrainer.pose.Landmark
 import com.activetrainer.pose.PoseFrame
 import com.activetrainer.pose.PoseLandmarks
+import com.activetrainer.pose.SyntheticHands
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.sin
@@ -67,6 +69,9 @@ class VirtualPoseDriver(private val engine: GameEngine) {
         engine.simulatedRosterActive = false
     }
 
+    /** Hands of this shape at every wrist, to show finger checks; null for no hands. */
+    internal var handShape: SyntheticHands.Shape? = null
+
     /** Swings the screen-left shin around the knee by this many degrees, to show form feedback on a bent knee. */
     var leftKneeOffsetDegrees = 0f
 
@@ -89,6 +94,21 @@ class VirtualPoseDriver(private val engine: GameEngine) {
             buildPlayerPose(slot, playerCount, elapsedSec, mirror, drivingGame)
         }
         engine.submitSimulatedFrame(PoseFrame(backdrop, poses, now, 8L))
+        handShape?.let { shape -> engine.submitSimulatedHands(HandFrame(now, poses.flatMap { handsFor(it, shape) })) }
+    }
+
+    private fun handsFor(pose: List<Landmark>, shape: SyntheticHands.Shape) = listOf(
+        PoseLandmarks.LEFT_WRIST to PoseLandmarks.LEFT_ELBOW,
+        PoseLandmarks.RIGHT_WRIST to PoseLandmarks.RIGHT_ELBOW,
+    ).map { (wristIndex, elbowIndex) ->
+        val w = pose[wristIndex]
+        val e = pose[elbowIndex]
+        val dx = (w.x - e.x) * GameSpace.WIDTH
+        val dy = (w.y - e.y) * GameSpace.HEIGHT
+        SyntheticHands.hand(
+            w.x * GameSpace.WIDTH, w.y * GameSpace.HEIGHT, dx, dy, kotlin.math.hypot(dx, dy),
+            GameSpace.WIDTH, GameSpace.HEIGHT, shape,
+        )
     }
 
     private fun buildPlayerPose(

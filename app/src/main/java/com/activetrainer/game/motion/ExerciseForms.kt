@@ -4,15 +4,22 @@ import com.activetrainer.game.motion.CommonTargets.armsDown
 import com.activetrainer.game.motion.CommonTargets.armsOut
 import com.activetrainer.game.motion.CommonTargets.armsOverhead
 import com.activetrainer.game.motion.CommonTargets.cactusElbows
+import com.activetrainer.game.motion.CommonTargets.leftFist
 import com.activetrainer.game.motion.CommonTargets.levelShoulders
+import com.activetrainer.game.motion.CommonTargets.openHands
 import com.activetrainer.game.motion.CommonTargets.sideBendLeft
+import com.activetrainer.game.motion.CommonTargets.spreadFingers
 import com.activetrainer.game.motion.CommonTargets.squatDepth
 import com.activetrainer.game.motion.CommonTargets.straightElbows
 import com.activetrainer.game.motion.CommonTargets.straightKnees
 import com.activetrainer.game.motion.CommonTargets.upright
+import com.activetrainer.game.motion.CommonTargets.wristsBentBack
 
 /** The joint-angle checks of one exercise: [hold] for a held stretch, [reps] for a repeated movement. */
 internal data class ExerciseForm(val hold: List<AngleTarget> = emptyList(), val reps: List<RepCheck> = emptyList()) {
+    /** Some check reads the fingers or wrists, so the session needs finger tracking. */
+    val usesHands: Boolean get() = hold.any { it.angle.handAngle } || reps.any { it.target.angle.handAngle }
+
     companion object {
         val NONE = ExerciseForm()
     }
@@ -38,6 +45,7 @@ private val squatUpright = listOf(AngleTarget(BodyAngle.TRUNK, 0f, toleranceScal
 private val punchArm = listOf(
     AngleTarget(BodyAngle.LEFT_ELBOW, CommonTargets.STRAIGHT, AngleRule.AT_LEAST, toleranceScale = 1.3f),
     AngleTarget(BodyAngle.LEFT_SHOULDER, 95f),
+    leftFist,
 )
 
 internal object WorkoutForms {
@@ -79,10 +87,10 @@ internal object WorkoutForms {
 
 internal object DeskForms {
     fun forExercise(exercise: DeskExercise): ExerciseForm = when (exercise) {
-        // Judged on the wide phase: arms straight out at shoulder height.
-        DeskExercise.MEDIAN_NERVE_GLIDE -> ExerciseForm(reps = peak(armsOut + straightElbows))
-        DeskExercise.WRIST_PRAYER_PRESS -> ExerciseForm(hold = shoulders(60f))
-        DeskExercise.OVERHEAD_FINGER_DECOMPRESS -> ExerciseForm(reps = peak(armsOverhead + straightElbows))
+        // Judged on the wide phase: arms straight out at shoulder height, palms pushed away with fingers up.
+        DeskExercise.MEDIAN_NERVE_GLIDE -> ExerciseForm(reps = peak(armsOut + straightElbows + openHands + wristsBentBack))
+        DeskExercise.WRIST_PRAYER_PRESS -> ExerciseForm(hold = shoulders(60f) + openHands + wristsBentBack)
+        DeskExercise.OVERHEAD_FINGER_DECOMPRESS -> ExerciseForm(reps = peak(armsOverhead + straightElbows + openHands + spreadFingers))
         DeskExercise.SHOULDER_BLADE_DROP -> ExerciseForm(reps = peak(armsDown))
         DeskExercise.UPPER_TRAP_RELEASE_LEFT -> ExerciseForm(hold = listOf(AngleTarget(BodyAngle.LEFT_SHOULDER, 15f, AngleRule.AT_MOST)))
         DeskExercise.UPPER_TRAP_RELEASE_RIGHT -> ExerciseForm(hold = listOf(AngleTarget(BodyAngle.RIGHT_SHOULDER, 15f, AngleRule.AT_MOST)))

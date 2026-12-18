@@ -17,6 +17,7 @@ import com.activetrainer.core.NoticeLevel
 import com.activetrainer.i18n.AppLocale
 import com.activetrainer.i18n.tr
 import com.activetrainer.pose.FrameTransform
+import com.activetrainer.pose.HandLandmarks
 import com.activetrainer.pose.PoseLandmarks
 import com.activetrainer.settings.GameDifficulty
 import kotlin.math.PI
@@ -46,6 +47,11 @@ class GameView(
         strokeCap = Paint.Cap.ROUND
     }
     private val joint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val fingerBone = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 3f
+        strokeCap = Paint.Cap.ROUND
+    }
     private val tagText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
         typeface = Typeface.DEFAULT_BOLD
@@ -378,6 +384,14 @@ class GameView(
                 canvas.drawCircle(jx, jy, 8f, joint)
                 joint.color = jointCore
                 canvas.drawCircle(jx, jy, 3.5f, joint)
+            }
+            fingerBone.color = bone.color
+            for (hand in p.hands.values) {
+                for ((a, b) in HandLandmarks.CONNECTIONS) {
+                    val ha = hand.points.getOrNull(a) ?: continue
+                    val hb = hand.points.getOrNull(b) ?: continue
+                    canvas.drawLine(transform.mapX(ha.x), transform.mapY(ha.y), transform.mapX(hb.x), transform.mapY(hb.y), fingerBone)
+                }
             }
             if (menuOverlay && isMenuController) {
                 val showHoldRing = activeGesture && controllerSlot == p.trackId

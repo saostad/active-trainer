@@ -2,6 +2,8 @@ package com.activetrainer.game.motion
 
 import com.activetrainer.i18n.AppLocale
 import com.activetrainer.i18n.tr
+import com.activetrainer.pose.HandLandmarks
+import com.activetrainer.pose.HandPoint3
 import kotlin.math.abs
 import kotlin.math.acos
 import kotlin.math.atan2
@@ -15,6 +17,9 @@ import kotlin.math.sqrt
  * angles also account for movement toward the camera (squats, lunges, knee lifts): with the user's standing thigh
  * and shin lengths from [LegLengths], a segment that looks shorter than it is must point toward the camera, and by
  * how much follows from its length.
+ *
+ * Finger angles come from the hand model's 3D hand points, so they hold however the hand faces the camera. The
+ * wrist bend is read from the picture.
  *
  * "Left" and "right" are the screen sides of [MotionPose]; [FormCheckResult.cue] turns them into the user's sides.
  */
@@ -37,11 +42,25 @@ internal enum class BodyAngle {
     TRUNK,
 
     /** Tilt of the shoulder line from horizontal, unsigned. */
-    SHOULDER_LINE;
+    SHOULDER_LINE,
+
+    /** How curled the fingers are: 0° a flat hand, about 200° or more a fist. Needs a tracked hand. */
+    LEFT_FINGERS, RIGHT_FINGERS,
+
+    /** Angle between the index and little fingers: about 10° held together, 40° or more spread wide. */
+    LEFT_FINGER_SPREAD, RIGHT_FINGER_SPREAD,
+
+    /** Wrist bent away from the line of the forearm, either way, in the picture: 0° straight. */
+    LEFT_WRIST, RIGHT_WRIST;
+
+    val handAngle: Boolean get() = when (this) {
+        LEFT_FINGERS, RIGHT_FINGERS, LEFT_FINGER_SPREAD, RIGHT_FINGER_SPREAD, LEFT_WRIST, RIGHT_WRIST -> true
+        else -> false
+    }
 
     val screenLeft: Boolean? get() = when (this) {
-        LEFT_ELBOW, LEFT_SHOULDER, LEFT_KNEE, LEFT_KNEE_BEND, LEFT_THIGH_RAISE -> true
-        RIGHT_ELBOW, RIGHT_SHOULDER, RIGHT_KNEE, RIGHT_KNEE_BEND, RIGHT_THIGH_RAISE -> false
+        LEFT_ELBOW, LEFT_SHOULDER, LEFT_KNEE, LEFT_KNEE_BEND, LEFT_THIGH_RAISE, LEFT_FINGERS, LEFT_FINGER_SPREAD, LEFT_WRIST -> true
+        RIGHT_ELBOW, RIGHT_SHOULDER, RIGHT_KNEE, RIGHT_KNEE_BEND, RIGHT_THIGH_RAISE, RIGHT_FINGERS, RIGHT_FINGER_SPREAD, RIGHT_WRIST -> false
         TRUNK, SHOULDER_LINE -> null
     }
 
@@ -57,6 +76,12 @@ internal enum class BodyAngle {
         RIGHT_KNEE_BEND -> LEFT_KNEE_BEND
         LEFT_THIGH_RAISE -> RIGHT_THIGH_RAISE
         RIGHT_THIGH_RAISE -> LEFT_THIGH_RAISE
+        LEFT_FINGERS -> RIGHT_FINGERS
+        RIGHT_FINGERS -> LEFT_FINGERS
+        LEFT_FINGER_SPREAD -> RIGHT_FINGER_SPREAD
+        RIGHT_FINGER_SPREAD -> LEFT_FINGER_SPREAD
+        LEFT_WRIST -> RIGHT_WRIST
+        RIGHT_WRIST -> LEFT_WRIST
         TRUNK, SHOULDER_LINE -> this
     }
 
@@ -74,6 +99,12 @@ internal enum class BodyAngle {
         RIGHT_THIGH_RAISE -> thighRaise(pose.rightLeg, legs?.thigh(false, pose))
         TRUNK -> if (pose.measuredHip) trunkLean(pose.shoulderCenter, pose.hipCenter) else null
         SHOULDER_LINE -> lineTilt(pose.left.shoulder, pose.right.shoulder)
+        LEFT_FINGERS -> fingerCurl(pose.left.fingers?.world)
+        RIGHT_FINGERS -> fingerCurl(pose.right.fingers?.world)
+        LEFT_FINGER_SPREAD -> fingerSpread(pose.left.fingers?.world)
+        RIGHT_FINGER_SPREAD -> fingerSpread(pose.right.fingers?.world)
+        LEFT_WRIST -> wristBend(pose.left.elbow, pose.left.fingers)
+        RIGHT_WRIST -> wristBend(pose.right.elbow, pose.right.fingers)
     }
 
     /** The body point the angle is shown at, in canvas coordinates. */
@@ -88,6 +119,10 @@ internal enum class BodyAngle {
         RIGHT_THIGH_RAISE -> pose.rightLeg?.hip
         TRUNK -> Point((pose.shoulderCenter.x + pose.hipCenter.x) / 2f, (pose.shoulderCenter.y + pose.hipCenter.y) / 2f)
         SHOULDER_LINE -> pose.shoulderCenter
+        LEFT_FINGERS, LEFT_FINGER_SPREAD -> pose.left.fingers?.points?.getOrNull(HandLandmarks.MIDDLE_MCP)
+        RIGHT_FINGERS, RIGHT_FINGER_SPREAD -> pose.right.fingers?.points?.getOrNull(HandLandmarks.MIDDLE_MCP)
+        LEFT_WRIST -> pose.left.fingers?.points?.getOrNull(HandLandmarks.WRIST)
+        RIGHT_WRIST -> pose.right.fingers?.points?.getOrNull(HandLandmarks.WRIST)
     }
 
     /** The two body points on either side of the joint, for drawing the angle arc. */
@@ -100,7 +135,9 @@ internal enum class BodyAngle {
         RIGHT_KNEE, RIGHT_KNEE_BEND -> pose.rightLeg?.let { pair(it.hip, it.ankle) }
         LEFT_THIGH_RAISE -> pose.leftLeg?.let { pair(Point(it.hip.x, it.hip.y + pose.torsoHeight), it.knee) }
         RIGHT_THIGH_RAISE -> pose.rightLeg?.let { pair(Point(it.hip.x, it.hip.y + pose.torsoHeight), it.knee) }
-        TRUNK, SHOULDER_LINE -> null
+        LEFT_WRIST -> pair(pose.left.elbow, pose.left.fingers?.points?.getOrNull(HandLandmarks.MIDDLE_MCP))
+        RIGHT_WRIST -> pair(pose.right.elbow, pose.right.fingers?.points?.getOrNull(HandLandmarks.MIDDLE_MCP))
+        TRUNK, SHOULDER_LINE, LEFT_FINGERS, RIGHT_FINGERS, LEFT_FINGER_SPREAD, RIGHT_FINGER_SPREAD -> null
     }
 
     /**
@@ -163,6 +200,40 @@ internal enum class BodyAngle {
             if (hypot(dx, dy) < 1e-3f) return null
             return Math.toDegrees(atan2(dy, dx).toDouble()).toFloat()
         }
+
+        /** Mean bend of the four fingers: the bends at the knuckle, middle and end joints added up. */
+        fun fingerCurl(world: List<HandPoint3>?): Float? {
+            if (world == null || world.size < HandLandmarks.COUNT) return null
+            var total = 0f
+            for (finger in HandLandmarks.FINGERS) {
+                for (j in 1..3) {
+                    val angle = angle3(world[finger[j - 1]], world[finger[j]], world[finger[j + 1]]) ?: return null
+                    total += 180f - angle
+                }
+            }
+            return total / HandLandmarks.FINGERS.size
+        }
+
+        /** Angle between the index and little fingers, each from its knuckle to its tip. */
+        fun fingerSpread(world: List<HandPoint3>?): Float? {
+            if (world == null || world.size < HandLandmarks.COUNT) return null
+            val i0 = world[HandLandmarks.INDEX_MCP]
+            val i1 = world[HandLandmarks.INDEX_TIP]
+            val p0 = world[HandLandmarks.PINKY_MCP]
+            val p1 = world[HandLandmarks.PINKY_TIP]
+            return between(i1.x - i0.x, i1.y - i0.y, i1.z - i0.z, p1.x - p0.x, p1.y - p0.y, p1.z - p0.z)
+        }
+
+        /** Angle between the forearm (elbow to wrist) and the hand (wrist to middle knuckle), in the picture. */
+        fun wristBend(elbow: Point?, hand: HandShape?): Float? {
+            val wrist = hand?.points?.getOrNull(HandLandmarks.WRIST) ?: return null
+            val knuckle = hand.points.getOrNull(HandLandmarks.MIDDLE_MCP) ?: return null
+            if (elbow == null) return null
+            return between(wrist.x - elbow.x, wrist.y - elbow.y, 0f, knuckle.x - wrist.x, knuckle.y - wrist.y, 0f)
+        }
+
+        private fun angle3(a: HandPoint3, b: HandPoint3, c: HandPoint3): Float? =
+            between(a.x - b.x, a.y - b.y, a.z - b.z, c.x - b.x, c.y - b.y, c.z - b.z)
 
         /** How far a segment of [length] reaches toward or away from the camera when the picture shows [seen] of it. */
         private fun depth(length: Float, seen: Float): Float = sqrt((length * length - seen * seen).coerceAtLeast(0f))
@@ -307,6 +378,18 @@ internal data class FormCheckResult(
             }
             BodyAngle.TRUNK -> trunkAction(mirrored)
             BodyAngle.SHOULDER_LINE -> tr("Level your shoulders", "شانه‌ها را هم‌سطح کنید")
+            BodyAngle.LEFT_FINGERS, BodyAngle.RIGHT_FINGERS -> when (verdict) {
+                AngleVerdict.TOO_LARGE -> tr("Straighten your ${side.en} fingers", "انگشت‌های دست ${side.fa} را صاف کنید")
+                else -> tr("Close your ${side.en} hand into a fist", "دست ${side.fa} را مشت کنید")
+            }
+            BodyAngle.LEFT_FINGER_SPREAD, BodyAngle.RIGHT_FINGER_SPREAD -> when (verdict) {
+                AngleVerdict.TOO_LARGE -> tr("Bring your ${side.en} fingers together", "انگشت‌های دست ${side.fa} را کنار هم بیاورید")
+                else -> tr("Spread your ${side.en} fingers wider", "انگشت‌های دست ${side.fa} را بیشتر باز کنید")
+            }
+            BodyAngle.LEFT_WRIST, BodyAngle.RIGHT_WRIST -> when (verdict) {
+                AngleVerdict.TOO_LARGE -> tr("Ease your ${side.en} wrist bend", "خم مچ ${side.fa} را کمتر کنید")
+                else -> tr("Bend your ${side.en} wrist back more", "مچ ${side.fa} را بیشتر به عقب خم کنید")
+            }
         }
         return tr(
             "$action · ${degrees(measured)} (aim ${degrees(target.target)})",
@@ -510,6 +593,25 @@ internal object CommonTargets {
         AngleTarget(BodyAngle.RIGHT_KNEE_BEND, 100f, AngleRule.AT_MOST, toleranceScale = 1.2f),
     )
 
+    /** Flat, open hands: fingers close to straight. The hand model reads finger bends less steadily than limbs. */
+    val openHands = listOf(
+        AngleTarget(BodyAngle.LEFT_FINGERS, 30f, AngleRule.AT_MOST, toleranceScale = 1.5f),
+        AngleTarget(BodyAngle.RIGHT_FINGERS, 30f, AngleRule.AT_MOST, toleranceScale = 1.5f),
+    )
+    val spreadFingers = listOf(
+        AngleTarget(BodyAngle.LEFT_FINGER_SPREAD, 35f, AngleRule.AT_LEAST, toleranceScale = 0.6f),
+        AngleTarget(BodyAngle.RIGHT_FINGER_SPREAD, 35f, AngleRule.AT_LEAST, toleranceScale = 0.6f),
+    )
+
+    /** Wrists bent back to about a right angle with the forearm, fingers pointing up. */
+    val wristsBentBack = listOf(
+        AngleTarget(BodyAngle.LEFT_WRIST, 80f, AngleRule.AT_LEAST, toleranceScale = 1.3f),
+        AngleTarget(BodyAngle.RIGHT_WRIST, 80f, AngleRule.AT_LEAST, toleranceScale = 1.3f),
+    )
+
+    /** A closed fist on the screen-left hand. */
+    val leftFist = AngleTarget(BodyAngle.LEFT_FINGERS, 180f, AngleRule.AT_LEAST, toleranceScale = 2f)
+
     /** Lean toward the screen's left for a left side bend; at least half the tolerance away from upright. */
     fun sideBendLeft(topArm: Float = 160f) = listOf(
         AngleTarget(BodyAngle.RIGHT_SHOULDER, topArm, AngleRule.AT_LEAST),
@@ -524,8 +626,10 @@ internal fun LimbMatchStatus.with(report: FormReport?): LimbMatchStatus {
     for (result in report.results) {
         if (result.ok) continue
         status = when (result.target.angle) {
-            BodyAngle.LEFT_ELBOW, BodyAngle.LEFT_SHOULDER -> status.copy(leftArm = false)
-            BodyAngle.RIGHT_ELBOW, BodyAngle.RIGHT_SHOULDER -> status.copy(rightArm = false)
+            BodyAngle.LEFT_ELBOW, BodyAngle.LEFT_SHOULDER, BodyAngle.LEFT_FINGERS, BodyAngle.LEFT_FINGER_SPREAD, BodyAngle.LEFT_WRIST ->
+                status.copy(leftArm = false)
+            BodyAngle.RIGHT_ELBOW, BodyAngle.RIGHT_SHOULDER, BodyAngle.RIGHT_FINGERS, BodyAngle.RIGHT_FINGER_SPREAD, BodyAngle.RIGHT_WRIST ->
+                status.copy(rightArm = false)
             BodyAngle.LEFT_KNEE, BodyAngle.LEFT_KNEE_BEND, BodyAngle.LEFT_THIGH_RAISE -> status.copy(leftLeg = false)
             BodyAngle.RIGHT_KNEE, BodyAngle.RIGHT_KNEE_BEND, BodyAngle.RIGHT_THIGH_RAISE -> status.copy(rightLeg = false)
             BodyAngle.TRUNK, BodyAngle.SHOULDER_LINE -> status.copy(torso = false)

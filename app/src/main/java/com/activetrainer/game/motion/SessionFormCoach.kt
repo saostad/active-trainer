@@ -27,6 +27,9 @@ internal class SessionFormCoach(playerCount: Int, private val config: FormCheckC
 
     val checksReps: Boolean get() = form.reps.isNotEmpty()
 
+    /** The current exercise reads fingers or wrists. */
+    val usesHands: Boolean get() = form.usesHands
+
     /** Share of judged reps with good form across the session, or null before any rep was judged. */
     val goodFormShare: Float?
         get() = judgedReps.sum().takeIf { it > 0 }?.let { goodReps.sum().toFloat() / it }

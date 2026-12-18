@@ -117,6 +117,10 @@ data class AppSettings(
     val poseTolerancePercent: Float = 30f,
     val formAngleToleranceDegrees: Float = 15f,
     val showJointAngles: Boolean = true,
+    val fingerTracking: Boolean = true,
+    val handCropScale: Float = 2.4f,
+    val handConfidence: Float = 0.5f,
+    val handMaxAgeMs: Int = 400,
     val yogaSessionDuration: YogaDuration = YogaDuration.MIN_15,
     val yogaFlowHoldSeconds: Int = 25,
     val yogaFlowRestSeconds: Int = 6,
@@ -419,6 +423,34 @@ object SettingSpecs {
     val playZone = listOf(detectionDepthPercent, closestDepthPercent, playerJoinZonePercent)
     val playerLossToleranceList = listOf(playerLossTolerance)
     val tracking = listOf(maxPlayers, motionResponse, detectionConfidence, trackingConfidence, landmarkVisibility, playerLock, playerSignalGap)
+    val handCropScale = NumberSpec(
+        "handCropScale",
+        "Hand search area",
+        "Size of the area searched around each wrist, in forearm lengths. Larger finds hands that bend away from the forearm; smaller sees fingers in more detail.",
+        1.6f, 4f, 0.1f, enUnit = "×", decimals = 1,
+        faLabel = "محدوده جست‌وجوی دست",
+        faHelp = "اندازه ناحیه‌ای که دور هر مچ جست‌وجو می‌شود، برحسب طول ساعد. بزرگ‌تر دست خم‌شده را بهتر پیدا می‌کند؛ کوچک‌تر انگشت‌ها را با جزئیات بیشتر می‌بیند.",
+        read = { it.handCropScale }, write = { s, v -> s.copy(handCropScale = v) },
+    )
+    val handConfidence = NumberSpec(
+        "handConfidence",
+        "Hand confidence",
+        "How sure finger tracking must be that it sees a hand.",
+        0.2f, 0.9f, 0.05f, decimals = 2,
+        faLabel = "اطمینان تشخیص دست",
+        faHelp = "میزان اطمینان لازم برای اینکه ردیابی انگشت دستی را تشخیص دهد.",
+        read = { it.handConfidence }, write = { s, v -> s.copy(handConfidence = v) },
+    )
+    val handMaxAge = NumberSpec(
+        "handMaxAgeMs",
+        "Hand result age limit",
+        "Finger readings older than this are dropped instead of being shown on a moving hand.",
+        100f, 1500f, 50f, enUnit = " ms",
+        faLabel = "حداکثر عمر نتیجه دست",
+        faHelp = "خوانش انگشت قدیمی‌تر از این مقدار کنار گذاشته می‌شود تا روی دستِ در حال حرکت نمایش داده نشود.",
+        read = { it.handMaxAgeMs.toFloat() }, write = { s, v -> s.copy(handMaxAgeMs = v.roundToInt()) },
+    )
+    val fingers = listOf(handCropScale, handConfidence, handMaxAge)
     val formAngleToleranceDegrees = NumberSpec(
         "formAngleToleranceDegrees",
         "Joint angle tolerance",
@@ -578,7 +610,7 @@ object SettingSpecs {
         write = { s, v -> s.copy(idleAutoCloseMinutes = v.roundToInt()) },
     )
     val power = listOf(idleAutoCloseMinutes)
-    val all = playZone + playerLossToleranceList + tracking + round + yogaSessions + morningWorkout + deskRelief + gestureMenu + display + audio + power
+    val all = playZone + playerLossToleranceList + tracking + fingers + round + yogaSessions + morningWorkout + deskRelief + gestureMenu + display + audio + power
 }
 
 /** All validation problems, or an empty list when the settings are usable. */

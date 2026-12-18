@@ -353,6 +353,18 @@ fun SettingsScreen(repo: SettingsRepository, playStats: PlayStatsRepository, onB
                             }
                         }
                     }
+                    item { Section(tr("Finger tracking", "ردیابی انگشت")) }
+                    item("fingerTracking") {
+                        SwitchRow(
+                            tr("Track fingers", "ردیابی انگشت‌ها"),
+                            s.fingerTracking,
+                            tr(
+                                "Checks open hands, fists, spread fingers and wrist bends in the exercises that use them.",
+                                "باز بودن دست، مشت، باز بودن انگشت‌ها و خم مچ را در تمرین‌هایی که لازم دارند بررسی می‌کند.",
+                            ),
+                        ) { v -> update { it.copy(fingerTracking = v) } }
+                    }
+                    if (s.fingerTracking) SettingSpecs.fingers.forEach { spec -> item(spec.key) { NumberRow(spec, s, update) } }
                 }
                 if (category == SettingsCategory.GESTURES) {
                     SettingSpecs.gestureMenu.forEach { spec ->
@@ -393,8 +405,8 @@ fun SettingsScreen(repo: SettingsRepository, playStats: PlayStatsRepository, onB
                             tr("Show joint angles", "نمایش زاویه مفاصل"),
                             s.showJointAngles,
                             tr(
-                                "Labels the checked knees, elbows, arms and trunk on your body with their angle.",
-                                "زاویه زانو، آرنج، دست و بالاتنه‌ای که بررسی می‌شود روی بدن شما نمایش داده می‌شود.",
+                                "Labels the checked knees, elbows, arms, trunk and hands on your body with their angle.",
+                                "زاویه زانو، آرنج، دست، بالاتنه و انگشت‌هایی که بررسی می‌شود روی بدن شما نمایش داده می‌شود.",
                             ),
                         ) { v -> update { it.copy(showJointAngles = v) } }
                     }

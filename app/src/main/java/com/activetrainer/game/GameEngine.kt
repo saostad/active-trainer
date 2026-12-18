@@ -13,6 +13,11 @@ import com.activetrainer.game.motion.shoulderCenter
 import com.activetrainer.i18n.AppLocale
 import com.activetrainer.i18n.tr
 import com.activetrainer.pose.FrameTransform
+import com.activetrainer.pose.HandFrame
+import com.activetrainer.pose.HandMatcher
+import com.activetrainer.pose.HandRequest
+import com.activetrainer.pose.HandTracker
+import com.activetrainer.pose.PoseLandmarks
 import com.activetrainer.pose.PlayerTracker
 import com.activetrainer.pose.PoseFrame
 import com.activetrainer.pose.PoseSmoother
@@ -58,6 +63,14 @@ class GameEngine(
     val playStats: PlayStatsRepository? = null,
 ) : Choreographer.FrameCallback {
     private val latest = AtomicReference<PoseFrame?>(null)
+    private val latestHands = AtomicReference<HandFrame?>(null)
+    private var handsMissingSinceMs: Long? = null
+    private var handsNoticeShown = false
+
+    /** What the hand tracker should look for in the next camera frame, or null when no exercise needs fingers. */
+    @Volatile
+    var handRequest: HandRequest? = null
+        private set
     private val tracker = PlayerTracker()
     private val poseSmoother = PoseSmoother()
     private val views = LinkedHashSet<GameView>()
@@ -165,6 +178,63 @@ class GameEngine(
 
     internal fun submitSimulatedFrame(frame: PoseFrame) {
         latest.set(frame)
+    }
+
+    fun submitHands(frame: HandFrame) {
+        if (!simulatedInputActive) latestHands.set(frame)
+    }
+
+    internal fun submitSimulatedHands(frame: HandFrame) {
+        latestHands.set(frame)
+    }
+
+    /**
+     * Asks for hands while the session's exercise checks fingers, and attaches the latest ones to each person's
+     * wrists. When no hand has been seen for the tracking-loss tolerance, says that finger checks are paused.
+     */
+    private fun updateHands(current: List<TrackedPlayer>, g: Game?, s: AppSettings, now: Long, aspectRatio: Float): List<TrackedPlayer> {
+        val wanted = s.fingerTracking && g != null && !menuVisible && g.wantsHands
+        handRequest = if (wanted && current.isNotEmpty()) {
+            HandRequest(HandTracker.Config.from(s), current.mapNotNull(::shoulderMidpoint))
+        } else null
+        if (!wanted || current.isEmpty()) {
+            handsMissingSinceMs = null
+            clearHandsNotice()
+            return current
+        }
+        val frame = latestHands.get()?.takeIf { now - it.timestampMs <= s.handMaxAgeMs }
+        val withHands = HandMatcher.attach(current, frame?.hands.orEmpty(), aspectRatio)
+        if (withHands.any { it.hands.isNotEmpty() }) {
+            handsMissingSinceMs = null
+            clearHandsNotice()
+        } else {
+            val since = handsMissingSinceMs ?: now.also { handsMissingSinceMs = it }
+            if (!handsNoticeShown && now - since >= s.playerLossToleranceMs) {
+                handsNoticeShown = true
+                notices.fallback(
+                    KEY_HANDS_UNSEEN,
+                    tr(
+                        "Hands not seen, so finger checks are paused. Face your palms to the camera.",
+                        "دست‌ها دیده نمی‌شوند؛ بررسی انگشت‌ها متوقف است. کف دست‌ها را رو به دوربین بگیرید.",
+                    ),
+                    "hands", "finger checks", "no hand near the wrists for ${now - since} ms", "body angle checks only",
+                    mapOf("session" to g?.kind?.name, "frameAgeMs" to latestHands.get()?.let { now - it.timestampMs }),
+                )
+            }
+        }
+        return withHands
+    }
+
+    private fun clearHandsNotice() {
+        if (!handsNoticeShown) return
+        handsNoticeShown = false
+        notices.clear(KEY_HANDS_UNSEEN)
+    }
+
+    private fun shoulderMidpoint(p: TrackedPlayer): Pair<Float, Float>? {
+        val l = p.landmarks.getOrNull(PoseLandmarks.LEFT_SHOULDER) ?: return null
+        val r = p.landmarks.getOrNull(PoseLandmarks.RIGHT_SHOULDER) ?: return null
+        return (l.x + r.x) / 2f to (l.y + r.y) / 2f
     }
 
     fun startGame(kind: GameKind) {
@@ -514,6 +584,8 @@ class GameEngine(
             }
         }
 
+        players = updateHands(players, game, s, now, aspectRatio)
+
         val g = game
         val finishedBeforeUpdate = g?.roundFinished == true
         val inActiveGame = g != null && !finishedBeforeUpdate && !menuSuspended
@@ -741,6 +813,7 @@ class GameEngine(
     private companion object {
         const val MAX_STEP_MS = 100L
         const val STATS_WINDOW_MS = 500L
+        const val KEY_HANDS_UNSEEN = "hands-unseen"
     }
 }
 

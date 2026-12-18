@@ -255,6 +255,7 @@ internal class MorningWorkoutGame(
 
     override val roundFinished: Boolean get() = logic.isComplete
     override val musicActive: Boolean get() = hasStarted && !roundFinished
+    override val wantsHands: Boolean get() = hasStarted && !roundFinished && logic.formCoach.usesHands
     override val currentMusic: SoundFx.Music? get() = if (musicActive) logic.currentStep.exercise.phase.music else null
     override val currentMusicPlaylist: List<SoundFx.Music>
         get() = if (musicActive) logic.currentStep.exercise.phase.playlist else emptyList()

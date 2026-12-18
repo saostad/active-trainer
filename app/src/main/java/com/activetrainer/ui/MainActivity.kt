@@ -3,11 +3,14 @@ package com.activetrainer.ui
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Bundle
 import android.os.SystemClock
 import android.provider.Settings
+import android.util.Log
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -29,6 +32,8 @@ import com.activetrainer.game.GameKind
 import com.activetrainer.game.IdleTimeoutTracker
 import com.activetrainer.game.withDifficulty
 import com.activetrainer.pose.CameraController
+import com.activetrainer.pose.HandTracker
+import com.activetrainer.pose.SyntheticHands
 import com.activetrainer.pose.PoseTracker
 import com.activetrainer.settings.GameDifficulty
 import com.activetrainer.settings.YogaDuration
@@ -47,8 +52,13 @@ class MainActivity : ComponentActivity() {
     private lateinit var analysisExecutor: ExecutorService
     private lateinit var camera: CameraController
     private lateinit var tracker: PoseTracker
+    private lateinit var hands: HandTracker
     private lateinit var tv: TvDisplayController
     private var virtualPose: VirtualPoseDriver? = null
+
+    /** Debug builds: a still photo fed to body and hand tracking in place of the camera. */
+    @Volatile
+    private var stillPhoto: Bitmap? = null
     private val idleTracker = IdleTimeoutTracker()
     private var lastObservedEngineInteractionMs = 0L
     private val permission = MutableStateFlow(CameraPermission.UNKNOWN)
@@ -69,8 +79,12 @@ class MainActivity : ComponentActivity() {
 
         val app = app
         analysisExecutor = Executors.newSingleThreadExecutor { r -> Thread(r, "camera-analysis") }
-        tracker = PoseTracker(this, app.notices, app.engine::submitFrame)
-        camera = CameraController(this, app.notices, analysisExecutor, shouldProcess = { !tracker.isBusy() }) { bitmap, rotationDegrees ->
+        hands = HandTracker(this, app.notices, app.engine::submitHands)
+        tracker = PoseTracker(this, app.notices) { frame ->
+            app.engine.submitFrame(frame)
+            hands.submit(frame, app.engine.handRequest)
+        }
+        camera = CameraController(this, app.notices, analysisExecutor, shouldProcess = { stillPhoto == null && !tracker.isBusy() }) { bitmap, rotationDegrees ->
             tracker.ensureConfigured(PoseTracker.Config.from(app.settings.settings.value))
             tracker.process(bitmap, rotationDegrees)
         }
@@ -215,6 +229,23 @@ class MainActivity : ComponentActivity() {
             )
         }
         intent.getStringExtra("sim_yoga_jump")?.let { app.engine.debugJumpYogaTrainer(it) }
+        if (intent.hasExtra("sim_photo")) {
+            // A photo on the device, e.g. /data/local/tmp/person.jpg, run through the real trackers; "off" stops it.
+            val path = intent.getStringExtra("sim_photo").orEmpty()
+            val photo = if (path == "off") null else BitmapFactory.decodeFile(path, BitmapFactory.Options().apply {
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+            })
+            if (photo == null && path != "off") {
+                app.notices.error("sim-photo", "Test photo could not be read.", "debug", "decodeFile failed for $path")
+            }
+            if (photo != null) Log.i("ActiveKids", "[debug] still photo ${photo.width}x${photo.height} from $path")
+            startStillPhoto(photo)
+        }
+        if (intent.hasExtra("sim_hands")) {
+            // "curl,spread,wristBend" in degrees, e.g. "10,12,85" for open palms pushed away, or "off".
+            val parts = intent.getStringExtra("sim_hands").orEmpty().split(',').mapNotNull { it.trim().toFloatOrNull() }
+            sim.handShape = if (parts.size == 3) SyntheticHands.Shape(parts[0], parts[1], parts[2]) else null
+        }
         if (intent.hasExtra("sim_knee_offset")) {
             sim.leftKneeOffsetDegrees = intent.getIntExtra("sim_knee_offset", 0).toFloat()
         }
@@ -267,12 +298,36 @@ class MainActivity : ComponentActivity() {
         tv.stop()
     }
 
+    private fun startStillPhoto(photo: Bitmap?) {
+        stillPhoto = photo
+        if (photo == null) return
+        virtualPose?.stop()
+        permission.value = CameraPermission.GRANTED
+        lifecycleScope.launch {
+            while (isActive && stillPhoto === photo) {
+                analysisExecutor.execute {
+                    if (stillPhoto === photo && !tracker.isBusy()) {
+                        tracker.ensureConfigured(PoseTracker.Config.from(app.settings.settings.value))
+                        tracker.process(photo, 0)
+                    }
+                }
+                delay(STILL_PHOTO_FRAME_MS)
+            }
+        }
+    }
+
     override fun onDestroy() {
         virtualPose?.stop()
         super.onDestroy()
         camera.unbind()
         tracker.close()
+        hands.close()
         analysisExecutor.shutdown()
         if (isFinishing) app.sound.release()
+    }
+
+    private companion object {
+        /** About 15 frames a second from a debug still photo. */
+        const val STILL_PHOTO_FRAME_MS = 66L
     }
 }
