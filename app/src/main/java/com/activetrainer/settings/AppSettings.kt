@@ -419,7 +419,16 @@ object SettingSpecs {
     val playZone = listOf(detectionDepthPercent, closestDepthPercent, playerJoinZonePercent)
     val playerLossToleranceList = listOf(playerLossTolerance)
     val tracking = listOf(maxPlayers, motionResponse, detectionConfidence, trackingConfidence, landmarkVisibility, playerLock, playerSignalGap)
-    val round = listOf(countdownSeconds)
+    val formAngleToleranceDegrees = NumberSpec(
+        "formAngleToleranceDegrees",
+        "Joint angle tolerance",
+        "How far a knee, elbow, arm or trunk angle may be from its target and still count as good form, in every session.",
+        5f, 30f, 1f, enUnit = "°",
+        faLabel = "انعطاف زاویه مفاصل",
+        faHelp = "میزان فاصله مجاز زاویه زانو، آرنج، دست یا بالاتنه از هدف که هنوز فرم درست حساب شود.",
+        read = { it.formAngleToleranceDegrees }, write = { s, v -> s.copy(formAngleToleranceDegrees = v) },
+    )
+    val round = listOf(countdownSeconds, formAngleToleranceDegrees)
     val display = listOf(cameraBrightnessPercent, skeletonOpacityPercent, sceneryOpacityPercent)
     val audio = listOf(
         number("musicVolumePercent", "Music volume", "Background music during yoga and workouts.",
@@ -488,18 +497,8 @@ object SettingSpecs {
             "زمان نگه داشتن برای خروج", "مدت ضربدری نگه داشتن دست‌ها (X) روی سینه برای خروج به منو.",
             1.5f..5f, 0.5f, " s", { it.exitHoldSeconds }, { s, v -> s.copy(exitHoldSeconds = v) }),
     )
-    val formAngleToleranceDegrees = NumberSpec(
-        "formAngleToleranceDegrees",
-        "Joint angle tolerance",
-        "How far a knee, elbow, arm or trunk angle may be from its target and still count as good form.",
-        5f, 30f, 1f, enUnit = "°",
-        faLabel = "انعطاف زاویه مفاصل",
-        faHelp = "میزان فاصله مجاز زاویه زانو، آرنج، دست یا بالاتنه از هدف که هنوز فرم درست حساب شود.",
-        read = { it.formAngleToleranceDegrees }, write = { s, v -> s.copy(formAngleToleranceDegrees = v) },
-    )
     val yogaSessions = listOf(
         poseTolerancePercent,
-        formAngleToleranceDegrees,
         NumberSpec(
             "yogaFlowHoldSeconds",
             "Flow pose hold time",

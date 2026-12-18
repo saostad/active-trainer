@@ -410,7 +410,7 @@ internal class YogaTrainerGame(
         val morphT = (morphMs.toFloat() / MORPH_MS).coerceIn(0f, 1f)
         val guide = if (morphT < 1f) previousGuide.lerp(pose.guide, morphT) else pose.guide
         hud.drawCoach(canvas, card) { c, cx, cy, scale ->
-            guide.draw(c, shapes, cx, cy, scale, Studio.FIGURE, fb?.status, logic.sessionElapsedMs / 250f)
+            guide.draw(c, shapes, cx, cy, scale, Studio.FIGURE, fb?.status?.with(fb.form), logic.sessionElapsedMs / 250f)
         }
         fx.draw(canvas)
     }

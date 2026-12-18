@@ -388,10 +388,6 @@ fun SettingsScreen(repo: SettingsRepository, playStats: PlayStatsRepository, onB
                     }
                     item { Section(tr("All sessions", "همه تمرین‌ها")) }
                     SettingSpecs.round.forEach { spec -> item(spec.key) { NumberRow(spec, s, update) } }
-
-                    item { Section(tr("Yoga sessions", "جلسات یوگا")) }
-                    item { ChoiceRow(tr("Yoga Flow duration", "مدت یوگا فلو"), YogaDuration.entries, s.yogaSessionDuration, { it.label }) { v -> update { it.copy(yogaSessionDuration = v) } } }
-                    SettingSpecs.yogaSessions.forEach { spec -> item(spec.key) { NumberRow(spec, s, update) } }
                     item {
                         SwitchRow(
                             tr("Show joint angles", "نمایش زاویه مفاصل"),
@@ -403,6 +399,10 @@ fun SettingsScreen(repo: SettingsRepository, playStats: PlayStatsRepository, onB
                         ) { v -> update { it.copy(showJointAngles = v) } }
                     }
 
+
+                    item { Section(tr("Yoga sessions", "جلسات یوگا")) }
+                    item { ChoiceRow(tr("Yoga Flow duration", "مدت یوگا فلو"), YogaDuration.entries, s.yogaSessionDuration, { it.label }) { v -> update { it.copy(yogaSessionDuration = v) } } }
+                    SettingSpecs.yogaSessions.forEach { spec -> item(spec.key) { NumberRow(spec, s, update) } }
                     item { Section(tr("Morning Workout", "ورزش صبحگاهی")) }
                     item { ChoiceRow(tr("Workout duration", "مدت ورزش"), WorkoutDuration.entries, s.workoutDuration, { it.label }) { v -> update { it.copy(workoutDuration = v) } } }
                     SettingSpecs.morningWorkout.forEach { spec -> item(spec.key) { NumberRow(spec, s, update) } }

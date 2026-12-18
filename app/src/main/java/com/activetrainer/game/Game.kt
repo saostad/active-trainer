@@ -174,11 +174,13 @@ fun AppSettings.effectiveFor(kind: GameKind): AppSettings {
             workoutWorkSeconds = sScale("workoutWorkSeconds", 0.80f, 1.25f).roundToInt(),
             workoutRestSeconds = sShift("workoutRestSeconds", 5f, -5f).roundToInt(),
             poseTolerancePercent = sShift("poseTolerancePercent", 8f, -6f),
+            formAngleToleranceDegrees = sShift("formAngleToleranceDegrees", 5f, -4f),
         )
         GameKind.DESK_RELIEF -> copy(
             deskReliefWorkSeconds = sScale("deskReliefWorkSeconds", 0.85f, 1.25f).roundToInt(),
             deskReliefRestSeconds = sShift("deskReliefRestSeconds", 5f, -5f).roundToInt(),
             poseTolerancePercent = sShift("poseTolerancePercent", 10f, -6f),
+            formAngleToleranceDegrees = sShift("formAngleToleranceDegrees", 5f, -4f),
         )
     }
 }

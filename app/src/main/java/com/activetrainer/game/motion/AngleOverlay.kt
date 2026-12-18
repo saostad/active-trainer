@@ -27,9 +27,13 @@ internal class AngleOverlay {
     }
     private val oval = RectF()
 
-    fun draw(canvas: Canvas, pose: MotionPose, report: FormReport) {
+    fun draw(canvas: Canvas, pose: MotionPose, report: FormReport, neutral: Set<AngleTarget> = emptySet()) {
         for (result in report.results) {
-            val color = if (result.ok) Studio.GOOD else Studio.WARN
+            val color = when {
+                result.target in neutral -> Studio.TEXT
+                result.ok -> Studio.GOOD
+                else -> Studio.WARN
+            }
             when (result.target.angle) {
                 BodyAngle.TRUNK -> if (!result.ok || result.target.target != 0f) drawTrunk(canvas, pose, result, color)
                 BodyAngle.SHOULDER_LINE -> if (!result.ok) drawShoulderLine(canvas, pose, result, color)

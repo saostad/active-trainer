@@ -47,10 +47,14 @@ internal sealed interface WorkoutEvent {
     data object SESSION_COMPLETE : WorkoutEvent
 }
 
+private fun SessionFormCoach.startExercise(exercise: MorningExercise) =
+    startExercise(WorkoutForms.forExercise(exercise), exercise.tempoMs)
+
 internal class MorningWorkoutLogic(
     private val schedule: List<ScheduledWorkoutStep>,
     private val tolerance: Float,
     playerCount: Int,
+    form: FormCheckConfig = FormCheckConfig.from(AppSettings()),
 ) {
     var stepIndex = 0
         private set
@@ -70,6 +74,7 @@ internal class MorningWorkoutLogic(
         private set
 
     private val detectors = Array(playerCount.coerceAtLeast(1)) { ExerciseRepDetector(schedule.first().exercise) }
+    val formCoach = SessionFormCoach(playerCount, form).apply { startExercise(schedule.first().exercise) }
     val lastUpdates = arrayOfNulls<TrackUpdate>(playerCount.coerceAtLeast(1))
     private val events = mutableListOf<WorkoutEvent>()
 
@@ -104,6 +109,7 @@ internal class MorningWorkoutLogic(
         stageElapsedMs = 0L
         stepReps.fill(0)
         detectors.forEach { it.reset(currentStep.exercise) }
+        formCoach.startExercise(currentStep.exercise)
         lastUpdates.fill(null)
         events.clear()
     }
@@ -124,7 +130,8 @@ internal class MorningWorkoutLogic(
             }
 
             for (slot in totalReps.indices) {
-                val update = detectors[slot].update(chunk, poses[slot], tolerance)
+                val raw = detectors[slot].update(chunk, poses[slot], tolerance)
+                val update = formCoach.coach(slot, poses[slot], raw, chunk, working = stage == WorkoutStage.WORK)
                 lastUpdates[slot] = update
                 if (stage == WorkoutStage.WORK) {
                     if (update.repAdded) {
@@ -144,6 +151,7 @@ internal class MorningWorkoutLogic(
                 stageElapsedMs = 0L
                 stepReps.fill(0)
                 detectors.forEach { it.reset(currentStep.exercise) }
+                formCoach.startExercise(currentStep.exercise)
                 events += WorkoutEvent.ENTER_WORK
             } else if (stage == WorkoutStage.WORK && stageElapsedMs >= currentStep.workMs) {
                 if (stepIndex + 1 >= schedule.size) {
@@ -154,6 +162,7 @@ internal class MorningWorkoutLogic(
                     stepIndex++
                     stepReps.fill(0)
                     detectors.forEach { it.reset(currentStep.exercise) }
+                    formCoach.startExercise(currentStep.exercise)
                     if (currentStep.restMs > 0L) {
                         stage = WorkoutStage.REST
                         stageElapsedMs = 0L
@@ -186,6 +195,7 @@ internal class MorningWorkoutGame(
         schedule = schedule,
         tolerance = settings.poseTolerancePercent / 100f,
         playerCount = settings.maxPlayers,
+        form = FormCheckConfig.from(settings),
     )
 
     private val countdownTotalMs = settings.countdownSeconds * 1000L
@@ -197,6 +207,9 @@ internal class MorningWorkoutGame(
     private var announcedHalfway = false
     private val hud = SessionHud()
     private val participants = sortedSetOf<Int>()
+    private val angles = AngleOverlay()
+    private var lastPoses: Map<Int, MotionPose> = emptyMap()
+    private var showJointAngles = settings.showJointAngles
 
     private val fx = GameEffects()
     private val shapes = PartyCanvas()
@@ -266,6 +279,9 @@ internal class MorningWorkoutGame(
                 }
             }
         }
+
+        lastPoses = poses
+        showJointAngles = settings.showJointAngles
 
         if (!hasStarted) {
             if (poses.isEmpty()) return
@@ -401,7 +417,8 @@ internal class MorningWorkoutGame(
                 } else {
                     HudMetric("${logic.stepReps[primary]}", tr("Reps", "تکرار"))
                 },
-                HudMetric("${logic.totalReps.sum()}", tr("Total reps", "کل تکرارها")),
+                if (!isRest && logic.formCoach.checksReps) goodFormMetric(primary)
+                else HudMetric("${logic.totalReps.sum()}", tr("Total reps", "کل تکرارها")),
                 HudMetric("${logic.caloriesBurned.toInt()}", tr("kcal (est.)", "کالری (تخمینی)")),
             ),
             segments = phaseWeights,
@@ -448,7 +465,7 @@ internal class MorningWorkoutGame(
             next = logic.nextStep?.exercise?.title,
             badge = if (ex.seated) tr("Seated on the floor", "نشسته روی زمین") else null,
         )
-        val status = if (!isRest && isStretch) update?.stretchStatus else null
+        val status = if (!isRest && isStretch) update?.stretchStatus?.with(logic.formCoach.readout(primary)?.report) else null
         hud.drawCoach(canvas, card) { c, cx, cy, scale ->
             if (isRest) {
                 paint.color = ColorUtils.setAlphaComponent(Studio.CALM, (24 + breath.level * 40).toInt())
@@ -457,6 +474,32 @@ internal class MorningWorkoutGame(
             activeGuide.draw(c, shapes, cx, cy, scale, Studio.FIGURE, status, logic.elapsedMs / 220f)
         }
         fx.draw(canvas)
+    }
+
+    override fun drawForeground(canvas: Canvas) {
+        if (!showJointAngles || !hasStarted || logic.isComplete || logic.stage != WorkoutStage.WORK) return
+        for ((slot, pose) in lastPoses) {
+            val readout = logic.formCoach.readout(slot) ?: continue
+            angles.draw(canvas, pose, readout.report, readout.neutral)
+        }
+    }
+
+    /** Good-form reps out of judged reps in this exercise, e.g. "7/9". */
+    private fun goodFormMetric(slot: Int): HudMetric {
+        val coach = logic.formCoach
+        val good = coach.stepGoodReps.getOrElse(slot) { 0 }
+        val judged = coach.stepJudgedReps.getOrElse(slot) { 0 }
+        return HudMetric(
+            tr("$good/$judged", "${AppLocale.num(good)}/${AppLocale.num(judged)}"),
+            tr("Good form", "فرم درست"),
+            if (judged > 0 && good == judged) Studio.GOOD else Studio.TEXT,
+        )
+    }
+
+    /** Share of reps with good form over the whole session, for the summary. */
+    private fun goodFormTile(): HudMetric? = logic.formCoach.goodFormShare?.let { share ->
+        val percent = (share * 100f).toInt()
+        HudMetric(tr("$percent%", "${AppLocale.num(percent)}٪"), tr("Good-form reps", "تکرار با فرم درست"))
     }
 
     /** How long each phase lasts, in order, for the header's segmented progress bar. */
@@ -493,7 +536,7 @@ internal class MorningWorkoutGame(
             eyebrow = tr("Workout complete", "تمرین کامل شد"),
             title = kind.title,
             stats = listOf(
-                HudMetric(tr("$durationMinutes min", "${AppLocale.num(durationMinutes)} دقیقه"), tr("Duration", "مدت")),
+                goodFormTile() ?: HudMetric(tr("$durationMinutes min", "${AppLocale.num(durationMinutes)} دقیقه"), tr("Duration", "مدت")),
                 HudMetric("$totalReps", tr("Total reps", "کل تکرارها")),
                 HudMetric("${logic.caloriesBurned.toInt()}", tr("kcal (est.)", "کالری (تخمینی)")),
                 HudMetric(tr("${totalStretch}s", "${AppLocale.num(totalStretch)} ث"), tr("Stretch time", "زمان کشش")),

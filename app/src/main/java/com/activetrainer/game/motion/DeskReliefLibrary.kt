@@ -565,7 +565,7 @@ internal class DeskExerciseDetector(private var exercise: DeskExercise) {
                 cue = tr("Hold steady", "ثابت نگه دار")
             }
         }
-        return TrackUpdate(rep, false, cue)
+        return TrackUpdate(rep, false, cue, repSide = if (rep) lastSide else 0)
     }
 
     private companion object {

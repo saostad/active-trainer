@@ -57,7 +57,7 @@ internal object WorkoutGuides {
         GuideLimb(Point(0.28f, -1.04f), Point(0.06f, -1.48f), Point(-0.28f, -1.84f)),
         stand,
         stand.mirrored(),
-    )
+    ).leaning(-10f)
 
     val KNEE_UP_LEFT = PoseGuide(
         GuideLimb(shoulder, Point(-0.64f, -0.62f), Point(-0.44f, -0.22f)),
@@ -183,7 +183,7 @@ internal object WorkoutGuides {
         GuideLimb(Point(0.30f, -1.04f), Point(0.08f, -1.48f), Point(-0.24f, -1.84f)),
         seatedCrossLeg,
         seatedCrossLeg.mirrored(),
-    )
+    ).leaning(-10f)
 
     val SEATED_SUNRISE = PoseGuide(
         naturalOverheadArm,
@@ -452,6 +452,8 @@ internal data class TrackUpdate(
     val stretchAligned: Boolean,
     val cue: String,
     val stretchStatus: LimbMatchStatus? = null,
+    /** For an alternating movement, which side the counted rep was on: -1 screen-left, +1 screen-right. */
+    val repSide: Int = 0,
 )
 
 /** Stateful rep and stretch-form detector for one player slot across all [MorningExercise] tracking types. */
@@ -658,7 +660,7 @@ internal class ExerciseRepDetector(initialExercise: MorningExercise = MorningExe
                 cue = tr("Hold steady", "ثابت نگه دار")
             }
         }
-        return TrackUpdate(rep, false, cue)
+        return TrackUpdate(rep, false, cue, repSide = if (rep) lastSide else 0)
     }
 
     private companion object {

@@ -36,10 +36,14 @@ internal sealed interface DeskReliefEvent {
     data object SESSION_COMPLETE : DeskReliefEvent
 }
 
+private fun SessionFormCoach.startExercise(exercise: DeskExercise) =
+    startExercise(DeskForms.forExercise(exercise), exercise.tempoMs)
+
 internal class DeskReliefLogic(
     private val schedule: List<ScheduledDeskStep>,
     private val tolerance: Float,
     playerCount: Int,
+    form: FormCheckConfig = FormCheckConfig.from(AppSettings()),
 ) {
     var stepIndex = 0
         private set
@@ -57,6 +61,7 @@ internal class DeskReliefLogic(
     private val holdMsAccum = LongArray(playerCount.coerceAtLeast(1))
 
     private val detectors = Array(playerCount.coerceAtLeast(1)) { DeskExerciseDetector(schedule.first().exercise) }
+    val formCoach = SessionFormCoach(playerCount, form).apply { startExercise(schedule.first().exercise) }
     val lastUpdates = arrayOfNulls<TrackUpdate>(playerCount.coerceAtLeast(1))
     private val events = mutableListOf<DeskReliefEvent>()
 
@@ -91,6 +96,7 @@ internal class DeskReliefLogic(
         stageElapsedMs = 0L
         stepReps.fill(0)
         detectors.forEach { it.reset(currentStep.exercise) }
+        formCoach.startExercise(currentStep.exercise)
         lastUpdates.fill(null)
         events.clear()
     }
@@ -107,7 +113,8 @@ internal class DeskReliefLogic(
             stageElapsedMs += chunk
 
             for (slot in totalReps.indices) {
-                val update = detectors[slot].update(chunk, poses[slot], tolerance)
+                val raw = detectors[slot].update(chunk, poses[slot], tolerance)
+                val update = formCoach.coach(slot, poses[slot], raw, chunk, working = stage == DeskReliefStage.WORK)
                 lastUpdates[slot] = update
                 if (stage == DeskReliefStage.WORK) {
                     if (update.repAdded) {
@@ -127,6 +134,7 @@ internal class DeskReliefLogic(
                 stageElapsedMs = 0L
                 stepReps.fill(0)
                 detectors.forEach { it.reset(currentStep.exercise) }
+                formCoach.startExercise(currentStep.exercise)
                 events += DeskReliefEvent.ENTER_WORK
             } else if (stage == DeskReliefStage.WORK && stageElapsedMs >= currentStep.workMs) {
                 if (stepIndex + 1 >= schedule.size) {
@@ -137,6 +145,7 @@ internal class DeskReliefLogic(
                     stepIndex++
                     stepReps.fill(0)
                     detectors.forEach { it.reset(currentStep.exercise) }
+                    formCoach.startExercise(currentStep.exercise)
                     if (currentStep.restMs > 0L) {
                         stage = DeskReliefStage.REST
                         stageElapsedMs = 0L
@@ -169,6 +178,7 @@ internal class DeskReliefGame(
         schedule = schedule,
         tolerance = settings.poseTolerancePercent / 100f,
         playerCount = settings.maxPlayers,
+        form = FormCheckConfig.from(settings),
     )
 
     private val countdownTotalMs = settings.countdownSeconds * 1000L
@@ -179,6 +189,9 @@ internal class DeskReliefGame(
     private var lastBreathInhaling: Boolean? = null
     private val hud = SessionHud()
     private val participants = sortedSetOf<Int>()
+    private val angles = AngleOverlay()
+    private var lastPoses: Map<Int, MotionPose> = emptyMap()
+    private var showJointAngles = settings.showJointAngles
     private var ambientClockMs = 0L
 
     private val fx = GameEffects()
@@ -239,6 +252,9 @@ internal class DeskReliefGame(
                 }
             }
         }
+
+        lastPoses = poses
+        showJointAngles = settings.showJointAngles
 
         if (!hasStarted) {
             if (poses.isEmpty()) return
@@ -360,7 +376,8 @@ internal class DeskReliefGame(
                 } else {
                     HudMetric("${logic.stepReps[primary]}", tr("Reps", "تکرار"))
                 },
-                HudMetric("$totalReps", tr("Total reps", "کل تکرارها")),
+                if (!isRest && logic.formCoach.checksReps) goodFormMetric(primary)
+                else HudMetric("$totalReps", tr("Total reps", "کل تکرارها")),
             ),
             segments = phaseWeights,
             progress = logic.sessionProgress,
@@ -405,7 +422,11 @@ internal class DeskReliefGame(
             nextLabel = if (logic.nextStep != null) tr("Next", "بعدی") else tr("Final exercise", "حرکت آخر"),
             next = logic.nextStep?.exercise?.title,
         )
-        val status = if (!isRest && isHold) logic.lastUpdates.firstOrNull { it?.stretchStatus != null }?.stretchStatus else null
+        val status = if (!isRest && isHold) {
+            logic.lastUpdates.firstOrNull { it?.stretchStatus != null }?.stretchStatus?.with(logic.formCoach.readout(primary)?.report)
+        } else {
+            null
+        }
         val pulsePhase = (ambientClockMs % 1200L) / 1200f * (2f * PI.toFloat())
         hud.drawCoach(canvas, card) { c, cx, cy, scale ->
             if (isRest) {
@@ -415,6 +436,32 @@ internal class DeskReliefGame(
             activeGuide.draw(c, shapes, cx, cy, scale, Studio.FIGURE, status = status, pulsePhase = pulsePhase)
         }
         fx.draw(canvas)
+    }
+
+    override fun drawForeground(canvas: Canvas) {
+        if (!showJointAngles || !hasStarted || logic.isComplete || logic.stage != DeskReliefStage.WORK) return
+        for ((slot, pose) in lastPoses) {
+            val readout = logic.formCoach.readout(slot) ?: continue
+            angles.draw(canvas, pose, readout.report, readout.neutral)
+        }
+    }
+
+    /** Good-form reps out of judged reps in this exercise, e.g. "7/9". */
+    private fun goodFormMetric(slot: Int): HudMetric {
+        val coach = logic.formCoach
+        val good = coach.stepGoodReps.getOrElse(slot) { 0 }
+        val judged = coach.stepJudgedReps.getOrElse(slot) { 0 }
+        return HudMetric(
+            tr("$good/$judged", "${AppLocale.num(good)}/${AppLocale.num(judged)}"),
+            tr("Good form", "فرم درست"),
+            if (judged > 0 && good == judged) Studio.GOOD else Studio.TEXT,
+        )
+    }
+
+    /** Share of reps with good form over the whole session, for the summary. */
+    private fun goodFormTile(): HudMetric? = logic.formCoach.goodFormShare?.let { share ->
+        val percent = (share * 100f).toInt()
+        HudMetric(tr("$percent%", "${AppLocale.num(percent)}٪"), tr("Good-form reps", "تکرار با فرم درست"))
     }
 
     /** How long each phase lasts, in order, for the header's segmented progress bar. */
@@ -452,7 +499,7 @@ internal class DeskReliefGame(
             title = kind.title,
             stats = listOf(
                 HudMetric(tr("$durationMinutes min", "${AppLocale.num(durationMinutes)} دقیقه"), tr("Duration", "مدت")),
-                HudMetric("${logic.totalSteps}", tr("Exercises", "حرکت‌ها")),
+                goodFormTile() ?: HudMetric("${logic.totalSteps}", tr("Exercises", "حرکت‌ها")),
                 HudMetric("$totalReps", tr("Mobility reps", "تکرارها")),
                 HudMetric(tr("${totalHold}s", "${AppLocale.num(totalHold)} ث"), tr("Stretch time", "زمان کشش")),
             ),

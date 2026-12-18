@@ -74,7 +74,7 @@ class FormAnglesTest {
             val targets = YogaFormTargets.forPose(pose)
             assertTrue("${pose.name} has angle targets", targets.isNotEmpty())
             for (target in targets) {
-                val shown = target.angle.measure(pose.guide)
+                val shown = target.angle.measure(pose.guide)!!
                 assertTrue(
                     "${pose.name} figure shows ${target.angle} at $shown°, target ${target.target}° ${target.rule}",
                     FormChecker.judge(target, shown, tolerance).ok,

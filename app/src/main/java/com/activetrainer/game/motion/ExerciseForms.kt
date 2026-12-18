@@ -1,0 +1,106 @@
+package com.activetrainer.game.motion
+
+import com.activetrainer.game.motion.CommonTargets.armsDown
+import com.activetrainer.game.motion.CommonTargets.armsOut
+import com.activetrainer.game.motion.CommonTargets.armsOverhead
+import com.activetrainer.game.motion.CommonTargets.cactusElbows
+import com.activetrainer.game.motion.CommonTargets.levelShoulders
+import com.activetrainer.game.motion.CommonTargets.sideBendLeft
+import com.activetrainer.game.motion.CommonTargets.squatDepth
+import com.activetrainer.game.motion.CommonTargets.straightElbows
+import com.activetrainer.game.motion.CommonTargets.straightKnees
+import com.activetrainer.game.motion.CommonTargets.upright
+
+/** The joint-angle checks of one exercise: [hold] for a held stretch, [reps] for a repeated movement. */
+internal data class ExerciseForm(val hold: List<AngleTarget> = emptyList(), val reps: List<RepCheck> = emptyList()) {
+    companion object {
+        val NONE = ExerciseForm()
+    }
+}
+
+private fun peak(targets: List<AngleTarget>, side: Int = 0) = targets.map { RepCheck(it, RepMoment.PEAK, side) }
+
+private fun throughout(targets: List<AngleTarget>) = targets.map { RepCheck(it, RepMoment.THROUGHOUT) }
+
+/** Checks for an alternating movement, written for its screen-left rep; the right rep mirrors them. */
+private fun alternating(leftRep: List<AngleTarget>) = peak(leftRep, side = -1) + peak(leftRep.mirrored(), side = 1)
+
+private fun thighRaise(degrees: Float) = AngleTarget(BodyAngle.LEFT_THIGH_RAISE, degrees, AngleRule.AT_LEAST)
+
+private fun shoulders(degrees: Float, rule: AngleRule = AngleRule.NEAR) = listOf(
+    AngleTarget(BodyAngle.LEFT_SHOULDER, degrees, rule),
+    AngleTarget(BodyAngle.RIGHT_SHOULDER, degrees, rule),
+)
+
+/** A squat keeps the trunk over the hips all the way down and up, with a little more leeway than a held pose. */
+private val squatUpright = listOf(AngleTarget(BodyAngle.TRUNK, 0f, toleranceScale = 0.8f))
+
+private val punchArm = listOf(
+    AngleTarget(BodyAngle.LEFT_ELBOW, CommonTargets.STRAIGHT, AngleRule.AT_LEAST, toleranceScale = 1.3f),
+    AngleTarget(BodyAngle.LEFT_SHOULDER, 95f),
+)
+
+internal object WorkoutForms {
+    fun forExercise(exercise: MorningExercise): ExerciseForm = when (exercise) {
+        MorningExercise.OVERHEAD_REACH, MorningExercise.SKY_PRESS -> ExerciseForm(reps = peak(armsOverhead + straightElbows))
+        MorningExercise.SIDE_REACH -> ExerciseForm(reps = alternating(sideBendLeft()))
+        MorningExercise.WARMUP_MARCH -> ExerciseForm(reps = alternating(listOf(thighRaise(80f))))
+        MorningExercise.ARM_OPENER -> ExerciseForm(reps = peak(shoulders(135f, AngleRule.AT_LEAST) + straightElbows))
+        MorningExercise.JUMPING_JACKS -> ExerciseForm(reps = peak(shoulders(135f, AngleRule.AT_LEAST)))
+        MorningExercise.HIGH_KNEES -> ExerciseForm(reps = alternating(listOf(thighRaise(90f))))
+        MorningExercise.CROSS_CRUNCH -> ExerciseForm(reps = alternating(listOf(thighRaise(80f))))
+        MorningExercise.SHADOW_BOXING -> ExerciseForm(reps = alternating(punchArm))
+        MorningExercise.SQUATS -> ExerciseForm(reps = peak(squatDepth) + throughout(squatUpright))
+        MorningExercise.SQUAT_REACH -> ExerciseForm(reps = peak(squatDepth + armsOverhead))
+        MorningExercise.LUNGES -> ExerciseForm(reps = peak(squatDepth) + throughout(squatUpright))
+        MorningExercise.SIDE_KICKS -> ExerciseForm(
+            reps = alternating(listOf(thighRaise(60f), AngleTarget(BodyAngle.LEFT_KNEE, CommonTargets.STRAIGHT, AngleRule.AT_LEAST))),
+        )
+        MorningExercise.SUMO_SQUATS -> ExerciseForm(
+            reps = peak(
+                listOf(
+                    AngleTarget(BodyAngle.LEFT_KNEE_BEND, 110f, AngleRule.AT_MOST, toleranceScale = 1.2f),
+                    AngleTarget(BodyAngle.RIGHT_KNEE_BEND, 110f, AngleRule.AT_MOST, toleranceScale = 1.2f),
+                ),
+            ) + throughout(squatUpright),
+        )
+        // A diagonal chop crosses the body; the picture cannot tell a good one from a short one by angle.
+        MorningExercise.CORE_WOODCHOPS -> ExerciseForm.NONE
+        MorningExercise.CHEST_OPENER -> ExerciseForm(hold = shoulders(90f) + straightElbows)
+        MorningExercise.STRETCH_LEFT -> ExerciseForm(hold = sideBendLeft() + straightKnees)
+        MorningExercise.STRETCH_RIGHT -> ExerciseForm(hold = (sideBendLeft() + straightKnees).mirrored())
+        MorningExercise.SHOULDER_GOALPOST -> ExerciseForm(hold = shoulders(90f) + cactusElbows)
+        MorningExercise.SEATED_BUTTERFLY, MorningExercise.SEATED_STRADDLE -> ExerciseForm(hold = upright)
+        MorningExercise.SEATED_SIDE_LEFT -> ExerciseForm(hold = sideBendLeft())
+        MorningExercise.SEATED_SIDE_RIGHT -> ExerciseForm(hold = sideBendLeft().mirrored())
+        MorningExercise.SUNRISE_STRETCH -> ExerciseForm(hold = armsOverhead + straightElbows)
+    }
+}
+
+internal object DeskForms {
+    fun forExercise(exercise: DeskExercise): ExerciseForm = when (exercise) {
+        // Judged on the wide phase: arms straight out at shoulder height.
+        DeskExercise.MEDIAN_NERVE_GLIDE -> ExerciseForm(reps = peak(armsOut + straightElbows))
+        DeskExercise.WRIST_PRAYER_PRESS -> ExerciseForm(hold = shoulders(60f))
+        DeskExercise.OVERHEAD_FINGER_DECOMPRESS -> ExerciseForm(reps = peak(armsOverhead + straightElbows))
+        DeskExercise.SHOULDER_BLADE_DROP -> ExerciseForm(reps = peak(armsDown))
+        DeskExercise.UPPER_TRAP_RELEASE_LEFT -> ExerciseForm(hold = listOf(AngleTarget(BodyAngle.LEFT_SHOULDER, 15f, AngleRule.AT_MOST)))
+        DeskExercise.UPPER_TRAP_RELEASE_RIGHT -> ExerciseForm(hold = listOf(AngleTarget(BodyAngle.RIGHT_SHOULDER, 15f, AngleRule.AT_MOST)))
+        DeskExercise.DOORWAY_CHEST_OPENER -> ExerciseForm(hold = shoulders(90f) + cactusElbows)
+        DeskExercise.SCAPULAR_ROWS -> ExerciseForm(reps = peak(shoulders(85f)))
+        DeskExercise.WALL_ANGELS -> ExerciseForm(reps = peak(shoulders(160f, AngleRule.AT_LEAST)))
+        DeskExercise.THORACIC_OPEN_BOOK -> ExerciseForm(
+            reps = alternating(
+                listOf(
+                    AngleTarget(BodyAngle.LEFT_SHOULDER, 95f),
+                    AngleTarget(BodyAngle.LEFT_ELBOW, CommonTargets.STRAIGHT, AngleRule.AT_LEAST, toleranceScale = 1.3f),
+                ),
+            ),
+        )
+        DeskExercise.DESK_CHAIR_SQUATS -> ExerciseForm(reps = peak(squatDepth) + throughout(squatUpright))
+        DeskExercise.HIP_FLEXOR_MARCH -> ExerciseForm(reps = alternating(listOf(thighRaise(80f))) + throughout(squatUpright))
+        DeskExercise.SIDE_RIB_DECOMPRESS_LEFT -> ExerciseForm(hold = sideBendLeft() + straightKnees)
+        DeskExercise.SIDE_RIB_DECOMPRESS_RIGHT -> ExerciseForm(hold = (sideBendLeft() + straightKnees).mirrored())
+        DeskExercise.POSTURE_BREATH_RESET -> ExerciseForm(hold = straightKnees + upright + levelShoulders)
+    }
+}
