@@ -49,6 +49,9 @@ interface Game {
     fun update(dtMs: Long, players: List<TrackedPlayer>, transform: FrameTransform?, settings: AppSettings)
     fun animateResults(dtMs: Long) {}
     fun draw(canvas: Canvas)
+
+    /** Drawn after the body skeletons, for readouts that sit on the user's body. */
+    fun drawForeground(canvas: Canvas) {}
     fun summary(): GameSummary
     fun release() {}
 }
@@ -159,11 +162,13 @@ fun AppSettings.effectiveFor(kind: GameKind): AppSettings {
         GameKind.YOGA_TRAINER -> copy(
             yogaTrainerHoldSeconds = sScale("yogaTrainerHoldSeconds", 0.67f, 1.50f),
             poseTolerancePercent = sShift("poseTolerancePercent", 10f, -8f),
+            formAngleToleranceDegrees = sShift("formAngleToleranceDegrees", 5f, -4f),
         )
         GameKind.YOGA_FLOW -> copy(
             yogaFlowHoldSeconds = sScale("yogaFlowHoldSeconds", 0.75f, 1.30f).roundToInt(),
             yogaFlowRestSeconds = sShift("yogaFlowRestSeconds", 4f, -2f).roundToInt(),
             poseTolerancePercent = sShift("poseTolerancePercent", 10f, -8f),
+            formAngleToleranceDegrees = sShift("formAngleToleranceDegrees", 5f, -4f),
         )
         GameKind.MORNING_WORKOUT -> copy(
             workoutWorkSeconds = sScale("workoutWorkSeconds", 0.80f, 1.25f).roundToInt(),

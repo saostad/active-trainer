@@ -115,6 +115,8 @@ data class AppSettings(
     val roundSeconds: Int = 120,
     val countdownSeconds: Int = 3,
     val poseTolerancePercent: Float = 30f,
+    val formAngleToleranceDegrees: Float = 15f,
+    val showJointAngles: Boolean = true,
     val yogaSessionDuration: YogaDuration = YogaDuration.MIN_15,
     val yogaFlowHoldSeconds: Int = 25,
     val yogaFlowRestSeconds: Int = 6,
@@ -486,8 +488,18 @@ object SettingSpecs {
             "زمان نگه داشتن برای خروج", "مدت ضربدری نگه داشتن دست‌ها (X) روی سینه برای خروج به منو.",
             1.5f..5f, 0.5f, " s", { it.exitHoldSeconds }, { s, v -> s.copy(exitHoldSeconds = v) }),
     )
+    val formAngleToleranceDegrees = NumberSpec(
+        "formAngleToleranceDegrees",
+        "Joint angle tolerance",
+        "How far a knee, elbow, arm or trunk angle may be from its target and still count as good form.",
+        5f, 30f, 1f, enUnit = "°",
+        faLabel = "انعطاف زاویه مفاصل",
+        faHelp = "میزان فاصله مجاز زاویه زانو، آرنج، دست یا بالاتنه از هدف که هنوز فرم درست حساب شود.",
+        read = { it.formAngleToleranceDegrees }, write = { s, v -> s.copy(formAngleToleranceDegrees = v) },
+    )
     val yogaSessions = listOf(
         poseTolerancePercent,
+        formAngleToleranceDegrees,
         NumberSpec(
             "yogaFlowHoldSeconds",
             "Flow pose hold time",

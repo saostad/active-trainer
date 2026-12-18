@@ -82,6 +82,22 @@ internal data class PoseGuide(val leftArm: GuideLimb, val rightArm: GuideLimb, v
         rightLeg.lerp(to.rightLeg, t),
     )
 
+    /**
+     * Tilts the upper body (shoulders and arms) sideways around the hip centre by [degrees]; negative leans toward the
+     * screen's left. Used for side bends and Triangle, where the trunk itself leans.
+     */
+    fun leaning(degrees: Float): PoseGuide {
+        val cx = (leftLeg.start.x + rightLeg.start.x) / 2f
+        val cy = (leftLeg.start.y + rightLeg.start.y) / 2f
+        val rad = Math.toRadians(degrees.toDouble())
+        val cos = kotlin.math.cos(rad).toFloat()
+        val sin = kotlin.math.sin(rad).toFloat()
+        // Rotating (0, -1) by +degrees moves it toward +x, so a positive lean goes to the screen's right.
+        fun Point.turn() = Point(cx + (x - cx) * cos - (y - cy) * sin, cy + (x - cx) * sin + (y - cy) * cos)
+        fun GuideLimb.turn() = GuideLimb(start.turn(), joint.turn(), end.turn())
+        return copy(leftArm = leftArm.turn(), rightArm = rightArm.turn())
+    }
+
     fun evaluateLimbs(pose: MotionPose, tolerance: Float): LimbMatchStatus {
         val left = pose.leftLeg
         val right = pose.rightLeg
@@ -163,13 +179,13 @@ internal data class PoseGuide(val leftArm: GuideLimb, val rightArm: GuideLimb, v
         private val raised = GuideLimb(shoulder, Point(-0.57f, -1.43f), Point(-0.63f, -1.9f))
         private val resting = GuideLimb(shoulder, Point(-0.50f, -0.52f), Point(-0.55f, -0.04f))
         private val cactus = GuideLimb(shoulder, Point(-0.87f, -1f), Point(-0.90f, -1.48f))
-        private val squat = GuideLimb(hip, Point(-0.83f, 0.45f), Point(-0.88f, 1.22f))
+        private val squat = GuideLimb(hip, Point(-0.92f, 0.24f), Point(-0.94f, 1.08f))
 
         val HIGH = PoseGuide(raised, raised.mirrored(), stand, stand.mirrored())
         val WINGS = PoseGuide(wings, wings.mirrored(), stand, stand.mirrored())
         val REST = PoseGuide(resting, resting.mirrored(), stand, stand.mirrored())
         val WARRIOR = PoseGuide(
-            wings, wings.mirrored(), GuideLimb(hip, Point(-1.05f, 0.37f), Point(-1.08f, 1.20f)),
+            wings, wings.mirrored(), GuideLimb(hip, Point(-1.04f, 0.28f), Point(-1.07f, 1.20f)),
             GuideLimb(hip.mirrored(), Point(0.74f, 0.60f), Point(1.28f, 1.20f)),
         )
         private val treeArm = GuideLimb(shoulder, Point(-0.53f, -0.65f), Point(-0.07f, -0.72f))
@@ -179,12 +195,13 @@ internal data class PoseGuide(val leftArm: GuideLimb, val rightArm: GuideLimb, v
         )
         val GODDESS = PoseGuide(cactus, cactus.mirrored(), squat, squat.mirrored())
 
+        /** Straight wide legs, arms in one line with the shoulders, trunk tipped 40° over the left leg. */
         val TRIANGLE = PoseGuide(
-            GuideLimb(Point(-0.55f, -0.92f), Point(-0.78f, -0.46f), Point(-0.95f, 0.05f)),
-            GuideLimb(Point(0.22f, -1.06f), Point(0.26f, -1.52f), Point(0.28f, -1.98f)),
+            wings,
+            wings.mirrored(),
             GuideLimb(hip, Point(-0.58f, 0.68f), Point(-0.92f, 1.38f)),
             GuideLimb(hip.mirrored(), Point(0.58f, 0.68f), Point(0.92f, 1.38f)),
-        )
+        ).leaning(-40f)
 
         val CHAIR = PoseGuide(
             GuideLimb(shoulder, Point(-0.62f, -1.42f), Point(-0.72f, -1.86f)),
@@ -196,7 +213,7 @@ internal data class PoseGuide(val leftArm: GuideLimb, val rightArm: GuideLimb, v
         val CRESCENT = PoseGuide(
             raised,
             raised.mirrored(),
-            GuideLimb(hip, Point(-0.96f, 0.42f), Point(-0.96f, 1.22f)),
+            GuideLimb(hip, Point(-0.96f, 0.30f), Point(-0.98f, 1.22f)),
             GuideLimb(hip.mirrored(), Point(0.68f, 0.66f), Point(1.24f, 1.24f)),
         )
 
@@ -255,10 +272,17 @@ private object GuideFigure {
 
         val neckX = (ls.x + rs.x) / 2f
         val neckY = (ls.y + rs.y) / 2f
-        val headCx = x + neckX * scale
-        val headCy = y + (neckY - 0.42f) * scale
+        // The head continues the line from the hips through the neck, so it follows a leaning trunk.
+        val spineX = neckX - (lh.x + rh.x) / 2f
+        val spineY = neckY - (lh.y + rh.y) / 2f
+        val spineLength = hypot(spineX, spineY).coerceAtLeast(1e-3f)
+        val headCx = x + (neckX + spineX / spineLength * 0.42f) * scale
+        val headCy = y + (neckY + spineY / spineLength * 0.42f) * scale
         line.strokeWidth = scale * 0.13f
-        canvas.drawLine(x + neckX * scale, y + neckY * scale, headCx, headCy + scale * 0.12f, line)
+        canvas.drawLine(
+            x + neckX * scale, y + neckY * scale,
+            headCx - spineX / spineLength * scale * 0.12f, headCy - spineY / spineLength * scale * 0.12f, line,
+        )
         fill.color = torsoColor
         canvas.drawCircle(headCx, headCy, scale * 0.2f, fill)
 

@@ -235,6 +235,10 @@ class GameEngine(
         (game as? MorningWorkoutGame)?.debugJumpTo(exerciseName, restStage)
     }
 
+    internal fun debugJumpYogaTrainer(poseName: String) {
+        (game as? com.activetrainer.game.motion.YogaTrainerGame)?.debugJumpTo(poseName)
+    }
+
     internal fun debugJumpDeskRelief(exerciseName: String?, restStage: Boolean) {
         (game as? DeskReliefGame)?.debugJumpTo(exerciseName, restStage)
     }

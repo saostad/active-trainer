@@ -21,6 +21,7 @@ internal class YogaFlowLogic(
     private val schedule: List<ScheduledYogaStep>,
     private val tolerance: Float,
     playerCount: Int,
+    private val form: FormCheckConfig = FormCheckConfig.from(AppSettings()),
 ) {
     var stepIndex = 0
         private set
@@ -86,7 +87,7 @@ internal class YogaFlowLogic(
             stageElapsedMs += chunk
 
             for (slot in alignedSeconds.indices) {
-                val fb = YogaFormCoach.coach(currentStep.pose, poses[slot], tolerance)
+                val fb = YogaFormCoach.coach(currentStep.pose, poses[slot], tolerance, form)
                 lastFeedback[slot] = fb
                 if (stage == YogaFlowStage.HOLD && poses[slot] != null) {
                     alignmentSums[slot] += fb.alignment
@@ -136,6 +137,7 @@ internal class YogaFlowGame(
         schedule = schedule,
         tolerance = settings.poseTolerancePercent / 100f,
         playerCount = settings.maxPlayers,
+        form = FormCheckConfig.from(settings),
     )
 
     private val countdownTotalMs = settings.countdownSeconds * 1000L

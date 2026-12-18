@@ -39,6 +39,7 @@ internal class YogaTrainerLogic(
     private val maxAttemptMs: Long,
     private val tolerance: Float,
     playerCount: Int,
+    private val form: FormCheckConfig = FormCheckConfig.from(AppSettings()),
 ) {
     var poseIndex = 0
         private set
@@ -85,7 +86,7 @@ internal class YogaTrainerLogic(
         stageElapsedMs += dtMs
 
         for (slot in holdProgressMs.indices) {
-            val fb = YogaFormCoach.coach(currentPose, poses[slot], tolerance)
+            val fb = YogaFormCoach.coach(currentPose, poses[slot], tolerance, form)
             lastFeedback[slot] = fb
             if (stage == YogaTrainerStage.PRACTICE && poses[slot] != null) {
                 alignmentSums[slot] += fb.alignment
@@ -139,6 +140,14 @@ internal class YogaTrainerLogic(
         }
     }
 
+    /** Debug builds only: start practising [index] straight away. */
+    internal fun jumpTo(index: Int) {
+        poseIndex = index.coerceIn(0, curriculum.lastIndex)
+        holdProgressMs.fill(0f)
+        stage = YogaTrainerStage.PRACTICE
+        stageElapsedMs = 0L
+    }
+
     private fun advanceToNextPose() {
         holdProgressMs.fill(0f)
         stageElapsedMs = 0L
@@ -171,6 +180,7 @@ internal class YogaTrainerGame(
         maxAttemptMs = 25_000L,
         tolerance = settings.poseTolerancePercent / 100f,
         playerCount = settings.maxPlayers,
+        form = FormCheckConfig.from(settings),
     )
 
     private val countdownTotalMs = settings.countdownSeconds * 1000L
@@ -189,8 +199,21 @@ internal class YogaTrainerGame(
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
     private val hud = SessionHud()
+    private val angles = AngleOverlay()
+    private var lastPoses: Map<Int, MotionPose> = emptyMap()
+    private var showJointAngles = settings.showJointAngles
 
     internal val currentYogaPose: YogaPose get() = logic.currentPose
+
+    internal fun debugJumpTo(poseName: String) {
+        hasStarted = true
+        countdownRemainingMs = 0L
+        val index = curriculum.indexOfFirst { it.name.equals(poseName, ignoreCase = true) }.takeIf { it >= 0 } ?: 0
+        logic.jumpTo(index)
+        lastPoseShown = logic.currentPose
+        previousGuide = logic.currentPose.guide
+        morphMs = MORPH_MS
+    }
 
     override val roundFinished: Boolean get() = logic.isComplete
     override val musicActive: Boolean get() = hasStarted && !roundFinished
@@ -218,6 +241,9 @@ internal class YogaTrainerGame(
                 }
             }
         }
+
+        lastPoses = poses
+        showJointAngles = settings.showJointAngles
 
         if (!hasStarted) {
             if (poses.isEmpty()) return
@@ -387,6 +413,14 @@ internal class YogaTrainerGame(
             guide.draw(c, shapes, cx, cy, scale, Studio.FIGURE, fb?.status, logic.sessionElapsedMs / 250f)
         }
         fx.draw(canvas)
+    }
+
+    override fun drawForeground(canvas: Canvas) {
+        if (!showJointAngles || !hasStarted || logic.isComplete || logic.stage == YogaTrainerStage.MASTERED) return
+        for ((slot, pose) in lastPoses) {
+            val report = logic.lastFeedback.getOrNull(slot)?.form ?: continue
+            angles.draw(canvas, pose, report)
+        }
     }
 
     /** Poses per phase, in order, for the header's segmented progress bar. */

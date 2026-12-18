@@ -53,6 +53,7 @@ class SettingsRepository(context: Context, private val notices: NoticeCenter) {
             deskReliefDuration = readEnum(KEY_DESK_RELIEF_DURATION, AppSettings().deskReliefDuration),
             showCameraPicture = readBool(KEY_CAMERA_PICTURE, AppSettings().showCameraPicture),
             showSkeleton = readBool(KEY_SKELETON, AppSettings().showSkeleton),
+            showJointAngles = readBool(KEY_SHOW_JOINT_ANGLES, AppSettings().showJointAngles),
             prioritizeSmallerBodies = readBool(KEY_PRIORITIZE_SMALLER_BODIES, AppSettings().prioritizeSmallerBodies),
             showPlayerDividerLines = readBool(KEY_SHOW_PLAYER_DIVIDER_LINES, AppSettings().showPlayerDividerLines),
             showDepthZoneGuides = readBool(KEY_SHOW_DEPTH_ZONE_GUIDES, AppSettings().showDepthZoneGuides),
@@ -114,6 +115,7 @@ class SettingsRepository(context: Context, private val notices: NoticeCenter) {
             .putString(KEY_DESK_RELIEF_DURATION, s.deskReliefDuration.name)
             .putBoolean(KEY_CAMERA_PICTURE, s.showCameraPicture)
             .putBoolean(KEY_SKELETON, s.showSkeleton)
+            .putBoolean(KEY_SHOW_JOINT_ANGLES, s.showJointAngles)
             .putBoolean(KEY_PRIORITIZE_SMALLER_BODIES, s.prioritizeSmallerBodies)
             .putBoolean(KEY_SHOW_PLAYER_DIVIDER_LINES, s.showPlayerDividerLines)
             .putBoolean(KEY_SHOW_DEPTH_ZONE_GUIDES, s.showDepthZoneGuides)
@@ -186,6 +188,7 @@ class SettingsRepository(context: Context, private val notices: NoticeCenter) {
         const val KEY_DESK_RELIEF_DURATION = "deskReliefDuration"
         const val KEY_CAMERA_PICTURE = "showCameraPicture"
         const val KEY_SKELETON = "showSkeleton"
+        const val KEY_SHOW_JOINT_ANGLES = "showJointAngles"
         const val KEY_PRIORITIZE_SMALLER_BODIES = "prioritizeSmallerBodies"
         const val KEY_SHOW_PLAYER_DIVIDER_LINES = "showPlayerDividerLines"
         const val KEY_SHOW_DEPTH_ZONE_GUIDES = "showDepthZoneGuides"

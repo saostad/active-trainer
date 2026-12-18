@@ -392,6 +392,16 @@ fun SettingsScreen(repo: SettingsRepository, playStats: PlayStatsRepository, onB
                     item { Section(tr("Yoga sessions", "جلسات یوگا")) }
                     item { ChoiceRow(tr("Yoga Flow duration", "مدت یوگا فلو"), YogaDuration.entries, s.yogaSessionDuration, { it.label }) { v -> update { it.copy(yogaSessionDuration = v) } } }
                     SettingSpecs.yogaSessions.forEach { spec -> item(spec.key) { NumberRow(spec, s, update) } }
+                    item {
+                        SwitchRow(
+                            tr("Show joint angles", "نمایش زاویه مفاصل"),
+                            s.showJointAngles,
+                            tr(
+                                "Labels the checked knees, elbows, arms and trunk on your body with their angle.",
+                                "زاویه زانو، آرنج، دست و بالاتنه‌ای که بررسی می‌شود روی بدن شما نمایش داده می‌شود.",
+                            ),
+                        ) { v -> update { it.copy(showJointAngles = v) } }
+                    }
 
                     item { Section(tr("Morning Workout", "ورزش صبحگاهی")) }
                     item { ChoiceRow(tr("Workout duration", "مدت ورزش"), WorkoutDuration.entries, s.workoutDuration, { it.label }) { v -> update { it.copy(workoutDuration = v) } } }

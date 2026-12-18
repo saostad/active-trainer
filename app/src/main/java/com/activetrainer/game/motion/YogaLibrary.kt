@@ -1,6 +1,7 @@
 package com.activetrainer.game.motion
 
 import com.activetrainer.i18n.tr
+import com.activetrainer.settings.AppSettings
 import com.activetrainer.settings.YogaDuration
 
 internal enum class YogaPhase(
@@ -38,7 +39,7 @@ private object YogaGuides {
         GuideLimb(Point(0.28f, -1.04f), Point(0.06f, -1.48f), Point(-0.28f, -1.84f)),
         stand,
         stand.mirrored(),
-    )
+    ).leaning(-10f)
 
     val CHAIR = PoseGuide.CHAIR
 
@@ -49,7 +50,7 @@ private object YogaGuides {
     val PEACEFUL_WARRIOR_LEFT = PoseGuide(
         GuideLimb(Point(-0.34f, -1.04f), Point(-0.24f, -1.52f), Point(-0.10f, -1.94f)),
         GuideLimb(Point(0.40f, -0.92f), Point(0.66f, -0.54f), Point(0.92f, -0.16f)),
-        GuideLimb(hip, Point(-1.02f, 0.40f), Point(-1.05f, 1.22f)),
+        GuideLimb(hip, Point(-1.02f, 0.28f), Point(-1.05f, 1.22f)),
         GuideLimb(hip.copy(x = -hip.x), Point(0.74f, 0.62f), Point(1.26f, 1.22f)),
     )
 
@@ -291,10 +292,111 @@ internal data class YogaFormFeedback(
     val alignment: Float,
     val aligned: Boolean,
     val coachingCue: String,
+    val form: FormReport = FormReport.EMPTY,
 )
 
+/** Joint-angle targets for each yoga pose. Right-side poses mirror the left-side ones. */
+internal object YogaFormTargets {
+    private const val STRAIGHT = 180f
+
+    private val straightKnees = listOf(
+        AngleTarget(BodyAngle.LEFT_KNEE, STRAIGHT, AngleRule.AT_LEAST),
+        AngleTarget(BodyAngle.RIGHT_KNEE, STRAIGHT, AngleRule.AT_LEAST),
+    )
+    private val straightElbows = listOf(
+        AngleTarget(BodyAngle.LEFT_ELBOW, STRAIGHT, AngleRule.AT_LEAST, toleranceScale = 1.3f),
+        AngleTarget(BodyAngle.RIGHT_ELBOW, STRAIGHT, AngleRule.AT_LEAST, toleranceScale = 1.3f),
+    )
+    private val armsOverhead = listOf(
+        AngleTarget(BodyAngle.LEFT_SHOULDER, 170f, AngleRule.AT_LEAST),
+        AngleTarget(BodyAngle.RIGHT_SHOULDER, 170f, AngleRule.AT_LEAST),
+    )
+    private val armsOut = listOf(
+        AngleTarget(BodyAngle.LEFT_SHOULDER, 95f),
+        AngleTarget(BodyAngle.RIGHT_SHOULDER, 95f),
+    )
+    private val armsDown = listOf(
+        AngleTarget(BodyAngle.LEFT_SHOULDER, 15f, AngleRule.AT_MOST),
+        AngleTarget(BodyAngle.RIGHT_SHOULDER, 15f, AngleRule.AT_MOST),
+    )
+    private val upright = listOf(AngleTarget(BodyAngle.TRUNK, 0f, toleranceScale = 0.6f))
+    private val levelShoulders = listOf(AngleTarget(BodyAngle.SHOULDER_LINE, 0f, AngleRule.AT_MOST, toleranceScale = 0.4f))
+
+    /** Front knee of a lunge stance: thigh close to level. */
+    private fun frontKnee(angle: BodyAngle) = AngleTarget(angle, 100f, toleranceScale = 1.2f)
+    private fun backKnee(angle: BodyAngle) = AngleTarget(angle, STRAIGHT, AngleRule.AT_LEAST)
+
+    fun forPose(pose: YogaPose): List<AngleTarget> = when (pose) {
+        YogaPose.MOUNTAIN -> straightKnees + armsDown + upright + levelShoulders
+        YogaPose.UPWARD_SALUTE -> armsOverhead + straightElbows + upright
+        YogaPose.STAR_STRETCH, YogaPose.VICTORY_STAR -> listOf(
+            AngleTarget(BodyAngle.LEFT_SHOULDER, 135f),
+            AngleTarget(BodyAngle.RIGHT_SHOULDER, 135f),
+        ) + straightElbows + straightKnees
+        YogaPose.SIDE_BEND_LEFT -> listOf(
+            AngleTarget(BodyAngle.RIGHT_SHOULDER, 160f, AngleRule.AT_LEAST),
+            AngleTarget(BodyAngle.TRUNK, -15f, AngleRule.AT_LEAST, toleranceScale = 0.5f),
+        ) + straightKnees
+        YogaPose.CHAIR -> armsOverhead + straightElbows + upright
+        YogaPose.WARRIOR_ONE_LEFT -> listOf(frontKnee(BodyAngle.LEFT_KNEE), backKnee(BodyAngle.RIGHT_KNEE)) + armsOverhead + upright
+        YogaPose.WARRIOR_TWO_LEFT -> listOf(frontKnee(BodyAngle.LEFT_KNEE), backKnee(BodyAngle.RIGHT_KNEE)) + armsOut + upright
+        YogaPose.PEACEFUL_WARRIOR_LEFT -> listOf(
+            frontKnee(BodyAngle.LEFT_KNEE),
+            backKnee(BodyAngle.RIGHT_KNEE),
+            AngleTarget(BodyAngle.LEFT_SHOULDER, 170f, AngleRule.AT_LEAST),
+        )
+        YogaPose.GODDESS -> listOf(
+            AngleTarget(BodyAngle.LEFT_KNEE, 100f, toleranceScale = 1.2f),
+            AngleTarget(BodyAngle.RIGHT_KNEE, 100f, toleranceScale = 1.2f),
+            AngleTarget(BodyAngle.LEFT_ELBOW, 90f),
+            AngleTarget(BodyAngle.RIGHT_ELBOW, 90f),
+        ) + armsOut + upright
+        YogaPose.TRIANGLE_LEFT -> straightKnees + armsOut +
+            AngleTarget(BodyAngle.TRUNK, -40f, AngleRule.AT_LEAST, toleranceScale = 0.67f)
+        YogaPose.TREE_LEFT -> listOf(
+            AngleTarget(BodyAngle.LEFT_KNEE, 90f, AngleRule.AT_MOST),
+            AngleTarget(BodyAngle.RIGHT_KNEE, STRAIGHT, AngleRule.AT_LEAST),
+        ) + upright
+        // The lifted knee comes toward the camera, which the picture cannot measure; check the standing leg and arms.
+        YogaPose.STORK_LEFT -> listOf(AngleTarget(BodyAngle.RIGHT_KNEE, STRAIGHT, AngleRule.AT_LEAST)) + armsOut + straightElbows
+        YogaPose.PRAYER_MOUNTAIN -> straightKnees + upright + levelShoulders
+        YogaPose.SIDE_BEND_RIGHT -> mirrored(forPose(YogaPose.SIDE_BEND_LEFT))
+        YogaPose.WARRIOR_ONE_RIGHT -> mirrored(forPose(YogaPose.WARRIOR_ONE_LEFT))
+        YogaPose.WARRIOR_TWO_RIGHT -> mirrored(forPose(YogaPose.WARRIOR_TWO_LEFT))
+        YogaPose.PEACEFUL_WARRIOR_RIGHT -> mirrored(forPose(YogaPose.PEACEFUL_WARRIOR_LEFT))
+        YogaPose.TRIANGLE_RIGHT -> mirrored(forPose(YogaPose.TRIANGLE_LEFT))
+        YogaPose.TREE_RIGHT -> mirrored(forPose(YogaPose.TREE_LEFT))
+        YogaPose.STORK_RIGHT -> mirrored(forPose(YogaPose.STORK_LEFT))
+    }
+
+    fun mirrored(targets: List<AngleTarget>): List<AngleTarget> = targets.map { t ->
+        val angle = when (t.angle) {
+            BodyAngle.LEFT_ELBOW -> BodyAngle.RIGHT_ELBOW
+            BodyAngle.RIGHT_ELBOW -> BodyAngle.LEFT_ELBOW
+            BodyAngle.LEFT_SHOULDER -> BodyAngle.RIGHT_SHOULDER
+            BodyAngle.RIGHT_SHOULDER -> BodyAngle.LEFT_SHOULDER
+            BodyAngle.LEFT_KNEE -> BodyAngle.RIGHT_KNEE
+            BodyAngle.RIGHT_KNEE -> BodyAngle.LEFT_KNEE
+            BodyAngle.TRUNK, BodyAngle.SHOULDER_LINE -> t.angle
+        }
+        t.copy(angle = angle, target = if (t.angle == BodyAngle.TRUNK) -t.target else t.target)
+    }
+}
+
+/** How strictly joint angles are judged, and whether the picture is mirrored (which decides left from right). */
+internal data class FormCheckConfig(val angleToleranceDegrees: Float, val mirrored: Boolean) {
+    companion object {
+        fun from(settings: AppSettings) = FormCheckConfig(settings.formAngleToleranceDegrees, settings.mirrorView)
+    }
+}
+
 internal object YogaFormCoach {
-    fun coach(pose: YogaPose, motion: MotionPose?, tolerance: Float): YogaFormFeedback {
+    fun coach(
+        pose: YogaPose,
+        motion: MotionPose?,
+        tolerance: Float,
+        form: FormCheckConfig = FormCheckConfig.from(AppSettings()),
+    ): YogaFormFeedback {
         if (motion == null) {
             return YogaFormFeedback(
                 null,
@@ -304,18 +406,24 @@ internal object YogaFormCoach {
             )
         }
         val status = pose.guide.evaluateLimbs(motion, tolerance)
-        val aligned = status.allMatched
+        val report = FormChecker.evaluate(YogaFormTargets.forPose(pose), motion, form.angleToleranceDegrees)
+        val aligned = status.allMatched && report.allOk
+        val worst = report.worst
         val cue = when {
             aligned -> tr("Great alignment! ${pose.breatheCue}", "فرم عالیه! ${pose.breatheCue}")
+            // Once the overall shape is close, name the one joint that is furthest off, with its angle.
+            worst != null && status.matchedCount >= 3 -> worst.cue(form.mirrored)
             !status.leftArm && !status.rightArm -> tr("Adjust both arms to match the guide", "هر دو دستت را مطابق راهنما تنظیم کن")
             !status.leftArm -> tr("Match your left elbow & hand to the guide", "آرنج و دست چپت را مطابق راهنما قرار بده")
             !status.rightArm -> tr("Match your right elbow & hand to the guide", "آرنج و دست راستت را مطابق راهنما قرار بده")
             !status.leftLeg && !status.rightLeg -> tr("Adjust your stance & bend/lift knees to match", "ایستادن و خم یا بالا بردن زانوها را مطابق راهنما تنظیم کن")
             !status.leftLeg -> tr("Check your left knee & foot placement", "جای زانو و پای چپت را تنظیم کن")
             !status.rightLeg -> tr("Check your right knee & foot placement", "جای زانو و پای راستت را تنظیم کن")
+            worst != null -> worst.cue(form.mirrored)
             else -> tr("Center your torso upright over your hips", "بالاتنه را صاف و عمود روی لگن نگه دار")
         }
-        return YogaFormFeedback(status, status.ratio, aligned, cue)
+        val alignment = report.score?.let { (status.ratio + it) / 2f } ?: status.ratio
+        return YogaFormFeedback(status, alignment, aligned, cue, report)
     }
 }
 

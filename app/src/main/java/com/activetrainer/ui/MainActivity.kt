@@ -214,6 +214,10 @@ class MainActivity : ComponentActivity() {
                 intent.getBooleanExtra("sim_workout_rest", false),
             )
         }
+        intent.getStringExtra("sim_yoga_jump")?.let { app.engine.debugJumpYogaTrainer(it) }
+        if (intent.hasExtra("sim_knee_offset")) {
+            sim.leftKneeOffsetDegrees = intent.getIntExtra("sim_knee_offset", 0).toFloat()
+        }
         if (intent.hasExtra("sim_desk_jump") || intent.hasExtra("sim_desk_rest")) {
             app.engine.debugJumpDeskRelief(
                 intent.getStringExtra("sim_desk_jump"),

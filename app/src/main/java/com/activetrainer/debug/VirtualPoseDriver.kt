@@ -67,6 +67,9 @@ class VirtualPoseDriver(private val engine: GameEngine) {
         engine.simulatedRosterActive = false
     }
 
+    /** Swings the screen-left shin around the knee by this many degrees, to show form feedback on a bent knee. */
+    var leftKneeOffsetDegrees = 0f
+
     fun setPlayerCount(count: Int) {
         playerCount = count.coerceIn(1, 2)
     }
@@ -152,7 +155,16 @@ class VirtualPoseDriver(private val engine: GameEngine) {
         val rw = place(guide.rightArm.end)
         val lHip = place(guide.leftLeg.start)
         val lKnee = place(guide.leftLeg.joint)
-        val lAnkle = place(guide.leftLeg.end)
+        val lAnkle = place(guide.leftLeg.end).let { ankle ->
+            if (leftKneeOffsetDegrees == 0f) return@let ankle
+            val rad = Math.toRadians(leftKneeOffsetDegrees.toDouble())
+            val dx = ankle.x - lKnee.x
+            val dy = ankle.y - lKnee.y
+            Point(
+                lKnee.x + (dx * kotlin.math.cos(rad) - dy * kotlin.math.sin(rad)).toFloat(),
+                lKnee.y + (dx * kotlin.math.sin(rad) + dy * kotlin.math.cos(rad)).toFloat(),
+            )
+        }
         val rHip = place(guide.rightLeg.start)
         val rKnee = place(guide.rightLeg.joint)
         val rAnkle = place(guide.rightLeg.end)

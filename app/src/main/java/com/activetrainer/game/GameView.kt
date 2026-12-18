@@ -262,6 +262,7 @@ class GameView(
                 if (transform != null && s.showSkeleton && !riding) {
                     drawSkeletons(canvas, transform, menuOverlay = false)
                 }
+                engine.game?.drawForeground(canvas)
                 if (prox.state == ProximityState.CLEAR) {
                     if (s.showDepthZoneGuides && zoneLayout != null) {
                         playZone.drawForegroundAlerts(canvas, zoneLayout, playerMarkers)
