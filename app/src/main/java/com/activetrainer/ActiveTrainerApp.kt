@@ -7,12 +7,10 @@ import com.activetrainer.core.NoticeCenter
 import com.activetrainer.game.DisplayFont
 import com.activetrainer.game.GameEngine
 import com.activetrainer.game.GameProgressRepository
-import com.activetrainer.game.MenuPreviewAssets
 import com.activetrainer.settings.PlayStatsRepository
 import com.activetrainer.settings.SettingsRepository
 
 class ActiveTrainerApp : Application() {
-    internal val menuPreviews by lazy { MenuPreviewAssets(this) }
     lateinit var notices: NoticeCenter
         private set
     lateinit var settings: SettingsRepository

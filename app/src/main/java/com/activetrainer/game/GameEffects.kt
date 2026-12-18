@@ -141,6 +141,8 @@ class GameEffects(private val random: Random = Random.Default) {
         }
     }
 
+    /** The trainer keeps feedback calm: every burst is one soft pulse ring rather than a particle spray. */
+    @Suppress("UNUSED_PARAMETER")
     fun burst(
         x: Float,
         y: Float,
@@ -151,46 +153,17 @@ class GameEffects(private val random: Random = Random.Default) {
         size: Float = 16f,
         lifeMs: Long = 650L,
     ) {
-        if (style == ParticleStyle.RING) {
-            addParticle(
-                Particle(
-                    x = x, y = y, size = size, color = color, style = style,
-                    lifeMs = lifeMs,
-                ),
-            )
-            return
-        }
-        val actual = count.coerceAtMost(24)
-        for (n in 0 until actual) {
-            val theta = (n.toFloat() / actual) * (2f * PI.toFloat()) + random.nextFloat() * 0.6f
-            val spd = speed * (0.45f + random.nextFloat() * 0.75f)
-            val gravity = when (style) {
-                ParticleStyle.CONFETTI -> 520f
-                ParticleStyle.BUBBLE_DROP -> 360f
-                ParticleStyle.EMBER -> -120f
-                ParticleStyle.SNOW -> 40f
-                ParticleStyle.PETAL -> 95f
-                ParticleStyle.NOTE -> -150f
-                else -> 110f
-            }
-            addParticle(
-                Particle(
-                    x = x,
-                    y = y,
-                    vx = cos(theta) * spd,
-                    vy = sin(theta) * spd - (if (style == ParticleStyle.CONFETTI) 180f else 0f),
-                    gravity = gravity,
-                    size = size * (0.7f + random.nextFloat() * 0.6f),
-                    color = color,
-                    style = style,
-                    lifeMs = (lifeMs * (0.8f + random.nextFloat() * 0.4f)).toLong(),
-                    angle = random.nextFloat() * 360f,
-                    spin = (random.nextFloat() - 0.5f) * 420f,
-                ),
-            )
-        }
+        addParticle(
+            Particle(
+                x = x, y = y, size = if (style == ParticleStyle.RING) size else size * 4f,
+                color = ColorUtils.setAlphaComponent(color, 150), style = ParticleStyle.RING,
+                lifeMs = lifeMs,
+            ),
+        )
     }
 
+    /** Ambient drifting particles are not used in the trainer's calm style; kept so game code stays unchanged. */
+    @Suppress("UNUSED_PARAMETER")
     fun ambientDrop(
         x: Float,
         y: Float,
@@ -200,38 +173,11 @@ class GameEffects(private val random: Random = Random.Default) {
         vy: Float = 65f,
         size: Float = 10f,
         lifeMs: Long = 1600L,
-    ) {
-        addParticle(
-            Particle(
-                x = x, y = y, vx = vx, vy = vy,
-                gravity = if (style == ParticleStyle.NOTE) -20f else 0f,
-                size = size, color = color, style = style,
-                lifeMs = lifeMs, angle = random.nextFloat() * 360f,
-                spin = (random.nextFloat() - 0.5f) * 140f,
-            ),
-        )
-    }
+    ) = Unit
 
-    fun confettiShower(width: Float = GameSpace.WIDTH, count: Int = 34) {
-        for (i in 0 until count) {
-            val c = CONFETTI_COLORS[i % CONFETTI_COLORS.size]
-            addParticle(
-                Particle(
-                    x = random.nextFloat() * width,
-                    y = -20f - random.nextFloat() * 140f,
-                    vx = (random.nextFloat() - 0.5f) * 180f,
-                    vy = 160f + random.nextFloat() * 240f,
-                    gravity = 240f,
-                    size = 13f + random.nextFloat() * 10f,
-                    color = c,
-                    style = ParticleStyle.CONFETTI,
-                    lifeMs = 1700L + random.nextLong(900L),
-                    angle = random.nextFloat() * 360f,
-                    spin = (random.nextFloat() - 0.5f) * 520f,
-                ),
-            )
-        }
-    }
+    /** Confetti is not used in the trainer's calm style; kept so game code stays unchanged. */
+    @Suppress("UNUSED_PARAMETER")
+    fun confettiShower(width: Float = GameSpace.WIDTH, count: Int = 34) = Unit
 
     fun popup(text: String, x: Float, y: Float, color: Int, size: Float = 50f, durationMs: Long = 850L) {
         if (popups.size >= MAX_POPUPS) popups.removeAt(0)
@@ -348,22 +294,16 @@ class GameEffects(private val random: Random = Random.Default) {
 
     private fun drawPopup(canvas: Canvas, pop: PopupText) {
         val t = (pop.ageMs.toFloat() / pop.durationMs).coerceIn(0f, 1f)
-        val alpha = if (t < 0.72f) 255 else (((1f - t) / 0.28f) * 255).toInt().coerceIn(0, 255)
-        val popScale = if (t < 0.16f) 0.7f + (t / 0.16f) * 0.45f else 1.15f - ((t - 0.16f) * 0.15f)
-        canvas.withSave {
-            translate(pop.x, pop.y)
-            scale(popScale, popScale)
-            ArcadeArt.drawOutlinedText(
-                this,
-                pop.text,
-                0f,
-                0f,
-                pop.size,
-                ColorUtils.setAlphaComponent(pop.color, alpha),
-                outlineColor = ColorUtils.setAlphaComponent(0xFF0A1220.toInt(), alpha),
-                outlineWidth = 7f,
-            )
-        }
+        val alpha = when {
+            t < 0.12f -> (t / 0.12f * 255).toInt()
+            t < 0.72f -> 255
+            else -> (((1f - t) / 0.28f) * 255).toInt()
+        }.coerceIn(0, 255)
+        val rise = -24f * t
+        Studio.text(
+            canvas, pop.text, pop.x, pop.y + rise, pop.size * 0.8f,
+            ColorUtils.setAlphaComponent(pop.color, alpha), Studio.Weight.SEMIBOLD, Paint.Align.CENTER,
+        )
     }
 
     companion object {
@@ -384,12 +324,6 @@ class GameEffects(private val random: Random = Random.Default) {
 object ArcadeArt {
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
-    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.DEFAULT_BOLD }
-    private val outlineTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        typeface = Typeface.DEFAULT_BOLD
-        style = Paint.Style.STROKE
-        strokeJoin = Paint.Join.ROUND
-    }
     private val path = Path()
     private val rect = RectF()
 
@@ -403,33 +337,6 @@ object ArcadeArt {
         canvas.drawCircle(x, y, radius, fillPaint)
     }
 
-    fun drawButtBumper(
-        canvas: Canvas,
-        x: Float,
-        y: Float,
-        radius: Float,
-        playerColor: Int,
-        emphasized: Boolean = false,
-    ) {
-        val pink = 0xFFFF8FAB.toInt()
-        fillPaint.color = ColorUtils.setAlphaComponent(pink, if (emphasized) 82 else 56)
-        canvas.drawCircle(x, y, radius * 1.32f, fillPaint)
-        fillPaint.color = ColorUtils.setAlphaComponent(pink, if (emphasized) 168 else 132)
-        canvas.drawCircle(x, y, radius * 0.96f, fillPaint)
-
-        strokePaint.color = Color.WHITE
-        strokePaint.strokeWidth = if (emphasized) 5f else 4f
-        canvas.drawCircle(x, y, radius * 0.96f, strokePaint)
-
-        strokePaint.color = playerColor
-        strokePaint.strokeWidth = 6f
-        canvas.drawCircle(x, y, radius * 0.74f, strokePaint)
-
-        fillPaint.color = 0xD8FFFFFF.toInt()
-        canvas.drawCircle(x - radius * 0.24f, y - radius * 0.26f, (radius * 0.14f).coerceAtLeast(3f), fillPaint)
-        canvas.drawCircle(x + radius * 0.16f, y - radius * 0.30f, (radius * 0.09f).coerceAtLeast(2f), fillPaint)
-    }
-
     fun drawGlassPill(
         canvas: Canvas,
         left: Float,
@@ -441,24 +348,16 @@ object ArcadeArt {
         borderColor: Int = 0x997AB8FF.toInt(),
         borderWidth: Float = 3f,
     ) {
-        rect.set(left, top + 3f, right, bottom + 5f)
-        fillPaint.color = 0x55000000
-        canvas.drawRoundRect(rect, corner, corner, fillPaint)
-
-        rect.set(left, top, right, bottom)
-        fillPaint.color = bgColor
-        canvas.drawRoundRect(rect, corner, corner, fillPaint)
-
-        // Glossy top sheen
-        val sheenHeight = ((bottom - top) * 0.38f).coerceAtLeast(6f)
-        rect.set(left + 4f, top + 3f, right - 4f, top + sheenHeight)
-        fillPaint.color = 0x18FFFFFF
-        canvas.drawRoundRect(rect, corner * 0.7f, corner * 0.7f, fillPaint)
-
-        rect.set(left, top, right, bottom)
-        strokePaint.color = borderColor
-        strokePaint.strokeWidth = borderWidth
-        canvas.drawRoundRect(rect, corner, corner, strokePaint)
+        val alpha = Color.alpha(bgColor).coerceAtLeast(0xC8)
+        val neutral = ColorUtils.blendARGB(bgColor or 0xFF000000.toInt(), Studio.SURFACE_SOLID, 0.78f)
+        val border = ColorUtils.setAlphaComponent(borderColor, (Color.alpha(borderColor) * 0.42f).toInt())
+        Studio.panel(
+            canvas, left, top, right, bottom,
+            radius = corner.coerceAtMost(Studio.RADIUS),
+            color = ColorUtils.setAlphaComponent(neutral, alpha),
+            border = border,
+            borderWidth = borderWidth.coerceAtMost(2f),
+        )
     }
 
     fun drawStar(
@@ -491,51 +390,6 @@ object ArcadeArt {
         }
     }
 
-    fun drawHeart(canvas: Canvas, cx: Float, cy: Float, size: Float, fillColor: Int, strokeColor: Int) {
-        path.rewind()
-        val s = size
-        path.moveTo(cx, cy + s * 0.72f)
-        path.cubicTo(cx - s * 1.15f, cy + s * 0.08f, cx - s * 0.95f, cy - s * 0.82f, cx, cy - s * 0.25f)
-        path.cubicTo(cx + s * 0.95f, cy - s * 0.82f, cx + s * 1.15f, cy + s * 0.08f, cx, cy + s * 0.72f)
-        path.close()
-        fillPaint.color = fillColor
-        canvas.drawPath(path, fillPaint)
-        strokePaint.color = strokeColor
-        strokePaint.strokeWidth = (size * 0.14f).coerceAtLeast(2f)
-        canvas.drawPath(path, strokePaint)
-    }
-
-    fun drawShield(canvas: Canvas, cx: Float, cy: Float, size: Float, fillColor: Int, strokeColor: Int) {
-        path.rewind()
-        path.moveTo(cx, cy - size * 0.8f)
-        path.lineTo(cx + size * 0.72f, cy - size * 0.45f)
-        path.cubicTo(cx + size * 0.72f, cy + size * 0.25f, cx + size * 0.25f, cy + size * 0.65f, cx, cy + size * 0.85f)
-        path.cubicTo(cx - size * 0.25f, cy + size * 0.65f, cx - size * 0.72f, cy + size * 0.25f, cx - size * 0.72f, cy - size * 0.45f)
-        path.close()
-        fillPaint.color = fillColor
-        canvas.drawPath(path, fillPaint)
-        strokePaint.color = strokeColor
-        strokePaint.strokeWidth = (size * 0.13f).coerceAtLeast(2f)
-        canvas.drawPath(path, strokePaint)
-    }
-
-    fun drawCrown(canvas: Canvas, cx: Float, cy: Float, size: Float, fillColor: Int) {
-        path.rewind()
-        path.moveTo(cx - size * 0.75f, cy + size * 0.45f)
-        path.lineTo(cx - size * 0.85f, cy - size * 0.45f)
-        path.lineTo(cx - size * 0.35f, cy + size * 0.05f)
-        path.lineTo(cx, cy - size * 0.6f)
-        path.lineTo(cx + size * 0.35f, cy + size * 0.05f)
-        path.lineTo(cx + size * 0.85f, cy - size * 0.45f)
-        path.lineTo(cx + size * 0.75f, cy + size * 0.45f)
-        path.close()
-        fillPaint.color = fillColor
-        canvas.drawPath(path, fillPaint)
-        strokePaint.color = 0xFF7A4B00.toInt()
-        strokePaint.strokeWidth = 3f
-        canvas.drawPath(path, strokePaint)
-    }
-
     fun drawArcRing(
         canvas: Canvas,
         cx: Float,
@@ -545,19 +399,10 @@ object ArcadeArt {
         progress: Float,
         bgColor: Int,
         fgColor: Int,
-        startAngle: Float = -90f,
-    ) {
-        strokePaint.strokeCap = Paint.Cap.ROUND
-        strokePaint.strokeWidth = thickness
-        strokePaint.color = bgColor
-        canvas.drawCircle(cx, cy, radius, strokePaint)
-        if (progress > 0f) {
-            rect.set(cx - radius, cy - radius, cx + radius, cy + radius)
-            strokePaint.color = fgColor
-            canvas.drawArc(rect, startAngle, 360f * progress.coerceIn(0f, 1f), false, strokePaint)
-        }
-    }
+        @Suppress("UNUSED_PARAMETER") startAngle: Float = -90f,
+    ) = Studio.ring(canvas, cx, cy, radius, (thickness * 0.7f).coerceAtLeast(4f), progress, fgColor, Studio.TRACK.takeIf { bgColor != 0 } ?: 0)
 
+    /** Text with a soft shadow in the app's UI face. The outline parameters are kept for callers but no longer drawn. */
     fun drawOutlinedText(
         canvas: Canvas,
         text: String,
@@ -566,27 +411,15 @@ object ArcadeArt {
         size: Float,
         color: Int,
         align: Paint.Align = Paint.Align.CENTER,
-        outlineColor: Int = 0xD0091222.toInt(),
-        outlineWidth: Float = 6f,
+        @Suppress("UNUSED_PARAMETER") outlineColor: Int = 0,
+        @Suppress("UNUSED_PARAMETER") outlineWidth: Float = 0f,
         typeface: Typeface? = null,
     ) {
-        val face = DisplayFont.resolve(typeface)
-        val rendered = AppLocale.digits(text)
-        outlineTextPaint.typeface = face
-        textPaint.typeface = face
-        outlineTextPaint.textAlign = align
-        outlineTextPaint.textSize = size
-        outlineTextPaint.color = outlineColor
-        outlineTextPaint.strokeWidth = outlineWidth
-        canvas.drawText(rendered, x, y, outlineTextPaint)
-
-        textPaint.textAlign = align
-        textPaint.textSize = size
-        textPaint.color = color
-        canvas.drawText(rendered, x, y, textPaint)
+        val weight = if (typeface != null && typeface === DisplayFont.display) Studio.Weight.DISPLAY else Studio.Weight.SEMIBOLD
+        Studio.text(canvas, text, x, y, size, color, weight, align)
     }
 
-    /** [drawOutlinedText] in the shared cartoon display face (see [DisplayFont]), for titles, banners and HUD cards. */
+    /** Large titles and numbers in the display face. */
     fun drawDisplayText(
         canvas: Canvas,
         text: String,
@@ -595,32 +428,35 @@ object ArcadeArt {
         size: Float,
         color: Int,
         align: Paint.Align = Paint.Align.CENTER,
-        outlineColor: Int = 0xD0091222.toInt(),
-        outlineWidth: Float = 6f,
-    ) = drawOutlinedText(canvas, text, x, y, size, color, align, outlineColor, outlineWidth, DisplayFont.resolve(display = true))
+        @Suppress("UNUSED_PARAMETER") outlineColor: Int = 0,
+        @Suppress("UNUSED_PARAMETER") outlineWidth: Float = 0f,
+    ) = Studio.text(canvas, text, x, y, size, color, Studio.Weight.DISPLAY, align)
 
+    /** A full-screen backdrop: the callers' colours are only tints over the neutral [Studio.BACKDROP]. */
     fun drawGradientBackdrop(canvas: Canvas, topColor: Int, bottomColor: Int, height: Float = GameSpace.HEIGHT) {
+        val top = ColorUtils.setAlphaComponent(ColorUtils.blendARGB(topColor or 0xFF000000.toInt(), Studio.BACKDROP, 0.85f), Color.alpha(topColor))
+        val bottom = ColorUtils.setAlphaComponent(ColorUtils.blendARGB(bottomColor or 0xFF000000.toInt(), Studio.BACKDROP, 0.85f), Color.alpha(bottomColor))
         val paint = cachedGradPaint?.takeIf {
-            cachedGradTop == topColor && cachedGradBottom == bottomColor && cachedGradHeight == height
+            cachedGradTop == top && cachedGradBottom == bottom && cachedGradHeight == height
         } ?: Paint().apply {
-            shader = LinearGradient(0f, 0f, 0f, height, topColor, bottomColor, Shader.TileMode.CLAMP)
+            shader = LinearGradient(0f, 0f, 0f, height, top, bottom, Shader.TileMode.CLAMP)
         }.also {
-            cachedGradTop = topColor
-            cachedGradBottom = bottomColor
+            cachedGradTop = top
+            cachedGradBottom = bottom
             cachedGradHeight = height
             cachedGradPaint = it
         }
         canvas.drawRect(0f, 0f, GameSpace.WIDTH, height, paint)
     }
 
-    fun drawAmbientVignette(canvas: Canvas, topBandColor: Int, bottomBandColor: Int, accentGlowColor: Int) {
-        fillPaint.color = topBandColor
-        canvas.drawRect(0f, 0f, GameSpace.WIDTH, 188f, fillPaint)
-        fillPaint.color = bottomBandColor
-        canvas.drawRect(0f, GameSpace.HEIGHT - 46f, GameSpace.WIDTH, GameSpace.HEIGHT, fillPaint)
-        rect.set(8f, 8f, GameSpace.WIDTH - 8f, GameSpace.HEIGHT - 8f)
-        strokePaint.color = ColorUtils.setAlphaComponent(accentGlowColor, 110)
-        strokePaint.strokeWidth = 6f
-        canvas.drawRoundRect(rect, 26f, 26f, strokePaint)
+    /** Soft scrims at the top and bottom of the camera picture; no coloured frame. */
+    fun drawAmbientVignette(
+        canvas: Canvas,
+        @Suppress("UNUSED_PARAMETER") topBandColor: Int,
+        @Suppress("UNUSED_PARAMETER") bottomBandColor: Int,
+        @Suppress("UNUSED_PARAMETER") accentGlowColor: Int,
+    ) {
+        Studio.topScrim(canvas)
+        Studio.bottomScrim(canvas)
     }
 }

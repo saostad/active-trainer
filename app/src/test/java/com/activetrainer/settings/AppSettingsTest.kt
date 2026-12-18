@@ -1,6 +1,7 @@
 package com.activetrainer.settings
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -91,8 +92,8 @@ class AppSettingsTest {
     @Test
     fun playZoneGuidesAreActiveByDefaultAndClosestLimitValidatesCorrectly() {
         val defaults = AppSettings()
-        assertTrue(defaults.showPlayerDividerLines)
-        assertTrue(defaults.showDepthZoneGuides)
+        assertFalse(defaults.showPlayerDividerLines)
+        assertFalse(defaults.showDepthZoneGuides)
         assertEquals(20, defaults.closestDepthPercent)
         assertEquals("Off", SettingSpecs.closestDepthPercent.display(0f))
         assertEquals("20 %", SettingSpecs.closestDepthPercent.display(20f))

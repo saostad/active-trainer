@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A jumping figure popping a bubble. 108dp adaptive canvas, art inside the 66dp safe zone. -->
+<!-- A figure in a star stance inside a progress ring. 108dp adaptive canvas, art inside the 66dp safe zone. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#FFFFFF" android:pathData="M50,38m-6,0a6,6 0,1 1,12 0a6,6 0,1 1,-12 0" />
-    <path android:strokeColor="#FFFFFF" android:strokeWidth="5" android:strokeLineCap="round"
-        android:pathData="M50,46 L50,62 M50,50 L38,40 M50,50 L62,42 M50,62 L42,74 M50,62 L58,74" />
-    <path android:strokeColor="#FDE047" android:strokeWidth="3"
-        android:pathData="M68,36m-7,0a7,7 0,1 1,14 0a7,7 0,1 1,-14 0" />
+    <path android:strokeColor="#2EFFFFFF" android:strokeWidth="3.5"
+        android:pathData="M54,54m-28,0a28,28 0,1 1,56 0a28,28 0,1 1,-56 0" />
+    <path android:strokeColor="#C8F04B" android:strokeWidth="3.5" android:strokeLineCap="round"
+        android:pathData="M54,26 A28,28 0,1 1,27.4 62.7" />
+    <path android:fillColor="#F4F5F6" android:pathData="M54,36m-4.5,0a4.5,4.5 0,1 1,9 0a4.5,4.5 0,1 1,-9 0" />
+    <path android:strokeColor="#F4F5F6" android:strokeWidth="4.5" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M54,44 L54,58 M54,46 L42,38 M54,46 L66,38 M54,58 L45,72 M54,58 L63,72" />
 </vector>

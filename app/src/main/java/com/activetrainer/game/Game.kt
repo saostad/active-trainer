@@ -66,27 +66,27 @@ enum class GameKind(
 ) {
     YOGA_TRAINER(
         "Yoga Trainer", "مربی یوگا",
-        "Full guided pose-by-pose yoga workout with live form coaching & mastery holds.",
+        "Pose-by-pose yoga with live form feedback. Hold each pose with good alignment to move on.",
         "تمرین کامل یوگا حرکت‌به‌حرکت با راهنمای زنده فرم بدن و نگه‌داشتن دقیق حرکات.",
-        "YOGA", "یوگا", 4, 0xFF2DD4BF.toInt(), 0xFF34D399.toInt(),
+        "Yoga", "یوگا", 4, 0xFF2DD4BF.toInt(), 0xFF34D399.toInt(),
     ),
     YOGA_FLOW(
         "Yoga Flow", "یوگا فلو",
-        "Complete 15, 20, or 30-minute yoga class flowing from warm-up to deep stretch.",
+        "A 15, 20 or 30-minute yoga class that flows from warm-up to deep stretch.",
         "کلاس کامل ۱۵، ۲۰ یا ۳۰ دقیقه‌ای یوگا از گرم‌کردن تا کشش عمیق و آرامش.",
-        "YOGA", "یوگا", 4, 0xFF38BDF8.toInt(), 0xFF818CF8.toInt(),
+        "Yoga", "یوگا", 4, 0xFF38BDF8.toInt(), 0xFF818CF8.toInt(),
     ),
     MORNING_WORKOUT(
         "Morning Workout", "ورزش صبحگاهی",
-        "10, 15, 20, or 30-minute morning workout: warm-up, cardio, strength & cool-down stretches!",
-        "ورزش صبحگاهی ۱۰، ۱۵، ۲۰ یا ۳۰ دقیقه‌ای: گرم‌کردن، هوازی، قدرتی و کشش سرد کردن!",
-        "FITNESS", "تناسب اندام", 4, 0xFFFB923C.toInt(), 0xFFFBBF24.toInt(),
+        "A 10 to 30-minute full-body workout: warm-up, cardio, strength and a cool-down stretch, with automatic rep counting.",
+        "تمرین ۱۰ تا ۳۰ دقیقه‌ای تمام بدن: گرم‌کردن، هوازی، قدرتی و کشش پایانی، با شمارش خودکار تکرارها.",
+        "Fitness", "تناسب اندام", 4, 0xFFFB923C.toInt(), 0xFFFBBF24.toInt(),
     ),
     DESK_RELIEF(
         "Desk & Mouse Relief", "رفع خستگی میز و ماوس",
-        "Targeted 5, 10, 15, or 20-minute therapy for desk sitting, mouse & keyboard strain: wrists, forearms, tech-neck, rounded shoulders, upper back & hips.",
+        "A 5 to 20-minute mobility routine for long hours at a desk: wrists and forearms, neck, rounded shoulders, upper back and hips.",
         "تمرین تخصصی ۵، ۱۰، ۱۵ یا ۲۰ دقیقه‌ای برای رفع خستگی کار با ماوس، کیبورد و نشستن پشت میز: مچ و ساعد، گردن، شانه‌ها، بالای کمر و لگن.",
-        "DESK REHAB", "اصلاحی میز کار", 4, 0xFF14B8A6.toInt(), 0xFF38BDF8.toInt(),
+        "Mobility", "تحرک و اصلاح", 4, 0xFF14B8A6.toInt(), 0xFF38BDF8.toInt(),
     );
 
     val title: String get() = tr(enTitle, faTitle)

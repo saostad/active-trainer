@@ -23,7 +23,10 @@ import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.withSave
 import androidx.core.graphics.withTranslation
 import com.activetrainer.app
+import com.activetrainer.game.motion.DeskReliefGuides
+import com.activetrainer.game.motion.PartyCanvas
 import com.activetrainer.game.motion.Point
+import com.activetrainer.game.motion.PoseGuide
 import com.activetrainer.i18n.AppLanguage
 import com.activetrainer.i18n.AppLocale
 import com.activetrainer.i18n.tr
@@ -43,37 +46,22 @@ internal class GameMenuOverlay(private val context: Context? = null) {
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
     }
-    private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        typeface = Typeface.DEFAULT_BOLD
-        textAlign = Paint.Align.CENTER
-    }
-    private val descriptionPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFFDAE6F8.toInt()
-        textSize = 34f
-    }
-    private val descriptions = mutableMapOf<GameKind, StaticLayout>()
-    private var cachedDescriptionLanguage: AppLanguage? = null
-    private val accent = 0xFFA9E5FF.toInt()
+    private val cardDescriptions = mutableMapOf<GameKind, Studio.Paragraph>()
+    private val detailDescription = Studio.Paragraph(32f, Studio.Weight.REGULAR, 1.3f)
+    private val figureShapes = PartyCanvas()
+    private val accent = Studio.ACCENT
     private var lastSelected: GameKind? = null
     private var animStartMs = 0L
     private var animDir = 0
 
-    private val imagePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    private val camera = Camera()
-    private val projection = Matrix()
-    private val figureBounds = RectF()
-    private val spotlights = mutableMapOf<GameKind, Paint>()
-    private val previews = context?.app?.menuPreviews
-    private val imageSrc = Rect()
     private val imageDst = RectF()
     private val card = RectF()
-    private val clip = Path()
     private val ring = Path()
     private val ringMeasure = PathMeasure()
     private val ringSegment = Path()
     private val chevron = Path()
     private val gridBackdrop = Paint().apply {
-        shader = LinearGradient(0f, 0f, 0f, GameSpace.HEIGHT, 0xE6081226.toInt(), 0xEE0D1A33.toInt(), Shader.TileMode.CLAMP)
+        shader = LinearGradient(0f, 0f, 0f, GameSpace.HEIGHT, 0xF20B0D10.toInt(), 0xF80B0D10.toInt(), Shader.TileMode.CLAMP)
     }
     /** Where the grid is drawn, in columns; it eases toward the engine's column so a swipe slides the cards across. */
     private var gridScroll = Float.NaN
@@ -104,8 +92,8 @@ internal class GameMenuOverlay(private val context: Context? = null) {
         }
         val controller = engine.players.firstOrNull { it.trackId == gestures.playerSlot }?.slot
         val cue = mainMenuStatusCue(engine.players.size, controller, gestures.armed)
-        ArcadeArt.drawOutlinedText(canvas, cue.text, 960f, 828f, 32f, cue.textColor, outlineWidth = 4f)
-        val startLabel = if (replay) tr("Start again", "شروع مجدد") else tr("Pick Difficulty ›", "انتخاب سختی ›")
+        drawStatusLine(canvas, cue, 828f)
+        val startLabel = if (replay) tr("Start again", "شروع مجدد") else tr("Choose intensity ›", "انتخاب شدت ›")
         control(canvas, DETAIL_BACK_CTRL, tr("‹  All sessions", "‹  همه تمرین‌ها"), tr("Left arm out", "دست چپ به کنار"), MenuGesture.PREVIOUS, gestures, engine.menuSuspended)
         control(canvas, DETAIL_START_CTRL, startLabel, tr("Raise one hand", "یک دست را بالا ببر"), MenuGesture.CONFIRM, gestures, engine.menuSuspended)
     }
@@ -155,9 +143,7 @@ internal class GameMenuOverlay(private val context: Context? = null) {
 
     private fun drawGrid(canvas: Canvas, engine: GameEngine) {
         canvas.drawRect(0f, 0f, GameSpace.WIDTH, GameSpace.HEIGHT, gridBackdrop)
-        ArcadeArt.drawDisplayText(canvas, tr("ACTIVE TRAINER", "مربی هوشمند"), 960f, 118f, 68f, Color.WHITE, outlineWidth = 7f)
-        ArcadeArt.drawOutlinedText(canvas, tr("Pick a guided yoga, workout, or desk-relief session", "یک جلسه یوگا، ورزش یا رفع خستگی میز کار انتخاب کن"), 960f, 180f, 30f, 0xFFA9E5FF.toInt(), outlineWidth = 3.5f)
-        drawStarTotal(canvas, engine)
+        drawHeader(canvas, engine, tr("Choose a session", "یک جلسه انتخاب کنید"))
 
         val target = engine.gridFirstColumn.toFloat()
         val nowMs = SystemClock.uptimeMillis()
@@ -203,96 +189,92 @@ internal class GameMenuOverlay(private val context: Context? = null) {
         drawPageDots(canvas, engine.gridFirstColumn)
 
         val cue = gridStatusCue(engine.players.size, pointer.controller != null, pointer.armed, focused, activeScrollDir)
-        ArcadeArt.drawOutlinedText(canvas, cue.text, 960f, 1056f, 32f, cue.textColor, outlineWidth = 4f)
+        drawStatusLine(canvas, cue, 1008f)
     }
 
     private fun drawGridCard(canvas: Canvas, engine: GameEngine, kind: GameKind, bounds: RectF, focus: Boolean, progress: Float) {
-        val color = kind.accentColor
+        val rtl = AppLocale.isPersian
         canvas.withSave {
             if (focus) {
                 val grow = 1f + FOCUS_GROW * (0.6f + 0.4f * progress)
                 scale(grow, grow, bounds.centerX(), bounds.centerY())
-                paint.color = ColorUtils.setAlphaComponent(color, 70)
-                drawRoundRect(bounds.left - 14f, bounds.top - 14f, bounds.right + 14f, bounds.bottom + 14f, 36f, 36f, paint)
             }
-            ArcadeArt.drawGlassPill(this, bounds.left, bounds.top, bounds.right, bounds.bottom, CARD_CORNER,
-                if (focus) 0xFA16264A.toInt() else 0xF0101C34.toInt(),
-                if (focus) color else ColorUtils.setAlphaComponent(color, 120), if (focus) 5f else 2.5f)
-            imageDst.set(bounds.left + 7f, bounds.top + 7f, bounds.right - 7f, bounds.top + MenuGrid.IMAGE_HEIGHT)
-            drawPreview(this, kind, previews?.thumb(kind), imageDst, CARD_CORNER - 6f, turn = if (focus) sin(progress * PI.toFloat()) else 0f)
-            val stars = engine.progress.statsFor(kind).bestStars
-            if (stars > 0) drawStarBadge(this, imageDst.right - 14f, imageDst.top + 14f, stars)
-            ArcadeArt.drawDisplayText(this, kind.title.uppercase(), bounds.centerX(), bounds.bottom - 14f,
-                if (focus) 34f else 31f, if (focus) Color.WHITE else 0xFFE2ECFA.toInt(), outlineWidth = 5f)
-            if (focus && progress > 0f) drawRing(this, bounds, color, progress)
+            Studio.panel(
+                this, bounds.left, bounds.top, bounds.right, bounds.bottom, CARD_CORNER,
+                color = if (focus) Studio.SURFACE_RAISED else Studio.SURFACE_SOLID,
+                border = if (focus) Studio.ACCENT else Studio.HAIRLINE,
+                borderWidth = if (focus) 3f else 1.5f,
+            )
+            val artW = 250f
+            val artL = if (rtl) bounds.right - 16f - artW else bounds.left + 16f
+            imageDst.set(artL, bounds.top + 16f, artL + artW, bounds.bottom - 16f)
+            drawIllustration(this, kind, imageDst, 18f)
+
+            val textL = if (rtl) bounds.left + 32f else imageDst.right + 32f
+            val textR = if (rtl) imageDst.left - 32f else bounds.right - 32f
+            val x = if (rtl) textR else textL
+            val align = if (rtl) Paint.Align.RIGHT else Paint.Align.LEFT
+            val width = textR - textL
+            Studio.eyebrow(this, kind.category, x, bounds.top + 62f, Studio.ACCENT, 19f, align)
+            Studio.text(this, kind.title, x, bounds.top + 114f, Studio.fit(kind.title, width, 42f, 30f), Studio.TEXT, Studio.Weight.SEMIBOLD, align)
+            cardDescriptions.getOrPut(kind) { Studio.Paragraph(24f, Studio.Weight.REGULAR, 1.22f) }
+                .draw(this, kind.description, textL, bounds.top + 140f, width.toInt(), Studio.TEXT_MUTED, maxLines = 3)
+            Studio.text(this, sessionMeta(engine, kind), x, bounds.bottom - 30f, 22f, Studio.TEXT_FAINT, Studio.Weight.MEDIUM, align, maxWidth = width)
+            if (focus && progress > 0f) drawRing(this, bounds, Studio.ACCENT, progress)
         }
     }
 
-    /** A preview fills [dst] like a photo (centre-cropped, rounded corners); the game's emblem stands in if it's missing. */
-    private fun drawPreview(canvas: Canvas, kind: GameKind, image: Bitmap?, dst: RectF, corner: Float, turn: Float = 0f) {
-        canvas.withSave {
-            clip.rewind()
-            clip.addRoundRect(dst, corner, corner, Path.Direction.CW)
-            clipPath(clip)
-            if (image == null) {
-                paint.color = ColorUtils.blendARGB(0xFF0D1830.toInt(), kind.accentColor, 0.35f)
-                drawRect(dst, paint)
-                GameMenuArt.drawEmblem(this, kind, dst.centerX(), dst.centerY(), dst.height() * 0.4f, context)
-                return@withSave
-            }
-            val dstAspect = dst.width() / dst.height()
-            val srcAspect = image.width.toFloat() / image.height
-            if (srcAspect > dstAspect) {
-                val w = (image.height * dstAspect).toInt()
-                val x = (image.width - w) / 2
-                imageSrc.set(x, 0, x + w, image.height)
-            } else {
-                val h = (image.width / dstAspect).toInt()
-                val y = (image.height - h) / 2
-                imageSrc.set(0, y, image.width, y + h)
-            }
-            // Project the gameplay and foreground at different depths. Only the card being explored moves.
-            withSave {
-                scale(1f + 0.045f * abs(turn), 1f + 0.045f * abs(turn), dst.centerX(), dst.centerY())
-                projectPreviewPlane(this, dst, turn, 0f)
-                drawBitmap(image, imageSrc, dst, imagePaint)
-            }
-            previews?.figure(kind)?.let { figure ->
-                withSave {
-                    projectPreviewPlane(this, dst, turn, dst.width() * 0.16f)
-                    val cx = dst.left + dst.width() * 0.22f
-                    val cy = dst.centerY() + dst.height() * 0.025f
-                    val height = minOf(dst.height() * 0.83f, dst.width() * 0.39f * figure.height / figure.width)
-                    val width = height * figure.width / figure.height
-                    val light = spotlights.getOrPut(kind) {
-                        Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                            shader = RadialGradient(0f, 0f, 1f, ColorUtils.setAlphaComponent(kind.accentColor, 155),
-                                Color.TRANSPARENT, Shader.TileMode.CLAMP)
-                        }
-                    }
-                    withSave {
-                        translate(cx, cy)
-                        scale(dst.width() * 0.29f, dst.height() * 0.74f)
-                        drawCircle(0f, 0f, 1f, light)
-                    }
-                    figureBounds.set(cx - width / 2, cy - height / 2, cx + width / 2, cy + height / 2)
-                    drawBitmap(figure, null, figureBounds, imagePaint)
-                }
-            }
+    /** The session's length and how often it has been completed, e.g. "15 min · Completed 3×". */
+    private fun sessionMeta(engine: GameEngine, kind: GameKind): String {
+        val s = engine.settings
+        val length = when (kind) {
+            GameKind.YOGA_TRAINER -> tr("Self-paced", "با سرعت خودتان")
+            GameKind.YOGA_FLOW -> tr("${s.yogaSessionDuration.minutes} min", "${AppLocale.num(s.yogaSessionDuration.minutes)} دقیقه")
+            GameKind.MORNING_WORKOUT -> tr("${s.workoutDuration.minutes} min", "${AppLocale.num(s.workoutDuration.minutes)} دقیقه")
+            GameKind.DESK_RELIEF -> tr("${s.deskReliefDuration.minutes} min", "${AppLocale.num(s.deskReliefDuration.minutes)} دقیقه")
+        }
+        val rounds = engine.progress.statsFor(kind).roundsPlayed
+        return if (rounds > 0) tr("$length · Completed $rounds×", "$length · ${AppLocale.num(rounds)} بار انجام شده") else length
+    }
+
+    /** The session's illustration: the demonstration figure in a signature pose on a quiet stage. */
+    private fun drawIllustration(canvas: Canvas, kind: GameKind, dst: RectF, corner: Float) {
+        Studio.roundRect(canvas, dst.left, dst.top, dst.right, dst.bottom, corner, 0x0DFFFFFF)
+        paint.color = 0x0DFFFFFF
+        val scale = dst.height() / 4.6f
+        val cx = dst.centerX()
+        val cy = dst.centerY() + scale * 0.1f
+        canvas.drawCircle(cx, cy - scale * 0.2f, minOf(dst.width(), dst.height()) * 0.36f, paint)
+        Studio.roundRect(canvas, cx - dst.width() * 0.32f, cy + scale * 1.83f, cx + dst.width() * 0.32f, cy + scale * 1.83f + 3f, 1.5f, Studio.HAIRLINE)
+        signaturePose(kind).draw(canvas, figureShapes, cx, cy, scale, Studio.FIGURE)
+    }
+
+    private fun signaturePose(kind: GameKind): PoseGuide = when (kind) {
+        GameKind.YOGA_TRAINER -> PoseGuide.TREE
+        GameKind.YOGA_FLOW -> PoseGuide.WARRIOR
+        GameKind.MORNING_WORKOUT -> PoseGuide.VICTORY_STAR
+        GameKind.DESK_RELIEF -> DeskReliefGuides.WRIST_PRAYER
+    }
+
+    private fun drawHeader(canvas: Canvas, engine: GameEngine, subtitle: String) {
+        val rtl = AppLocale.isPersian
+        val startX = if (rtl) GameSpace.WIDTH - MenuGrid.LEFT else MenuGrid.LEFT
+        val endX = if (rtl) MenuGrid.LEFT else GameSpace.WIDTH - MenuGrid.LEFT
+        val align = if (rtl) Paint.Align.RIGHT else Paint.Align.LEFT
+        Studio.text(canvas, tr("Active Trainer", "مربی فعال"), startX, 118f, 56f, Studio.TEXT, Studio.Weight.DISPLAY, align)
+        Studio.text(canvas, subtitle, startX, 168f, 28f, Studio.TEXT_MUTED, Studio.Weight.MEDIUM, align)
+        val total = GameKind.entries.sumOf { engine.progress.statsFor(it).roundsPlayed }
+        if (total > 0) {
+            val label = tr(if (total == 1) "1 session completed" else "$total sessions completed", "${AppLocale.num(total)} جلسه انجام شده")
+            Studio.chip(canvas, label, endX, 78f, Studio.TEXT, 0x1FFFFFFF, 22f, 48f, Studio.ACCENT, alignEnd = !rtl)
         }
     }
 
-    private fun projectPreviewPlane(canvas: Canvas, dst: RectF, turn: Float, depth: Float) {
-        if (turn == 0f && depth == 0f) return
-        camera.save()
-        camera.setLocation(0f, 0f, -dst.width() * 3f / 72f) // Camera locations are in inches at 72 points per inch.
-        camera.rotateY(turn * 9f)
-        camera.translate(0f, 0f, -depth)
-        camera.getMatrix(projection)
-        camera.restore()
-        projection.preTranslate(-dst.centerX(), -dst.centerY())
-        projection.postTranslate(dst.centerX(), dst.centerY())
-        canvas.concat(projection)
+    private fun drawStatusLine(canvas: Canvas, cue: MainMenuCue, baseline: Float) {
+        val width = Studio.measure(cue.text, 28f, Studio.Weight.MEDIUM)
+        val left = 960f - width / 2f
+        Studio.dot(canvas, if (AppLocale.isPersian) left + width + 22f else left - 22f, baseline - 10f, 7f, cue.dotColor)
+        Studio.text(canvas, cue.text, 960f, baseline, 28f, Studio.TEXT_MUTED, Studio.Weight.MEDIUM, Paint.Align.CENTER)
     }
 
     /**
@@ -318,14 +300,6 @@ internal class GameMenuOverlay(private val context: Context? = null) {
         }
         paint.alpha = 255
         canvas.drawCircle(tx, ty, 11f, paint)
-    }
-
-    private fun drawStarBadge(canvas: Canvas, right: Float, top: Float, stars: Int) {
-        val width = 22f + stars * 34f
-        ArcadeArt.drawGlassPill(canvas, right - width, top, right, top + 42f, 21f, 0xE00B1424.toInt(), 0xAAFFD166.toInt(), 2f)
-        for (i in 0 until stars) {
-            ArcadeArt.drawStar(canvas, right - width + 28f + i * 34f, top + 21f, 14f, 6f, 0xFFFFD166.toInt(), Color.WHITE, 1.5f)
-        }
     }
 
     /** The hold ring: a bright line runs clockwise around the focused card as the point is held. */
@@ -415,92 +389,40 @@ internal class GameMenuOverlay(private val context: Context? = null) {
         }
     }
 
-    private fun drawStarTotal(canvas: Canvas, engine: GameEngine) {
-        val totalStars = engine.progress.totalStars()
-        val maxStars = engine.progress.maxTotalStars()
-        ArcadeArt.drawGlassPill(canvas, 1560f, 34f, 1872f, 100f, 28f, 0xE01B2D4B.toInt(), 0xFFFFD166.toInt(), 3f)
-        ArcadeArt.drawStar(canvas, 1606f, 67f, 20f, 9f, 0xFFFFD166.toInt(), Color.WHITE, 2f)
-        ArcadeArt.drawDisplayText(canvas, "$totalStars / $maxStars", 1740f, 80f, 34f, 0xFFFFE58F.toInt(), outlineWidth = 4f)
-    }
-
     // ---- One game's page -----------------------------------------------------------------------------------------
 
-    private fun drawDetailBackdrop(canvas: Canvas, engine: GameEngine) {
+    private fun drawDetailBackdrop(canvas: Canvas, @Suppress("UNUSED_PARAMETER") engine: GameEngine) {
         canvas.drawRect(0f, 0f, GameSpace.WIDTH, GameSpace.HEIGHT, gridBackdrop)
-        drawStarTotal(canvas, engine)
     }
 
     private fun drawGameDetail(canvas: Canvas, engine: GameEngine, selected: GameKind) {
+        val rtl = AppLocale.isPersian
         val l = DETAIL_CARD.left
         val t = DETAIL_CARD.top
         val r = DETAIL_CARD.right
         val b = DETAIL_CARD.bottom
-        ArcadeArt.drawGlassPill(canvas, l, t, r, b, 40f, 0xF0132342.toInt(), selected.accentColor, 5f)
+        Studio.panel(canvas, l, t, r, b, Studio.RADIUS, color = Studio.SURFACE_SOLID)
 
-        // A big look at the game in play, with its emblem on the corner.
-        drawPreview(canvas, selected, previews?.full(selected), DETAIL_PREVIEW, 26f,
-            turn = sin((SystemClock.uptimeMillis() % 6400L) * (2f * PI.toFloat() / 6400f)))
-        stroke.color = ColorUtils.setAlphaComponent(selected.accentColor, 160)
-        stroke.strokeWidth = 3f
-        canvas.drawRoundRect(DETAIL_PREVIEW, 26f, 26f, stroke)
+        // The session's illustration, large, on the leading side.
+        val previewW = DETAIL_PREVIEW.width()
+        val previewL = if (rtl) r - (DETAIL_PREVIEW.left - l) - previewW else DETAIL_PREVIEW.left
+        imageDst.set(previewL, DETAIL_PREVIEW.top, previewL + previewW, DETAIL_PREVIEW.bottom)
+        drawIllustration(canvas, selected, imageDst, 22f)
+        val align = if (rtl) Paint.Align.RIGHT else Paint.Align.LEFT
+        Studio.text(canvas, sessionMeta(engine, selected), if (rtl) imageDst.right else imageDst.left, imageDst.bottom + 62f, 28f, Studio.TEXT_MUTED, Studio.Weight.MEDIUM, align)
 
-        val stats = engine.progress.statsFor(selected)
-        val statsY = DETAIL_PREVIEW.bottom + 62f
-        for (i in 0 until 3) {
-            val lit = i < stats.bestStars
-            ArcadeArt.drawStar(canvas, DETAIL_PREVIEW.left + 32f + i * 58f, statsY - 12f, 23f, 10f,
-                fillColor = if (lit) 0xFFFFD166.toInt() else 0x44364B6B,
-                strokeColor = if (lit) 0xFFFFF5D0.toInt() else 0x77627E9F.toInt(), strokeWidth = 2.5f)
-        }
-        val bestText = if (stats.bestScore > 0) tr("BEST ${stats.bestScore}", "رکورد ${AppLocale.num(stats.bestScore)}") else tr("NEW!", "جدید!")
-        ArcadeArt.drawDisplayText(canvas, bestText, DETAIL_PREVIEW.right, statsY, 36f,
-            if (stats.bestScore > 0) 0xFF7BF1A8.toInt() else accent, Paint.Align.RIGHT, outlineWidth = 5f)
-
-        // The facts column: who can play, how hard, then the title and what you do.
-        val infoX = DETAIL_PREVIEW.right + 44f
-        val infoRight = r - 40f
-        var pillX = infoX
-        pillX = infoPill(canvas, pillX, t + 44f, selected.category, selected.secondaryColor)
-        pillX = infoPill(canvas, pillX, t + 44f, selected.playersLabel(engine.settings.maxPlayers), accent)
+        // The facts column: category, who can take part and intensity, then the title and what you do.
+        val infoL = if (rtl) l + 40f else imageDst.right + 56f
+        val infoR = if (rtl) imageDst.left - 56f else r - 40f
+        val x = if (rtl) infoR else infoL
+        var chipX = x
         val diff = engine.settings.difficultyFor(selected)
-        infoPill(canvas, pillX, t + 44f, diff.shortLabel.uppercase(), diff.accentColor)
-
-        val titleSize = fitTitle(selected.title.uppercase(), infoRight - infoX, 74f)
-        if (AppLocale.isPersian) {
-            ArcadeArt.drawDisplayText(canvas, selected.title, infoRight, t + 196f, titleSize, Color.WHITE, Paint.Align.RIGHT, outlineWidth = 7f)
-        } else {
-            ArcadeArt.drawDisplayText(canvas, selected.title.uppercase(), infoX, t + 196f, titleSize, Color.WHITE, Paint.Align.LEFT, outlineWidth = 7f)
+        for (label in listOf(selected.category, selected.playersLabel(engine.settings.maxPlayers), diff.shortLabel)) {
+            chipX = Studio.chip(canvas, label, chipX, t + 44f, Studio.TEXT, 0x1FFFFFFF, 22f, 46f, alignEnd = rtl) + if (rtl) -12f else 12f
         }
-        if (cachedDescriptionLanguage != AppLocale.current) {
-            descriptions.clear()
-            cachedDescriptionLanguage = AppLocale.current
-            descriptionPaint.typeface = DisplayFont.uiRegular
-        }
-        val description = descriptions.getOrPut(selected) {
-            val descText = selected.description
-            StaticLayout.Builder.obtain(descText, 0, descText.length, descriptionPaint, (infoRight - infoX).toInt())
-                .setAlignment(Layout.Alignment.ALIGN_NORMAL).setLineSpacing(6f, 1f).build()
-        }
-        canvas.withTranslation(infoX, t + 236f) { description.draw(this) }
-    }
-
-    /** Draws a small rounded fact pill at ([x], [top]) and returns where the next one starts. */
-    private fun infoPill(canvas: Canvas, x: Float, top: Float, label: String, color: Int): Float {
-        text.typeface = DisplayFont.uiBold
-        text.textSize = 22f
-        val rendered = AppLocale.digits(label)
-        val width = text.measureText(rendered) + 44f
-        ArcadeArt.drawGlassPill(canvas, x, top, x + width, top + 50f, 20f, 0xFF1C3050.toInt(), color, 2f)
-        ArcadeArt.drawOutlinedText(canvas, rendered, x + width / 2f, top + 34f, 22f, color, outlineWidth = 3f)
-        return x + width + 12f
-    }
-
-    private fun fitTitle(title: String, width: Float, size: Float): Float {
-        text.typeface = DisplayFont.resolve(display = true)
-        text.textSize = size
-        val measured = text.measureText(AppLocale.digits(title))
-        text.typeface = DisplayFont.uiBold
-        return if (measured <= width) size else size * width / measured
+        val titleSize = Studio.fit(selected.title, infoR - infoL, 72f, 48f, Studio.Weight.DISPLAY)
+        Studio.text(canvas, selected.title, x, t + 196f, titleSize, Studio.TEXT, Studio.Weight.DISPLAY, align)
+        detailDescription.draw(canvas, selected.description, infoL, t + 236f, (infoR - infoL).toInt(), Studio.TEXT_MUTED, maxLines = 6)
     }
 
     // ---- Universal pre-game difficulty picker (for all games except Magic Piano's 5-tier speed picker) -----------
@@ -515,11 +437,10 @@ internal class GameMenuOverlay(private val context: Context? = null) {
         val next = selectedDifficulty.offset(1)
         val gestures = engine.menuGestures
         val suspended = engine.menuSuspended
-        paint.color = 0xCC0A1224.toInt()
-        canvas.drawRect(0f, 0f, GameSpace.WIDTH, GameSpace.HEIGHT, paint)
+        canvas.drawRect(0f, 0f, GameSpace.WIDTH, GameSpace.HEIGHT, gridBackdrop)
 
-        val headerTitle = tr("PICK DIFFICULTY", "انتخاب درجه سختی")
-        ArcadeArt.drawDisplayText(canvas, headerTitle, 960f, 96f, 60f, selectedDifficulty.accentColor, outlineWidth = 7f)
+        val headerTitle = tr("Choose intensity", "انتخاب شدت تمرین")
+        ArcadeArt.drawDisplayText(canvas, headerTitle, 960f, 100f, 56f, Studio.TEXT, outlineWidth = 7f)
         val subtitle = "${selectedGame.title}  ·  ${selectedGame.category}  ·  ${selectedGame.playersLabel(engine.settings.maxPlayers)}"
         ArcadeArt.drawOutlinedText(canvas, subtitle, 960f, 144f, 28f, 0xFFE2E8F0.toInt(), outlineWidth = 3.5f)
         ArcadeArt.drawGlassPill(canvas, BACK_CTRL.left, BACK_CTRL.top, BACK_CTRL.right, BACK_CTRL.bottom,
@@ -535,48 +456,54 @@ internal class GameMenuOverlay(private val context: Context? = null) {
             val t = cardRect.top - grow
             val r = cardRect.right + grow * 0.45f
             val b = cardRect.bottom + grow
-            val bg = if (active) ColorUtils.blendARGB(0xFF13223D.toInt(), level.accentColor, 0.30f) else 0xDE101B33.toInt()
-            val border = if (active) Color.WHITE else ColorUtils.setAlphaComponent(level.accentColor, 185)
-            ArcadeArt.drawGlassPill(canvas, l, t, r, b, 34f, bg, border, if (active) 6f else 3f)
+            Studio.panel(
+                canvas, l, t, r, b, Studio.RADIUS,
+                color = if (active) Studio.SURFACE_RAISED else Studio.SURFACE_SOLID,
+                border = if (active) Studio.ACCENT else Studio.HAIRLINE,
+                borderWidth = if (active) 3f else 1.5f,
+            )
 
             val cx = (l + r) * 0.5f
             val stars = idx + 1
-            ArcadeArt.drawOutlinedText(canvas, tr("LEVEL $stars", "سطح ${AppLocale.num(stars)}"), cx, t + 54f, 26f, level.accentColor, outlineWidth = 3.5f)
-            ArcadeArt.drawDisplayText(canvas, level.shortLabel.uppercase(), cx, t + 132f, if (active) 62f else 52f, Color.WHITE, outlineWidth = 7f)
+            Studio.eyebrow(canvas, tr("Level $stars", "سطح ${AppLocale.num(stars)}"), cx, t + 58f, if (active) Studio.ACCENT else Studio.TEXT_MUTED, 20f, Paint.Align.CENTER)
+            ArcadeArt.drawDisplayText(canvas, level.shortLabel, cx, t + 136f, if (active) 60f else 52f, Studio.TEXT, outlineWidth = 7f)
 
-            val starGap = 54f
-            val starStart = cx - (stars - 1) * starGap * 0.5f
-            for (s in 0 until stars) {
-                ArcadeArt.drawStar(canvas, starStart + s * starGap, t + 196f, 22f, 9.5f, 0xFFFFD166.toInt(), Color.WHITE, 2f)
+            // Intensity meter: one bar per level.
+            val barW = 44f
+            val barGap = 10f
+            val total = GameDifficulty.entries.size
+            val barStart = cx - (total * barW + (total - 1) * barGap) / 2f
+            for (n in 0 until total) {
+                val bl = barStart + n * (barW + barGap)
+                Studio.roundRect(canvas, bl, t + 184f, bl + barW, t + 194f, 5f, if (n < stars) Studio.ACCENT else Studio.TRACK)
             }
 
             val paceLabel = when (level) {
-                GameDifficulty.EASY -> tr("Relaxed & Forgiving", "آرام و مناسب شروع")
-                GameDifficulty.MEDIUM -> tr("Balanced Arcade", "متعادل و هیجان‌انگیز")
-                GameDifficulty.HARD -> tr("Fast & Intense", "سریع و چالش‌برانگیز")
+                GameDifficulty.EASY -> tr("Gentle", "ملایم")
+                GameDifficulty.MEDIUM -> tr("Standard", "استاندارد")
+                GameDifficulty.HARD -> tr("Challenging", "چالشی")
             }
-            ArcadeArt.drawGlassPill(canvas, l + 36f, t + 248f, r - 36f, t + 308f, 20f, 0xCC0B1426.toInt(), level.accentColor, 2.5f)
-            ArcadeArt.drawOutlinedText(canvas, paceLabel, cx, t + 288f, 27f, Color.WHITE, outlineWidth = 3.5f)
+            ArcadeArt.drawOutlinedText(canvas, paceLabel, cx, t + 270f, 30f, Studio.TEXT, outlineWidth = 3.5f)
 
             val (detailLine, goalLine) = difficultyPreviewLines(selectedGame, level, engine.settings)
-            ArcadeArt.drawOutlinedText(canvas, detailLine, cx, t + 360f, 25f, 0xFFE2E8F0.toInt(), outlineWidth = 3.5f)
-            ArcadeArt.drawOutlinedText(canvas, goalLine, cx, t + 408f, 23f, level.accentColor, outlineWidth = 3f)
+            Studio.text(canvas, detailLine, cx, t + 340f, 25f, Studio.TEXT_MUTED, Studio.Weight.MEDIUM, Paint.Align.CENTER, maxWidth = r - l - 48f)
+            Studio.text(canvas, goalLine, cx, t + 384f, 23f, Studio.TEXT_FAINT, Studio.Weight.MEDIUM, Paint.Align.CENTER, maxWidth = r - l - 48f)
 
             if (active) {
-                ArcadeArt.drawGlassPill(canvas, l + 56f, b - 78f, r - 56f, b - 22f, 20f, level.accentColor, Color.WHITE, 2.5f)
-                ArcadeArt.drawOutlinedText(canvas, tr("SELECTED", "انتخاب‌شده"), cx, b - 40f, 26f, 0xFF0B1020.toInt(), outlineColor = Color.WHITE, outlineWidth = 2f)
+                Studio.roundRect(canvas, l + 72f, b - 78f, r - 72f, b - 26f, 26f, Studio.ACCENT)
+                Studio.text(canvas, tr("Selected", "انتخاب‌شده"), cx, b - 43f, 24f, Studio.ON_ACCENT, Studio.Weight.SEMIBOLD, Paint.Align.CENTER, shadow = false)
             }
         }
 
         val instruction = when {
             suspended -> tr("Settings are open on the phone", "تنظیمات روی گوشی باز است")
-            gestures.playerSlot == null -> tr("Tap a difficulty card • Stand in the center to use gestures", "یک کارت سختی را لمس کنید • برای کنترل حرکتی وسط بایستید")
+            gestures.playerSlot == null -> tr("Tap a level · Stand in the centre to use gestures", "یک سطح را لمس کنید · برای کنترل حرکتی وسط بایستید")
             !gestures.armed -> tr("Lower your hands before choosing", "پیش از انتخاب، دست‌ها را پایین بیاورید")
-            else -> tr("Hold left or right arm out to change difficulty • Raise one hand to start!", "دست چپ یا راست را باز نگه دارید برای تغییر سختی • دست بالا برای شروع!")
+            else -> tr("Hold an arm out to the side to change intensity · Raise one hand to start", "برای تغییر شدت یک دست را به کنار نگه دارید · برای شروع یک دست را بالا ببرید")
         }
         ArcadeArt.drawOutlinedText(canvas, instruction, 960f, 822f, 31f, Color.WHITE, outlineWidth = 4f)
         control(canvas, PREV_CTRL, "‹  ${previous.shortLabel}", tr("Hold left arm", "دست چپ به کنار"), MenuGesture.PREVIOUS, gestures, suspended)
-        control(canvas, START_CTRL, tr("Play ${selectedDifficulty.shortLabel}!", "شروع (${selectedDifficulty.shortLabel})!"), tr("Raise one hand", "یک دست را بالا ببر"), MenuGesture.CONFIRM, gestures, suspended)
+        control(canvas, START_CTRL, tr("Start · ${selectedDifficulty.shortLabel}", "شروع · ${selectedDifficulty.shortLabel}"), tr("Raise one hand", "یک دست را بالا ببرید"), MenuGesture.CONFIRM, gestures, suspended)
         control(canvas, NEXT_CTRL, "${next.shortLabel}  ›", tr("Hold right arm", "دست راست به کنار"), MenuGesture.NEXT, gestures, suspended)
     }
 
@@ -603,9 +530,9 @@ internal class GameMenuOverlay(private val context: Context? = null) {
             }
         }
         val goalLine = when (level) {
-            GameDifficulty.EASY -> tr("Great for warming up", "عالی برای گرم کردن")
-            GameDifficulty.MEDIUM -> tr("Recommended default", "پیش‌فرض پیشنهادی")
-            GameDifficulty.HARD -> tr("Full intensity challenge", "چالش با شدت بالا")
+            GameDifficulty.EASY -> tr("Good for recovery days", "مناسب روزهای ریکاوری")
+            GameDifficulty.MEDIUM -> tr("Recommended", "پیشنهادی")
+            GameDifficulty.HARD -> tr("For experienced users", "برای افراد باتجربه")
         }
         return detail to goalLine
     }
@@ -618,10 +545,14 @@ internal class GameMenuOverlay(private val context: Context? = null) {
     ) {
         val active = !suspended && gestures.active == command
         val center = bounds.centerX()
-        val highlight = if (active) accent else 0xFF6787AC.toInt()
-        ArcadeArt.drawGlassPill(canvas, bounds.left, bounds.top, bounds.right, bounds.bottom, 26f, 0xEB15243D.toInt(), highlight, if (active) 5f else 3f)
-        label(canvas, action, center, bounds.top + 59f, 42f)
-        label(canvas, instruction, center, bounds.top + 103f, 29f, accent)
+        Studio.panel(
+            canvas, bounds.left, bounds.top, bounds.right, bounds.bottom, Studio.RADIUS,
+            color = if (active) Studio.SURFACE_RAISED else Studio.SURFACE_SOLID,
+            border = if (active) Studio.ACCENT else Studio.HAIRLINE,
+            borderWidth = if (active) 3f else 1.5f,
+        )
+        label(canvas, action, center, bounds.top + 62f, 40f)
+        label(canvas, instruction, center, bounds.top + 104f, 26f, Studio.TEXT_MUTED)
         if (active && gestures.progress > 0f) {
             val width = (bounds.width() - 56f) * gestures.progress
             rect(canvas, accent, bounds.left + 28f, bounds.bottom - 20f, bounds.left + 28f + width, bounds.bottom - 11f, 4.5f)
@@ -633,12 +564,8 @@ internal class GameMenuOverlay(private val context: Context? = null) {
         canvas.drawRoundRect(left, top, right, bottom, corner, corner, paint)
     }
 
-    private fun label(canvas: Canvas, value: String, x: Float, y: Float, size: Float, color: Int = Color.WHITE) {
-        text.typeface = DisplayFont.uiBold
-        text.color = color
-        text.textSize = size
-        canvas.drawText(AppLocale.digits(value), x, y, text)
-    }
+    private fun label(canvas: Canvas, value: String, x: Float, y: Float, size: Float, color: Int = Studio.TEXT) =
+        Studio.text(canvas, value, x, y, size, color, Studio.Weight.SEMIBOLD, Paint.Align.CENTER)
 
     companion object {
         const val ANIM_DURATION_MS = 260L
@@ -692,7 +619,7 @@ internal fun mainMenuStatusCue(
         dotColor = 0xFFFBBF24.toInt(),
     )
     controllerSlot == null -> MainMenuCue(
-        text = tr("Body detected — step into the center to use gestures", "بازیکن دیده شد — برای کنترل حرکتی وسط کادر بایستید"),
+        text = tr("Body detected — step into the center to use gestures", "بدن شما دیده شد — برای کنترل حرکتی وسط کادر بایستید"),
         textColor = 0xFFA9E5FF.toInt(),
         dotColor = 0xFF38BDF8.toInt(),
     )
@@ -705,13 +632,13 @@ internal fun mainMenuStatusCue(
         )
     }
     else -> MainMenuCue(
-        text = tr("Raise one hand to start · Left arm out for all games", "یک دست بالا: شروع · دست چپ به کنار: همه بازی‌ها"),
+        text = tr("Raise one hand to start · Left arm out for all sessions", "یک دست بالا: شروع · دست چپ به کنار: همه جلسه‌ها"),
         textColor = Color.WHITE,
         dotColor = 0xFF4ADE80.toInt(),
     )
 }
 
-/** The line under the game grid: what to do next, in a kid's words. */
+/** The line under the session grid: what to do next. */
 internal fun gridStatusCue(
     playersDetected: Int,
     hasController: Boolean,
@@ -720,19 +647,19 @@ internal fun gridStatusCue(
     scrollDirection: Int = 0,
 ): MainMenuCue = when {
     playersDetected <= 0 && !hasController -> MainMenuCue(
-        tr("Step in front of the camera to choose a game", "برای انتخاب بازی جلوی دوربین بایستید"),
+        tr("Step in front of the camera to choose a session", "برای انتخاب جلسه جلوی دوربین بایستید"),
         0xFFFDE68A.toInt(), 0xFFFBBF24.toInt(),
     )
     !hasController -> MainMenuCue(
-        tr("Step into the middle to choose a game", "برای انتخاب بازی وسط کادر بایستید"),
+        tr("Step into the middle to choose a session", "برای انتخاب جلسه وسط کادر بایستید"),
         0xFFA9E5FF.toInt(), 0xFF38BDF8.toInt(),
     )
     !armed && pointing != null -> MainMenuCue(
-        tr("Lower your hands or point to another game", "دست‌ها را پایین بیاورید یا به بازی دیگری اشاره کنید"),
+        tr("Lower your hands or point to another session", "دست‌ها را پایین بیاورید یا به جلسه دیگری اشاره کنید"),
         0xFFFDE68A.toInt(), 0xFFFBBF24.toInt(),
     )
     !armed -> MainMenuCue(
-        tr("Put your hands down, then point at a game", "دست‌ها را پایین بیاورید، سپس به یک بازی اشاره کنید"),
+        tr("Lower your hands, then point at a session", "دست‌ها را پایین بیاورید، سپس به یک جلسه اشاره کنید"),
         0xFFFDE68A.toInt(), 0xFFFBBF24.toInt(),
     )
     scrollDirection < 0 -> MainMenuCue(
@@ -748,7 +675,7 @@ internal fun gridStatusCue(
         Color.WHITE, 0xFF4ADE80.toInt(),
     )
     else -> MainMenuCue(
-        tr("Point at a game and hold · Hold left or right arm out to scroll", "به یک بازی اشاره کنید و نگه دارید · دست چپ یا راست به کنار برای ورق زدن"),
+        tr("Point at a session and hold · Hold an arm out to the side to scroll", "به یک جلسه اشاره کنید و نگه دارید · برای ورق زدن یک دست را به کنار نگه دارید"),
         Color.WHITE, 0xFF4ADE80.toInt(),
     )
 }

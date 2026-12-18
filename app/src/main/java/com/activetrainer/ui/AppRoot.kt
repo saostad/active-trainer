@@ -2,6 +2,7 @@ package com.activetrainer.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,8 +15,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -37,6 +40,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -244,32 +249,39 @@ private fun HomeScreen(
         Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
             AndroidView(factory = { GameView(it, app.engine) }, modifier = Modifier.fillMaxSize())
             if (!showPanel && !app.engine.previewCapture) {
-                Row(
-                    Modifier.align(Alignment.TopStart).padding(start = 10.dp, top = 46.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                // Two small round buttons in the corner, clear of the session header.
+                Column(
+                    Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Box(
-                        Modifier
-                            .background(Color(0x990D182A), RoundedCornerShape(10.dp))
-                            .clickable { panelHidden = false }
-                            .padding(horizontal = 10.dp, vertical = 5.dp),
-                    ) { Text(tr("Phone controls", "کنترل گوشی"), color = Color(0xFFDCE8FA), fontSize = 11.sp) }
-                    Box(
-                        Modifier
-                            .background(Color(0x990D182A), RoundedCornerShape(10.dp))
-                            .clickable(onClick = toggleLanguage)
-                            .padding(horizontal = 10.dp, vertical = 5.dp),
-                    ) {
-                        Text(
-                            if (currentSettings.language == AppLanguage.PERSIAN) "EN" else "فارسی",
-                            color = Color(0xFFFACC15),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
+                    CornerButton(
+                        label = "☰",
+                        description = tr("Phone controls", "کنترل گوشی"),
+                        onClick = { panelHidden = false },
+                    )
+                    CornerButton(
+                        label = if (currentSettings.language == AppLanguage.PERSIAN) "EN" else "فا",
+                        description = tr("Switch language", "تغییر زبان"),
+                        onClick = toggleLanguage,
+                    )
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun CornerButton(label: String, description: String, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(40.dp)
+            .background(Color(0xB314171B), CircleShape)
+            .border(1.dp, Color(0x26FFFFFF), CircleShape)
+            .clickable(onClickLabel = description, onClick = onClick)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, color = Color(0xFFF4F5F6), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 

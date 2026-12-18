@@ -1,8 +1,10 @@
 package com.activetrainer.game.motion
 
 import android.graphics.Canvas
-import android.graphics.Color
-import com.activetrainer.game.Palette
+import android.graphics.Paint
+import android.graphics.Path
+import androidx.core.graphics.ColorUtils
+import com.activetrainer.game.Studio
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.sin
@@ -136,6 +138,12 @@ internal data class PoseGuide(val leftArm: GuideLimb, val rightArm: GuideLimb, v
         return evaluateLimbs(pose, tolerance).allMatched
     }
 
+    /**
+     * Draws the demonstration figure centred on ([x], [y]) with [scale] pixels per body unit: a solid torso, neck
+     * and head, tapered limbs, hands and feet. With a [status], matched body parts turn green and the parts still
+     * to fix gently pulse amber.
+     */
+    @Suppress("UNUSED_PARAMETER")
     fun draw(
         canvas: Canvas,
         shapes: PartyCanvas,
@@ -145,40 +153,7 @@ internal data class PoseGuide(val leftArm: GuideLimb, val rightArm: GuideLimb, v
         color: Int,
         status: LimbMatchStatus? = null,
         pulsePhase: Float = 0f,
-    ) {
-        fun place(point: Point) = Point(x + point.x * scale, y + point.y * scale)
-        val matchedColor = 0xFF4ADE80.toInt()
-        val pulse = 0.5f + 0.5f * sin(pulsePhase)
-        val pendingColor = if (pulse > 0.5f) 0xFFFDE047.toInt() else color
-
-        fun limbColor(ok: Boolean?): Int = when (ok) {
-            true -> matchedColor
-            false -> pendingColor
-            null -> color
-        }
-
-        val limbs = listOf(
-            leftArm to status?.leftArm,
-            rightArm to status?.rightArm,
-            leftLeg to status?.leftLeg,
-            rightLeg to status?.rightLeg,
-        )
-        val torsoColor = limbColor(status?.torso)
-        shapes.line(canvas, torsoColor, place(leftArm.start), place(rightArm.start), scale * 0.085f)
-        shapes.line(canvas, torsoColor, place(leftLeg.start), place(rightLeg.start), scale * 0.085f)
-        shapes.line(canvas, torsoColor, place(leftArm.start), place(leftLeg.start), scale * 0.085f)
-        shapes.line(canvas, torsoColor, place(rightArm.start), place(rightLeg.start), scale * 0.085f)
-
-        limbs.forEach { (limb, ok) ->
-            val lc = limbColor(ok)
-            shapes.line(canvas, lc, place(limb.start), place(limb.joint), scale * 0.09f)
-            shapes.line(canvas, lc, place(limb.joint), place(limb.end), scale * 0.09f)
-            shapes.circle(canvas, Color.WHITE, place(limb.joint), scale * 0.07f)
-            shapes.circle(canvas, lc, place(limb.end), scale * 0.085f)
-        }
-        val neck = Point((leftArm.start.x + rightArm.start.x) / 2, (leftArm.start.y + rightArm.start.y) / 2)
-        shapes.circle(canvas, Palette.bubble(0), place(neck.copy(y = neck.y - 0.36f)), scale * 0.21f)
-    }
+    ) = GuideFigure.draw(canvas, this, x, y, scale, color, status, pulsePhase)
 
     companion object {
         private val shoulder = Point(-0.38f, -1f)
@@ -236,3 +211,93 @@ internal data class PoseGuide(val leftArm: GuideLimb, val rightArm: GuideLimb, v
 
 private fun Point.mirrored() = copy(x = -x)
 private fun Point.lerp(to: Point, t: Float) = Point(x + (to.x - x) * t, y + (to.y - y) * t)
+
+/** Shared paints for [PoseGuide.draw]. */
+private object GuideFigure {
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+    }
+    private val torso = Path()
+    private const val EDGE = 0xB30B0D10.toInt()
+
+    fun draw(canvas: Canvas, guide: PoseGuide, x: Float, y: Float, scale: Float, color: Int, status: LimbMatchStatus?, pulsePhase: Float) {
+        fun px(p: Point) = x + p.x * scale
+        fun py(p: Point) = y + p.y * scale
+        val pulse = 0.5f + 0.5f * sin(pulsePhase)
+        val pending = ColorUtils.blendARGB(color, Studio.WARN, 0.55f + 0.45f * pulse)
+        fun tone(ok: Boolean?): Int = when (ok) {
+            true -> Studio.GOOD
+            false -> pending
+            null -> color
+        }
+
+        val ls = guide.leftArm.start
+        val rs = guide.rightArm.start
+        val lh = guide.leftLeg.start
+        val rh = guide.rightLeg.start
+        val torsoColor = tone(status?.torso)
+
+        // Torso: a rounded quad from the shoulders to the hips, then the neck and head above it.
+        torso.rewind()
+        torso.moveTo(px(ls), py(ls))
+        torso.lineTo(px(rs), py(rs))
+        torso.lineTo(px(rh), py(rh))
+        torso.lineTo(px(lh), py(lh))
+        torso.close()
+        fill.color = torsoColor
+        canvas.drawPath(torso, fill)
+        line.color = torsoColor
+        line.strokeWidth = scale * 0.16f
+        canvas.drawPath(torso, line)
+
+        val neckX = (ls.x + rs.x) / 2f
+        val neckY = (ls.y + rs.y) / 2f
+        val headCx = x + neckX * scale
+        val headCy = y + (neckY - 0.42f) * scale
+        line.strokeWidth = scale * 0.13f
+        canvas.drawLine(x + neckX * scale, y + neckY * scale, headCx, headCy + scale * 0.12f, line)
+        fill.color = torsoColor
+        canvas.drawCircle(headCx, headCy, scale * 0.2f, fill)
+
+        limb(canvas, guide.leftLeg, tone(status?.leftLeg), scale, ::px, ::py, foot = true)
+        limb(canvas, guide.rightLeg, tone(status?.rightLeg), scale, ::px, ::py, foot = true)
+        limb(canvas, guide.leftArm, tone(status?.leftArm), scale, ::px, ::py, foot = false)
+        limb(canvas, guide.rightArm, tone(status?.rightArm), scale, ::px, ::py, foot = false)
+    }
+
+    private fun limb(
+        canvas: Canvas,
+        limb: GuideLimb,
+        color: Int,
+        scale: Float,
+        px: (Point) -> Float,
+        py: (Point) -> Float,
+        foot: Boolean,
+    ) {
+        if (!foot) {
+            // A dark edge keeps an arm readable where it crosses the torso.
+            line.color = EDGE
+            line.strokeWidth = scale * 0.2f
+            canvas.drawLine(px(limb.joint), py(limb.joint), px(limb.end), py(limb.end), line)
+            line.strokeWidth = scale * 0.22f
+            canvas.drawLine(px(limb.start), py(limb.start), px(limb.joint), py(limb.joint), line)
+        }
+        line.color = color
+        line.strokeWidth = scale * (if (foot) 0.17f else 0.14f)
+        canvas.drawLine(px(limb.start), py(limb.start), px(limb.joint), py(limb.joint), line)
+        line.strokeWidth = scale * (if (foot) 0.14f else 0.11f)
+        canvas.drawLine(px(limb.joint), py(limb.joint), px(limb.end), py(limb.end), line)
+        if (foot) {
+            // The foot points away from the body's centre line.
+            val outward = if (limb.end.x < 0f) -1f else 1f
+            line.strokeWidth = scale * 0.1f
+            canvas.drawLine(px(limb.end), py(limb.end), px(limb.end) + outward * scale * 0.17f, py(limb.end) + scale * 0.02f, line)
+        } else {
+            fill.color = color
+            canvas.drawCircle(px(limb.end), py(limb.end), scale * 0.075f, fill)
+        }
+    }
+}

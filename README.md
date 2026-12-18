@@ -31,3 +31,8 @@ automatically as `v<major>.<minor>.<commit-count>` with a matching `versionCode`
 treats each build as an in-place upgrade. The workflow checks that the APK is signed with the
 expected certificate. GitHub Actions uses the `APK_SIGNING_KEYSTORE_BASE64` and
 `APK_SIGNING_KEYSTORE_PASSWORD` repository secrets.
+
+## Fonts
+
+Bundled under the SIL Open Font License 1.1: [Inter 4.1](https://github.com/rsms/inter) for English and
+[Vazirmatn](https://github.com/rastikerdar/vazirmatn) for Persian.

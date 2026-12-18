@@ -15,13 +15,25 @@ import androidx.compose.ui.unit.LayoutDirection
 import com.activetrainer.R
 import com.activetrainer.i18n.AppLanguage
 
+// Matches the canvas design system in com.activetrainer.game.Studio.
 private val Colors = darkColorScheme(
-    primary = Color(0xFF60A5FA),
-    onPrimary = Color(0xFF0B1220),
-    secondary = Color(0xFFFACC15),
-    background = Color(0xFF0B1220),
-    surface = Color(0xFF111A2E),
-    surfaceVariant = Color(0xFF1B2640),
+    primary = Color(0xFFC8F04B),
+    onPrimary = Color(0xFF0B0D10),
+    primaryContainer = Color(0xFF2A3312),
+    onPrimaryContainer = Color(0xFFE4F7B0),
+    secondary = Color(0xFF7DD3FC),
+    onSecondary = Color(0xFF0B0D10),
+    background = Color(0xFF0B0D10),
+    onBackground = Color(0xFFF4F5F6),
+    surface = Color(0xFF14171B),
+    onSurface = Color(0xFFF4F5F6),
+    surfaceVariant = Color(0xFF1B1F25),
+    onSurfaceVariant = Color(0xFFA4ABB6),
+    surfaceContainer = Color(0xFF14171B),
+    surfaceContainerHigh = Color(0xFF1B1F25),
+    surfaceContainerHighest = Color(0xFF22272E),
+    outline = Color(0xFF3A4048),
+    outlineVariant = Color(0xFF2A2F36),
     error = Color(0xFFF87171),
 )
 
@@ -34,22 +46,29 @@ private val VazirmatnFontFamily = FontFamily(
     Font(R.font.vazirmatn_bold, FontWeight.Bold),
 )
 
-private fun persianTypography(base: Typography): Typography = Typography(
-    displayLarge = base.displayLarge.copy(fontFamily = VazirmatnFontFamily),
-    displayMedium = base.displayMedium.copy(fontFamily = VazirmatnFontFamily),
-    displaySmall = base.displaySmall.copy(fontFamily = VazirmatnFontFamily),
-    headlineLarge = base.headlineLarge.copy(fontFamily = VazirmatnFontFamily),
-    headlineMedium = base.headlineMedium.copy(fontFamily = VazirmatnFontFamily),
-    headlineSmall = base.headlineSmall.copy(fontFamily = VazirmatnFontFamily),
-    titleLarge = base.titleLarge.copy(fontFamily = VazirmatnFontFamily),
-    titleMedium = base.titleMedium.copy(fontFamily = VazirmatnFontFamily),
-    titleSmall = base.titleSmall.copy(fontFamily = VazirmatnFontFamily),
-    bodyLarge = base.bodyLarge.copy(fontFamily = VazirmatnFontFamily),
-    bodyMedium = base.bodyMedium.copy(fontFamily = VazirmatnFontFamily),
-    bodySmall = base.bodySmall.copy(fontFamily = VazirmatnFontFamily),
-    labelLarge = base.labelLarge.copy(fontFamily = VazirmatnFontFamily),
-    labelMedium = base.labelMedium.copy(fontFamily = VazirmatnFontFamily),
-    labelSmall = base.labelSmall.copy(fontFamily = VazirmatnFontFamily),
+private val InterFontFamily = FontFamily(
+    Font(R.font.inter_regular, FontWeight.Normal),
+    Font(R.font.inter_medium, FontWeight.Medium),
+    Font(R.font.inter_semibold, FontWeight.SemiBold),
+    Font(R.font.inter_semibold, FontWeight.Bold),
+)
+
+private fun typographyWith(base: Typography, family: FontFamily): Typography = Typography(
+    displayLarge = base.displayLarge.copy(fontFamily = family),
+    displayMedium = base.displayMedium.copy(fontFamily = family),
+    displaySmall = base.displaySmall.copy(fontFamily = family),
+    headlineLarge = base.headlineLarge.copy(fontFamily = family),
+    headlineMedium = base.headlineMedium.copy(fontFamily = family),
+    headlineSmall = base.headlineSmall.copy(fontFamily = family),
+    titleLarge = base.titleLarge.copy(fontFamily = family),
+    titleMedium = base.titleMedium.copy(fontFamily = family),
+    titleSmall = base.titleSmall.copy(fontFamily = family),
+    bodyLarge = base.bodyLarge.copy(fontFamily = family),
+    bodyMedium = base.bodyMedium.copy(fontFamily = family),
+    bodySmall = base.bodySmall.copy(fontFamily = family),
+    labelLarge = base.labelLarge.copy(fontFamily = family),
+    labelMedium = base.labelMedium.copy(fontFamily = family),
+    labelSmall = base.labelSmall.copy(fontFamily = family),
 )
 
 @Composable
@@ -59,7 +78,7 @@ fun ActiveKidsTheme(
 ) {
     val defaultTypo = Typography()
     val typography = remember(language) {
-        if (language == AppLanguage.PERSIAN) persianTypography(defaultTypo) else defaultTypo
+        typographyWith(defaultTypo, if (language == AppLanguage.PERSIAN) VazirmatnFontFamily else InterFontFamily)
     }
     val direction = if (language.isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
     CompositionLocalProvider(LocalLayoutDirection provides direction) {

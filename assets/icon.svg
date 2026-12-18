@@ -1,4 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#2563eb"/>
-  <text x="32" y="32" dy="0.35em" text-anchor="middle" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="26" font-weight="600" fill="#ffffff">AK</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
+  <rect width="108" height="108" rx="24" fill="#0b0d10"/>
+  <circle cx="54" cy="54" r="28" fill="none" stroke="#ffffff" stroke-opacity="0.18" stroke-width="3.5"/>
+  <path d="M54,26 A28,28 0,1 1,27.4 62.7" fill="none" stroke="#c8f04b" stroke-width="3.5" stroke-linecap="round"/>
+  <circle cx="54" cy="36" r="4.5" fill="#f4f5f6"/>
+  <path d="M54,44 L54,58 M54,46 L42,38 M54,46 L66,38 M54,58 L45,72 M54,58 L63,72" fill="none" stroke="#f4f5f6" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

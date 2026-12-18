@@ -9,6 +9,7 @@ import android.text.TextPaint
 import androidx.core.graphics.withTranslation
 import com.activetrainer.game.DisplayFont
 import com.activetrainer.game.Palette
+import com.activetrainer.game.Studio
 import com.activetrainer.i18n.AppLanguage
 import com.activetrainer.i18n.AppLocale
 import com.activetrainer.i18n.tr
@@ -17,10 +18,11 @@ import com.activetrainer.i18n.tr
 internal class YogaFlowStudio(private val minutes: Int, private val flow: YogaFlowLogic) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val body = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+        typeface = DisplayFont.uiRegular
         color = INK
         textSize = 37f
     }
+    // Placeholders that [resolvedFace] maps to the app's faces at draw time (so they follow the language).
     private val sans = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     private val serif = Typeface.create("serif", Typeface.NORMAL)
     private val shapes = PartyCanvas()
@@ -30,11 +32,7 @@ internal class YogaFlowStudio(private val minutes: Int, private val flow: YogaFl
     private fun instructionLayout(pose: YogaPose): StaticLayout {
         if (instructionsLang != AppLocale.current || instructionsCache.isEmpty()) {
             instructionsLang = AppLocale.current
-            body.typeface = if (AppLocale.isPersian) {
-                DisplayFont.uiRegular
-            } else {
-                Typeface.create("sans-serif", Typeface.NORMAL)
-            }
+            body.typeface = DisplayFont.uiRegular
             instructionsCache = YogaPose.entries.associateWith {
                 val cueText = AppLocale.digits(it.cue)
                 StaticLayout.Builder.obtain(cueText, 0, cueText.length, body, 780)
@@ -87,7 +85,7 @@ internal class YogaFlowStudio(private val minutes: Int, private val flow: YogaFl
         canvas.drawCircle(478f, 566f, 223f, paint)
         fill(canvas, 275f, 817f, 681f, 840f, 11f, MAT)
         // Keep the guide itself steady and neutral. Personal feedback is shown below the stage.
-        guide.draw(canvas, shapes, 478f, 575f, 135f, INK)
+        guide.draw(canvas, shapes, 478f, 575f, 135f, Studio.FIGURE)
         label(
             canvas,
             tr("Pose ${flow.stepIndex + 1} of ${flow.totalSteps}", "حرکت ${flow.stepIndex + 1} از ${flow.totalSteps}"),
@@ -123,7 +121,7 @@ internal class YogaFlowStudio(private val minutes: Int, private val flow: YogaFl
         val nextX = if (rtl) 1804f else 980f
         label(canvas, if (next == null) tr("Finish", "پایان") else tr("Up next", "حرکت بعدی"), nextX, 819f, 25f, MUTED, colAlign)
         label(canvas, next?.pose?.title ?: tr("Take a moment to rest", "لحظه‌ای استراحت کن"), nextX, 876f, 40f, align = colAlign, face = serif)
-        next?.pose?.guide?.draw(canvas, shapes, if (rtl) 1049f else 1735f, 848f, 33f, SAGE)
+        next?.pose?.guide?.draw(canvas, shapes, if (rtl) 1049f else 1735f, 848f, 33f, MUTED)
         drawTracking(canvas, holding)
     }
 
@@ -158,7 +156,7 @@ internal class YogaFlowStudio(private val minutes: Int, private val flow: YogaFl
         fill(canvas, 297f, 184f, 1623f, 899f, 44f, STAGE)
         label(canvas, tr("$minutes-minute practice", "تمرین $minutes دقیقه‌ای"), 960f, 295f, 30f, SAGE, Paint.Align.CENTER)
         label(canvas, tr("Yoga Flow", "یوگا فلو"), 960f, 403f, 92f, INK, Paint.Align.CENTER, serif)
-        flow.currentStep.pose.guide.draw(canvas, shapes, 960f, 601f, 66f, INK)
+        flow.currentStep.pose.guide.draw(canvas, shapes, 960f, 601f, 66f, Studio.FIGURE)
         val prompt = countdown?.let { tr("Beginning in $it", "شروع تا $it ثانیه دیگر") }
             ?: tr("Step into view to begin", "برای شروع وارد کادر شو")
         label(canvas, prompt, 960f, 786f, 40f, INK, Paint.Align.CENTER)
@@ -187,7 +185,7 @@ internal class YogaFlowStudio(private val minutes: Int, private val flow: YogaFl
 
     private fun background(canvas: Canvas) {
         // A translucent scrim keeps the optional camera and body overlays subtle during the class.
-        canvas.drawColor(0xEC111F1A.toInt())
+        canvas.drawColor(0xEC0B0D10.toInt())
     }
 
     private fun bar(canvas: Canvas, left: Float, top: Float, right: Float, progress: Float, color: Int) {
@@ -200,13 +198,10 @@ internal class YogaFlowStudio(private val minutes: Int, private val flow: YogaFl
         canvas.drawRoundRect(left, top, right, bottom, radius, radius, paint)
     }
 
-    private fun resolvedFace(face: Typeface): Typeface {
-        if (!AppLocale.isPersian) return face
-        return when (face) {
-            serif -> DisplayFont.uiBold
-            sans -> DisplayFont.uiBold
-            else -> DisplayFont.uiRegular
-        }
+    private fun resolvedFace(face: Typeface): Typeface = when (face) {
+        serif -> DisplayFont.display
+        sans -> DisplayFont.uiMedium
+        else -> DisplayFont.uiRegular
     }
 
     private fun label(
@@ -223,11 +218,11 @@ internal class YogaFlowStudio(private val minutes: Int, private val flow: YogaFl
     private fun time(seconds: Int): String = "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
 
     private companion object {
-        const val INK = 0xFFF8F4E9.toInt()
-        const val MUTED = 0xFFC9D7CD.toInt()
-        const val SAGE = 0xFFBEE8BB.toInt()
-        const val STAGE = 0xFF223931.toInt()
-        const val HALO = 0xFF2D493D.toInt()
-        const val MAT = 0xFF456858.toInt()
+        const val INK = Studio.TEXT
+        const val MUTED = Studio.TEXT_MUTED
+        const val SAGE = Studio.ACCENT
+        const val STAGE = Studio.SURFACE_SOLID
+        const val HALO = Studio.SURFACE_RAISED
+        const val MAT = 0xFF2A2F36.toInt()
     }
 }
