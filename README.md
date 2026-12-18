@@ -2,7 +2,7 @@
 
 # Active Trainer
 
-A camera-based guided yoga and morning fitness trainer for Android (with optional USB-C → HDMI TV output).
+A camera-based guided yoga, morning fitness, and ergonomic posture trainer for Android (with optional USB-C → HDMI TV output).
 Tracks bodies locally on the device using MediaPipe BlazePose or YOLO26-Pose LiteRT — video is never saved or uploaded.
 
 ## Sessions
@@ -10,6 +10,7 @@ Tracks bodies locally on the device using MediaPipe BlazePose or YOLO26-Pose Lit
 - **Yoga Trainer**: Full guided pose-by-pose yoga practice with live form coaching, alignment feedback, and mastery holds.
 - **Yoga Flow**: Complete 15, 20, or 30-minute yoga classes flowing smoothly from warm-up to deep stretch.
 - **Morning Workout**: 10, 15, 20, or 30-minute full-body morning workouts covering warm-up, cardio, strength, and cool-down stretches with automatic rep counting.
+- **Desk & Mouse Relief**: Targeted 5, 10, 15, or 20-minute physiotherapy & mobility routine built specifically for prolonged desk sitting, mouse, and keyboard use — covering wrists & forearms (median nerve glide, wrist flexor release), tech-neck & mouse-shoulder tension, chest opening & scapular retraction (W-to-Y wall angels, scapular rows, thoracic open-book sweeps), and hip/glute reactivation.
 
 ## Build and test
 

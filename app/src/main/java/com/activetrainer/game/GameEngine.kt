@@ -7,6 +7,7 @@ import android.view.Choreographer
 import com.activetrainer.audio.SoundFx
 import com.activetrainer.audio.VoiceCue
 import com.activetrainer.core.NoticeCenter
+import com.activetrainer.game.motion.DeskReliefGame
 import com.activetrainer.game.motion.MorningWorkoutGame
 import com.activetrainer.game.motion.shoulderCenter
 import com.activetrainer.i18n.AppLocale
@@ -232,6 +233,10 @@ class GameEngine(
 
     internal fun debugJumpMorningWorkout(exerciseName: String?, restStage: Boolean) {
         (game as? MorningWorkoutGame)?.debugJumpTo(exerciseName, restStage)
+    }
+
+    internal fun debugJumpDeskRelief(exerciseName: String?, restStage: Boolean) {
+        (game as? DeskReliefGame)?.debugJumpTo(exerciseName, restStage)
     }
 
     private fun startGameInternal(

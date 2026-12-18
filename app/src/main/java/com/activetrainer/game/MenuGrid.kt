@@ -9,27 +9,27 @@ import kotlin.math.abs
 import kotlin.math.floor
 
 /**
- * The session picker: displays Yoga Trainer, Yoga Flow, and Morning Workout side-by-side
- * across a single centered row of three cards.
+ * The session picker: displays all four sessions in a balanced 2×2 grid on screen at once
+ * (Yoga Trainer, Yoga Flow, Morning Workout, Desk & Mouse Relief).
  */
 internal object MenuGrid {
-    const val ROWS = 1
-    const val VISIBLE_COLUMNS = 3
+    const val ROWS = 2
+    const val VISIBLE_COLUMNS = 2
     const val CELLS = ROWS * VISIBLE_COLUMNS
 
-    const val CARD_WIDTH = 520f
-    const val IMAGE_HEIGHT = 330f
-    const val NAME_HEIGHT = 70f
+    const val CARD_WIDTH = 680f
+    const val IMAGE_HEIGHT = 290f
+    const val NAME_HEIGHT = 64f
     const val CARD_HEIGHT = IMAGE_HEIGHT + NAME_HEIGHT
-    const val COLUMN_GAP = 40f
-    const val ROW_GAP = 16f
-    const val TOP = 310f
+    const val COLUMN_GAP = 56f
+    const val ROW_GAP = 32f
+    const val TOP = 216f
     const val COLUMN_PITCH = CARD_WIDTH + COLUMN_GAP
     const val ROW_PITCH = CARD_HEIGHT + ROW_GAP
     val LEFT = (GameSpace.WIDTH - (VISIBLE_COLUMNS * CARD_WIDTH + (VISIBLE_COLUMNS - 1) * COLUMN_GAP)) / 2f
     val BOTTOM = TOP + ROWS * CARD_HEIGHT + (ROWS - 1) * ROW_GAP
 
-    val LEFT_ARROW = RectF(10f, TOP - 40f, LEFT - 10f, BOTTOM + 40f)
+    val LEFT_ARROW = RectF(10f, TOP + ROW_PITCH * 0.25f, LEFT - 10f, BOTTOM - ROW_PITCH * 0.25f)
     val RIGHT_ARROW = RectF(GameSpace.WIDTH - LEFT + 10f, LEFT_ARROW.top, GameSpace.WIDTH - 10f, LEFT_ARROW.bottom)
 
     fun columnCount(total: Int = GameKind.entries.size) = (total + ROWS - 1) / ROWS
@@ -192,11 +192,9 @@ internal class MenuGridPointer {
         val dy = (wrist.y - arm.shoulder.y) / torso
         val margin = tuning.aimToleranceFraction
         val mid = (pose.shoulderCenter.x - arm.shoulder.x) / torso
-        val column = band(
-            dx, minOf(-tuning.columnFraction, mid - margin), maxOf(tuning.columnFraction, mid + margin),
-            previous?.rem(MenuGrid.VISIBLE_COLUMNS), margin,
-        )
-        val pointed = column
+        val row = twoBand(dy, 0f, previous?.div(MenuGrid.VISIBLE_COLUMNS), margin)
+        val column = twoBand(dx, mid, previous?.rem(MenuGrid.VISIBLE_COLUMNS), margin)
+        val pointed = row * MenuGrid.VISIBLE_COLUMNS + column
 
         val dir = if (useLeft) -1 else 1
         val reach = maxOf(tuning.scrollReachFraction, tuning.columnFraction + margin)
@@ -244,22 +242,13 @@ internal class MenuGridPointer {
         return GridCommand.Pick(pointed, chosen.trackId)
     }
 
-    private fun band(offset: Float, low: Float, high: Float, previous: Int?, margin: Float): Int {
-        val left = when (previous) {
-            0 -> low + margin
-            1 -> low - margin
-            else -> low
+    private fun twoBand(offset: Float, split: Float, previous: Int?, margin: Float): Int {
+        val threshold = when (previous) {
+            0 -> split + margin
+            1 -> split - margin
+            else -> split
         }
-        val right = when (previous) {
-            2 -> high - margin
-            1 -> high + margin
-            else -> high
-        }
-        return when {
-            offset < left -> 0
-            offset > right -> 2
-            else -> 1
-        }
+        return if (offset < threshold) 0 else 1
     }
 
     private fun scroll(dir: Int, wrist: Point, frameMs: Long, elapsed: Long, tuning: GridTuning): GridCommand? {

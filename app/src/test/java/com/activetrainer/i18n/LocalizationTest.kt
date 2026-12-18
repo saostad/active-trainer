@@ -2,11 +2,14 @@ package com.activetrainer.i18n
 
 import com.activetrainer.audio.VoiceCue
 import com.activetrainer.game.GameKind
+import com.activetrainer.game.motion.DeskExercise
+import com.activetrainer.game.motion.DeskReliefPhase
 import com.activetrainer.game.motion.MorningExercise
 import com.activetrainer.game.motion.YogaPose
 import com.activetrainer.settings.AnalysisResolution
 import com.activetrainer.settings.AppSettings
 import com.activetrainer.settings.CameraChoice
+import com.activetrainer.settings.DeskReliefDuration
 import com.activetrainer.settings.GameDifficulty
 import com.activetrainer.settings.GoalSetting
 import com.activetrainer.settings.PlayStatsRepository
@@ -83,6 +86,7 @@ class LocalizationTest {
         Processor.entries.forEach { assertTrue(hasPersianScript(it.label)) }
         YogaDuration.entries.forEach { assertTrue(hasPersianScript(it.label)) }
         WorkoutDuration.entries.forEach { assertTrue(hasPersianScript(it.label)) }
+        DeskReliefDuration.entries.forEach { assertTrue(hasPersianScript(it.label)) }
         GameDifficulty.entries.forEach {
             assertTrue(hasPersianScript(it.label))
             assertTrue(hasPersianScript(it.shortLabel))
@@ -103,6 +107,16 @@ class LocalizationTest {
         MorningExercise.entries.forEach {
             assertTrue("Workout title: ${it.name}", hasPersianScript(it.title))
             assertTrue("Workout cue: ${it.name}", hasPersianScript(it.cue))
+        }
+        DeskReliefPhase.entries.forEach {
+            assertTrue("Desk phase title: ${it.name}", hasPersianScript(it.title))
+        }
+        DeskExercise.entries.forEach {
+            assertTrue("Desk title: ${it.name}", hasPersianScript(it.title))
+            assertTrue("Desk target: ${it.name}", hasPersianScript(it.targetArea))
+            assertTrue("Desk why: ${it.name}", hasPersianScript(it.whyItHelps))
+            assertTrue("Desk cue: ${it.name}", hasPersianScript(it.cue))
+            assertTrue("Desk motionHint: ${it.name}", hasPersianScript(it.motionHint))
         }
 
         val durFa = PlayStatsRepository.formatDuration(195_000L)

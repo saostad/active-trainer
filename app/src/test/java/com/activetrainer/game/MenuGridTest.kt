@@ -24,9 +24,10 @@ class MenuGridTest {
     )
 
     private val handsDown = pose(Point(900f, 760f), Point(1020f, 760f))
-    private val pointRight = pose(Point(900f, 760f), Point(1240f, 250f))
-    private val pointMiddle = pose(Point(900f, 760f), Point(1030f, 250f))
-    private val pointLeft = pose(Point(680f, 250f), Point(1020f, 760f))
+    private val pointTopLeft = pose(Point(760f, 250f), Point(1020f, 760f))
+    private val pointTopRight = pose(Point(900f, 760f), Point(1160f, 250f))
+    private val pointBottomLeft = pose(Point(760f, 520f), Point(1020f, 760f))
+    private val pointBottomRight = pose(Point(900f, 760f), Point(1160f, 520f))
 
     private fun frame(time: Long, pose: MotionPose, distance: Float = 0f, trackId: Int = 7, customTuning: GridTuning = tuning) =
         pointer.advance(listOf(GridCandidate(trackId, pose, distance)), time, customTuning)
@@ -36,33 +37,36 @@ class MenuGridTest {
     }
 
     @Test
-    fun allThreeSessionsSitSideBySideWithoutScrolling() {
+    fun allFourSessionsFitInATwoByTwoGridWithoutScrolling() {
         val sessions = GameKind.entries
-        assertEquals(3, sessions.size)
-        assertEquals(3, MenuGrid.columnCount())
+        assertEquals(4, sessions.size)
+        assertEquals(2, MenuGrid.columnCount())
         assertFalse(MenuGrid.canScroll())
         assertEquals(GameKind.YOGA_TRAINER, MenuGrid.gameInCell(0, 0))
-        assertEquals(GameKind.YOGA_FLOW, MenuGrid.gameInCell(0, 1))
-        assertEquals(GameKind.MORNING_WORKOUT, MenuGrid.gameInCell(0, 2))
-        assertNull(MenuGrid.gameInCell(0, 3))
+        assertEquals(GameKind.MORNING_WORKOUT, MenuGrid.gameInCell(0, 1))
+        assertEquals(GameKind.YOGA_FLOW, MenuGrid.gameInCell(0, 2))
+        assertEquals(GameKind.DESK_RELIEF, MenuGrid.gameInCell(0, 3))
+        assertNull(MenuGrid.gameInCell(0, 4))
     }
 
     @Test
-    fun tapsLandOnTheCardUnderTheFinger() {
+    fun tapsLandOnEachOfTheFourCards() {
         val l = MenuGrid.LEFT
-        assertEquals(GameKind.YOGA_TRAINER, MenuGrid.gameAtPoint(0f, l + 10f, MenuGrid.TOP + 10f))
-        assertEquals(GameKind.YOGA_FLOW, MenuGrid.gameAtPoint(0f, l + MenuGrid.COLUMN_PITCH + 10f, MenuGrid.TOP + 10f))
-        assertEquals(GameKind.MORNING_WORKOUT, MenuGrid.gameAtPoint(0f, l + 2 * MenuGrid.COLUMN_PITCH + 10f, MenuGrid.TOP + 10f))
+        assertEquals(GameKind.YOGA_TRAINER, MenuGrid.gameAtPoint(0f, l + 20f, MenuGrid.TOP + 20f))
+        assertEquals(GameKind.YOGA_FLOW, MenuGrid.gameAtPoint(0f, l + 20f, MenuGrid.TOP + MenuGrid.ROW_PITCH + 20f))
+        assertEquals(GameKind.MORNING_WORKOUT, MenuGrid.gameAtPoint(0f, l + MenuGrid.COLUMN_PITCH + 20f, MenuGrid.TOP + 20f))
+        assertEquals(GameKind.DESK_RELIEF, MenuGrid.gameAtPoint(0f, l + MenuGrid.COLUMN_PITCH + 20f, MenuGrid.TOP + MenuGrid.ROW_PITCH + 20f))
         assertNull(MenuGrid.gameAtPoint(0f, l + MenuGrid.CARD_WIDTH + MenuGrid.COLUMN_GAP / 2f, MenuGrid.TOP + 50f))
         assertNull(MenuGrid.gameAtPoint(0f, l - 20f, MenuGrid.TOP + 50f))
     }
 
     @Test
-    fun holdingAPointOpensEachOfTheThreeCards() {
+    fun holdingAPointOpensEachOfTheFourCards() {
         val cases = listOf(
-            pointLeft to 0,
-            pointMiddle to 1,
-            pointRight to 2,
+            pointTopLeft to 0,
+            pointTopRight to 1,
+            pointBottomLeft to 2,
+            pointBottomRight to 3,
         )
         for ((p, expectedCell) in cases) {
             pointer.reset()
@@ -81,7 +85,7 @@ class MenuGridTest {
 
     @Test
     fun gridStatusCuesDescribePointingState() {
-        assertTrue(gridStatusCue(1, true, false, GameKind.YOGA_FLOW).text.contains("Lower your hands"))
-        assertTrue(gridStatusCue(1, true, true, GameKind.MORNING_WORKOUT).text.contains(GameKind.MORNING_WORKOUT.title))
+        assertTrue(gridStatusCue(1, true, false, GameKind.DESK_RELIEF).text.contains("Lower your hands"))
+        assertTrue(gridStatusCue(1, true, true, GameKind.DESK_RELIEF).text.contains(GameKind.DESK_RELIEF.title))
     }
 }

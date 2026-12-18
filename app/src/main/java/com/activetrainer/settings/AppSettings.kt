@@ -61,6 +61,15 @@ enum class WorkoutDuration(private val enLabel: String, private val faLabel: Str
     val label: String get() = tr(enLabel, faLabel)
 }
 
+enum class DeskReliefDuration(private val enLabel: String, private val faLabel: String, val minutes: Int) {
+    MIN_5("5 min (Quick Break)", "۵ دقیقه (استراحت کوتاه)", 5),
+    MIN_10("10 min (Standard)", "۱۰ دقیقه (استاندارد)", 10),
+    MIN_15("15 min (Deep Reset)", "۱۵ دقیقه (تنظیم عمیق)", 15),
+    MIN_20("20 min (Full Rehab)", "۲۰ دقیقه (کامل)", 20);
+
+    val label: String get() = tr(enLabel, faLabel)
+}
+
 enum class GameDifficulty(
     private val enLabel: String,
     private val faLabel: String,
@@ -113,6 +122,9 @@ data class AppSettings(
     val workoutDuration: WorkoutDuration = WorkoutDuration.MIN_15,
     val workoutWorkSeconds: Int = 35,
     val workoutRestSeconds: Int = 15,
+    val deskReliefDuration: DeskReliefDuration = DeskReliefDuration.MIN_10,
+    val deskReliefWorkSeconds: Int = 30,
+    val deskReliefRestSeconds: Int = 10,
     val goalRates: Map<String, Int> = emptyMap(),
     val menuHoldSeconds: Float = 0.8f,
     val menuReachPercent: Float = 45f,
@@ -524,6 +536,26 @@ object SettingSpecs {
             read = { it.workoutRestSeconds.toFloat() }, write = { s, v -> s.copy(workoutRestSeconds = v.roundToInt()) },
         ),
     )
+    val deskRelief = listOf(
+        NumberSpec(
+            "deskReliefWorkSeconds",
+            "Relief exercise time",
+            "Seconds spent on each wrist, neck, shoulder, or posture exercise in Desk & Mouse Relief.",
+            15f, 60f, 5f, enUnit = " s",
+            faLabel = "مدت هر حرکت رفع خستگی",
+            faHelp = "مدت انجام هر تمرین مچ، گردن، شانه یا اصلاح فرم در رفع خستگی میز و ماوس.",
+            read = { it.deskReliefWorkSeconds.toFloat() }, write = { s, v -> s.copy(deskReliefWorkSeconds = v.roundToInt()) },
+        ),
+        NumberSpec(
+            "deskReliefRestSeconds",
+            "Breathing break between moves",
+            "Seconds to drop your shoulders, breathe, and preview the next relief move.",
+            5f, 25f, 5f, enUnit = " s",
+            faLabel = "تنفس بین حرکات",
+            faHelp = "فرصت رهاسازی شانه‌ها، نفس کشیدن و دیدن حرکت بعدی.",
+            read = { it.deskReliefRestSeconds.toFloat() }, write = { s, v -> s.copy(deskReliefRestSeconds = v.roundToInt()) },
+        ),
+    )
     val idleAutoCloseMinutes = NumberSpec(
         "idleAutoCloseMinutes",
         "Auto-close when idle",
@@ -535,7 +567,7 @@ object SettingSpecs {
         write = { s, v -> s.copy(idleAutoCloseMinutes = v.roundToInt()) },
     )
     val power = listOf(idleAutoCloseMinutes)
-    val all = playZone + playerLossToleranceList + tracking + round + yogaSessions + morningWorkout + gestureMenu + display + audio + power
+    val all = playZone + playerLossToleranceList + tracking + round + yogaSessions + morningWorkout + deskRelief + gestureMenu + display + audio + power
 }
 
 /** All validation problems, or an empty list when the settings are usable. */

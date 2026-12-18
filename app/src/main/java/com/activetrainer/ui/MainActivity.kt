@@ -214,6 +214,12 @@ class MainActivity : ComponentActivity() {
                 intent.getBooleanExtra("sim_workout_rest", false),
             )
         }
+        if (intent.hasExtra("sim_desk_jump") || intent.hasExtra("sim_desk_rest")) {
+            app.engine.debugJumpDeskRelief(
+                intent.getStringExtra("sim_desk_jump"),
+                intent.getBooleanExtra("sim_desk_rest", false),
+            )
+        }
     }
 
     private fun hasCameraPermission() =

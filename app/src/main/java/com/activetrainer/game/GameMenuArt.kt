@@ -94,6 +94,28 @@ internal object GameMenuArt {
                 canvas.drawLine(cx, cy + radius * 0.28f, cx - radius * 0.22f, cy + radius * 0.58f, stroke)
                 canvas.drawLine(cx, cy + radius * 0.28f, cx + radius * 0.22f, cy + radius * 0.58f, stroke)
             }
+            GameKind.DESK_RELIEF -> {
+                fill.color = 0x4414B8A6
+                canvas.drawCircle(cx, cy, radius * 0.72f, fill)
+                stroke.color = 0xFF2DD4BF.toInt()
+                stroke.strokeWidth = 7f
+                canvas.drawCircle(cx, cy, radius * 0.66f, stroke)
+                if (drawFigure(canvas, context, kind, cx, cy, radius, bob)) return
+                // Open-chest W/Y posture & wrist-release silhouette
+                fill.color = 0xFF99F6E4.toInt()
+                canvas.drawCircle(cx, cy - radius * 0.34f + bob * 0.4f, radius * 0.12f, fill)
+                stroke.color = Color.WHITE
+                stroke.strokeWidth = 9f
+                canvas.drawLine(cx, cy - radius * 0.20f, cx, cy + radius * 0.28f, stroke)
+                canvas.drawLine(cx, cy - radius * 0.08f, cx - radius * 0.42f, cy - radius * 0.10f, stroke)
+                canvas.drawLine(cx - radius * 0.42f, cy - radius * 0.10f, cx - radius * 0.42f, cy - radius * 0.42f + bob, stroke)
+                canvas.drawLine(cx, cy - radius * 0.08f, cx + radius * 0.42f, cy - radius * 0.10f, stroke)
+                canvas.drawLine(cx + radius * 0.42f, cy - radius * 0.10f, cx + radius * 0.42f, cy - radius * 0.42f + bob, stroke)
+                stroke.color = 0xFF38BDF8.toInt()
+                stroke.strokeWidth = 5f
+                canvas.drawCircle(cx - radius * 0.42f, cy - radius * 0.42f + bob, radius * 0.10f, stroke)
+                canvas.drawCircle(cx + radius * 0.42f, cy - radius * 0.42f + bob, radius * 0.10f, stroke)
+            }
         }
     }
 

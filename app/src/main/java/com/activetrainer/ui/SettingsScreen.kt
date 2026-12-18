@@ -54,6 +54,7 @@ import com.activetrainer.i18n.tr
 import com.activetrainer.settings.AnalysisResolution
 import com.activetrainer.settings.AppSettings
 import com.activetrainer.settings.CameraChoice
+import com.activetrainer.settings.DeskReliefDuration
 import com.activetrainer.settings.GameDifficulty
 import com.activetrainer.settings.GamePlaySummary
 import com.activetrainer.settings.NumberSpec
@@ -395,6 +396,10 @@ fun SettingsScreen(repo: SettingsRepository, playStats: PlayStatsRepository, onB
                     item { Section(tr("Morning Workout", "ورزش صبحگاهی")) }
                     item { ChoiceRow(tr("Workout duration", "مدت ورزش"), WorkoutDuration.entries, s.workoutDuration, { it.label }) { v -> update { it.copy(workoutDuration = v) } } }
                     SettingSpecs.morningWorkout.forEach { spec -> item(spec.key) { NumberRow(spec, s, update) } }
+
+                    item { Section(tr("Desk & Mouse Relief", "رفع خستگی میز و ماوس")) }
+                    item { ChoiceRow(tr("Relief duration", "مدت تمرین"), DeskReliefDuration.entries, s.deskReliefDuration, { it.label }) { v -> update { it.copy(deskReliefDuration = v) } } }
+                    SettingSpecs.deskRelief.forEach { spec -> item(spec.key) { NumberRow(spec, s, update) } }
                 }
                 if (category == SettingsCategory.DISPLAY) {
                     item("language_display_picker") {

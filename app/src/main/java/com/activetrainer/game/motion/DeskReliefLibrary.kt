@@ -1,0 +1,691 @@
+package com.activetrainer.game.motion
+
+import com.activetrainer.audio.SoundFx
+import com.activetrainer.i18n.tr
+import com.activetrainer.settings.DeskReliefDuration
+import kotlin.math.abs
+import kotlin.math.roundToLong
+
+internal enum class DeskReliefPhase(
+    private val enTitle: String,
+    private val faTitle: String,
+    val accentColor: Int,
+    val music: SoundFx.Music,
+    val playlist: List<SoundFx.Music>,
+) {
+    WRISTS_ARMS(
+        "Wrists & Forearms", "مچ و ساعد",
+        0xFF2DD4BF.toInt(), SoundFx.Music.YOGA_ZEN, SoundFx.Music.ZEN_PLAYLIST,
+    ),
+    NECK_SHOULDERS(
+        "Neck & Shoulders", "گردن و شانه‌ها",
+        0xFF38BDF8.toInt(), SoundFx.Music.ZEN_BREEZE, SoundFx.Music.ZEN_PLAYLIST,
+    ),
+    POSTURE_BACK(
+        "Upper Back & Chest", "بالای کمر و سینه",
+        0xFF34D399.toInt(), SoundFx.Music.DANCE_TROPICAL, SoundFx.Music.WORKOUT_WARMUP_PLAYLIST,
+    ),
+    HIPS_RESET(
+        "Hips & Posture Reset", "لگن و تنظیم فرم بدن",
+        0xFFFBBF24.toInt(), SoundFx.Music.YOGA_ZEN, SoundFx.Music.ZEN_PLAYLIST,
+    );
+
+    val title: String get() = tr(enTitle, faTitle)
+}
+
+internal enum class DeskTrackingKind {
+    NERVE_GLIDE,
+    SCAPULAR_SQUEEZE,
+    WALL_ANGELS,
+    SHOULDER_DROP,
+    THORACIC_OPEN,
+    SQUAT_ACTIVATE,
+    HIP_MARCH,
+    HOLD_RELEASE,
+}
+
+internal object DeskReliefGuides {
+    private val shoulder = Point(-0.38f, -1f)
+    private val hip = Point(-0.22f, 0f)
+    private val stand = GuideLimb(hip, Point(-0.25f, 0.85f), Point(-0.28f, 1.70f))
+
+    /** Median nerve glide: arms wide at shoulder height pushing palms outward. */
+    val NERVE_WIDE = PoseGuide(
+        GuideLimb(shoulder, Point(-0.92f, -0.96f), Point(-1.42f, -0.92f)),
+        GuideLimb(shoulder.mirrored(), Point(0.92f, -0.96f), Point(1.42f, -0.92f)),
+        stand,
+        stand.mirrored(),
+    )
+
+    /** Median nerve glide folded phase: elbows out, fingertips curled gently toward shoulders. */
+    val NERVE_FOLD = PoseGuide(
+        GuideLimb(shoulder, Point(-0.88f, -0.92f), Point(-0.46f, -1.16f)),
+        GuideLimb(shoulder.mirrored(), Point(0.88f, -0.92f), Point(0.46f, -1.16f)),
+        stand,
+        stand.mirrored(),
+    )
+
+    /** Wrist prayer release: elbows flared wide, palms pressed gently together at chest. */
+    val WRIST_PRAYER = PoseGuide(
+        GuideLimb(shoulder, Point(-0.78f, -0.64f), Point(-0.08f, -0.66f)),
+        GuideLimb(shoulder.mirrored(), Point(0.78f, -0.64f), Point(0.08f, -0.66f)),
+        stand,
+        stand.mirrored(),
+    )
+
+    /** Overhead finger & forearm decompression reach. */
+    val OVERHEAD_DECOMPRESS = PoseGuide(
+        GuideLimb(shoulder, Point(-0.46f, -1.48f), Point(-0.36f, -1.96f)),
+        GuideLimb(shoulder.mirrored(), Point(0.46f, -1.48f), Point(0.36f, -1.96f)),
+        stand,
+        stand.mirrored(),
+    )
+
+    /** Arms pressed long and low by the sides to drop elevated mouse-shoulders. */
+    val SHOULDERS_DROPPED = PoseGuide(
+        GuideLimb(shoulder, Point(-0.52f, -0.46f), Point(-0.62f, 0.06f)),
+        GuideLimb(shoulder.mirrored(), Point(0.52f, -0.46f), Point(0.62f, 0.06f)),
+        stand,
+        stand.mirrored(),
+    )
+
+    /** Elevated shrug/lift start position before pressing shoulders down. */
+    val SHOULDERS_LIFTED = PoseGuide(
+        GuideLimb(shoulder, Point(-0.66f, -1.14f), Point(-0.56f, -1.58f)),
+        GuideLimb(shoulder.mirrored(), Point(0.66f, -1.14f), Point(0.56f, -1.58f)),
+        stand,
+        stand.mirrored(),
+    )
+
+    /** Left upper-trap release: left arm presses down heavy, right hand lifts gently overhead to tilt right. */
+    val TRAP_RELEASE_LEFT = PoseGuide(
+        GuideLimb(Point(-0.40f, -0.94f), Point(-0.50f, -0.42f), Point(-0.56f, 0.14f)),
+        GuideLimb(Point(0.36f, -1.04f), Point(0.62f, -1.36f), Point(0.18f, -1.52f)),
+        stand,
+        stand.mirrored(),
+    )
+
+    /** Goalpost / cactus chest opener for tight desk pectorals. */
+    val GOALPOST_OPEN = WorkoutGuides.GOALPOST_STRETCH
+
+    /** Scapular rows start: arms reached forward/narrow like reaching toward a keyboard. */
+    val ROW_FORWARD = PoseGuide(
+        GuideLimb(shoulder, Point(-0.32f, -0.78f), Point(-0.16f, -0.82f)),
+        GuideLimb(shoulder.mirrored(), Point(0.32f, -0.78f), Point(0.16f, -0.82f)),
+        stand,
+        stand.mirrored(),
+    )
+
+    /** Scapular rows pull: elbows pulled wide and back to squeeze shoulder blades. */
+    val ROW_SQUEEZE = PoseGuide(
+        GuideLimb(shoulder, Point(-0.92f, -0.82f), Point(-1.12f, -0.86f)),
+        GuideLimb(shoulder.mirrored(), Point(0.92f, -0.82f), Point(1.12f, -0.86f)),
+        stand,
+        stand.mirrored(),
+    )
+
+    /** Wall angels W-position: elbows tucked low and back, forearms vertical. */
+    val WALL_ANGEL_W = PoseGuide(
+        GuideLimb(shoulder, Point(-0.74f, -0.62f), Point(-0.94f, -1.08f)),
+        GuideLimb(shoulder.mirrored(), Point(0.74f, -0.62f), Point(0.94f, -1.08f)),
+        stand,
+        stand.mirrored(),
+    )
+
+    /** Wall angels Y-position: arms gliding tall and slightly wide overhead. */
+    val WALL_ANGEL_Y = PoseGuide(
+        GuideLimb(shoulder, Point(-0.68f, -1.38f), Point(-0.96f, -1.84f)),
+        GuideLimb(shoulder.mirrored(), Point(0.68f, -1.38f), Point(0.96f, -1.84f)),
+        stand,
+        stand.mirrored(),
+    )
+
+    /** Thoracic open-book sweep left: left arm opens wide, right hand crosses chest. */
+    val OPEN_BOOK_LEFT = PoseGuide(
+        GuideLimb(shoulder, Point(-0.92f, -0.96f), Point(-1.42f, -0.98f)),
+        GuideLimb(shoulder.mirrored(), Point(0.24f, -0.78f), Point(-0.14f, -0.88f)),
+        stand,
+        stand.mirrored(),
+    )
+
+    /** Neutral open-palm posture reset. */
+    val POSTURE_RESET = PoseGuide(
+        GuideLimb(shoulder, Point(-0.56f, -0.56f), Point(-0.72f, -0.14f)),
+        GuideLimb(shoulder.mirrored(), Point(0.56f, -0.56f), Point(0.72f, -0.14f)),
+        stand,
+        stand.mirrored(),
+    )
+
+    private fun Point.mirrored() = copy(x = -x)
+}
+
+internal enum class DeskExercise(
+    private val enTitle: String,
+    private val faTitle: String,
+    val phase: DeskReliefPhase,
+    val trackingKind: DeskTrackingKind,
+    val guideA: PoseGuide,
+    val guideB: PoseGuide,
+    val tempoMs: Long,
+    private val enTarget: String,
+    private val faTarget: String,
+    private val enWhy: String,
+    private val faWhy: String,
+    private val enCue: String,
+    private val faCue: String,
+    private val enMotionHint: String,
+    private val faMotionHint: String,
+    val workScale: Float = 1f,
+) {
+    MEDIAN_NERVE_GLIDE(
+        "Median Nerve & Forearm Glide", "آزادسازی عصب و ساعد دست",
+        DeskReliefPhase.WRISTS_ARMS, DeskTrackingKind.NERVE_GLIDE,
+        DeskReliefGuides.NERVE_WIDE, DeskReliefGuides.NERVE_FOLD, 1700L,
+        "Wrists, Forearms & Carpal Tunnel", "مچ، ساعد و تونل کارپال",
+        "Eases mouse-hand forearm tightness & tingling wrists",
+        "گرفتگی ساعد و فشار مچ ناشی از ماوس و کیبورد را کم می‌کند",
+        "Extend both arms wide pushing palms away, then gently bend elbows toward your shoulders",
+        "هر دو دست را باز کن و کف دست‌ها را به بیرون فشار بده، سپس آرنج‌ها را به سمت شانه خم کن",
+        "WIDE PALMS ↔ FOLD IN", "دست باز ↔ خم به شانه",
+    ),
+    WRIST_PRAYER_PRESS(
+        "Wrist Flexor Prayer Stretch", "کشش دعایی مچ و ساعد",
+        DeskReliefPhase.WRISTS_ARMS, DeskTrackingKind.HOLD_RELEASE,
+        DeskReliefGuides.WRIST_PRAYER, DeskReliefGuides.WRIST_PRAYER, 1600L,
+        "Forearm Flexors & Wrists", "عضلات خم‌کننده مچ و ساعد",
+        "Stretches tight typing & clicking muscles along the inner forearm",
+        "عضلات سفت‌شده بخش داخلی ساعد از تایپ و کلیک طولانی را می‌کشد",
+        "Press palms together at chest height with elbows wide and shoulders relaxed down",
+        "کف دست‌ها را جلوی سینه به هم بچسبان، آرنج‌ها را باز کن و شانه‌ها را رها نگه دار",
+        "HOLD STEADY PALMS TOGETHER", "کف دست‌ها کنار هم ثابت",
+        workScale = 0.85f,
+    ),
+    OVERHEAD_FINGER_DECOMPRESS(
+        "Overhead Wrist & Arm Unwind", "کشش و آزادسازی بازو و مچ",
+        DeskReliefPhase.WRISTS_ARMS, DeskTrackingKind.SHOULDER_DROP,
+        DeskReliefGuides.SHOULDERS_DROPPED, DeskReliefGuides.OVERHEAD_DECOMPRESS, 1800L,
+        "Wrists, Elbows & Tight Lats", "مچ، آرنج و عضلات زیربغل",
+        "Decompresses arms & fingers held bent over a desk all day",
+        "فشار دست‌ها و انگشتانی را که کل روز روی میز خم بوده‌اند آزاد می‌کند",
+        "Reach both hands tall with fingers spread wide, then sweep slowly down to relax shoulders",
+        "هر دو دست را با انگشتان باز بلند به بالا بکش، سپس آرام پایین بیاور و شانه‌ها را رها کن",
+        "REACH TALL ↕ DROP LONG", "کشش بالا ↕ رهاسازی پایین",
+    ),
+    SHOULDER_BLADE_DROP(
+        "Mouse-Shoulder Lift & Drop", "رهاسازی شانه ماوس",
+        DeskReliefPhase.NECK_SHOULDERS, DeskTrackingKind.SHOULDER_DROP,
+        DeskReliefGuides.SHOULDERS_LIFTED, DeskReliefGuides.SHOULDERS_DROPPED, 1800L,
+        "Upper Trapezius & Mouse Shoulder", "ذوزنقه‌ای بالا و شانه ماوس",
+        "Breaks the unconscious habit of hunching your mouse shoulder up",
+        "عادت ناخودآگاه بالا نگه داشتن شانه هنگام کار با ماوس را می‌شکند",
+        "Lift arms lightly, then exhale slowly and press shoulders & hands long toward the floor",
+        "دست‌ها را کمی بالا ببر، سپس با بازدم آرام شانه‌ها و دست‌ها را بلند به سمت زمین پایین بکش",
+        "LIFT ↕ EXHALE & DROP", "بالا ↕ بازدم و رهاسازی",
+    ),
+    UPPER_TRAP_RELEASE_LEFT(
+        "Left Neck & Trap Release", "کشش گردن و شانه چپ",
+        DeskReliefPhase.NECK_SHOULDERS, DeskTrackingKind.HOLD_RELEASE,
+        DeskReliefGuides.TRAP_RELEASE_LEFT, DeskReliefGuides.TRAP_RELEASE_LEFT, 1600L,
+        "Left Upper Trap & Neck", "گردن و ذوزنقه‌ای سمت چپ",
+        "Lengthens stiff tech-neck muscles along the left side of the neck",
+        "عضلات خشک‌شده سمت چپ گردن از نگاه طولانی به مانیتور را آزاد می‌کند",
+        "Press your left hand down heavy while lifting your right arm gently to open the left neck",
+        "دست چپ را سنگین به سمت زمین بکش و دست راست را آرام بالا ببر تا گردن چپ کشیده شود",
+        "HOLD LEFT NECK RELEASE", "کشش گردن چپ را نگه دار",
+        workScale = 0.85f,
+    ),
+    UPPER_TRAP_RELEASE_RIGHT(
+        "Right Neck & Mouse-Side Release", "کشش گردن و شانه راست (سمت ماوس)",
+        DeskReliefPhase.NECK_SHOULDERS, DeskTrackingKind.HOLD_RELEASE,
+        DeskReliefGuides.TRAP_RELEASE_LEFT.mirrored(), DeskReliefGuides.TRAP_RELEASE_LEFT.mirrored(), 1600L,
+        "Right Upper Trap (Mouse Side)", "گردن و شانه راست (سمت ماوس)",
+        "Directly unloads the chronically tight right mouse-hand shoulder",
+        "فشار مزمن شانه راست را که ساعت‌ها ماوس را کنترل کرده کم می‌کند",
+        "Press your right hand down heavy while lifting your left arm gently to lengthen the right neck",
+        "دست راست را سنگین به سمت زمین بکش و دست چپ را آرام بالا ببر تا سمت راست گردن کشیده شود",
+        "HOLD RIGHT NECK RELEASE", "کشش گردن راست را نگه دار",
+        workScale = 0.85f,
+    ),
+    DOORWAY_CHEST_OPENER(
+        "Goalpost Chest Opener", "بازکننده سینه و شانه‌های خمیده",
+        DeskReliefPhase.NECK_SHOULDERS, DeskTrackingKind.HOLD_RELEASE,
+        DeskReliefGuides.GOALPOST_OPEN, DeskReliefGuides.GOALPOST_OPEN, 1600L,
+        "Pectorals & Front Shoulders", "عضلات سینه و جلوی شانه",
+        "Counteracts tight chest muscles shortened by typing at a keyboard",
+        "کوتاهی عضلات سینه ناشی از تایپ کردن پشت میز را جبران می‌کند",
+        "Hold cactus arms at shoulder height and gently draw elbows back to open your chest",
+        "دست‌ها را به شکل دروازه هم‌سطح شانه بگیر و آرنج‌ها را کمی عقب بکش تا سینه باز شود",
+        "HOLD CHEST WIDE OPEN", "سینه را باز نگه دار",
+        workScale = 0.90f,
+    ),
+    SCAPULAR_ROWS(
+        "Desk-Reversal Scapular Rows", "کشش کتف برای اصلاح قوز",
+        DeskReliefPhase.POSTURE_BACK, DeskTrackingKind.SCAPULAR_SQUEEZE,
+        DeskReliefGuides.ROW_FORWARD, DeskReliefGuides.ROW_SQUEEZE, 1600L,
+        "Rhomboids & Mid-Back", "عضلات بین دو کتف و میانه کمر",
+        "Strengthens the weak upper-back muscles stretched out by desk slouching",
+        "عضلات ضعیف‌شده بین دو کتف را که از قوز کردن خسته شده‌اند تقویت می‌کند",
+        "Reach hands forward at desk height, then pull elbows wide and back squeezing your shoulder blades",
+        "دست‌ها را جلو بیاور و بعد آرنج‌ها را باز و به عقب بکش تا کتف‌ها به هم نزدیک شوند",
+        "FORWARD ↔ SQUEEZE WIDE", "جلو ↔ باز و جمع کردن کتف",
+    ),
+    WALL_ANGELS(
+        "W-to-Y Scapular Wall Angels", "فرشته دیواری W به Y",
+        DeskReliefPhase.POSTURE_BACK, DeskTrackingKind.WALL_ANGELS,
+        DeskReliefGuides.WALL_ANGEL_W, DeskReliefGuides.WALL_ANGEL_Y, 1900L,
+        "Lower Traps & Rotator Cuff", "ذوزنقه‌ای پایین و چرخاننده شانه",
+        "Top physical-therapy move to fix rounded shoulders & forward head",
+        "بهترین حرکت فیزیوتراپی برای اصلاح شانه‌های افتاده و سرِ روبه‌جلو",
+        "Tuck elbows low into a strong W, then glide both arms tall overhead into a wide Y",
+        "آرنج‌ها را پایین و به شکل W جمع کن، سپس هر دو دست را آرام به شکل Y بالای سر ببر",
+        "SQUEEZE W ↕ GLIDE Y", "جمع کردن W ↕ کشش Y",
+    ),
+    THORACIC_OPEN_BOOK(
+        "Thoracic Open-Book Sweeps", "چرخش بازکننده قفسه سینه",
+        DeskReliefPhase.POSTURE_BACK, DeskTrackingKind.THORACIC_OPEN,
+        DeskReliefGuides.OPEN_BOOK_LEFT, DeskReliefGuides.OPEN_BOOK_LEFT.mirrored(), 1700L,
+        "Thoracic Spine & Ribcage", "ستون فقرات سینه‌ای و قفسه سینه",
+        "Restores upper-spine rotation locked up from staring at a monitor",
+        "چرخش بالای کمر را که از خیره شدن به نمایشگر خشک شده برمی‌گرداند",
+        "Sweep one arm wide out to the side while opening your chest, alternating left and right",
+        "هر بار یک دست را کاملاً به کنار باز کن و سینه را بچرخان، یکی‌درمیان چپ و راست",
+        "OPEN LEFT ↔ OPEN RIGHT", "باز کردن چپ ↔ راست",
+    ),
+    DESK_CHAIR_SQUATS(
+        "Glute-Wakeup Chair Squats", "اسکات بیدارکننده بعد از نشستن",
+        DeskReliefPhase.HIPS_RESET, DeskTrackingKind.SQUAT_ACTIVATE,
+        WorkoutGuides.SQUAT_READY, WorkoutGuides.SQUAT_DOWN, 1700L,
+        "Glutes, Quads & Circulation", "باسن، ران و گردش خون پاها",
+        "Wakes up dormant glutes and boosts blood flow after hours of sitting",
+        "عضلات کم‌تحرک لگن و پاها را بعد از ساعت‌ها نشستن دوباره فعال می‌کند",
+        "Sit hips back cleanly with a tall chest, then stand up strong squeezing glutes",
+        "با کمر صاف لگن را مثل نشستن روی صندلی عقب ببر و سپس محکم بلند شو",
+        "STAND ↕ CONTROLLED SQUAT", "ایستاده ↕ اسکات آرام",
+    ),
+    HIP_FLEXOR_MARCH(
+        "Slow Hip-Flexor Unwind", "باز کردن مفصل لگن",
+        DeskReliefPhase.HIPS_RESET, DeskTrackingKind.HIP_MARCH,
+        WorkoutGuides.KNEE_UP_LEFT, WorkoutGuides.KNEE_UP_LEFT.mirrored(), 1300L,
+        "Hip Flexors & Lower Back", "خم‌کننده‌های لگن و کمر",
+        "Loosens shortened hip flexors that pull on your lower back when sitting",
+        "عضلات کوتاه‌شده جلوی لگن را که به کمر فشار می‌آورند شل و روان می‌کند",
+        "Lift alternating knees slowly with a tall upright spine — smooth and controlled",
+        "با ستون فقرات صاف زانوها را آرام و با کنترل یکی‌درمیان بالا بیاور",
+        "LEFT KNEE ↔ RIGHT KNEE", "زانوی چپ ↔ زانوی راست",
+    ),
+    SIDE_RIB_DECOMPRESS_LEFT(
+        "Left Side-Spine Decompression", "کشش پهلوی چپ و ستون فقرات",
+        DeskReliefPhase.HIPS_RESET, DeskTrackingKind.HOLD_RELEASE,
+        WorkoutGuides.SIDE_REACH_LEFT, WorkoutGuides.SIDE_REACH_LEFT, 1600L,
+        "Lats, Obliques & Lower Back", "پهلو، زیربغل و کمر",
+        "Decompresses a stiff lower back compressed by chair sitting",
+        "فشردگی کمر و پهلو ناشی از نشستن طولانی روی صندلی را باز می‌کند",
+        "Reach your right arm tall overhead and lean gently left — breathe into your ribs",
+        "دست راست را بلند بالای سر بکش و آرام به چپ خم شو — نفس عمیق در دنده‌ها بکش",
+        "HOLD LEFT SIDE STRETCH", "کشش پهلوی چپ را نگه دار",
+        workScale = 0.85f,
+    ),
+    SIDE_RIB_DECOMPRESS_RIGHT(
+        "Right Side-Spine Decompression", "کشش پهلوی راست و ستون فقرات",
+        DeskReliefPhase.HIPS_RESET, DeskTrackingKind.HOLD_RELEASE,
+        WorkoutGuides.SIDE_REACH_LEFT.mirrored(), WorkoutGuides.SIDE_REACH_LEFT.mirrored(), 1600L,
+        "Lats, Obliques & Lower Back", "پهلو، زیربغل و کمر",
+        "Balances spinal decompression across both sides of your torso",
+        "بازشدگی و تعادل ستون فقرات را در هر دو سمت بدن کامل می‌کند",
+        "Reach your left arm tall overhead and lean gently right — breathe slowly",
+        "دست چپ را بلند بالای سر بکش و آرام به راست خم شو — آرام نفس بکش",
+        "HOLD RIGHT SIDE STRETCH", "کشش پهلوی راست را نگه دار",
+        workScale = 0.85f,
+    ),
+    POSTURE_BREATH_RESET(
+        "Neutral Posture Breath Reset", "تنظیم نهایی فرم بدن و تنفس",
+        DeskReliefPhase.HIPS_RESET, DeskTrackingKind.HOLD_RELEASE,
+        DeskReliefGuides.POSTURE_RESET, DeskReliefGuides.POSTURE_RESET, 1800L,
+        "Full-Body Neutral Alignment", "هم‌ترازی کامل ستون فقرات",
+        "Locks in tall neck, open shoulders & relaxed wrists before returning to work",
+        "گردن صاف، شانه‌های باز و مچ‌های راحت را پیش از بازگشت به کار تثبیت می‌کند",
+        "Stand tall with palms turned gently open, chin level, and take slow deep breaths",
+        "صاف بایست، کف دست‌ها کمی رو به جلو، چانه هم‌تراز و نفس‌های عمیق و آرام بکش",
+        "STAND TALL & BREATHE", "صاف بایست و نفس بکش",
+        workScale = 0.85f,
+    );
+
+    val title: String get() = tr(enTitle, faTitle)
+    val targetArea: String get() = tr(enTarget, faTarget)
+    val whyItHelps: String get() = tr(enWhy, faWhy)
+    val cue: String get() = tr(enCue, faCue)
+    val motionHint: String get() = tr(enMotionHint, faMotionHint)
+}
+
+internal class DeskExerciseDetector(private var exercise: DeskExercise) {
+    private var primed = false
+    private var lastSide = 0
+    private var cooldownMs = 0L
+    private var standingHipY: Float? = null
+
+    fun reset(next: DeskExercise) {
+        exercise = next
+        primed = false
+        lastSide = 0
+        cooldownMs = 0L
+        standingHipY = null
+    }
+
+    fun update(dtMs: Long, pose: MotionPose?, tolerance: Float): TrackUpdate {
+        if (cooldownMs > 0L) cooldownMs = (cooldownMs - dtMs).coerceAtLeast(0L)
+        if (pose == null || pose.torsoHeight <= 1f) {
+            return TrackUpdate(false, false, tr("Step into view so your upper body is visible", "در کادر بایست تا بالاتنه دیده شود"))
+        }
+
+        if (exercise.trackingKind == DeskTrackingKind.HOLD_RELEASE) {
+            val status = exercise.guideA.evaluateStretch(pose, tolerance, seated = false)
+            val aligned = status.leftArm && status.rightArm && status.torso
+            val cue = when {
+                aligned -> tr("Great release — breathe slowly & hold!", "کشش عالی — آرام نفس بکش و نگه دار!")
+                !status.leftArm -> tr("Adjust your left arm to match the guide", "دست چپ را مثل راهنما تنظیم کن")
+                !status.rightArm -> tr("Adjust your right arm to match the guide", "دست راست را مثل راهنما تنظیم کن")
+                else -> tr("Keep your spine tall and shoulders relaxed", "ستون فقرات را صاف و شانه‌ها را رها نگه دار")
+            }
+            return TrackUpdate(false, aligned, cue, status)
+        }
+
+        val torso = pose.torsoHeight
+        val scY = pose.shoulderCenter.y
+        var rep = false
+        val cue: String
+
+        when (exercise.trackingKind) {
+            DeskTrackingKind.NERVE_GLIDE -> {
+                val lh = pose.left.hand
+                val rh = pose.right.hand
+                if (lh == null || rh == null) {
+                    return TrackUpdate(false, false, tr("Keep both hands visible in frame", "هر دو دست را داخل کادر نگه دار"))
+                }
+                val leftOut = (pose.left.shoulder.x - lh.x) / torso
+                val rightOut = (rh.x - pose.right.shoulder.x) / torso
+                val avgOut = (leftOut + rightOut) / 2f
+                val handsNearShoulderLevel = abs((lh.y - scY) / torso) <= 0.65f && abs((rh.y - scY) / torso) <= 0.65f
+                if (avgOut >= 0.72f && handsNearShoulderLevel) {
+                    primed = true
+                    cue = tr("Palms wide! Now fold fingertips gently toward shoulders", "عالی! حالا دست‌ها را آرام به سمت شانه خم کن")
+                } else if (primed && avgOut <= 0.36f && cooldownMs == 0L) {
+                    rep = true
+                    primed = false
+                    cooldownMs = REP_COOLDOWN_MS
+                    cue = tr("Smooth glide! Extend both arms wide again", "حرکت روان! دوباره هر دو دست را باز کن")
+                } else {
+                    cue = if (primed) tr("Bend elbows gently toward shoulders", "آرنج‌ها را آرام به سمت شانه خم کن")
+                    else tr("Extend arms wide at shoulder height", "دست‌ها را هم‌سطح شانه کاملاً باز کن")
+                }
+            }
+
+            DeskTrackingKind.SCAPULAR_SQUEEZE -> {
+                val lh = pose.left.hand
+                val rh = pose.right.hand
+                if (lh == null || rh == null) {
+                    return TrackUpdate(false, false, tr("Keep both hands visible in frame", "هر دو دست را داخل کادر نگه دار"))
+                }
+                val wristSpan = abs(rh.x - lh.x) / torso
+                val elbowSpan = if (pose.left.elbow != null && pose.right.elbow != null) {
+                    abs(pose.right.elbow.x - pose.left.elbow.x) / torso
+                } else wristSpan
+                if (wristSpan <= 0.75f) {
+                    primed = true
+                    cue = tr("Now pull elbows wide & squeeze shoulder blades!", "حالا آرنج‌ها را باز کن و کتف‌ها را به هم فشار بده!")
+                } else if (primed && (wristSpan >= 1.35f || elbowSpan >= 1.25f) && cooldownMs == 0L) {
+                    rep = true
+                    primed = false
+                    cooldownMs = REP_COOLDOWN_MS
+                    cue = tr("Great squeeze! Reach forward and repeat", "فشار عالی کتف! دوباره به جلو بکش و تکرار کن")
+                } else {
+                    cue = if (primed) tr("Open arms wider to squeeze mid-back", "دست‌ها را بیشتر باز کن تا کتف‌ها جمع شوند")
+                    else tr("Bring hands forward in front of chest", "دست‌ها را جلوی سینه به هم نزدیک کن")
+                }
+            }
+
+            DeskTrackingKind.WALL_ANGELS -> {
+                val lh = pose.left.hand
+                val rh = pose.right.hand
+                if (lh == null || rh == null) {
+                    return TrackUpdate(false, false, tr("Keep both hands visible in frame", "هر دو دست را داخل کادر نگه دار"))
+                }
+                val avgLift = ((scY - lh.y) / torso + (scY - rh.y) / torso) / 2f
+                val avgElbowLift = if (pose.left.elbow != null && pose.right.elbow != null) {
+                    ((scY - pose.left.elbow.y) / torso + (scY - pose.right.elbow.y) / torso) / 2f
+                } else avgLift
+                if (avgElbowLift <= -0.10f || avgLift <= 0.16f) {
+                    primed = true
+                    cue = tr("Good W squeeze! Now glide arms tall into a Y", "عالی W! حالا دست‌ها را آرام به شکل Y بالا ببر")
+                } else if (primed && avgLift >= 0.52f && cooldownMs == 0L) {
+                    rep = true
+                    primed = false
+                    cooldownMs = REP_COOLDOWN_MS
+                    cue = tr("Clean Y glide! Pull elbows back down into W", "کشش Y عالی! دوباره آرنج‌ها را به W پایین بکش")
+                } else {
+                    cue = if (primed) tr("Reach arms smoothly overhead into a Y", "دست‌ها را آرام به شکل Y بالای سر بکش")
+                    else tr("Tuck elbows down into a W squeezing shoulder blades", "آرنج‌ها را به شکل W پایین بکش")
+                }
+            }
+
+            DeskTrackingKind.SHOULDER_DROP -> {
+                val lh = pose.left.hand
+                val rh = pose.right.hand
+                if (lh == null || rh == null) {
+                    return TrackUpdate(false, false, tr("Keep both hands visible in frame", "هر دو دست را داخل کادر نگه دار"))
+                }
+                val avgLift = ((scY - lh.y) / torso + (scY - rh.y) / torso) / 2f
+                if (avgLift >= 0.32f) {
+                    primed = true
+                    cue = tr("Now exhale and drop shoulders & hands long!", "حالا با بازدم شانه‌ها و دست‌ها را کاملاً پایین رها کن!")
+                } else if (primed && avgLift <= -0.30f && cooldownMs == 0L) {
+                    rep = true
+                    primed = false
+                    cooldownMs = REP_COOLDOWN_MS
+                    cue = tr("Tension released! Lift gently and repeat", "گرفتگی رها شد! آرام بالا ببر و تکرار کن")
+                } else {
+                    cue = if (primed) tr("Lower hands all the way down by your hips", "دست‌ها را کامل تا کنار لگن پایین بیاور")
+                    else tr("Lift both arms up to begin the release", "هر دو دست را بالا ببر برای شروع رهاسازی")
+                }
+            }
+
+            DeskTrackingKind.THORACIC_OPEN -> {
+                val lh = pose.left.hand
+                val rh = pose.right.hand
+                if (lh == null || rh == null) {
+                    return TrackUpdate(false, false, tr("Keep both hands visible in frame", "هر دو دست را داخل کادر نگه دار"))
+                }
+                val leftSpan = (pose.left.shoulder.x - lh.x) / torso
+                val rightSpan = (rh.x - pose.right.shoulder.x) / torso
+                val side = when {
+                    leftSpan >= 0.65f && rightSpan <= 0.35f -> -1
+                    rightSpan >= 0.65f && leftSpan <= 0.35f -> 1
+                    else -> 0
+                }
+                if (side != 0 && side != lastSide && cooldownMs == 0L) {
+                    rep = true
+                    lastSide = side
+                    cooldownMs = REP_COOLDOWN_MS
+                    cue = if (side < 0) tr("Great open! Now sweep right arm wide", "بازشدگی عالی! حالا دست راست را باز کن")
+                    else tr("Great open! Now sweep left arm wide", "بازشدگی عالی! حالا دست چپ را باز کن")
+                } else {
+                    cue = tr("Sweep one arm wide out to the side, alternating left & right", "یکی‌درمیان دست چپ و راست را کاملاً به کنار باز کن")
+                }
+            }
+
+            DeskTrackingKind.SQUAT_ACTIVATE -> {
+                val hipY = pose.hipCenter.y
+                val lHipToKnee = pose.leftLeg?.knee?.let { (it.y - pose.leftLeg.hip.y) / torso }
+                val rHipToKnee = pose.rightLeg?.knee?.let { (it.y - pose.rightLeg.hip.y) / torso }
+                val kneeSpan = if (lHipToKnee != null && rHipToKnee != null) (lHipToKnee + rHipToKnee) / 2f else lHipToKnee ?: rHipToKnee
+                val baseline = standingHipY ?: hipY.also {
+                    standingHipY = if (kneeSpan == null || kneeSpan >= 0.68f) it else it - torso * 0.25f
+                }
+                if (kneeSpan != null && kneeSpan >= 0.78f && hipY < baseline) standingHipY = hipY
+                val hipDrop = (hipY - baseline) / torso
+                val isLow = (kneeSpan != null && kneeSpan <= 0.64f) || hipDrop >= 0.26f
+                val isStand = (kneeSpan != null && kneeSpan >= 0.72f) || (kneeSpan == null && hipDrop <= 0.14f)
+                if (isLow) {
+                    primed = true
+                    cue = tr("Good squat! Stand tall to wake up glutes", "اسکات عالی! حالا صاف بایست")
+                } else if (primed && !isLow && isStand && cooldownMs == 0L) {
+                    rep = true
+                    primed = false
+                    cooldownMs = REP_COOLDOWN_MS
+                    cue = tr("Nice! Lower into another slow chair squat", "عالی! یک اسکات آرام دیگر انجام بده")
+                } else {
+                    cue = if (primed) tr("Stand tall to complete the rep", "صاف بایست تا حرکت ثبت شود")
+                    else tr("Sit hips back smoothly like into a chair", "لگن را آرام مثل نشستن روی صندلی عقب ببر")
+                }
+            }
+
+            DeskTrackingKind.HIP_MARCH -> {
+                val lk = pose.leftLeg?.knee?.let { (it.y - pose.leftLeg.hip.y) / torso }
+                val rk = pose.rightLeg?.knee?.let { (it.y - pose.rightLeg.hip.y) / torso }
+                if (lk == null || rk == null) {
+                    return TrackUpdate(false, false, tr("Step back slightly so hips & knees are visible", "کمی عقب برو تا لگن و زانوها دیده شوند"))
+                }
+                val diff = rk - lk
+                val side = when {
+                    (lk <= 0.58f || diff >= 0.24f) && lk < rk -> -1
+                    (rk <= 0.58f || -diff >= 0.24f) && rk < lk -> 1
+                    else -> 0
+                }
+                if (side != 0 && side != lastSide && cooldownMs == 0L) {
+                    rep = true
+                    lastSide = side
+                    cooldownMs = REP_COOLDOWN_MS
+                    cue = if (side < 0) tr("Smooth! Lift right knee next", "عالی! حالا زانوی راست را بالا بیاور")
+                    else tr("Smooth! Lift left knee next", "عالی! حالا زانوی چپ را بالا بیاور")
+                } else {
+                    cue = tr("Lift alternating knees smoothly with a tall spine", "با کمر صاف زانوها را آرام یکی‌درمیان بالا بیاور")
+                }
+            }
+
+            DeskTrackingKind.HOLD_RELEASE -> {
+                cue = tr("Hold steady", "ثابت نگه دار")
+            }
+        }
+        return TrackUpdate(rep, false, cue)
+    }
+
+    private companion object {
+        const val REP_COOLDOWN_MS = 280L
+    }
+}
+
+internal data class ScheduledDeskStep(
+    val index: Int,
+    val exercise: DeskExercise,
+    val workMs: Long,
+    val restMs: Long,
+) {
+    val totalMs: Long get() = workMs + restMs
+}
+
+internal object DeskReliefPlanner {
+    /** Compact 8-step sequence covering all 4 desk-relief problem zones for a 5-minute break. */
+    private val quickBreakSequence = listOf(
+        DeskExercise.MEDIAN_NERVE_GLIDE,
+        DeskExercise.WRIST_PRAYER_PRESS,
+        DeskExercise.SHOULDER_BLADE_DROP,
+        DeskExercise.UPPER_TRAP_RELEASE_RIGHT,
+        DeskExercise.DOORWAY_CHEST_OPENER,
+        DeskExercise.SCAPULAR_ROWS,
+        DeskExercise.WALL_ANGELS,
+        DeskExercise.DESK_CHAIR_SQUATS,
+        DeskExercise.POSTURE_BREATH_RESET,
+    )
+
+    /** Complete 15-exercise ergonomic curriculum for 10+ minute relief sessions. */
+    private val fullCurriculum = DeskExercise.entries.toList()
+
+    /** Extra activation & mobility loop for 15-20 minute deep rehab sessions. */
+    private val deepLoop = listOf(
+        DeskExercise.MEDIAN_NERVE_GLIDE,
+        DeskExercise.SCAPULAR_ROWS,
+        DeskExercise.WALL_ANGELS,
+        DeskExercise.THORACIC_OPEN_BOOK,
+        DeskExercise.DESK_CHAIR_SQUATS,
+        DeskExercise.DOORWAY_CHEST_OPENER,
+    )
+
+    fun buildSchedule(duration: DeskReliefDuration, workSeconds: Int, restSeconds: Int): List<ScheduledDeskStep> =
+        buildSchedule(duration.minutes * 60, workSeconds, restSeconds)
+
+    fun buildSchedule(totalSeconds: Int, workSeconds: Int, restSeconds: Int): List<ScheduledDeskStep> {
+        val safeWork = workSeconds.coerceIn(15, 60)
+        val safeRest = restSeconds.coerceIn(5, 25)
+        val totalMs = totalSeconds.coerceAtLeast(safeWork) * 1000L
+        val workMs = safeWork * 1000L
+        val restMs = safeRest * 1000L
+
+        val sequence = mutableListOf<DeskExercise>()
+        if (totalSeconds <= 360) {
+            sequence += quickBreakSequence
+        } else {
+            sequence += fullCurriculum
+        }
+
+        fun estMs(list: List<DeskExercise>): Long = list.mapIndexed { idx, ex ->
+            scaledWorkMs(ex, workMs) + if (idx == 0) 0L else restMs
+        }.sum()
+
+        // For 15-20 minute deep sessions, insert extra posture & wrist rounds before the final reset
+        var loopIdx = 0
+        while (estMs(sequence) + workMs + restMs <= totalMs + 15_000L && sequence.size < 40) {
+            val extra = deepLoop[loopIdx % deepLoop.size]
+            sequence.add((sequence.size - 1).coerceAtLeast(0), extra)
+            loopIdx++
+        }
+
+        val steps = sequence.mapIndexed { idx, ex ->
+            ScheduledDeskStep(
+                index = idx,
+                exercise = ex,
+                workMs = scaledWorkMs(ex, workMs),
+                restMs = if (idx == 0) 0L else restMs,
+            )
+        }.toMutableList()
+
+        reconcileTotalDuration(steps, totalMs)
+        return steps
+    }
+
+    private fun scaledWorkMs(ex: DeskExercise, baseWorkMs: Long): Long =
+        ((baseWorkMs * ex.workScale) / 1000f).roundToLong().coerceAtLeast(15L) * 1000L
+
+    private fun reconcileTotalDuration(steps: MutableList<ScheduledDeskStep>, totalMs: Long) {
+        if (steps.isEmpty()) return
+        var deltaMs = totalMs - steps.sumOf { it.totalMs }
+        var guard = 0
+        while (deltaMs != 0L && guard++ < 600) {
+            val step = if (deltaMs > 0L) 1000L else -1000L
+            val candidates = if (deltaMs > 0L) {
+                steps.indices.toList()
+            } else {
+                steps.indices.filter { steps[it].workMs > 12_000L }
+            }
+            if (candidates.isEmpty()) {
+                val restCandidates = if (deltaMs < 0L) steps.indices.filter { steps[it].restMs > 4_000L } else emptyList()
+                if (restCandidates.isEmpty()) break
+                for (i in restCandidates) {
+                    if (deltaMs >= 0L) break
+                    val cur = steps[i]
+                    val adj = maxOf(deltaMs, -(cur.restMs - 4_000L)).coerceAtMost(0L)
+                    if (adj < 0L) {
+                        steps[i] = cur.copy(restMs = cur.restMs + adj)
+                        deltaMs -= adj
+                    }
+                }
+                continue
+            }
+            for (i in candidates.reversed()) {
+                if (deltaMs == 0L) break
+                val cur = steps[i]
+                if (step < 0L && cur.workMs <= 12_000L) continue
+                steps[i] = cur.copy(workMs = cur.workMs + step)
+                deltaMs -= step
+            }
+        }
+    }
+}

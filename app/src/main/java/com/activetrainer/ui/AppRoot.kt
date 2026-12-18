@@ -59,6 +59,7 @@ import com.activetrainer.i18n.AppLocale
 import com.activetrainer.i18n.tr
 import com.activetrainer.pose.CameraController
 import com.activetrainer.pose.PoseTracker
+import com.activetrainer.settings.DeskReliefDuration
 import com.activetrainer.settings.GameDifficulty
 import com.activetrainer.settings.WorkoutDuration
 import com.activetrainer.settings.YogaDuration
@@ -202,6 +203,8 @@ private fun HomeScreen(
                         onYogaDurationChange = { dur -> app.settings.update { it.copy(yogaSessionDuration = dur) } },
                         workoutDuration = currentSettings.workoutDuration,
                         onWorkoutDurationChange = { dur -> app.settings.update { it.copy(workoutDuration = dur) } },
+                        deskReliefDuration = currentSettings.deskReliefDuration,
+                        onDeskReliefDurationChange = { dur -> app.settings.update { it.copy(deskReliefDuration = dur) } },
                         difficulty = currentSettings.difficultyFor(engine.selectedGame),
                         onDifficultyChange = { diff ->
                             app.settings.update { it.withDifficulty(engine.selectedGame, diff) }
@@ -329,6 +332,8 @@ private fun SessionCard(
     onYogaDurationChange: (YogaDuration) -> Unit,
     workoutDuration: WorkoutDuration,
     onWorkoutDurationChange: (WorkoutDuration) -> Unit,
+    deskReliefDuration: DeskReliefDuration,
+    onDeskReliefDurationChange: (DeskReliefDuration) -> Unit,
     difficulty: GameDifficulty,
     onDifficultyChange: (GameDifficulty) -> Unit,
     onSelect: (GameKind) -> Unit,
@@ -406,6 +411,16 @@ private fun SessionCard(
                     isSelected = { it == workoutDuration },
                     optionLabel = { it.label },
                     onSelect = onWorkoutDurationChange,
+                )
+            }
+            if (selected == GameKind.DESK_RELIEF) {
+                SettingDropdownRow(
+                    label = tr("Duration", "مدت"),
+                    options = DeskReliefDuration.entries,
+                    selectedLabel = deskReliefDuration.label,
+                    isSelected = { it == deskReliefDuration },
+                    optionLabel = { it.label },
+                    onSelect = onDeskReliefDurationChange,
                 )
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

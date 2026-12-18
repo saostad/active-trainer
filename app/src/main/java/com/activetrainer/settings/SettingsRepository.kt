@@ -50,6 +50,7 @@ class SettingsRepository(context: Context, private val notices: NoticeCenter) {
             processor = readEnum(KEY_PROCESSOR, AppSettings().processor),
             yogaSessionDuration = readEnum(KEY_YOGA_DURATION, AppSettings().yogaSessionDuration),
             workoutDuration = readEnum(KEY_WORKOUT_DURATION, AppSettings().workoutDuration),
+            deskReliefDuration = readEnum(KEY_DESK_RELIEF_DURATION, AppSettings().deskReliefDuration),
             showCameraPicture = readBool(KEY_CAMERA_PICTURE, AppSettings().showCameraPicture),
             showSkeleton = readBool(KEY_SKELETON, AppSettings().showSkeleton),
             prioritizeSmallerBodies = readBool(KEY_PRIORITIZE_SMALLER_BODIES, AppSettings().prioritizeSmallerBodies),
@@ -110,6 +111,7 @@ class SettingsRepository(context: Context, private val notices: NoticeCenter) {
             .putString(KEY_PROCESSOR, s.processor.name)
             .putString(KEY_YOGA_DURATION, s.yogaSessionDuration.name)
             .putString(KEY_WORKOUT_DURATION, s.workoutDuration.name)
+            .putString(KEY_DESK_RELIEF_DURATION, s.deskReliefDuration.name)
             .putBoolean(KEY_CAMERA_PICTURE, s.showCameraPicture)
             .putBoolean(KEY_SKELETON, s.showSkeleton)
             .putBoolean(KEY_PRIORITIZE_SMALLER_BODIES, s.prioritizeSmallerBodies)
@@ -181,6 +183,7 @@ class SettingsRepository(context: Context, private val notices: NoticeCenter) {
         const val KEY_PROCESSOR = "processor"
         const val KEY_YOGA_DURATION = "yogaSessionDuration"
         const val KEY_WORKOUT_DURATION = "workoutDuration"
+        const val KEY_DESK_RELIEF_DURATION = "deskReliefDuration"
         const val KEY_CAMERA_PICTURE = "showCameraPicture"
         const val KEY_SKELETON = "showSkeleton"
         const val KEY_PRIORITIZE_SMALLER_BODIES = "prioritizeSmallerBodies"

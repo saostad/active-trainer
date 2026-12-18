@@ -7,7 +7,8 @@ import kotlin.math.roundToInt
 enum class GoalSetting(private val enTitle: String, private val faTitle: String, private val defaultRate: Int) {
     YOGA_TRAINER("Yoga Trainer", "مربی یوگا", 6),
     YOGA_FLOW("Yoga Flow", "یوگا فلو", 4),
-    MORNING_WORKOUT("Morning Workout", "ورزش صبحگاهی", 10);
+    MORNING_WORKOUT("Morning Workout", "ورزش صبحگاهی", 10),
+    DESK_RELIEF("Desk & Mouse Relief", "رفع خستگی میز و ماوس", 8);
 
     val title: String get() = tr(enTitle, faTitle)
 

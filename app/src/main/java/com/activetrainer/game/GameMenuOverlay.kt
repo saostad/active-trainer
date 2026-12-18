@@ -156,7 +156,7 @@ internal class GameMenuOverlay(private val context: Context? = null) {
     private fun drawGrid(canvas: Canvas, engine: GameEngine) {
         canvas.drawRect(0f, 0f, GameSpace.WIDTH, GameSpace.HEIGHT, gridBackdrop)
         ArcadeArt.drawDisplayText(canvas, tr("ACTIVE TRAINER", "مربی هوشمند"), 960f, 118f, 68f, Color.WHITE, outlineWidth = 7f)
-        ArcadeArt.drawOutlinedText(canvas, tr("Pick a guided yoga or morning workout session", "یک جلسه یوگا یا ورزش صبحگاهی انتخاب کن"), 960f, 180f, 30f, 0xFFA9E5FF.toInt(), outlineWidth = 3.5f)
+        ArcadeArt.drawOutlinedText(canvas, tr("Pick a guided yoga, workout, or desk-relief session", "یک جلسه یوگا، ورزش یا رفع خستگی میز کار انتخاب کن"), 960f, 180f, 30f, 0xFFA9E5FF.toInt(), outlineWidth = 3.5f)
         drawStarTotal(canvas, engine)
 
         val target = engine.gridFirstColumn.toFloat()
@@ -595,6 +595,11 @@ internal class GameMenuOverlay(private val context: Context? = null) {
                 GameDifficulty.EASY -> tr("Shorter sets · Longer rest", "تمرین کوتاه‌تر · استراحت بیشتر")
                 GameDifficulty.MEDIUM -> tr("Balanced workout intervals", "بازه‌های ورزشی متعادل")
                 GameDifficulty.HARD -> tr("Longer sets · Quick rest", "تمرین طولانی‌تر · استراحت کوتاه")
+            }
+            GameKind.DESK_RELIEF -> when (level) {
+                GameDifficulty.EASY -> tr("Gentle holds · Extra breathing", "کشش ملایم · تنفس بیشتر")
+                GameDifficulty.MEDIUM -> tr("Balanced desk & wrist rehab", "بازتوانی متعادل میز و مچ")
+                GameDifficulty.HARD -> tr("Deeper holds · Strict posture", "کشش عمیق‌تر · فرم دقیق‌تر")
             }
         }
         val goalLine = when (level) {

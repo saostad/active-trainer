@@ -3,6 +3,7 @@ package com.activetrainer.game
 import android.content.Context
 import android.graphics.Canvas
 import com.activetrainer.audio.SoundFx
+import com.activetrainer.game.motion.DeskReliefGame
 import com.activetrainer.game.motion.MorningWorkoutGame
 import com.activetrainer.game.motion.YogaFlowGame
 import com.activetrainer.game.motion.YogaTrainerGame
@@ -80,6 +81,12 @@ enum class GameKind(
         "10, 15, 20, or 30-minute morning workout: warm-up, cardio, strength & cool-down stretches!",
         "ورزش صبحگاهی ۱۰، ۱۵، ۲۰ یا ۳۰ دقیقه‌ای: گرم‌کردن، هوازی، قدرتی و کشش سرد کردن!",
         "FITNESS", "تناسب اندام", 4, 0xFFFB923C.toInt(), 0xFFFBBF24.toInt(),
+    ),
+    DESK_RELIEF(
+        "Desk & Mouse Relief", "رفع خستگی میز و ماوس",
+        "Targeted 5, 10, 15, or 20-minute therapy for desk sitting, mouse & keyboard strain: wrists, forearms, tech-neck, rounded shoulders, upper back & hips.",
+        "تمرین تخصصی ۵، ۱۰، ۱۵ یا ۲۰ دقیقه‌ای برای رفع خستگی کار با ماوس، کیبورد و نشستن پشت میز: مچ و ساعد، گردن، شانه‌ها، بالای کمر و لگن.",
+        "DESK REHAB", "اصلاحی میز کار", 4, 0xFF14B8A6.toInt(), 0xFF38BDF8.toInt(),
     );
 
     val title: String get() = tr(enTitle, faTitle)
@@ -100,13 +107,13 @@ enum class GameKind(
 
     internal val backgroundMusic: SoundFx.Music?
         get() = when (this) {
-            YOGA_TRAINER, YOGA_FLOW -> SoundFx.Music.YOGA_ZEN
+            YOGA_TRAINER, YOGA_FLOW, DESK_RELIEF -> SoundFx.Music.YOGA_ZEN
             MORNING_WORKOUT -> SoundFx.Music.DANCE_TROPICAL
         }
 
     internal val backgroundPlaylist: List<SoundFx.Music>
         get() = when (this) {
-            YOGA_TRAINER, YOGA_FLOW -> SoundFx.Music.ZEN_PLAYLIST
+            YOGA_TRAINER, YOGA_FLOW, DESK_RELIEF -> SoundFx.Music.ZEN_PLAYLIST
             MORNING_WORKOUT -> SoundFx.Music.WORKOUT_WARMUP_PLAYLIST
         }
 
@@ -122,6 +129,7 @@ enum class GameKind(
             YOGA_TRAINER -> YogaTrainerGame(tuned, sound, progress)
             YOGA_FLOW -> YogaFlowGame(tuned, sound, progress)
             MORNING_WORKOUT -> MorningWorkoutGame(tuned, sound, progress)
+            DESK_RELIEF -> DeskReliefGame(tuned, sound, progress)
         }
     }
 }
@@ -161,6 +169,11 @@ fun AppSettings.effectiveFor(kind: GameKind): AppSettings {
             workoutWorkSeconds = sScale("workoutWorkSeconds", 0.80f, 1.25f).roundToInt(),
             workoutRestSeconds = sShift("workoutRestSeconds", 5f, -5f).roundToInt(),
             poseTolerancePercent = sShift("poseTolerancePercent", 8f, -6f),
+        )
+        GameKind.DESK_RELIEF -> copy(
+            deskReliefWorkSeconds = sScale("deskReliefWorkSeconds", 0.85f, 1.25f).roundToInt(),
+            deskReliefRestSeconds = sShift("deskReliefRestSeconds", 5f, -5f).roundToInt(),
+            poseTolerancePercent = sShift("poseTolerancePercent", 10f, -6f),
         )
     }
 }

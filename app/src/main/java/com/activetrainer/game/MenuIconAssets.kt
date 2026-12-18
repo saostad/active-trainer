@@ -11,6 +11,7 @@ internal object MenuIconAssets {
         GameKind.YOGA_TRAINER to "yoga_trainer.webp",
         GameKind.YOGA_FLOW to "yoga_flow.webp",
         GameKind.MORNING_WORKOUT to "morning_workout.webp",
+        GameKind.DESK_RELIEF to "desk_relief.webp",
     )
     private var cachedContext: Context? = null
     private var cached: Map<GameKind, Bitmap> = emptyMap()
