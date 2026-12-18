@@ -22,3 +22,12 @@ Requirements: the Android SDK at `~/Android/Sdk` and JDK 21 (pinned in `mise.tom
 ./gradlew lintDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
+
+## GitHub releases
+
+Every push to `main` (as well as manual `v*` tags) runs the tests and lint, signs the release APK,
+and publishes it with a SHA-256 checksum on GitHub Releases. Pushes to `main` are tagged
+automatically as `v<major>.<minor>.<commit-count>` with a matching `versionCode` so Android
+treats each build as an in-place upgrade. The workflow checks that the APK is signed with the
+expected certificate. GitHub Actions uses the `APK_SIGNING_KEYSTORE_BASE64` and
+`APK_SIGNING_KEYSTORE_PASSWORD` repository secrets.
