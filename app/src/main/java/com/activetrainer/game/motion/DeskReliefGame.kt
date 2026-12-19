@@ -176,7 +176,9 @@ internal class DeskReliefGame(
     private val schedule = if (knee) {
         DeskReliefPlanner.buildSchedule(settings.kneeCareDuration, settings.kneeCareWorkSeconds, settings.kneeCareRestSeconds)
     } else {
-        DeskReliefPlanner.buildSchedule(settings.deskReliefDuration, settings.deskReliefWorkSeconds, settings.deskReliefRestSeconds)
+        DeskReliefPlanner.buildSchedule(
+            settings.deskReliefDuration, settings.deskReliefWorkSeconds, settings.deskReliefReadySeconds, settings.deskReliefBreakSeconds,
+        )
     }
     private val logic = DeskReliefLogic(
         schedule = schedule,
@@ -211,7 +213,7 @@ internal class DeskReliefGame(
         get() {
             val ex = logic.currentStep.exercise
             if (ex.guideA == ex.guideB) return DemoFrame(0f)
-            return DemoCycle.at(logic.elapsedMs, ex.tempoMs)
+            return DemoCycle.at(logic.stageElapsedMs, ex.tempoMs)
         }
 
     private val guideBlend: Float get() = demoFrame.blend
@@ -219,12 +221,13 @@ internal class DeskReliefGame(
     /**
      * Smoothly animated pose guide between guideA and guideB, or breathing motion during REST. A hold whose two
      * guides differ (a fingertip press, a grip pull) moves gently between them; it is still checked against guideA.
-     * A knee-care rest shows the next move's starting position on the floor instead, so there is time to get into it.
+     * A get-ready pause, and every knee-care rest, shows the next move's starting position instead, so there is time to
+     * get into it; only a breathing break between body areas breathes.
      */
     internal val activeGuide: PoseGuide
         get() {
             val ex = logic.currentStep.exercise
-            if (logic.stage == DeskReliefStage.REST && knee) return ex.guideA
+            if (logic.stage == DeskReliefStage.REST && !logic.currentStep.breathingBreak) return ex.guideA
             if (logic.stage == DeskReliefStage.REST) {
                 val breath = computeBreathState(logic.stageElapsedMs)
                 return WorkoutGuides.BREATHE_EXHALE.lerp(WorkoutGuides.BREATHE_INHALE, breath.level)
@@ -299,8 +302,8 @@ internal class DeskReliefGame(
 
         logic.advance(dtMs, poses)
 
-        val isBreathingStage = logic.stage == DeskReliefStage.REST ||
-            logic.currentStep.exercise.trackingKind.holds
+        val isBreathingStage = (logic.stage == DeskReliefStage.REST && (knee || logic.currentStep.breathingBreak)) ||
+            (logic.stage == DeskReliefStage.WORK && logic.currentStep.exercise.trackingKind.holds)
         if (isBreathingStage && logic.stageElapsedMs >= 2_500L && logic.stageSecondsLeft > 3) {
             val inhaling = computeBreathState(logic.stageElapsedMs).inhaling
             if (inhaling != lastBreathInhaling) {
@@ -336,7 +339,8 @@ internal class DeskReliefGame(
                     lastStageTick = -1
                     lastBreathInhaling = null
                     if (settings.soundOn) sound.play(SoundFx.Sfx.UNLOCK)
-                    sound.speak(VoiceCue.REST_BREATHE, interrupt = true)
+                    // A short get-ready pause only chimes; its 3-2-1 count follows straight away.
+                    if (knee || logic.currentStep.breathingBreak) sound.speak(VoiceCue.REST_BREATHE, interrupt = true)
                 }
                 DeskReliefEvent.SESSION_COMPLETE -> {
                     val bestReps = logic.totalReps.maxOrNull() ?: 0
@@ -382,6 +386,8 @@ internal class DeskReliefGame(
         val step = logic.currentStep
         val ex = step.exercise
         val isRest = logic.stage == DeskReliefStage.REST
+        val breathing = isRest && step.breathingBreak
+        val gettingReady = isRest && !breathing && !knee
         val isHold = ex.trackingKind.holds
         val primary = participants.firstOrNull() ?: 0
         val totalReps = logic.totalReps.sum()
@@ -424,6 +430,7 @@ internal class DeskReliefGame(
         val breath = computeBreathState(logic.stageElapsedMs)
         val card = CoachCard(
             stage = when {
+                gettingReady -> tr("Get ready", "آماده شو")
                 isRest -> tr("Rest · Up next", "استراحت · حرکت بعدی")
                 isHold -> tr("Hold", "نگه دار")
                 else -> tr("Work", "تمرین")
@@ -437,7 +444,7 @@ internal class DeskReliefGame(
             ringFraction = 1f - logic.stageProgress,
             title = ex.title,
             subtitle = ex.targetArea,
-            hint = if (isRest && knee) {
+            hint = if (isRest && !breathing) {
                 tr("Get into position", "در وضعیت حرکت بعدی قرار بگیر")
             } else if (isRest) {
                 if (breath.inhaling) tr("Inhale slowly", "دم آرام") else tr("Exhale, drop your shoulders", "بازدم، شانه‌ها رها")
@@ -448,8 +455,8 @@ internal class DeskReliefGame(
             cueColor = if (aligned) Studio.GOOD else Studio.TEXT,
             nextLabel = if (logic.nextStep != null) tr("Next", "بعدی") else tr("Final exercise", "حرکت آخر"),
             next = logic.nextStep?.exercise?.title,
-            step = ex.steps?.takeIf { !isRest }?.let { steps ->
-                val second = demoFrame.secondStep && steps.count > 1
+            step = ex.steps?.takeIf { !breathing }?.let { steps ->
+                val second = !isRest && demoFrame.secondStep && steps.count > 1
                 CoachStep(if (second) 2 else 1, steps.count, steps.caption(second))
             },
         )
@@ -460,12 +467,13 @@ internal class DeskReliefGame(
         }
         val pulsePhase = (ambientClockMs % 1200L) / 1200f * (2f * PI.toFloat())
         val guide = activeGuide
-        val focus = ex.closeUp?.takeIf { !isRest && DemoFigure.showsHands }
+        val focus = ex.closeUp?.takeIf { !breathing && DemoFigure.showsHands }
+        val blend = if (isRest) 0f else guideBlend
         val closeUp: ((Canvas, Float, Float, Float, Float) -> Unit)? = focus?.let {
-            { c, l, t, r, b -> guide.drawHands(c, it, guideBlend, l, t, r, b, Studio.FIGURE, status, pulsePhase) }
+            { c, l, t, r, b -> guide.drawHands(c, it, blend, l, t, r, b, Studio.FIGURE, status, pulsePhase) }
         }
         hud.drawCoach(canvas, card, closeUp) { c, cx, cy, scale ->
-            if (isRest && !knee) {
+            if (breathing) {
                 paint.color = ColorUtils.setAlphaComponent(Studio.CALM, (24 + breath.level * 40).toInt())
                 c.drawCircle(cx, cy - scale * 0.6f, scale * (0.9f + breath.level * 0.5f), paint)
             }

@@ -141,7 +141,10 @@ data class AppSettings(
     val workoutRestSeconds: Int = 15,
     val deskReliefDuration: DeskReliefDuration = DeskReliefDuration.MIN_10,
     val deskReliefWorkSeconds: Int = 30,
-    val deskReliefRestSeconds: Int = 10,
+    /** The pause to get into each next desk move. */
+    val deskReliefReadySeconds: Int = 5,
+    /** The breathing break after each body area of the desk break; 0 turns it off. */
+    val deskReliefBreakSeconds: Int = 15,
     val kneeCareDuration: KneeCareDuration = KneeCareDuration.MIN_10,
     val kneeCareWorkSeconds: Int = 40,
     val kneeCareRestSeconds: Int = 15,
@@ -604,13 +607,22 @@ object SettingSpecs {
             read = { it.deskReliefWorkSeconds.toFloat() }, write = { s, v -> s.copy(deskReliefWorkSeconds = v.roundToInt()) },
         ),
         NumberSpec(
-            "deskReliefRestSeconds",
-            "Breathing break between moves",
-            "Seconds to drop your shoulders, breathe, and preview the next relief move.",
-            5f, 25f, 5f, enUnit = " s",
-            faLabel = "تنفس بین حرکات",
-            faHelp = "فرصت رهاسازی شانه‌ها، نفس کشیدن و دیدن حرکت بعدی.",
-            read = { it.deskReliefRestSeconds.toFloat() }, write = { s, v -> s.copy(deskReliefRestSeconds = v.roundToInt()) },
+            "deskReliefReadySeconds",
+            "Get-ready time",
+            "Seconds to get into the next move's starting position.",
+            3f, 15f, 1f, enUnit = " s",
+            faLabel = "زمان آماده شدن",
+            faHelp = "فرصت قرار گرفتن در وضعیت شروع حرکت بعدی.",
+            read = { it.deskReliefReadySeconds.toFloat() }, write = { s, v -> s.copy(deskReliefReadySeconds = v.roundToInt()) },
+        ),
+        NumberSpec(
+            "deskReliefBreakSeconds",
+            "Breathing break",
+            "Seconds to breathe and relax after each body area (hands, neck, back, hips) in breaks of 10 minutes or more.",
+            0f, 30f, 5f, enUnit = " s", enZeroLabel = "Off",
+            faLabel = "استراحت تنفسی",
+            faHelp = "فرصت نفس کشیدن و رها کردن بدن بعد از هر بخش (دست، گردن، کمر، لگن) در جلسه‌های ۱۰ دقیقه و بیشتر.",
+            read = { it.deskReliefBreakSeconds.toFloat() }, write = { s, v -> s.copy(deskReliefBreakSeconds = v.roundToInt()) },
         ),
     )
     val kneeCare = listOf(

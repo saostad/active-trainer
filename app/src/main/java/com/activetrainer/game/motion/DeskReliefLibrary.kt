@@ -994,7 +994,9 @@ internal data class ScheduledDeskStep(
     val index: Int,
     val exercise: DeskExercise,
     val workMs: Long,
+    /** The pause before the move: a short get-ready, or with [breathingBreak] a rest that closes a body area. */
     val restMs: Long,
+    val breathingBreak: Boolean = false,
 ) {
     val totalMs: Long get() = workMs + restMs
 }
@@ -1047,95 +1049,150 @@ internal object DeskReliefPlanner {
         if (it == DeskExercise.BRIDGE) listOf(it, DeskExercise.SINGLE_LEG_BRIDGE_RIGHT, DeskExercise.SINGLE_LEG_BRIDGE_LEFT) else listOf(it)
     }
 
-    fun buildSchedule(duration: DeskReliefDuration, workSeconds: Int, restSeconds: Int): List<ScheduledDeskStep> =
-        buildSchedule(duration.minutes * 60, workSeconds, restSeconds)
+    fun buildSchedule(duration: DeskReliefDuration, workSeconds: Int, readySeconds: Int, breakSeconds: Int): List<ScheduledDeskStep> =
+        buildSchedule(duration.minutes * 60, workSeconds, readySeconds, breakSeconds = breakSeconds)
 
     fun buildSchedule(duration: KneeCareDuration, workSeconds: Int, restSeconds: Int): List<ScheduledDeskStep> =
         buildSchedule(duration.minutes * 60, workSeconds, restSeconds, ReliefProgram.KNEE)
 
+    /**
+     * Fills [totalSeconds] with moves of about [workSeconds] each. [restSeconds] is the pause to get into each next move.
+     * With [breakSeconds] above zero, the pause that starts a new body area is a breathing break of that length instead,
+     * so the moves of one area flow back to back and the rest comes after the group, as follow-along routines do.
+     */
     fun buildSchedule(
         totalSeconds: Int,
         workSeconds: Int,
         restSeconds: Int,
         program: ReliefProgram = ReliefProgram.DESK,
+        breakSeconds: Int = 0,
     ): List<ScheduledDeskStep> {
-        val safeWork = workSeconds.coerceIn(15, 60)
-        val safeRest = restSeconds.coerceIn(5, 25)
+        val safeWork = workSeconds.coerceIn(MIN_WORK_SECONDS, MAX_WORK_SECONDS)
         val totalMs = totalSeconds.coerceAtLeast(safeWork) * 1000L
         val workMs = safeWork * 1000L
-        val restMs = safeRest * 1000L
+        val restMs = restSeconds.coerceIn(MIN_REST_SECONDS, MAX_REST_SECONDS) * 1000L
+        val breakMs = if (breakSeconds <= 0) 0L else breakSeconds.coerceIn(MIN_BREAK_SECONDS, MAX_BREAK_SECONDS) * 1000L
 
-        val sequence = mutableListOf<DeskExercise>()
+        // Each move with the section it belongs to: its body area, or for an extra round, that round. A quick break runs
+        // as one round without breathing breaks: it is short enough to keep moving, and it ends on the breathing reset.
+        val quick = program == ReliefProgram.DESK && totalSeconds <= QUICK_BREAK_SECONDS
+        val sequence = mutableListOf<Pair<DeskExercise, Int>>()
         sequence += when (program) {
-            ReliefProgram.DESK -> if (totalSeconds <= 360) quickBreakSequence else fullCurriculum
+            ReliefProgram.DESK -> if (quick) quickBreakSequence else fullCurriculum
             ReliefProgram.KNEE -> if (totalSeconds <= 600) kneeSet else kneeFull
-        }
+        }.map { it to if (quick) 0 else it.phase.ordinal }
 
-        fun estMs(list: List<DeskExercise>): Long = list.mapIndexed { idx, ex ->
-            scaledWorkMs(ex, workMs) + if (idx == 0) 0L else restMs
-        }.sum()
-
-        // Longer desk sessions insert extra posture & wrist rounds before the final reset; knee sessions start
-        // another set of the same moves, as the routine's "up to three sets" asks.
-        var loopIdx = 0
-        while (estMs(sequence) + workMs + restMs <= totalMs + 15_000L && sequence.size < 40) {
-            when (program) {
-                ReliefProgram.DESK -> sequence.add((sequence.size - 1).coerceAtLeast(0), deepLoop[loopIdx % deepLoop.size])
-                ReliefProgram.KNEE -> sequence.add(kneeSet[loopIdx % kneeSet.size])
-            }
-            loopIdx++
-        }
-
-        val steps = sequence.mapIndexed { idx, ex ->
+        fun steps(): List<ScheduledDeskStep> = sequence.mapIndexed { idx, (ex, section) ->
+            val breathe = idx > 0 && breakMs > 0L && section != sequence[idx - 1].second
             ScheduledDeskStep(
                 index = idx,
                 exercise = ex,
                 workMs = scaledWorkMs(ex, workMs),
-                restMs = if (idx == 0) 0L else restMs,
+                restMs = when {
+                    idx == 0 -> 0L
+                    breathe -> breakMs
+                    else -> restMs
+                },
+                breathingBreak = breathe,
             )
-        }.toMutableList()
+        }
 
-        reconcileTotalDuration(steps, totalMs)
+        // Longer desk sessions add rounds of posture & wrist moves before the final reset; knee sessions start another
+        // set of the same moves, as the routine's "up to three sets" asks.
+        var loopIdx = 0
+        while (sequence.size < MAX_MOVES) {
+            when (program) {
+                ReliefProgram.DESK -> sequence.add(
+                    (sequence.size - 1).coerceAtLeast(0),
+                    deepLoop[loopIdx % deepLoop.size] to EXTRA_ROUND_SECTION + loopIdx / deepLoop.size,
+                )
+                ReliefProgram.KNEE -> kneeSet[loopIdx % kneeSet.size].let { sequence.add(it to it.phase.ordinal) }
+            }
+            if (steps().sumOf { it.totalMs } > totalMs + FILL_SLACK_MS) {
+                sequence.removeAt(if (program == ReliefProgram.DESK) (sequence.size - 2).coerceAtLeast(0) else sequence.lastIndex)
+                break
+            }
+            loopIdx++
+        }
+
+        val steps = steps().toMutableList()
+        reconcileTotalDuration(steps, totalMs, restMs)
         return steps
     }
 
     private fun scaledWorkMs(ex: DeskExercise, baseWorkMs: Long): Long =
-        ((baseWorkMs * ex.workScale) / 1000f).roundToLong().coerceAtLeast(15L) * 1000L
+        ((baseWorkMs * ex.workScale) / 1000f).roundToLong().coerceAtLeast(MIN_WORK_SECONDS.toLong()) * 1000L
 
-    private fun reconcileTotalDuration(steps: MutableList<ScheduledDeskStep>, totalMs: Long) {
+    /**
+     * Stretches or trims the plan to exactly [totalMs]. Extra time goes to the moves. Missing time comes first off moves
+     * longer than a comfortable length, then off the breathing breaks, and only then off moves and pauses down to their
+     * shortest, so the moves keep enough time to settle into.
+     */
+    private fun reconcileTotalDuration(steps: MutableList<ScheduledDeskStep>, totalMs: Long, restMs: Long) {
         if (steps.isEmpty()) return
-        var deltaMs = totalMs - steps.sumOf { it.totalMs }
-        var guard = 0
-        while (deltaMs != 0L && guard++ < 600) {
-            val step = if (deltaMs > 0L) 1000L else -1000L
-            val candidates = if (deltaMs > 0L) {
-                steps.indices.toList()
-            } else {
-                steps.indices.filter { steps[it].workMs > 12_000L }
-            }
-            if (candidates.isEmpty()) {
-                val restCandidates = if (deltaMs < 0L) steps.indices.filter { steps[it].restMs > 4_000L } else emptyList()
-                if (restCandidates.isEmpty()) break
-                for (i in restCandidates) {
-                    if (deltaMs >= 0L) break
-                    val cur = steps[i]
-                    val adj = maxOf(deltaMs, -(cur.restMs - 4_000L)).coerceAtMost(0L)
-                    if (adj < 0L) {
-                        steps[i] = cur.copy(restMs = cur.restMs + adj)
-                        deltaMs -= adj
-                    }
-                }
-                continue
-            }
-            for (i in candidates.reversed()) {
-                if (deltaMs == 0L) break
-                val cur = steps[i]
-                if (step < 0L && cur.workMs <= 12_000L) continue
-                steps[i] = cur.copy(workMs = cur.workMs + step)
-                deltaMs -= step
+        var extra = totalMs - steps.sumOf { it.totalMs }
+        while (extra > 0L) {
+            for (i in steps.indices.reversed()) {
+                if (extra <= 0L) break
+                val add = minOf(SECOND_MS, extra)
+                steps[i] = steps[i].copy(workMs = steps[i].workMs + add)
+                extra -= add
             }
         }
+        var excess = -extra
+        excess = shave(steps, excess, COMFORT_WORK_MS, { it.workMs }) { s, v -> s.copy(workMs = v) }
+        excess = shave(steps, excess, restMs, { if (it.breathingBreak) it.restMs else 0L }) { s, v ->
+            s.copy(restMs = v, breathingBreak = v > restMs)
+        }
+        excess = shave(steps, excess, MIN_WORK_SECONDS * SECOND_MS, { it.workMs }) { s, v -> s.copy(workMs = v) }
+        shave(steps, excess, MIN_REST_SECONDS * SECOND_MS, { if (it.index == 0) 0L else it.restMs }) { s, v -> s.copy(restMs = v) }
     }
+
+    /** Takes [excessMs] off the steps a second at a time, last step first, never taking [read] below [floorMs]. */
+    private fun shave(
+        steps: MutableList<ScheduledDeskStep>,
+        excessMs: Long,
+        floorMs: Long,
+        read: (ScheduledDeskStep) -> Long,
+        write: (ScheduledDeskStep, Long) -> ScheduledDeskStep,
+    ): Long {
+        var left = excessMs
+        while (left > 0L) {
+            var took = false
+            for (i in steps.indices.reversed()) {
+                if (left <= 0L) break
+                val value = read(steps[i])
+                if (value <= floorMs) continue
+                val cut = minOf(SECOND_MS, left, value - floorMs)
+                steps[i] = write(steps[i], value - cut)
+                left -= cut
+                took = true
+            }
+            if (!took) break
+        }
+        return left
+    }
+
+    private const val SECOND_MS = 1000L
+    private const val MIN_WORK_SECONDS = 15
+    private const val MAX_WORK_SECONDS = 60
+    private const val MIN_REST_SECONDS = 3
+    private const val MAX_REST_SECONDS = 25
+    private const val MIN_BREAK_SECONDS = 5
+    private const val MAX_BREAK_SECONDS = 30
+
+    /** Moves are trimmed to this before the breathing breaks are touched, when a session runs long. */
+    private const val COMFORT_WORK_MS = 20_000L
+
+    /** How far over the chosen length an added move may take the plan before the moves are trimmed to fit. */
+    private const val FILL_SLACK_MS = 15_000L
+    private const val MAX_MOVES = 40
+
+    /** Sessions up to this long are the quick break. */
+    private const val QUICK_BREAK_SECONDS = 360
+
+    /** Section numbers for extra rounds start here, clear of the body areas' own. */
+    private const val EXTRA_ROUND_SECTION = 100
 }
 
 /**
