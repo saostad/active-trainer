@@ -493,6 +493,7 @@ class GameEngine(
         val s = settings
         sound.configure(s)
         DemoFigure.enabled = s.figure3d
+        DemoFigure.handCloseUp = s.handCloseUp
         val now = SystemClock.uptimeMillis()
         if (rosterToastMs > 0L) {
             rosterToastMs = (rosterToastMs - dtMs).coerceAtLeast(0L)

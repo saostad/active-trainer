@@ -40,6 +40,11 @@ motion-capture clip. The mannequin and clip are CC0 assets from
 [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app) (commit `342da14`), converted by
 `uv run tools/figure/build_figure.py`. Settings → "3D demo figure" switches back to the line figure.
 
+Hands are posed in code too: each guide can set the knuckle bend, finger-joint bend, spread, wrist bend
+and palm direction (`GuideHand`). Desk Relief's hand moves (hook to fist, spread and clasp, spider press,
+hook grip, nerve glide, prayer, overhead reach) show a close-up of the figure's hands beside it.
+Settings → "Hand close-up" turns it off.
+
 For new moves, see [docs/animation-sources.md](docs/animation-sources.md): free sources, what each
 license allows, and how to add a clip. The [MoveKit exercise database](https://movekit-dev.github.io/exercise-database/)
 is the best paid source (clean MP4s need a pack; its watermarked previews must not ship).

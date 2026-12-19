@@ -420,6 +420,16 @@ fun SettingsScreen(repo: SettingsRepository, playStats: PlayStatsRepository, onB
                             ),
                         ) { v -> update { it.copy(figure3d = v) } }
                     }
+                    item {
+                        SwitchRow(
+                            tr("Hand close-up", "نمای نزدیک دست"),
+                            s.handCloseUp,
+                            tr(
+                                "Hand and finger moves also show the 3D figure's hands up close.",
+                                "در حرکت‌های دست و انگشت، دست‌های آدمک سه‌بعدی از نزدیک هم نشان داده می‌شود.",
+                            ),
+                        ) { v -> update { it.copy(handCloseUp = v) } }
+                    }
 
 
                     item { Section(tr("Yoga sessions", "جلسات یوگا")) }

@@ -1,9 +1,21 @@
 package com.activetrainer.game.figure
 
+import com.activetrainer.game.motion.AngleTarget
+import com.activetrainer.game.motion.Arm
+import com.activetrainer.game.motion.BodyAngle
 import com.activetrainer.game.motion.DeskExercise
+import com.activetrainer.game.motion.DeskForms
+import com.activetrainer.game.motion.FormChecker
+import com.activetrainer.game.motion.HandShape
+import com.activetrainer.game.motion.Leg
 import com.activetrainer.game.motion.MorningExercise
+import com.activetrainer.game.motion.MotionPose
 import com.activetrainer.game.motion.Point
+import com.activetrainer.game.motion.PoseGuide
+import com.activetrainer.game.motion.RepMoment
+import com.activetrainer.game.motion.WorkoutForms
 import com.activetrainer.game.motion.YogaPose
+import com.activetrainer.pose.HandPoint3
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -90,6 +102,130 @@ class DemoFigureTest {
                 assertSameDirection("$name $limbName lower", guideLimb.joint, guideLimb.end, at(lower), at(endBone))
             }
         }
+    }
+
+    @Test
+    fun `both palms face the floor in the rest pose`() {
+        for (side in 0..1) {
+            val palm = skeleton.restRotation[skeleton.hand[side]].rotate(skeleton.handPalm[side])
+            assertTrue("side $side palm $palm", palm.y < -0.9f)
+            // The folded thumb tip sits on the palm side of the hand.
+            val thumbTip = skeleton.restPosition[skeleton.fingers[side][FigureSkeleton.THUMB][3]] - skeleton.restPosition[skeleton.hand[side]]
+            assertTrue("side $side thumb", thumbTip.dot(palm) > 0f)
+        }
+    }
+
+    @Test
+    fun `the figure's hands pass the finger checks each exercise asks for`() {
+        val exercises = DeskExercise.entries.map { Triple(it.name, DeskForms.forExercise(it), it.guideA to it.guideB) } +
+            MorningExercise.entries.map { Triple(it.name, WorkoutForms.forExercise(it), it.guideA to it.guideB) }
+        var checked = 0
+        for ((name, form, guides) in exercises) {
+            val (a, b) = guides
+            fun shows(guide: PoseGuide, target: AngleTarget): Boolean {
+                val report = FormChecker.evaluate(listOf(target), figureMotionPose(guide), 15f)
+                return report.measured && report.allOk
+            }
+            for (target in form.hold.filter { it.angle.handAngle }) {
+                assertTrue("$name hold figure misses $target", shows(a, target))
+                checked++
+            }
+            for (check in form.reps.filter { it.target.angle.handAngle }) {
+                val ok = when {
+                    check.moment == RepMoment.THROUGHOUT -> shows(a, check.target) && shows(b, check.target)
+                    check.side < 0 -> shows(a, check.target)
+                    check.side > 0 -> shows(b, check.target)
+                    else -> shows(a, check.target) || shows(b, check.target)
+                }
+                assertTrue("$name figures miss $check", ok)
+                checked++
+            }
+        }
+        assertTrue(checked >= 10)
+    }
+
+    @Test
+    fun `a hook keeps the knuckles straight and a fist folds them`() {
+        val hook = figureMotionPose(DeskExercise.HOOK_FIST_GLIDE.guideA)
+        val fist = figureMotionPose(DeskExercise.HOOK_FIST_GLIDE.guideB)
+        for (arm in listOf(hook.left, hook.right)) {
+            val world = arm.fingers!!.world
+            assertTrue("hook knuckles ${BodyAngle.knuckleBend(world)}", BodyAngle.knuckleBend(world)!! < 20f)
+            assertTrue("hook curl ${BodyAngle.fingerCurl(world)}", BodyAngle.fingerCurl(world)!! > 140f)
+        }
+        for (arm in listOf(fist.left, fist.right)) {
+            assertTrue("fist knuckles", BodyAngle.knuckleBend(arm.fingers!!.world)!! > 60f)
+        }
+    }
+
+    @Test
+    fun `palms turn the way the guide asks`() {
+        val pose = FigurePose(skeleton.boneCount)
+        fun palmAndFingers(guide: PoseGuide, side: Int): Pair<Vec3, Vec3> {
+            FigurePoser.fromGuide(skeleton, guide, pose)
+            val rotations = globalRotations(pose)
+            val hand = rotations[skeleton.hand[side]]
+            return hand.rotate(skeleton.handPalm[side]) to hand.rotate(skeleton.handFingers[side])
+        }
+        // Median nerve glide: arms out, palms pushed away from the body with the fingers up.
+        val (wide, wideFingers) = palmAndFingers(DeskExercise.MEDIAN_NERVE_GLIDE.guideA, 0)
+        assertTrue("nerve palm $wide", wide.x < -0.8f)
+        assertTrue("nerve fingers $wideFingers", wideFingers.y > 0.8f)
+        // Prayer: palms face each other, fingers up.
+        for (side in 0..1) {
+            val (palm, fingers) = palmAndFingers(DeskExercise.WRIST_PRAYER_PRESS.guideA, side)
+            assertTrue("prayer palm $side $palm", palm.x * (if (side == 0) 1f else -1f) > 0.8f)
+            assertTrue("prayer fingers $side $fingers", fingers.y > 0.8f)
+        }
+        // Overhead spread: palms to the viewer.
+        assertTrue(palmAndFingers(DeskExercise.OVERHEAD_FINGER_DECOMPRESS.guideB, 1).first.z > 0.8f)
+    }
+
+    @Test
+    fun `an exercise shapes its hands in both poses or in neither`() {
+        val pairs = DeskExercise.entries.map { it.name to (it.guideA to it.guideB) } +
+            MorningExercise.entries.map { it.name to (it.guideA to it.guideB) }
+        for ((name, guides) in pairs) {
+            val (a, b) = guides
+            assertEquals("$name left hand", a.leftHand == null, b.leftHand == null)
+            assertEquals("$name right hand", a.rightHand == null, b.rightHand == null)
+            assertEquals("$name palm", a.leftHand?.palm == null, b.leftHand?.palm == null)
+        }
+    }
+
+    /** Global bone rotations for [pose]. */
+    private fun globalRotations(pose: FigurePose): Array<Quat> {
+        val out = Array(skeleton.boneCount) { Quat.IDENTITY }
+        for (b in skeleton.order) {
+            val parent = asset.bones[b].parent
+            out[b] = if (parent < 0) pose.rotations[b] else (out[parent] * pose.rotations[b]).normalized()
+        }
+        return out
+    }
+
+    /**
+     * The 3D figure posed as [guide], read the way the camera reads a person: joints projected flat (y down) and each
+     * hand's 21 landmarks in 3D, as the hand model gives them.
+     */
+    private fun figureMotionPose(guide: PoseGuide): MotionPose {
+        val pose = FigurePose(skeleton.boneCount)
+        val globals = FloatArray(skeleton.boneCount * 16)
+        FigurePoser.fromGuide(skeleton, guide, pose)
+        skeleton.globals(pose, globals)
+        fun at(bone: Int) = Mat4.translation(globals, bone * 16)
+        fun flat(v: Vec3) = Point(v.x / skeleton.torsoLength, -v.y / skeleton.torsoLength)
+        fun hand(side: Int): HandShape {
+            val f = skeleton.fingers[side]
+            // MediaPipe order: wrist, then thumb, index, middle, ring and little finger, each base to tip.
+            val bones = listOf(skeleton.hand[side]) +
+                listOf(FigureSkeleton.THUMB, FigureSkeleton.INDEX, FigureSkeleton.MIDDLE, 2, FigureSkeleton.PINKY).flatMap { f[it].toList() }
+            val points = bones.map(::at)
+            return HandShape(points.map(::flat), points.map { HandPoint3(it.x, -it.y, it.z) })
+        }
+        fun arm(side: Int) = Arm(flat(at(skeleton.upperArm[side])), flat(at(skeleton.hand[side])), flat(at(skeleton.lowerArm[side])), hand(side))
+        fun leg(side: Int) = Leg(flat(at(skeleton.thigh[side])), flat(at(skeleton.calf[side])), flat(at(skeleton.foot[side])))
+        val hip = flat(skeleton.restHipCentre)
+        return MotionPose(arm(0), arm(1), hip, 1f, leg(0), leg(1))
     }
 
     @Test

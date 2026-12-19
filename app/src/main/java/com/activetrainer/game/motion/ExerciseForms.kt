@@ -3,7 +3,9 @@ package com.activetrainer.game.motion
 import com.activetrainer.game.motion.CommonTargets.armsDown
 import com.activetrainer.game.motion.CommonTargets.armsOut
 import com.activetrainer.game.motion.CommonTargets.armsOverhead
+import com.activetrainer.game.motion.CommonTargets.bentElbows
 import com.activetrainer.game.motion.CommonTargets.cactusElbows
+import com.activetrainer.game.motion.CommonTargets.fists
 import com.activetrainer.game.motion.CommonTargets.leftFist
 import com.activetrainer.game.motion.CommonTargets.levelShoulders
 import com.activetrainer.game.motion.CommonTargets.openHands
@@ -91,6 +93,12 @@ internal object DeskForms {
         DeskExercise.MEDIAN_NERVE_GLIDE -> ExerciseForm(reps = peak(armsOut + straightElbows + openHands + wristsBentBack))
         DeskExercise.WRIST_PRAYER_PRESS -> ExerciseForm(hold = shoulders(60f) + openHands + wristsBentBack)
         DeskExercise.OVERHEAD_FINGER_DECOMPRESS -> ExerciseForm(reps = peak(armsOverhead + straightElbows + openHands + spreadFingers))
+        DeskExercise.HOOK_FIST_GLIDE -> ExerciseForm(reps = peak(fists))
+        // Judged on the spread phase; laced fingers hide each other from the camera.
+        DeskExercise.SPREAD_AND_CLASP -> ExerciseForm(reps = peak(openHands + spreadFingers))
+        DeskExercise.SPIDER_FINGER_PRESS -> ExerciseForm(hold = bentElbows + spreadFingers)
+        // Hooked fingers hide each other, so only the arms are checked.
+        DeskExercise.HOOK_GRIP_PULL -> ExerciseForm(hold = bentElbows)
         DeskExercise.SHOULDER_BLADE_DROP -> ExerciseForm(reps = peak(armsDown))
         DeskExercise.UPPER_TRAP_RELEASE_LEFT -> ExerciseForm(hold = listOf(AngleTarget(BodyAngle.LEFT_SHOULDER, 15f, AngleRule.AT_MOST)))
         DeskExercise.UPPER_TRAP_RELEASE_RIGHT -> ExerciseForm(hold = listOf(AngleTarget(BodyAngle.RIGHT_SHOULDER, 15f, AngleRule.AT_MOST)))

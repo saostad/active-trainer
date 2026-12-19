@@ -6,10 +6,13 @@ import android.graphics.Paint
 import android.graphics.RadialGradient
 import android.graphics.Shader
 import androidx.core.graphics.ColorUtils
+import androidx.core.graphics.withClip
 import androidx.core.graphics.withTranslation
 import com.activetrainer.game.motion.PoseGuide
+import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
@@ -25,6 +28,10 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
     private val globals = FloatArray(skeleton.boneCount * 16)
     private val skin = FloatArray(skeleton.boneCount * 16)
     private val world = FloatArray(vertexCount * 3)
+    private val normals = FloatArray(vertexCount * 3)
+
+    /** The skinned figure as the camera sees it: turned for a close-up, otherwise as [world]. */
+    private val view = FloatArray(vertexCount * 3)
     private val light = FloatArray(vertexCount)
     private val rim = FloatArray(vertexCount)
     private val screen = FloatArray(vertexCount * 2)
@@ -47,29 +54,142 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
     /** The lowest point of the standing figure: the floor. */
     private val restFloor: Float = (0 until vertexCount).minOf { asset.positions[it * 3 + 1] }
 
+    /** For each vertex, the hand it belongs to (0 screen-left, 1 screen-right), or -1. */
+    private val handOf: IntArray = IntArray(vertexCount) { v ->
+        var best = 0
+        for (k in 1 until 4) if (asset.weights[v * 4 + k] > asset.weights[v * 4 + best]) best = k
+        val bone = asset.joints[v * 4 + best]
+        when {
+            bone == skeleton.hand[0] || skeleton.fingerRole[bone] in 0..99 -> 0
+            bone == skeleton.hand[1] || skeleton.fingerRole[bone] >= 100 -> 1
+            else -> -1
+        }
+    }
+
+    /** The widest a hand reaches across in the rest pose: the close-up frames this much. */
+    private val handSpan: Float = run {
+        var lo = Float.MAX_VALUE
+        var hi = -Float.MAX_VALUE
+        for (v in 0 until vertexCount) if (handOf[v] == 1) {
+            lo = min(lo, asset.positions[v * 3])
+            hi = max(hi, asset.positions[v * 3])
+        }
+        hi - lo
+    }
+
+    /** The guide last skinned, so a close-up of the same pose reuses it. */
+    private var skinned: PoseGuide? = null
+
     /** Draws [guide] standing on the floor, so squats and seated poses sink rather than lift their feet. */
     fun drawGuide(canvas: Canvas, guide: PoseGuide, x: Float, y: Float, scale: Float, tones: IntArray) {
-        FigurePoser.fromGuide(skeleton, guide, pose)
-        render(canvas, x, y, scale, tones, grounded = true)
+        skin(guide)
+        var lowest = Float.MAX_VALUE
+        for (v in 0 until vertexCount) lowest = min(lowest, world[v * 3 + 1])
+        drawFull(canvas, x, y, scale, tones, lift = restFloor - lowest, lowest = restFloor)
     }
 
     /** Plays [clip] as captured, jumps included. */
     fun drawClip(canvas: Canvas, clip: FigureClip, timeMs: Float, x: Float, y: Float, scale: Float, tones: IntArray) {
         FigurePoser.fromClip(skeleton, clip, timeMs, pose)
-        render(canvas, x, y, scale, tones, grounded = false)
-    }
-
-    private fun render(canvas: Canvas, x: Float, y: Float, scale: Float, tones: IntArray, grounded: Boolean) {
         skinVertices()
+        skinned = null
         var lowest = Float.MAX_VALUE
         for (v in 0 until vertexCount) lowest = min(lowest, world[v * 3 + 1])
-        val lift = if (grounded) restFloor - lowest else 0f
-        lowest += lift
+        drawFull(canvas, x, y, scale, tones, lift = 0f, lowest = lowest)
+    }
+
+    /**
+     * Draws a close view of the hands [focus] picks in [guide], with the figure turned [yawDegrees], filling the box
+     * from ([left], [top]) to ([right], [bottom]) and clipped to it.
+     */
+    fun drawHands(
+        canvas: Canvas,
+        guide: PoseGuide,
+        focus: HandCloseUp,
+        yawDegrees: Float,
+        left: Float,
+        top: Float,
+        right: Float,
+        bottom: Float,
+        tones: IntArray,
+    ) {
+        skin(guide)
+        val yaw = Math.toRadians(yawDegrees.toDouble())
+        toView(cos(yaw).toFloat(), sin(yaw).toFloat())
+        var x0 = Float.MAX_VALUE
+        var x1 = -Float.MAX_VALUE
+        var y0 = Float.MAX_VALUE
+        var y1 = -Float.MAX_VALUE
+        for (v in 0 until vertexCount) {
+            val hand = handOf[v]
+            if (hand < 0 || !focus.shows(hand)) continue
+            x0 = min(x0, view[v * 3])
+            x1 = max(x1, view[v * 3])
+            y0 = min(y0, view[v * 3 + 1])
+            y1 = max(y1, view[v * 3 + 1])
+        }
+        if (x0 > x1) return
+        val box = min(right - left, bottom - top)
+        val k = box * HAND_FILL / (handSpan * (if (focus.screenLeft && focus.screenRight) BOTH_HANDS_SPAN else 1f))
+        val cx = (left + right) / 2f
+        val cy = (top + bottom) / 2f
+        val ox = (x0 + x1) / 2f
+        val oy = (y0 + y1) / 2f
+        for (v in 0 until vertexCount) {
+            screen[v * 2] = cx + (view[v * 3] - ox) * k
+            screen[v * 2 + 1] = cy - (view[v * 3 + 1] - oy) * k
+        }
+        shade(tones)
+        canvas.withClip(left, top, right, bottom) { drawMesh(this) }
+    }
+
+    private fun skin(guide: PoseGuide) {
+        if (guide == skinned) return
+        FigurePoser.fromGuide(skeleton, guide, pose)
+        skinVertices()
+        skinned = guide
+    }
+
+    private fun drawFull(canvas: Canvas, x: Float, y: Float, scale: Float, tones: IntArray, lift: Float, lowest: Float) {
+        toView(1f, 0f)
         val k = scale * FIT / skeleton.torsoLength
         val hip = skeleton.restHipCentre
         for (v in 0 until vertexCount) {
-            screen[v * 2] = x + (world[v * 3] - hip.x) * k
-            screen[v * 2 + 1] = y - (world[v * 3 + 1] + lift - hip.y) * k
+            screen[v * 2] = x + (view[v * 3] - hip.x) * k
+            screen[v * 2 + 1] = y - (view[v * 3 + 1] + lift - hip.y) * k
+        }
+        shade(tones)
+
+        // A soft contact shadow under the feet.
+        val floorY = y - (lowest - hip.y) * k
+        canvas.withTranslation(x, floorY) {
+            scale(skeleton.torsoLength * k * 0.9f, skeleton.torsoLength * k * 0.14f)
+            drawCircle(0f, 0f, 1f, shadowPaint)
+        }
+        drawMesh(canvas)
+    }
+
+    /** Turns the skinned figure by the yaw whose cosine and sine are given, into [view], lighting it as it now faces. */
+    private fun toView(cos: Float, sin: Float) {
+        for (v in 0 until vertexCount) {
+            val i = v * 3
+            val x = world[i]
+            val z = world[i + 2]
+            view[i] = x * cos + z * sin
+            view[i + 1] = world[i + 1]
+            view[i + 2] = -x * sin + z * cos
+            val nx = normals[i] * cos + normals[i + 2] * sin
+            val ny = normals[i + 1]
+            val nz = -normals[i] * sin + normals[i + 2] * cos
+            val diffuse = max(0f, nx * LIGHT_X + ny * LIGHT_Y + nz * LIGHT_Z)
+            val edge = 1f - max(0f, nz)
+            light[v] = AMBIENT + DIFFUSE * diffuse
+            rim[v] = edge * edge * edge * RIM
+        }
+    }
+
+    private fun shade(tones: IntArray) {
+        for (v in 0 until vertexCount) {
             val group = group[v]
             val base = if (asset.ring[v]) ColorUtils.blendARGB(tones[group], RING_SHADE, 0.5f) else tones[group]
             val l = light[v]
@@ -80,25 +200,21 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
                 min(255f, Color.blue(base) * l + glow).toInt(),
             )
         }
+    }
 
-        // A soft contact shadow under the feet.
-        val floorY = y - (lowest - hip.y) * k
-        canvas.withTranslation(x, floorY) {
-            scale(skeleton.torsoLength * k * 0.9f, skeleton.torsoLength * k * 0.14f)
-            drawCircle(0f, 0f, 1f, shadowPaint)
-        }
-
+    /** Drops the triangles facing away and draws the rest back to front. */
+    private fun drawMesh(canvas: Canvas) {
         var count = 0
         val indices = asset.indices
         for (t in 0 until triangleCount) {
             val a = indices[t * 3].toInt() and 0xFFFF
             val b = indices[t * 3 + 1].toInt() and 0xFFFF
             val c = indices[t * 3 + 2].toInt() and 0xFFFF
-            val ax = world[a * 3]
-            val ay = world[a * 3 + 1]
-            val facing = (world[b * 3] - ax) * (world[c * 3 + 1] - ay) - (world[b * 3 + 1] - ay) * (world[c * 3] - ax)
+            val ax = view[a * 3]
+            val ay = view[a * 3 + 1]
+            val facing = (view[b * 3] - ax) * (view[c * 3 + 1] - ay) - (view[b * 3 + 1] - ay) * (view[c * 3] - ax)
             if (facing <= 0f) continue
-            val depth = world[a * 3 + 2] + world[b * 3 + 2] + world[c * 3 + 2]
+            val depth = view[a * 3 + 2] + view[b * 3 + 2] + view[c * 3 + 2]
             val sortable = ((depth + DEPTH_OFFSET) * DEPTH_SCALE).toLong().coerceIn(0L, MAX_DEPTH_KEY)
             keys[count++] = (sortable shl TRIANGLE_BITS) or t.toLong()
         }
@@ -148,13 +264,9 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
             world[v * 3 + 1] = py
             world[v * 3 + 2] = pz
             val inv = 1f / max(1e-6f, sqrt(nx * nx + ny * ny + nz * nz))
-            nx *= inv
-            ny *= inv
-            nz *= inv
-            val diffuse = max(0f, nx * LIGHT_X + ny * LIGHT_Y + nz * LIGHT_Z)
-            light[v] = AMBIENT + DIFFUSE * diffuse
-            val edge = 1f - max(0f, nz)
-            rim[v] = edge * edge * edge * RIM
+            normals[v * 3] = nx * inv
+            normals[v * 3 + 1] = ny * inv
+            normals[v * 3 + 2] = nz * inv
         }
     }
 
@@ -168,6 +280,10 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
 
         /** The mannequin's arms are longer than the guide's, so it is drawn a little smaller to stay in frame. */
         private const val FIT = 0.9f
+
+        /** A close-up fits one rest hand's width into this share of its box; two hands get [BOTH_HANDS_SPAN] times the room. */
+        private const val HAND_FILL = 0.62f
+        private const val BOTH_HANDS_SPAN = 1.35f
 
         private const val RING_SHADE = 0xFF1E293B.toInt()
         private const val AMBIENT = 0.42f

@@ -2,7 +2,9 @@ package com.activetrainer.game.motion
 
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Path
 import androidx.core.graphics.ColorUtils
+import androidx.core.graphics.withClip
 import com.activetrainer.game.GameSpace
 import com.activetrainer.game.Studio
 import com.activetrainer.i18n.AppLocale
@@ -58,6 +60,8 @@ internal class SessionHud {
 
     /** Mirrors an x coordinate laid out left-to-right when the language reads right-to-left. */
     private fun mx(x: Float) = if (rtl) GameSpace.WIDTH - x else x
+
+    private val closeUpClip = Path()
 
     // ---- Header ---------------------------------------------------------------------------------------------------
 
@@ -135,7 +139,16 @@ internal class SessionHud {
 
     // ---- Coach panel ----------------------------------------------------------------------------------------------
 
-    fun drawCoach(canvas: Canvas, card: CoachCard, drawFigure: (Canvas, Float, Float, Float) -> Unit) {
+    /**
+     * Draws the coach panel. [drawFigure] draws the demonstration at a centre and scale; with [closeUp], the stage
+     * splits and [closeUp] fills a box beside the figure (left, top, right, bottom) with a close view of the hands.
+     */
+    fun drawCoach(
+        canvas: Canvas,
+        card: CoachCard,
+        closeUp: ((Canvas, Float, Float, Float, Float) -> Unit)? = null,
+        drawFigure: (Canvas, Float, Float, Float) -> Unit,
+    ) {
         val left = EDGE - 16f
         val right = left + PANEL_WIDTH
         val top = 222f
@@ -178,10 +191,24 @@ internal class SessionHud {
         val stageBottom = stageTop + stageHeight
         Studio.roundRect(canvas, mx(if (rtl) inR else inL), stageTop, mx(if (rtl) inL else inR), stageBottom, 20f, 0x0FFFFFFF)
         val figureScale = stageHeight / 4.5f
-        val figureCx = mx((inL + inR) / 2f)
+        // With a close-up, the figure keeps the start side of the stage and the hands take the end side.
+        val figureCx = mx(if (closeUp != null) inL + inW * CLOSE_UP_FIGURE_CENTRE else (inL + inR) / 2f)
         val figureCy = stageTop + stageHeight * 0.5f
-        Studio.roundRect(canvas, figureCx - inW * 0.3f, figureCy + 1.83f * figureScale, figureCx + inW * 0.3f, figureCy + 1.83f * figureScale + 3f, 1.5f, Studio.HAIRLINE)
+        val floorHalf = inW * if (closeUp != null) 0.2f else 0.3f
+        Studio.roundRect(canvas, figureCx - floorHalf, figureCy + 1.83f * figureScale, figureCx + floorHalf, figureCy + 1.83f * figureScale + 3f, 1.5f, Studio.HAIRLINE)
         drawFigure(canvas, figureCx, figureCy, figureScale)
+        if (closeUp != null) {
+            val a = mx(inL + inW * CLOSE_UP_START)
+            val b = mx(inR - CLOSE_UP_INSET)
+            val boxL = minOf(a, b)
+            val boxR = maxOf(a, b)
+            val boxT = stageTop + CLOSE_UP_INSET
+            val boxB = stageBottom - CLOSE_UP_INSET
+            Studio.roundRect(canvas, boxL, boxT, boxR, boxB, 16f, CLOSE_UP_FILL)
+            closeUpClip.rewind()
+            closeUpClip.addRoundRect(boxL, boxT, boxR, boxB, 16f, 16f, Path.Direction.CW)
+            canvas.withClip(closeUpClip) { closeUp(this, boxL, boxT, boxR, boxB) }
+        }
         card.badge?.let { Studio.chip(canvas, it, mx(inR - 16f), stageBottom - 56f, Studio.TEXT, 0x33FFFFFF, 20f, 40f, alignEnd = !rtl) }
 
         // The movement hint sits right under the demonstration, so it never covers raised hands.
@@ -298,6 +325,12 @@ internal class SessionHud {
     companion object {
         const val EDGE = 64f
         const val PANEL_WIDTH = 600f
+
+        /** Where the figure stands across the stage, and where the hand close-up starts, when there is one. */
+        const val CLOSE_UP_FIGURE_CENTRE = 0.27f
+        const val CLOSE_UP_START = 0.52f
+        const val CLOSE_UP_INSET = 12f
+        const val CLOSE_UP_FILL = 0x14FFFFFF
         const val STAGE_HEIGHT = 380f
         const val HINT_SPACE = 34f
         /** Keeps the summary clear of the menu's status line (y 828) and controls below it. */

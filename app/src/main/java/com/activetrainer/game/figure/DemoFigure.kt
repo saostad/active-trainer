@@ -17,7 +17,14 @@ internal object DemoFigure {
     @Volatile
     var enabled: Boolean = true
 
+    /** Follows the "Hand close-up" setting. */
+    @Volatile
+    var handCloseUp: Boolean = true
+
     private var renderer: FigureRenderer? = null
+
+    /** True when the 3D figure is drawn and hand close-ups are on, so a session can make room for one. */
+    val showsHands: Boolean get() = renderer != null && enabled && handCloseUp
 
     fun load(context: Context, notices: NoticeCenter) {
         renderer = try {
@@ -43,6 +50,24 @@ internal object DemoFigure {
         val r = renderer ?: return false
         if (!enabled) return false
         r.drawGuide(canvas, guide, x, y, scale, tones)
+        return true
+    }
+
+    /** Draws a close view of [guide]'s hands into the box. Returns false when there is no 3D figure to show. */
+    fun drawHands(
+        canvas: Canvas,
+        guide: PoseGuide,
+        focus: HandCloseUp,
+        yawDegrees: Float,
+        left: Float,
+        top: Float,
+        right: Float,
+        bottom: Float,
+        tones: IntArray,
+    ): Boolean {
+        val r = renderer ?: return false
+        if (!enabled) return false
+        r.drawHands(canvas, guide, focus, yawDegrees, left, top, right, bottom, tones)
         return true
     }
 

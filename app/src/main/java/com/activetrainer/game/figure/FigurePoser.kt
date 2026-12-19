@@ -1,8 +1,10 @@
 package com.activetrainer.game.figure
 
+import com.activetrainer.game.motion.GuideHand
 import com.activetrainer.game.motion.GuideLimb
 import com.activetrainer.game.motion.Point
 import com.activetrainer.game.motion.PoseGuide
+import kotlin.math.atan2
 import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.sqrt
@@ -95,6 +97,57 @@ internal class FigureSkeleton(val asset: FigureAsset) {
 
     /** The first child of [bone]: its rest offset gives the direction the bone points. */
     fun childOf(bone: Int): Int = asset.bones.indexOfFirst { it.parent == bone }
+
+    /**
+     * Per side, the index, middle, ring and little fingers and then the thumb: each its three bones from the hand
+     * out, then the tip.
+     */
+    val fingers: Array<Array<IntArray>> = arrayOf("_r", "_l").map { suffix ->
+        FINGER_NAMES.map { finger -> IntArray(4) { asset.bone(if (it < 3) "${finger}_0${it + 1}$suffix" else "${finger}_04_leaf$suffix") } }
+            .toTypedArray()
+    }.toTypedArray()
+
+    /** For each bone, side * 100 + finger * 10 + segment when it is one of a finger's three bones, otherwise -1. */
+    val fingerRole: IntArray = IntArray(boneCount) { -1 }.also { roles ->
+        for (side in 0..1) for (finger in 0 until 5) for (segment in 0 until 3) {
+            roles[fingers[side][finger][segment]] = side * 100 + finger * 10 + segment
+        }
+    }
+
+    /** The way each hand's fingers point in the rest pose, in the hand bone's own frame. */
+    val handFingers: Array<Vec3>
+
+    /** The way each hand's thumb side faces (from the little finger toward the index), in the hand bone's frame. */
+    val handThumbSide: Array<Vec3>
+
+    /** The way each palm faces, in the hand bone's frame. */
+    val handPalm: Array<Vec3>
+
+    /** The way each palm faces, in the forearm bone's frame. */
+    val forearmPalm: Array<Vec3>
+
+    init {
+        val f = Array(2) { side -> (restPosition[fingers[side][MIDDLE][0]] - restPosition[hand[side]]).normalized() }
+        val thumbSide = Array(2) { side ->
+            val across = restPosition[fingers[side][INDEX][0]] - restPosition[fingers[side][PINKY][0]]
+            (across - f[side] * across.dot(f[side])).normalized()
+        }
+        // The two hands are mirror images, so the same cross product points out of the palm on one and the back on the other.
+        val palm = Array(2) { side -> f[side].cross(thumbSide[side]).normalized() * (if (side == 1) 1f else -1f) }
+        fun local(bone: Int, v: Vec3) = restRotation[bone].conjugate().rotate(v)
+        handFingers = Array(2) { local(hand[it], f[it]) }
+        handThumbSide = Array(2) { local(hand[it], thumbSide[it]) }
+        handPalm = Array(2) { local(hand[it], palm[it]) }
+        forearmPalm = Array(2) { local(lowerArm[it], palm[it]) }
+    }
+
+    companion object {
+        val FINGER_NAMES = listOf("index", "middle", "ring", "pinky", "thumb")
+        const val INDEX = 0
+        const val MIDDLE = 1
+        const val PINKY = 3
+        const val THUMB = 4
+    }
 }
 
 /**
@@ -119,6 +172,17 @@ internal object FigurePoser {
      */
     private const val ARM_FLAT = 0.85f
     private const val LEG_FLAT = 0.97f
+
+    /** Degrees each finger bone folds when fully bent, knuckle first. */
+    private val FINGER_CURL = floatArrayOf(GuideHand.KNUCKLE_DEGREES, GuideHand.JOINT_DEGREES[0], GuideHand.JOINT_DEGREES[1])
+    private val THUMB_CURL = floatArrayOf(30f, 36f, 50f)
+
+    /** How much the folding thumb heads into the palm as well as across it. */
+    private const val THUMB_TO_PALM = 0.25f
+
+    /** Degrees each finger swings toward the thumb (negative: away) when spread wide: index, middle, ring, little. */
+    private val FINGER_SPREAD = floatArrayOf(13f, 2f, -9f, -19f)
+    private const val THUMB_SPREAD = 24f
 
     fun fromGuide(skeleton: FigureSkeleton, guide: PoseGuide, out: FigurePose) {
         val bones = skeleton.asset.bones
@@ -146,17 +210,30 @@ internal object FigurePoser {
             footFlat[side] = ((-shin.y - 0.5f) / 0.3f).coerceIn(0f, 1f)
         }
 
+        val hands = arrayOf(guide.leftHand, guide.rightHand)
+        val curlAxes = Array(2) { arrayOfNulls<Vec3>(5) }
         val global = arrayOfNulls<Quat>(bones.size)
         for (b in skeleton.order) {
             val parent = bones[b].parent
             val parentRotation = if (parent < 0) Quat.IDENTITY else global[parent]!!
             val base = (parentRotation * bones[b].restRotation).normalized()
             val target = targets[b]
+            val role = skeleton.fingerRole[b]
             val rotation = when {
                 b in skeleton.spine -> (spineStep * base).normalized()
                 target != null -> {
                     val pointing = base.rotate(bones[skeleton.childOf(b)].restTranslation)
-                    (Quat.fromTo(pointing, target) * base).normalized()
+                    val aimed = (Quat.fromTo(pointing, target) * base).normalized()
+                    val side = skeleton.lowerArm.indexOf(b)
+                    val palm = if (side >= 0) hands[side]?.palm else null
+                    if (palm == null) aimed else twist(aimed, skeleton.forearmPalm[side], target.normalized(), palm.normalized())
+                }
+                b == skeleton.hand[0] && hands[0] != null -> bendWrist(base, skeleton, 0, hands[0]!!)
+                b == skeleton.hand[1] && hands[1] != null -> bendWrist(base, skeleton, 1, hands[1]!!)
+                role >= 0 && hands[role / 100] != null -> {
+                    val side = role / 100
+                    shapeFinger(base, bones[skeleton.childOf(b)].restTranslation, global[skeleton.hand[side]]!!, skeleton, side,
+                        (role / 10) % 10, role % 10, hands[side]!!, curlAxes[side])
                 }
                 b == skeleton.foot[0] -> Quat.slerp(base, skeleton.restRotation[b], footFlat[0])
                 b == skeleton.foot[1] -> Quat.slerp(base, skeleton.restRotation[b], footFlat[1])
@@ -167,6 +244,69 @@ internal object FigurePoser {
         }
         out.pelvis = bones[skeleton.pelvis].restTranslation
     }
+
+    /**
+     * Turns the forearm [rotation] about its own [axis] so the palm (in the forearm's frame, [palmLocal]) faces as
+     * close to [palm] as the forearm allows. A palm facing along the forearm leaves the turn as it is.
+     */
+    private fun twist(rotation: Quat, palmLocal: Vec3, axis: Vec3, palm: Vec3): Quat {
+        val current = rotation.rotate(palmLocal)
+        val from = current - axis * current.dot(axis)
+        val to = palm - axis * palm.dot(axis)
+        if (from.length < 0.2f || to.length < 0.2f) return rotation
+        val angle = atan2(axis.dot(from.cross(to)), from.dot(to))
+        return (Quat.axisAngle(axis, angle) * rotation).normalized()
+    }
+
+    /** Bends the hand back (positive) or toward the palm about the axis across the wrist. */
+    private fun bendWrist(base: Quat, skeleton: FigureSkeleton, side: Int, hand: GuideHand): Quat {
+        if (hand.bend == 0f) return base
+        val fingers = base.rotate(skeleton.handFingers[side])
+        val palm = base.rotate(skeleton.handPalm[side])
+        // Turning about palm x fingers carries the fingers toward the back of the hand.
+        return (Quat.axisAngle(palm.cross(fingers).normalized(), radians(hand.bend)) * base).normalized()
+    }
+
+    /**
+     * Curls and spreads one finger bone. The knuckle bone picks the curl axis (across the finger, along the palm)
+     * and keeps it in [curlAxes], so the finger's three bones all fold the same way.
+     */
+    private fun shapeFinger(
+        base: Quat,
+        childOffset: Vec3,
+        handRotation: Quat,
+        skeleton: FigureSkeleton,
+        side: Int,
+        finger: Int,
+        segment: Int,
+        hand: GuideHand,
+        curlAxes: Array<Vec3?>,
+    ): Quat {
+        val fingers = handRotation.rotate(skeleton.handFingers[side])
+        val thumbSide = handRotation.rotate(skeleton.handThumbSide[side])
+        val palm = handRotation.rotate(skeleton.handPalm[side])
+        var rotation = base
+        if (segment == 0) {
+            // Turning about fingers x thumb side swings a finger toward the thumb.
+            val spread = (if (finger == FigureSkeleton.THUMB) THUMB_SPREAD else FINGER_SPREAD[finger]) * hand.spread
+            if (spread != 0f) rotation = (Quat.axisAngle(fingers.cross(thumbSide).normalized(), radians(spread)) * rotation).normalized()
+            val pointing = rotation.rotate(childOffset).normalized()
+            // The thumb folds across the front of the bent fingers toward the little finger; the fingers fold into the palm.
+            val toward = if (finger == FigureSkeleton.THUMB) (palm * THUMB_TO_PALM - thumbSide).normalized() else palm
+            curlAxes[finger] = pointing.cross(toward).normalized()
+        }
+        val bend = when {
+            finger == FigureSkeleton.THUMB -> (hand.knuckles + hand.joints) / 2f
+            segment == 0 -> hand.knuckles
+            else -> hand.joints
+        }
+        val angle = (if (finger == FigureSkeleton.THUMB) THUMB_CURL[segment] else FINGER_CURL[segment]) * bend
+        val axis = curlAxes[finger] ?: return rotation
+        if (angle == 0f || axis.length < 0.5f) return rotation
+        return (Quat.axisAngle(axis, radians(angle)) * rotation).normalized()
+    }
+
+    private fun radians(degrees: Float) = Math.toRadians(degrees.toDouble()).toFloat()
 
     /** The pose [timeMs] into [clip], looping, with frames blended. */
     fun fromClip(skeleton: FigureSkeleton, clip: FigureClip, timeMs: Float, out: FigurePose) {

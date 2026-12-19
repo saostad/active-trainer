@@ -10,6 +10,23 @@ Licenses were checked on 2026-12-18; check them again before adding media.
 - **Clips:** `jumping-jacks` from the same repo's `static/assets/human/animations/`. CC0.
 - **Every other move:** posed at runtime from the exercise's `PoseGuide`. A limb drawn shorter
   than its full length is read as reaching toward the viewer.
+- **Hands:** posed at runtime from the guide's `GuideHand`: knuckle bend, finger-joint bend, spread,
+  wrist bend and the way the palm faces. The forearm turns to match the palm. A desk exercise can
+  set `closeUp` to show the hands up close, with the camera turned to the angle that shows them best.
+
+To add a hand move:
+
+1. Give both of the exercise's guides hands (`withHands(...)` or the two hand arguments), so the
+   demo blends between them. A test fails when only one has them.
+2. If the hands must sit in front of the chest, draw the arm segments shorter than their full
+   length, so the figure brings them forward.
+3. `DemoFigureTest` measures the figure's own fingers the way the camera does and checks them
+   against the exercise's finger checks.
+
+The hand moves follow common hand-therapy routines, for example
+[Virtual Hand Care's 5-minute finger stiffness routine](https://www.youtube.com/watch?v=2G6pHQJEbWQ):
+hook to fist, finger spreads into a clasp, spider fingers and a hook grip pull. Only the movements
+were used; nothing from the video ships.
 
 To add a Mesh2Motion clip:
 

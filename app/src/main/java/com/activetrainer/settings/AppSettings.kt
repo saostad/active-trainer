@@ -118,6 +118,8 @@ data class AppSettings(
     val formAngleToleranceDegrees: Float = 15f,
     val showJointAngles: Boolean = true,
     val figure3d: Boolean = true,
+    /** Desk hand exercises show a close view of the 3D figure's hands beside it. */
+    val handCloseUp: Boolean = true,
     val fingerTracking: Boolean = true,
     val handCropScale: Float = 2.4f,
     val handConfidence: Float = 0.5f,

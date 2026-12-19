@@ -15,6 +15,7 @@ import com.activetrainer.game.GameSummary
 import com.activetrainer.game.Palette
 import com.activetrainer.game.ParticleStyle
 import com.activetrainer.game.Studio
+import com.activetrainer.game.figure.DemoFigure
 import com.activetrainer.i18n.AppLocale
 import com.activetrainer.i18n.tr
 import com.activetrainer.pose.FrameTransform
@@ -44,6 +45,8 @@ internal class DeskReliefLogic(
     private val tolerance: Float,
     playerCount: Int,
     form: FormCheckConfig = FormCheckConfig.from(AppSettings()),
+    /** False when finger tracking is off in Settings, so moves counted on the fingers say they cannot count. */
+    private val fingersTracked: Boolean = true,
 ) {
     var stepIndex = 0
         private set
@@ -113,7 +116,7 @@ internal class DeskReliefLogic(
             stageElapsedMs += chunk
 
             for (slot in totalReps.indices) {
-                val raw = detectors[slot].update(chunk, poses[slot], tolerance)
+                val raw = detectors[slot].update(chunk, poses[slot], tolerance, fingersTracked)
                 val update = formCoach.coach(slot, poses[slot], raw, chunk, working = stage == DeskReliefStage.WORK)
                 lastUpdates[slot] = update
                 if (stage == DeskReliefStage.WORK) {
@@ -179,6 +182,7 @@ internal class DeskReliefGame(
         tolerance = settings.poseTolerancePercent / 100f,
         playerCount = settings.maxPlayers,
         form = FormCheckConfig.from(settings),
+        fingersTracked = settings.fingerTracking,
     )
 
     private val countdownTotalMs = settings.countdownSeconds * 1000L
@@ -198,7 +202,21 @@ internal class DeskReliefGame(
     private val shapes = PartyCanvas()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
-    /** Smoothly animated pose guide between guideA and guideB, or breathing motion during REST. */
+    /** How far the demo is from the exercise's first pose (0) to its second (1); 0 for a still hold. */
+    private val guideBlend: Float
+        get() {
+            val ex = logic.currentStep.exercise
+            if (ex.guideA == ex.guideB) return 0f
+            val period = (ex.tempoMs * 2L).coerceAtLeast(500L)
+            val cycle = (logic.elapsedMs % period).toFloat() / period
+            val tri = 1f - abs(2f * cycle - 1f)
+            return ((1f - cos(tri * PI.toFloat())) / 2f).coerceIn(0f, 1f)
+        }
+
+    /**
+     * Smoothly animated pose guide between guideA and guideB, or breathing motion during REST. A hold whose two
+     * guides differ (a fingertip press, a grip pull) moves gently between them; it is still checked against guideA.
+     */
     internal val activeGuide: PoseGuide
         get() {
             val ex = logic.currentStep.exercise
@@ -206,14 +224,8 @@ internal class DeskReliefGame(
                 val breath = computeBreathState(logic.stageElapsedMs)
                 return WorkoutGuides.BREATHE_EXHALE.lerp(WorkoutGuides.BREATHE_INHALE, breath.level)
             }
-            if (ex.trackingKind == DeskTrackingKind.HOLD_RELEASE || ex.guideA == ex.guideB) {
-                return ex.guideA
-            }
-            val period = (ex.tempoMs * 2L).coerceAtLeast(500L)
-            val cycle = (logic.elapsedMs % period).toFloat() / period
-            val tri = 1f - abs(2f * cycle - 1f)
-            val eased = ((1f - cos(tri * PI.toFloat())) / 2f).coerceIn(0f, 1f)
-            return ex.guideA.lerp(ex.guideB, eased)
+            if (ex.guideA == ex.guideB) return ex.guideA
+            return ex.guideA.lerp(ex.guideB, guideBlend)
         }
 
     internal fun debugJumpTo(exerciseName: String?, restStage: Boolean) {
@@ -429,12 +441,17 @@ internal class DeskReliefGame(
             null
         }
         val pulsePhase = (ambientClockMs % 1200L) / 1200f * (2f * PI.toFloat())
-        hud.drawCoach(canvas, card) { c, cx, cy, scale ->
+        val guide = activeGuide
+        val focus = ex.closeUp?.takeIf { !isRest && DemoFigure.showsHands }
+        val closeUp: ((Canvas, Float, Float, Float, Float) -> Unit)? = focus?.let {
+            { c, l, t, r, b -> guide.drawHands(c, it, guideBlend, l, t, r, b, Studio.FIGURE, status, pulsePhase) }
+        }
+        hud.drawCoach(canvas, card, closeUp) { c, cx, cy, scale ->
             if (isRest) {
                 paint.color = ColorUtils.setAlphaComponent(Studio.CALM, (24 + breath.level * 40).toInt())
                 c.drawCircle(cx, cy - scale * 0.6f, scale * (0.9f + breath.level * 0.5f), paint)
             }
-            activeGuide.draw(c, shapes, cx, cy, scale, Studio.FIGURE, status = status, pulsePhase = pulsePhase)
+            guide.draw(c, shapes, cx, cy, scale, Studio.FIGURE, status = status, pulsePhase = pulsePhase)
         }
         fx.draw(canvas)
     }

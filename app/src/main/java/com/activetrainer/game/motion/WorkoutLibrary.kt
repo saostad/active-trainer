@@ -85,7 +85,7 @@ internal object WorkoutGuides {
         GuideLimb(shoulder.mirrored(), Point(0.56f, -0.78f), Point(0.20f, -1.10f)),
         GuideLimb(hip, Point(-0.42f, 0.78f), Point(-0.56f, 1.56f)),
         GuideLimb(hip.mirrored(), Point(0.42f, 0.78f), Point(0.56f, 1.56f)),
-    )
+    ).withHands(GuideHand.FIST)
 
     val SQUAT_READY = PoseGuide(
         GuideLimb(shoulder, Point(-0.54f, -0.64f), Point(-0.18f, -0.78f)),

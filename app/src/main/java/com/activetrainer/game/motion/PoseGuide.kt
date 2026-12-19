@@ -7,6 +7,7 @@ import androidx.core.graphics.ColorUtils
 import com.activetrainer.game.Studio
 import com.activetrainer.game.figure.DemoFigure
 import com.activetrainer.game.figure.FigureRenderer
+import com.activetrainer.game.figure.HandCloseUp
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.sin
@@ -74,15 +75,40 @@ internal data class GuideLimb(val start: Point, val joint: Point, val end: Point
     }
 }
 
-internal data class PoseGuide(val leftArm: GuideLimb, val rightArm: GuideLimb, val leftLeg: GuideLimb, val rightLeg: GuideLimb) {
-    fun mirrored() = PoseGuide(rightArm.mirrored(), leftArm.mirrored(), rightLeg.mirrored(), leftLeg.mirrored())
+/**
+ * A demo pose: where each limb is drawn, in body units around the hip centre (y down). [leftHand] and [rightHand],
+ * on the screen-left and screen-right arms, shape the 3D figure's hands; null leaves a hand as the arm carries it.
+ */
+internal data class PoseGuide(
+    val leftArm: GuideLimb,
+    val rightArm: GuideLimb,
+    val leftLeg: GuideLimb,
+    val rightLeg: GuideLimb,
+    val leftHand: GuideHand? = null,
+    val rightHand: GuideHand? = null,
+) {
+    fun mirrored() = PoseGuide(
+        rightArm.mirrored(), leftArm.mirrored(), rightLeg.mirrored(), leftLeg.mirrored(),
+        rightHand?.mirrored(), leftHand?.mirrored(),
+    )
 
     fun lerp(to: PoseGuide, t: Float): PoseGuide = PoseGuide(
         leftArm.lerp(to.leftArm, t),
         rightArm.lerp(to.rightArm, t),
         leftLeg.lerp(to.leftLeg, t),
         rightLeg.lerp(to.rightLeg, t),
+        lerpHand(leftHand, to.leftHand, t),
+        lerpHand(rightHand, to.rightHand, t),
     )
+
+    /** The same pose with both hands held as [hand], the screen-right one mirrored. */
+    fun withHands(hand: GuideHand) = copy(leftHand = hand, rightHand = hand.mirrored())
+
+    private fun lerpHand(from: GuideHand?, to: GuideHand?, t: Float): GuideHand? = when {
+        from != null && to != null -> from.lerp(to, t)
+        t < 0.5f -> from
+        else -> to
+    }
 
     /**
      * Tilts the upper body (shoulders and arms) sideways around the hip centre by [degrees]; negative leans toward the
@@ -97,7 +123,12 @@ internal data class PoseGuide(val leftArm: GuideLimb, val rightArm: GuideLimb, v
         // Rotating (0, -1) by +degrees moves it toward +x, so a positive lean goes to the screen's right.
         fun Point.turn() = Point(cx + (x - cx) * cos - (y - cy) * sin, cy + (x - cx) * sin + (y - cy) * cos)
         fun GuideLimb.turn() = GuideLimb(start.turn(), joint.turn(), end.turn())
-        return copy(leftArm = leftArm.turn(), rightArm = rightArm.turn())
+        return copy(
+            leftArm = leftArm.turn(),
+            rightArm = rightArm.turn(),
+            leftHand = leftHand?.leaning(degrees),
+            rightHand = rightHand?.leaning(degrees),
+        )
     }
 
     fun evaluateLimbs(pose: MotionPose, tolerance: Float): LimbMatchStatus {
@@ -174,6 +205,23 @@ internal data class PoseGuide(val leftArm: GuideLimb, val rightArm: GuideLimb, v
         clip: String? = null,
         clipCycles: Float = 0f,
     ) = GuideFigure.draw(canvas, this, x, y, scale, color, status, pulsePhase, clip, clipCycles)
+
+    /**
+     * Draws a close view of this pose's hands, as [focus] frames them [blend] of the way from the exercise's first
+     * pose to its second, into the box; tinted like [draw].
+     */
+    fun drawHands(
+        canvas: Canvas,
+        focus: HandCloseUp,
+        blend: Float,
+        left: Float,
+        top: Float,
+        right: Float,
+        bottom: Float,
+        color: Int,
+        status: LimbMatchStatus? = null,
+        pulsePhase: Float = 0f,
+    ) = DemoFigure.drawHands(canvas, this, focus, focus.yawAt(blend), left, top, right, bottom, GuideFigure.tones(color, status, pulsePhase))
 
     companion object {
         private val shoulder = Point(-0.38f, -1f)
@@ -259,18 +307,8 @@ private object GuideFigure {
     ) {
         fun px(p: Point) = x + p.x * scale
         fun py(p: Point) = y + p.y * scale
-        val pulse = 0.5f + 0.5f * sin(pulsePhase)
-        val pending = ColorUtils.blendARGB(color, Studio.WARN, 0.55f + 0.45f * pulse)
-        fun tone(ok: Boolean?): Int = when (ok) {
-            true -> Studio.GOOD
-            false -> pending
-            null -> color
-        }
-        tones[FigureRenderer.TORSO] = tone(status?.torso)
-        tones[FigureRenderer.LEFT_ARM] = tone(status?.leftArm)
-        tones[FigureRenderer.RIGHT_ARM] = tone(status?.rightArm)
-        tones[FigureRenderer.LEFT_LEG] = tone(status?.leftLeg)
-        tones[FigureRenderer.RIGHT_LEG] = tone(status?.rightLeg)
+        fun tone(ok: Boolean?): Int = tone(ok, color, pulsePhase)
+        tones(color, status, pulsePhase)
         val motion = clip?.let(DemoFigure::clip)
         if (motion != null && DemoFigure.drawClip(canvas, motion, clipCycles * motion.durationMs, x, y, scale, tones)) return
         if (DemoFigure.drawGuide(canvas, guide, x, y, scale, tones)) return
@@ -314,6 +352,23 @@ private object GuideFigure {
         limb(canvas, guide.rightLeg, tone(status?.rightLeg), scale, ::px, ::py, foot = true)
         limb(canvas, guide.leftArm, tone(status?.leftArm), scale, ::px, ::py, foot = false)
         limb(canvas, guide.rightArm, tone(status?.rightArm), scale, ::px, ::py, foot = false)
+    }
+
+    /** A body part's colour: green when it matches, a pulsing amber while it still needs fixing. */
+    private fun tone(ok: Boolean?, color: Int, pulsePhase: Float): Int = when (ok) {
+        true -> Studio.GOOD
+        false -> ColorUtils.blendARGB(color, Studio.WARN, 0.55f + 0.45f * (0.5f + 0.5f * sin(pulsePhase)))
+        null -> color
+    }
+
+    /** Fills and returns the shared per-part colours for the 3D figure. */
+    fun tones(color: Int, status: LimbMatchStatus?, pulsePhase: Float): IntArray {
+        tones[FigureRenderer.TORSO] = tone(status?.torso, color, pulsePhase)
+        tones[FigureRenderer.LEFT_ARM] = tone(status?.leftArm, color, pulsePhase)
+        tones[FigureRenderer.RIGHT_ARM] = tone(status?.rightArm, color, pulsePhase)
+        tones[FigureRenderer.LEFT_LEG] = tone(status?.leftLeg, color, pulsePhase)
+        tones[FigureRenderer.RIGHT_LEG] = tone(status?.rightLeg, color, pulsePhase)
+        return tones
     }
 
     private fun limb(

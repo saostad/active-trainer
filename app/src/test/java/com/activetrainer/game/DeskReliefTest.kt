@@ -9,6 +9,7 @@ import com.activetrainer.game.motion.DeskReliefPlanner
 import com.activetrainer.game.motion.DeskReliefStage
 import com.activetrainer.game.motion.DeskTrackingKind
 import com.activetrainer.game.motion.toTestPose
+import com.activetrainer.game.motion.withGuideHands
 import com.activetrainer.settings.AppSettings
 import com.activetrainer.settings.DeskReliefDuration
 import com.activetrainer.settings.GameDifficulty
@@ -45,8 +46,8 @@ class DeskReliefTest {
         assertTrue(repExercises.isNotEmpty())
         for (ex in repExercises) {
             val detector = DeskExerciseDetector(ex)
-            val poseA = ex.guideA.toTestPose()
-            val poseB = ex.guideB.toTestPose()
+            val poseA = ex.guideA.toTestPose().withGuideHands(ex.guideA)
+            val poseB = ex.guideB.toTestPose().withGuideHands(ex.guideB)
             var reps = 0
             repeat(3) {
                 if (detector.update(350L, poseA, 0.30f).repAdded) reps++
@@ -54,6 +55,45 @@ class DeskReliefTest {
             }
             assertTrue("Expected ${ex.name} (${ex.trackingKind}) to score >= 2 reps, got $reps", reps >= 2)
         }
+    }
+
+    @Test
+    fun hookToFistCountsOnTheKnucklesAndNeedsTrackedFingers() {
+        val ex = DeskExercise.HOOK_FIST_GLIDE
+        val hook = ex.guideA.toTestPose().withGuideHands(ex.guideA)
+        val fist = ex.guideB.toTestPose().withGuideHands(ex.guideB)
+
+        // Hook, fist, hook, fist: two reps.
+        val detector = DeskExerciseDetector(ex)
+        val reps = listOf(hook, fist, hook, fist).count { detector.update(400L, it, 0.30f).repAdded }
+        assertEquals(2, reps)
+
+        // A fist held still never counts again.
+        val held = DeskExerciseDetector(ex)
+        assertEquals(0, List(4) { fist }.count { held.update(400L, it, 0.30f).repAdded })
+
+        // The arms alone cannot tell a hook from a fist.
+        val unseen = DeskExerciseDetector(ex)
+        val noHands = listOf(ex.guideA.toTestPose(), ex.guideB.toTestPose(), ex.guideA.toTestPose(), ex.guideB.toTestPose())
+        assertEquals(0, noHands.count { unseen.update(400L, it, 0.30f).repAdded })
+
+        // With finger tracking off in Settings, the cue says so rather than asking for hands.
+        val off = DeskExerciseDetector(ex).update(400L, hook, 0.30f, fingersTracked = false)
+        assertFalse(off.repAdded)
+        assertTrue(off.cue, off.cue.contains("Track fingers"))
+    }
+
+    @Test
+    fun spreadAndClaspCountsWhenTheHandsMeet() {
+        val ex = DeskExercise.SPREAD_AND_CLASP
+        val spread = ex.guideA.toTestPose()
+        val clasped = ex.guideB.toTestPose()
+        val detector = DeskExerciseDetector(ex)
+        assertEquals(2, listOf(spread, clasped, spread, clasped).count { detector.update(400L, it, 0.30f).repAdded })
+
+        // Hands that never come together count nothing.
+        val apart = DeskExerciseDetector(ex)
+        assertEquals(0, List(4) { spread }.count { apart.update(400L, it, 0.30f).repAdded })
     }
 
     @Test

@@ -19,6 +19,7 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import kotlin.math.abs
 import kotlin.math.hypot
 
 /** A hand of [shape] at each wrist of this pose, as the hand tracker would attach it. */
@@ -32,6 +33,27 @@ internal fun MotionPose.withHands(shape: SyntheticHands.Shape): MotionPose {
         return copy(fingers = HandShape(found.points.map { Point(it.x, it.y) }, found.world))
     }
     return copy(left = left.withHand(), right = right.withHand())
+}
+
+/** This pose with hands at its wrists shaped like [guide]'s, as the hand tracker would report them. */
+internal fun MotionPose.withGuideHands(guide: PoseGuide): MotionPose {
+    fun Arm.withHand(hand: GuideHand?): Arm {
+        hand ?: return this
+        val wrist = this.hand ?: return this
+        val elbow = elbow ?: return this
+        val dx = wrist.x - elbow.x
+        val dy = wrist.y - elbow.y
+        val shape = SyntheticHands.Shape(
+            curl = hand.knuckleDegrees + hand.joints * GuideHand.JOINT_DEGREES.sum(),
+            // The figure's index and little fingers sit 16° apart and fan out 32° more when spread.
+            spread = 16f + 32f * hand.spread,
+            wristBend = abs(hand.bend),
+            knuckles = hand.knuckleDegrees,
+        )
+        val found = SyntheticHands.hand(wrist.x, wrist.y, dx, dy, hypot(dx, dy), 1f, 1f, shape)
+        return copy(fingers = HandShape(found.points.map { Point(it.x, it.y) }, found.world))
+    }
+    return copy(left = left.withHand(guide.leftHand), right = right.withHand(guide.rightHand))
 }
 
 class FingerTrackingTest {
@@ -119,7 +141,10 @@ class FingerTrackingTest {
     fun onlyTheHandExercisesAskForFingers() {
         val handDesk = DeskExercise.entries.filter { DeskForms.forExercise(it).usesHands }
         assertEquals(
-            listOf(DeskExercise.MEDIAN_NERVE_GLIDE, DeskExercise.WRIST_PRAYER_PRESS, DeskExercise.OVERHEAD_FINGER_DECOMPRESS),
+            listOf(
+                DeskExercise.MEDIAN_NERVE_GLIDE, DeskExercise.WRIST_PRAYER_PRESS, DeskExercise.OVERHEAD_FINGER_DECOMPRESS,
+                DeskExercise.HOOK_FIST_GLIDE, DeskExercise.SPREAD_AND_CLASP, DeskExercise.SPIDER_FINGER_PRESS,
+            ),
             handDesk,
         )
         assertEquals(listOf(MorningExercise.SHADOW_BOXING), MorningExercise.entries.filter { WorkoutForms.forExercise(it).usesHands })

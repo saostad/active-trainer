@@ -10,8 +10,12 @@ import kotlin.math.sin
  * with the palm facing the camera, so the finger angles read back as they were set.
  */
 internal object SyntheticHands {
-    /** [curl] is the bend of each finger summed over its three joints; [spread] is the index-to-little-finger angle. */
-    data class Shape(val curl: Float = 10f, val spread: Float = 10f, val wristBend: Float = 0f)
+    /**
+     * [curl] is the bend of each finger summed over its three joints; [spread] is the index-to-little-finger angle.
+     * [knuckles], when given, is the part of [curl] taken at the knuckle, the rest shared by the other two joints;
+     * otherwise the three joints bend alike.
+     */
+    data class Shape(val curl: Float = 10f, val spread: Float = 10f, val wristBend: Float = 0f, val knuckles: Float? = null)
 
     private const val FOREARM_M = 0.26f
 
@@ -64,7 +68,10 @@ internal object SyntheticHands {
     fun worldPoints(shape: Shape): List<HandPoint3> {
         val out = MutableList(HandLandmarks.COUNT) { HandPoint3(0f, 0f, 0f) }
         THUMB.forEachIndexed { i, (u, v) -> out[1 + i] = HandPoint3(u, v, 0f) }
-        val flex = Math.toRadians((shape.curl / 3f).toDouble())
+        val knuckle = shape.knuckles ?: (shape.curl / 3f)
+        val rest = (shape.curl - knuckle) / 2f
+        // How far each joint's bone has turned from the hand's line: the bends add up along the finger.
+        val turns = doubleArrayOf(knuckle.toDouble(), (knuckle + rest).toDouble(), (knuckle + 2f * rest).toDouble()).map(Math::toRadians)
         for (f in 0 until 4) {
             val (ku, kv) = KNUCKLES[f]
             val a = Math.toRadians((shape.spread * SPLAY[f]).toDouble())
@@ -76,7 +83,7 @@ internal object SyntheticHands {
             val base = HandLandmarks.FINGERS[f][1]
             out[base] = HandPoint3(x, y, z)
             for (j in 0 until 3) {
-                val t = flex * (j + 1)
+                val t = turns[j]
                 val along = cos(t).toFloat()
                 val toward = sin(t).toFloat()
                 val bone = BONES[f][j]

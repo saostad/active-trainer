@@ -214,6 +214,16 @@ internal enum class BodyAngle {
             return total / HandLandmarks.FINGERS.size
         }
 
+        /** Mean bend of the four fingers at the knuckle alone: about 0° in a hook fist, 70° or more in a full fist. */
+        fun knuckleBend(world: List<HandPoint3>?): Float? {
+            if (world == null || world.size < HandLandmarks.COUNT) return null
+            var total = 0f
+            for (finger in HandLandmarks.FINGERS) {
+                total += 180f - (angle3(world[finger[0]], world[finger[1]], world[finger[2]]) ?: return null)
+            }
+            return total / HandLandmarks.FINGERS.size
+        }
+
         /** Angle between the index and little fingers, each from its knuckle to its tip. */
         fun fingerSpread(world: List<HandPoint3>?): Float? {
             if (world == null || world.size < HandLandmarks.COUNT) return null
@@ -611,6 +621,13 @@ internal object CommonTargets {
 
     /** A closed fist on the screen-left hand. */
     val leftFist = AngleTarget(BodyAngle.LEFT_FINGERS, 180f, AngleRule.AT_LEAST, toleranceScale = 2f)
+    val fists = listOf(leftFist, leftFist.copy(angle = BodyAngle.RIGHT_FINGERS))
+
+    /** Elbows bent to bring the hands in front of the chest. */
+    val bentElbows = listOf(
+        AngleTarget(BodyAngle.LEFT_ELBOW, 100f, AngleRule.AT_MOST),
+        AngleTarget(BodyAngle.RIGHT_ELBOW, 100f, AngleRule.AT_MOST),
+    )
 
     /** Lean toward the screen's left for a left side bend; at least half the tolerance away from upright. */
     fun sideBendLeft(topArm: Float = 160f) = listOf(

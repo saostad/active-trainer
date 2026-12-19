@@ -3,7 +3,9 @@ package com.activetrainer.game.motion
 import com.activetrainer.audio.SoundFx
 import com.activetrainer.i18n.tr
 import com.activetrainer.settings.DeskReliefDuration
+import com.activetrainer.game.figure.HandCloseUp
 import kotlin.math.abs
+import kotlin.math.hypot
 import kotlin.math.roundToLong
 
 internal enum class DeskReliefPhase(
@@ -14,7 +16,7 @@ internal enum class DeskReliefPhase(
     val playlist: List<SoundFx.Music>,
 ) {
     WRISTS_ARMS(
-        "Wrists & Forearms", "مچ و ساعد",
+        "Hands & Wrists", "دست و مچ",
         0xFF2DD4BF.toInt(), SoundFx.Music.YOGA_ZEN, SoundFx.Music.ZEN_PLAYLIST,
     ),
     NECK_SHOULDERS(
@@ -41,6 +43,12 @@ internal enum class DeskTrackingKind {
     THORACIC_OPEN,
     SQUAT_ACTIVATE,
     HIP_MARCH,
+
+    /** Fingers fold from the first pose's hand shape to the second's, read at the knuckles. */
+    FINGER_FOLD,
+
+    /** Hands move from apart, as in the first pose, to together, as in the second. */
+    HANDS_MEET,
     HOLD_RELEASE,
 }
 
@@ -55,7 +63,7 @@ internal object DeskReliefGuides {
         GuideLimb(shoulder.mirrored(), Point(0.92f, -0.96f), Point(1.42f, -0.92f)),
         stand,
         stand.mirrored(),
-    )
+    ).withHands(GuideHand(bend = 85f, palm = GuideHand.DOWN))
 
     /** Median nerve glide folded phase: elbows out, fingertips curled gently toward shoulders. */
     val NERVE_FOLD = PoseGuide(
@@ -63,14 +71,73 @@ internal object DeskReliefGuides {
         GuideLimb(shoulder.mirrored(), Point(0.88f, -0.92f), Point(0.46f, -1.16f)),
         stand,
         stand.mirrored(),
-    )
+    ).withHands(GuideHand(knuckles = 0.35f, joints = 0.45f, bend = -20f, palm = GuideHand.DOWN))
 
-    /** Wrist prayer release: elbows flared wide, palms pressed gently together at chest. */
+    /**
+     * Wrist prayer release: elbows flared wide, palms pressed gently together at chest. The upper arms are drawn
+     * short so the 3D figure brings its elbows forward and its hands in front of the chest.
+     */
     val WRIST_PRAYER = PoseGuide(
-        GuideLimb(shoulder, Point(-0.78f, -0.64f), Point(-0.08f, -0.66f)),
-        GuideLimb(shoulder.mirrored(), Point(0.78f, -0.64f), Point(0.08f, -0.66f)),
+        GuideLimb(shoulder, Point(-0.60f, -0.80f), Point(-0.05f, -0.82f)),
+        GuideLimb(shoulder.mirrored(), Point(0.60f, -0.80f), Point(0.05f, -0.82f)),
         stand,
         stand.mirrored(),
+    ).withHands(GuideHand(bend = 88f, palm = GuideHand.DOWN))
+
+    /** Hands raised beside the shoulders, elbows low, palms to the viewer: the hook, fist and spread moves. */
+    private val handsUp = GuideLimb(shoulder, Point(-0.66f, -0.55f), Point(-0.72f, -1.04f))
+
+    val HOOK_HANDS = PoseGuide(handsUp, handsUp.mirrored(), stand, stand.mirrored())
+        .withHands(GuideHand.HOOK.copy(palm = GuideHand.FRONT))
+    val FIST_HANDS = PoseGuide(handsUp, handsUp.mirrored(), stand, stand.mirrored())
+        .withHands(GuideHand.FIST.copy(palm = GuideHand.FRONT))
+    val SPREAD_HANDS = PoseGuide(handsUp, handsUp.mirrored(), stand, stand.mirrored())
+        .withHands(GuideHand(spread = 1f, palm = GuideHand.FRONT))
+
+    /**
+     * Elbows out and forward, forearms across the chest: where the hands meet for the clasp, the spider press and the
+     * hook grip. Both segments are drawn short so the 3D figure holds its hands well in front of its chest.
+     */
+    private val chestElbow = Point(-0.533f, -0.70f)
+
+    /** Fingers laced together in front of the chest, palms facing each other. */
+    val CLASPED = PoseGuide(
+        GuideLimb(shoulder, chestElbow, Point(-0.18f, -0.735f)),
+        GuideLimb(shoulder.mirrored(), chestElbow.mirrored(), Point(0.18f, -0.735f)),
+        stand,
+        stand.mirrored(),
+    ).withHands(GuideHand(knuckles = 0.5f, joints = 0.35f, spread = 0.6f, palm = GuideHand.SCREEN_RIGHT))
+
+    /** Fingertips touching in a tent in front of the chest, fingers spread. */
+    val SPIDER_TENT = PoseGuide(
+        GuideLimb(shoulder, Point(-0.50f, -0.68f), Point(-0.24f, -0.84f)),
+        GuideLimb(shoulder.mirrored(), Point(0.50f, -0.68f), Point(0.24f, -0.84f)),
+        stand,
+        stand.mirrored(),
+    ).withHands(GuideHand(knuckles = 0.1f, joints = 0.15f, spread = 0.8f, bend = 30f, palm = GuideHand.SCREEN_RIGHT))
+
+    /** The tent pressed: palms a little closer, fingers pushed straighter and wider. */
+    val SPIDER_PRESS = PoseGuide(
+        GuideLimb(shoulder, Point(-0.50f, -0.68f), Point(-0.21f, -0.85f)),
+        GuideLimb(shoulder.mirrored(), Point(0.50f, -0.68f), Point(0.21f, -0.85f)),
+        stand,
+        stand.mirrored(),
+    ).withHands(GuideHand(spread = 1f, bend = 42f, palm = GuideHand.SCREEN_RIGHT))
+
+    /** Fingers hooked into each other at the chest, the screen-left palm up and the screen-right palm down above it. */
+    val HOOK_GRIP = PoseGuide(
+        GuideLimb(shoulder, chestElbow, Point(-0.20f, -0.735f)),
+        GuideLimb(shoulder.mirrored(), Point(0.533f, -0.74f), Point(0.20f, -0.80f)),
+        stand,
+        stand.mirrored(),
+        GuideHand(knuckles = 0.15f, joints = 1f, palm = GuideHand.UP),
+        GuideHand(knuckles = 0.15f, joints = 1f, palm = GuideHand.DOWN),
+    )
+
+    /** The hook grip pulled: elbows a touch wider, hands drawing apart against the hooked fingers. */
+    val HOOK_GRIP_PULLED = HOOK_GRIP.copy(
+        leftArm = GuideLimb(shoulder, Point(-0.56f, -0.70f), Point(-0.23f, -0.735f)),
+        rightArm = GuideLimb(shoulder.mirrored(), Point(0.56f, -0.74f), Point(0.23f, -0.80f)),
     )
 
     /** Overhead finger & forearm decompression reach. */
@@ -79,7 +146,7 @@ internal object DeskReliefGuides {
         GuideLimb(shoulder.mirrored(), Point(0.46f, -1.48f), Point(0.36f, -1.96f)),
         stand,
         stand.mirrored(),
-    )
+    ).withHands(GuideHand(spread = 1f, palm = GuideHand.FRONT))
 
     /** Arms pressed long and low by the sides to drop elevated mouse-shoulders. */
     val SHOULDERS_DROPPED = PoseGuide(
@@ -87,7 +154,7 @@ internal object DeskReliefGuides {
         GuideLimb(shoulder.mirrored(), Point(0.52f, -0.46f), Point(0.62f, 0.06f)),
         stand,
         stand.mirrored(),
-    )
+    ).withHands(GuideHand.RELAXED.copy(palm = GuideHand.SCREEN_RIGHT))
 
     /** Elevated shrug/lift start position before pressing shoulders down. */
     val SHOULDERS_LIFTED = PoseGuide(
@@ -95,7 +162,7 @@ internal object DeskReliefGuides {
         GuideLimb(shoulder.mirrored(), Point(0.66f, -1.14f), Point(0.56f, -1.58f)),
         stand,
         stand.mirrored(),
-    )
+    ).withHands(GuideHand.RELAXED.copy(palm = GuideHand.SCREEN_RIGHT))
 
     /** Left upper-trap release: left arm presses down heavy, right hand lifts gently overhead to tilt right. */
     val TRAP_RELEASE_LEFT = PoseGuide(
@@ -176,6 +243,8 @@ internal enum class DeskExercise(
     private val enMotionHint: String,
     private val faMotionHint: String,
     val workScale: Float = 1f,
+    /** A close view of the 3D figure's hands, for exercises where the fingers do the work. */
+    val closeUp: HandCloseUp? = null,
 ) {
     MEDIAN_NERVE_GLIDE(
         "Median Nerve & Forearm Glide", "آزادسازی عصب و ساعد دست",
@@ -187,6 +256,7 @@ internal enum class DeskExercise(
         "Extend both arms wide pushing palms away, then gently bend elbows toward your shoulders",
         "هر دو دست را باز کن و کف دست‌ها را به بیرون فشار بده، سپس آرنج‌ها را به سمت شانه خم کن",
         "WIDE PALMS ↔ FOLD IN", "دست باز ↔ خم به شانه",
+        closeUp = HandCloseUp.screenRight(yawA = -55f, yawB = 0f),
     ),
     WRIST_PRAYER_PRESS(
         "Wrist Flexor Prayer Stretch", "کشش دعایی مچ و ساعد",
@@ -199,6 +269,7 @@ internal enum class DeskExercise(
         "کف دست‌ها را جلوی سینه به هم بچسبان، آرنج‌ها را باز کن و شانه‌ها را رها نگه دار",
         "HOLD STEADY PALMS TOGETHER", "کف دست‌ها کنار هم ثابت",
         workScale = 0.85f,
+        closeUp = HandCloseUp.both(30f),
     ),
     OVERHEAD_FINGER_DECOMPRESS(
         "Overhead Wrist & Arm Unwind", "کشش و آزادسازی بازو و مچ",
@@ -210,6 +281,57 @@ internal enum class DeskExercise(
         "Reach both hands tall with fingers spread wide, then sweep slowly down to relax shoulders",
         "هر دو دست را با انگشتان باز بلند به بالا بکش، سپس آرام پایین بیاور و شانه‌ها را رها کن",
         "REACH TALL ↕ DROP LONG", "کشش بالا ↕ رهاسازی پایین",
+        closeUp = HandCloseUp.screenRight(0f),
+    ),
+    HOOK_FIST_GLIDE(
+        "Hook-to-Fist Tendon Glide", "سُرِش تاندون: قلاب تا مشت",
+        DeskReliefPhase.WRISTS_ARMS, DeskTrackingKind.FINGER_FOLD,
+        DeskReliefGuides.HOOK_HANDS, DeskReliefGuides.FIST_HANDS, 1500L,
+        "Finger Tendons & Knuckles", "تاندون‌ها و مفاصل انگشت",
+        "Keeps finger tendons gliding freely after hours of typing",
+        "تاندون‌های انگشت را بعد از ساعت‌ها تایپ روان و آزاد نگه می‌دارد",
+        "Raise both hands, curl your fingers into a hook with straight knuckles, then roll into a full fist",
+        "هر دو دست را بالا بیاور، انگشت‌ها را با بند اولِ صاف قلاب کن و بعد کامل مشت کن",
+        "HOOK ↔ FIST", "قلاب ↔ مشت",
+        closeUp = HandCloseUp.screenRight(-25f),
+    ),
+    SPREAD_AND_CLASP(
+        "Finger Spread & Clasp", "باز کردن و قفل کردن انگشت‌ها",
+        DeskReliefPhase.WRISTS_ARMS, DeskTrackingKind.HANDS_MEET,
+        DeskReliefGuides.SPREAD_HANDS, DeskReliefGuides.CLASPED, 1700L,
+        "Finger Web Spaces & Palm Muscles", "فاصله بین انگشت‌ها و عضلات کف دست",
+        "Opens the web spaces that stay squeezed around a mouse",
+        "فاصله بین انگشت‌ها را که دور ماوس جمع مانده باز می‌کند",
+        "Spread all ten fingers wide, then lace them together in front of your chest",
+        "هر ده انگشت را کاملاً باز کن، سپس جلوی سینه انگشت‌ها را در هم قفل کن",
+        "SPREAD ↔ CLASP", "باز ↔ قفل",
+        closeUp = HandCloseUp.screenRight(yawA = 0f, yawB = 25f),
+    ),
+    SPIDER_FINGER_PRESS(
+        "Spider Finger Press", "فشار انگشت‌های عنکبوتی",
+        DeskReliefPhase.WRISTS_ARMS, DeskTrackingKind.HOLD_RELEASE,
+        DeskReliefGuides.SPIDER_TENT, DeskReliefGuides.SPIDER_PRESS, 1400L,
+        "Finger Joints & Palms", "مفاصل انگشت و کف دست",
+        "Warms stiff finger joints with gentle fingertip pressure",
+        "مفاصل خشک انگشت را با فشار آرام سر انگشت‌ها گرم می‌کند",
+        "Touch your fingertips together in front of your chest, then gently press and release",
+        "سر انگشت‌های دو دست را جلوی سینه به هم بچسبان، سپس آرام فشار بده و رها کن",
+        "PRESS FINGERTIPS GENTLY", "سر انگشت‌ها را آرام فشار بده",
+        workScale = 0.85f,
+        closeUp = HandCloseUp.both(25f),
+    ),
+    HOOK_GRIP_PULL(
+        "Hook Grip Pull-Apart", "کشش قلاب انگشت‌ها",
+        DeskReliefPhase.WRISTS_ARMS, DeskTrackingKind.HOLD_RELEASE,
+        DeskReliefGuides.HOOK_GRIP, DeskReliefGuides.HOOK_GRIP_PULLED, 1600L,
+        "Finger Flexors & Grip", "عضلات خم‌کننده انگشت و قدرت گرفتن",
+        "Builds the grip strength that typing and clicking never train",
+        "قدرت گرفتن دست را که تایپ و کلیک هیچ‌وقت تمرین نمی‌دهند می‌سازد",
+        "Hook your fingers together at chest height and pull gently apart, elbows wide",
+        "انگشت‌ها را جلوی سینه در هم قلاب کن و با آرنج‌های باز آرام به دو طرف بکش",
+        "HOOK & PULL APART", "قلاب کن و بکش",
+        workScale = 0.85f,
+        closeUp = HandCloseUp.both(25f),
     ),
     SHOULDER_BLADE_DROP(
         "Mouse-Shoulder Lift & Drop", "رهاسازی شانه ماوس",
@@ -371,7 +493,7 @@ internal class DeskExerciseDetector(private var exercise: DeskExercise) {
         standingHipY = null
     }
 
-    fun update(dtMs: Long, pose: MotionPose?, tolerance: Float): TrackUpdate {
+    fun update(dtMs: Long, pose: MotionPose?, tolerance: Float, fingersTracked: Boolean = true): TrackUpdate {
         if (cooldownMs > 0L) cooldownMs = (cooldownMs - dtMs).coerceAtLeast(0L)
         if (pose == null || pose.torsoHeight <= 1f) {
             return TrackUpdate(false, false, tr("Step into view so your upper body is visible", "در کادر بایست تا بالاتنه دیده شود"))
@@ -561,6 +683,60 @@ internal class DeskExerciseDetector(private var exercise: DeskExercise) {
                 }
             }
 
+            DeskTrackingKind.FINGER_FOLD -> {
+                if (!fingersTracked) {
+                    return TrackUpdate(false, false, tr("Turn on Track fingers in Settings to count this move", "برای شمردن این حرکت، «ردیابی انگشت‌ها» را در تنظیمات روشن کن"))
+                }
+                val bends = listOfNotNull(pose.left.fingers?.world, pose.right.fingers?.world).mapNotNull(BodyAngle::knuckleBend)
+                if (bends.isEmpty()) {
+                    return TrackUpdate(false, false, tr("Raise your hands so the camera sees your fingers", "دست‌ها را بالا بیاور تا دوربین انگشت‌ها را ببیند"))
+                }
+                // Each pose's knuckle bend, and a band around each that counts as reaching it.
+                val from = exercise.guideA.leftHand?.knuckleDegrees ?: 0f
+                val to = exercise.guideB.leftHand?.knuckleDegrees ?: GuideHand.KNUCKLE_DEGREES
+                val bend = bends.average().toFloat()
+                val margin = abs(to - from) * repBand(tolerance)
+                val nearFrom = abs(bend - from) <= margin
+                val nearTo = abs(bend - to) <= margin
+                if (nearFrom) {
+                    primed = true
+                    cue = tr("Good hook! Now roll into a full fist", "قلاب خوب! حالا کامل مشت کن")
+                } else if (primed && nearTo && cooldownMs == 0L) {
+                    rep = true
+                    primed = false
+                    cooldownMs = REP_COOLDOWN_MS
+                    cue = tr("Nice fist! Open back into the hook", "مشت خوب! دوباره به قلاب برگرد")
+                } else {
+                    cue = if (primed) tr("Fold your knuckles into a fist", "بند انگشت‌ها را خم کن و مشت کن")
+                    else tr("Straighten your knuckles, fingertips curled", "بند اول را صاف کن و سر انگشت‌ها را خم نگه دار")
+                }
+            }
+
+            DeskTrackingKind.HANDS_MEET -> {
+                val lh = pose.left.hand
+                val rh = pose.right.hand
+                if (lh == null || rh == null) {
+                    return TrackUpdate(false, false, tr("Keep both hands visible in frame", "هر دو دست را داخل کادر نگه دار"))
+                }
+                // How far apart the wrists are in each pose, in torso lengths, and the band to cross toward each.
+                val apart = abs(exercise.guideA.rightArm.end.x - exercise.guideA.leftArm.end.x)
+                val together = abs(exercise.guideB.rightArm.end.x - exercise.guideB.leftArm.end.x)
+                val gap = hypot(rh.x - lh.x, rh.y - lh.y) / torso
+                val margin = (apart - together) * repBand(tolerance)
+                if (gap >= apart - margin) {
+                    primed = true
+                    cue = tr("Fingers wide! Now lace them together", "انگشت‌ها باز! حالا آن‌ها را در هم قفل کن")
+                } else if (primed && gap <= together + margin && cooldownMs == 0L) {
+                    rep = true
+                    primed = false
+                    cooldownMs = REP_COOLDOWN_MS
+                    cue = tr("Clasped! Open and spread them again", "قفل شد! دوباره باز کن و انگشت‌ها را از هم دور کن")
+                } else {
+                    cue = if (primed) tr("Bring your hands together at your chest", "دست‌ها را جلوی سینه به هم برسان")
+                    else tr("Raise your hands beside your shoulders and spread your fingers", "دست‌ها را کنار شانه‌ها بالا ببر و انگشت‌ها را باز کن")
+                }
+            }
+
             DeskTrackingKind.HOLD_RELEASE -> {
                 cue = tr("Hold steady", "ثابت نگه دار")
             }
@@ -570,6 +746,12 @@ internal class DeskExerciseDetector(private var exercise: DeskExercise) {
 
     private companion object {
         const val REP_COOLDOWN_MS = 280L
+
+        /**
+         * The share of the gap between an exercise's two poses that counts as reaching either one: wider as the
+         * match tolerance loosens, and under half so the two bands never meet.
+         */
+        fun repBand(tolerance: Float) = (0.25f + tolerance / 2f).coerceIn(0.25f, 0.45f)
     }
 }
 
@@ -583,20 +765,21 @@ internal data class ScheduledDeskStep(
 }
 
 internal object DeskReliefPlanner {
-    /** Compact 8-step sequence covering all 4 desk-relief problem zones for a 5-minute break. */
+    /** Compact 10-step sequence covering all 4 desk-relief problem zones for a 5-minute break. */
     private val quickBreakSequence = listOf(
         DeskExercise.MEDIAN_NERVE_GLIDE,
+        DeskExercise.HOOK_FIST_GLIDE,
         DeskExercise.WRIST_PRAYER_PRESS,
+        DeskExercise.SPREAD_AND_CLASP,
         DeskExercise.SHOULDER_BLADE_DROP,
         DeskExercise.UPPER_TRAP_RELEASE_RIGHT,
         DeskExercise.DOORWAY_CHEST_OPENER,
         DeskExercise.SCAPULAR_ROWS,
-        DeskExercise.WALL_ANGELS,
         DeskExercise.DESK_CHAIR_SQUATS,
         DeskExercise.POSTURE_BREATH_RESET,
     )
 
-    /** Complete 15-exercise ergonomic curriculum for 10+ minute relief sessions. */
+    /** The complete ergonomic curriculum, every exercise, for 10+ minute relief sessions. */
     private val fullCurriculum = DeskExercise.entries.toList()
 
     /** Extra activation & mobility loop for 15-20 minute deep rehab sessions. */
