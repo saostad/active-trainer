@@ -2,8 +2,10 @@ package com.activetrainer.game.figure
 
 import com.activetrainer.game.motion.GuideHand
 import com.activetrainer.game.motion.GuideLimb
+import com.activetrainer.game.motion.GuideView
 import com.activetrainer.game.motion.Point
 import com.activetrainer.game.motion.PoseGuide
+import kotlin.math.acos
 import kotlin.math.atan2
 import kotlin.math.floor
 import kotlin.math.hypot
@@ -173,6 +175,10 @@ internal object FigurePoser {
     private const val ARM_FLAT = 0.85f
     private const val LEG_FLAT = 0.97f
 
+    /** Degrees the trunk tips from upright before the pelvis starts turning with it, and where it turns fully. */
+    private const val PELVIS_TILT_FROM = 45f
+    private const val PELVIS_TILT_FULL = 90f
+
     /** Degrees each finger bone folds when fully bent, knuckle first. */
     private val FINGER_CURL = floatArrayOf(GuideHand.KNUCKLE_DEGREES, GuideHand.JOINT_DEGREES[0], GuideHand.JOINT_DEGREES[1])
     private val THUMB_CURL = floatArrayOf(30f, 36f, 50f)
@@ -186,12 +192,26 @@ internal object FigurePoser {
 
     fun fromGuide(skeleton: FigureSkeleton, guide: PoseGuide, out: FigurePose) {
         val bones = skeleton.asset.bones
+        val view = guide.view
+        fun aim(dx: Float, dy: Float, flatLength: Float, forward: Float) = when (view) {
+            GuideView.FRONT -> direction(dx, dy, flatLength, forward)
+            GuideView.FACING_RIGHT -> profile(dx, dy, 1f)
+            GuideView.FACING_LEFT -> profile(dx, dy, -1f)
+        }
+        fun GuideLimb.upper(full: Float, forward: Float) = aim(joint.x - start.x, joint.y - start.y, full, forward)
+        fun GuideLimb.lower(full: Float, forward: Float) = aim(end.x - joint.x, end.y - joint.y, full, forward)
+
         val hipCentre = mid(guide.leftLeg.start, guide.rightLeg.start)
         val shoulderCentre = mid(guide.leftArm.start, guide.rightArm.start)
-        val trunk = direction(shoulderCentre.x - hipCentre.x, shoulderCentre.y - hipCentre.y, TRUNK * ARM_FLAT, 1f)
+        val trunk = aim(shoulderCentre.x - hipCentre.x, shoulderCentre.y - hipCentre.y, TRUNK * ARM_FLAT, 1f)
         val restTrunk = mid(skeleton.restPosition[skeleton.upperArm[0]], skeleton.restPosition[skeleton.upperArm[1]]) -
             skeleton.restHipCentre
-        val spineStep = Quat.fromTo(restTrunk, trunk).fraction(1f / skeleton.spine.size)
+        // A trunk tipped well over takes the pelvis with it, so a figure lying down lies flat instead of folding at the waist.
+        val tip = Quat.fromTo(restTrunk, trunk)
+        val tilt = Math.toDegrees(acos(restTrunk.normalized().dot(trunk.normalized()).coerceIn(-1f, 1f).toDouble())).toFloat()
+        val pelvisShare = ((tilt - PELVIS_TILT_FROM) / (PELVIS_TILT_FULL - PELVIS_TILT_FROM)).coerceIn(0f, 1f)
+        val pelvisTurn = tip.fraction(pelvisShare)
+        val spineStep = tip.fraction((1f - pelvisShare) / skeleton.spine.size)
 
         val targets = HashMap<Int, Vec3>(8)
         val arms = arrayOf(guide.leftArm, guide.rightArm)
@@ -220,6 +240,7 @@ internal object FigurePoser {
             val target = targets[b]
             val role = skeleton.fingerRole[b]
             val rotation = when {
+                b == skeleton.pelvis -> (pelvisTurn * base).normalized()
                 b in skeleton.spine -> (spineStep * base).normalized()
                 target != null -> {
                     val pointing = base.rotate(bones[skeleton.childOf(b)].restTranslation)
@@ -334,9 +355,6 @@ internal object FigurePoser {
         return Quat(rotations[o], rotations[o + 1], rotations[o + 2], rotations[o + 3])
     }
 
-    private fun GuideLimb.upper(full: Float, forward: Float) = direction(joint.x - start.x, joint.y - start.y, full, forward)
-    private fun GuideLimb.lower(full: Float, forward: Float) = direction(end.x - joint.x, end.y - joint.y, full, forward)
-
     private fun mid(a: Point, b: Point) = Point((a.x + b.x) / 2f, (a.y + b.y) / 2f)
     private fun mid(a: Vec3, b: Vec3) = (a + b) * 0.5f
 
@@ -350,5 +368,15 @@ internal object FigurePoser {
         val r = (length / flatLength).coerceAtMost(1f)
         val depth = sqrt(1f - r * r) * forward
         return Vec3(dx / length * r, -dy / length * r, depth)
+    }
+
+    /**
+     * The model-space direction of a segment drawn as (dx, dy) on screen (y down) in a side view: it lies in the
+     * figure's own front-back plane, whose front is the screen's right when [facing] is 1 and its left when -1.
+     */
+    internal fun profile(dx: Float, dy: Float, facing: Float): Vec3 {
+        val length = hypot(dx, dy)
+        if (length < 1e-5f) return Vec3(0f, 0f, facing)
+        return Vec3(0f, -dy / length, dx / length * facing)
     }
 }

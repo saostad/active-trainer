@@ -2,11 +2,17 @@ package com.activetrainer.game.motion
 
 import com.activetrainer.audio.SoundFx
 import com.activetrainer.i18n.tr
+import com.activetrainer.settings.AppSettings
 import com.activetrainer.settings.DeskReliefDuration
+import com.activetrainer.settings.KneeCareDuration
 import com.activetrainer.game.figure.HandCloseUp
 import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.hypot
 import kotlin.math.roundToLong
+
+/** The guided sessions built on the relief engine: the desk break and the knee-care floor routine. */
+internal enum class ReliefProgram { DESK, KNEE }
 
 internal enum class DeskReliefPhase(
     private val enTitle: String,
@@ -14,6 +20,7 @@ internal enum class DeskReliefPhase(
     val accentColor: Int,
     val music: SoundFx.Music,
     val playlist: List<SoundFx.Music>,
+    val program: ReliefProgram = ReliefProgram.DESK,
 ) {
     WRISTS_ARMS(
         "Hands & Wrists", "دست و مچ",
@@ -30,6 +37,14 @@ internal enum class DeskReliefPhase(
     HIPS_RESET(
         "Hips & Posture Reset", "لگن و تنظیم فرم بدن",
         0xFFFBBF24.toInt(), SoundFx.Music.YOGA_ZEN, SoundFx.Music.ZEN_PLAYLIST,
+    ),
+    KNEE_QUADS(
+        "Thigh & Knee", "ران و زانو",
+        0xFF60A5FA.toInt(), SoundFx.Music.YOGA_ZEN, SoundFx.Music.ZEN_PLAYLIST, ReliefProgram.KNEE,
+    ),
+    KNEE_HIPS(
+        "Glutes & Hips", "باسن و لگن",
+        0xFFA78BFA.toInt(), SoundFx.Music.ZEN_BREEZE, SoundFx.Music.ZEN_PLAYLIST, ReliefProgram.KNEE,
     );
 
     val title: String get() = tr(enTitle, faTitle)
@@ -49,7 +64,22 @@ internal enum class DeskTrackingKind {
 
     /** Hands move from apart, as in the first pose, to together, as in the second. */
     HANDS_MEET,
-    HOLD_RELEASE,
+
+    /** A straight leg lifts off the floor and lowers: the straight leg raise and the side-lying lift. */
+    LEG_RAISE,
+
+    /** A bent knee straightens: the short arc quad. */
+    KNEE_STRAIGHTEN,
+
+    /** Lying on the back, the hips lift until shoulders, hips and knees line up: the bridge. */
+    HIP_LIFT,
+
+    /** Sitting with both legs straight along the floor, held: the quad set. */
+    LEGS_LONG,
+    HOLD_RELEASE;
+
+    /** Timed as a hold rather than counted in reps. */
+    val holds: Boolean get() = this == HOLD_RELEASE || this == LEGS_LONG
 }
 
 internal object DeskReliefGuides {
@@ -470,6 +500,116 @@ internal enum class DeskExercise(
         "صاف بایست، کف دست‌ها کمی رو به جلو، چانه هم‌تراز و نفس‌های عمیق و آرام بکش",
         "STAND TALL & BREATHE", "صاف بایست و نفس بکش",
         workScale = 0.85f,
+    ),
+    QUAD_SET(
+        "Quad Set", "انقباض چهارسر ران",
+        DeskReliefPhase.KNEE_QUADS, DeskTrackingKind.LEGS_LONG,
+        KneeCareGuides.LONG_SIT, KneeCareGuides.QUAD_SET_PRESSED, 4000L,
+        "Quadriceps", "عضله چهارسر ران",
+        "Wakes up the thigh muscle that steadies the kneecap",
+        "عضله جلوی ران را که کشکک زانو را ثابت نگه می‌دارد بیدار می‌کند",
+        "Sit with your legs straight, tighten your thigh and press the back of your knee into the floor for 5 seconds, then relax",
+        "با پاهای صاف بنشین، ران را سفت کن و پشت زانو را ۵ ثانیه به زمین فشار بده، بعد رها کن",
+        "PRESS 5 S ↔ RELAX", "فشار ۵ ثانیه ↔ رها",
+    ),
+    STRAIGHT_LEG_RAISE_RIGHT(
+        "Right Straight Leg Raise", "بالا بردن پای صاف راست",
+        DeskReliefPhase.KNEE_QUADS, DeskTrackingKind.LEG_RAISE,
+        KneeCareGuides.LEG_RAISE_DOWN, KneeCareGuides.LEG_RAISE_UP, 2000L,
+        "Right Quadriceps & Hip Flexor", "چهارسر ران و خم‌کننده لگن راست",
+        "Strengthens the thigh without bending a sore knee",
+        "ران را بدون خم کردن زانوی دردناک تقویت می‌کند",
+        "Bend your left knee, tighten your right thigh, then lift the straight leg about a foot and lower it slowly",
+        "زانوی چپ را خم کن، ران راست را سفت کن، بعد پای صاف را حدود ۳۰ سانت بالا ببر و آرام پایین بیاور",
+        "TIGHTEN · LIFT ↕ LOWER", "سفت کن · بالا ↕ پایین",
+    ),
+    STRAIGHT_LEG_RAISE_LEFT(
+        "Left Straight Leg Raise", "بالا بردن پای صاف چپ",
+        DeskReliefPhase.KNEE_QUADS, DeskTrackingKind.LEG_RAISE,
+        KneeCareGuides.LEG_RAISE_DOWN.mirrored(), KneeCareGuides.LEG_RAISE_UP.mirrored(), 2000L,
+        "Left Quadriceps & Hip Flexor", "چهارسر ران و خم‌کننده لگن چپ",
+        "Balances thigh strength on both legs",
+        "قدرت ران را در هر دو پا متعادل می‌کند",
+        "Bend your right knee, tighten your left thigh, then lift the straight leg about a foot and lower it slowly",
+        "زانوی راست را خم کن، ران چپ را سفت کن، بعد پای صاف را حدود ۳۰ سانت بالا ببر و آرام پایین بیاور",
+        "TIGHTEN · LIFT ↕ LOWER", "سفت کن · بالا ↕ پایین",
+    ),
+    SHORT_ARC_QUAD_RIGHT(
+        "Right Short Arc Quad", "باز کردن زانوی راست روی رول",
+        DeskReliefPhase.KNEE_QUADS, DeskTrackingKind.KNEE_STRAIGHTEN,
+        KneeCareGuides.SHORT_ARC_BENT, KneeCareGuides.SHORT_ARC_STRAIGHT, 2000L,
+        "Right Quadriceps", "چهارسر ران راست",
+        "Trains the last bit of knee straightening that walking needs",
+        "آخرین بخش صاف شدن زانو را که برای راه رفتن لازم است تمرین می‌دهد",
+        "With a rolled towel under your right knee, slowly straighten the knee to lift your heel, then lower it",
+        "حوله‌ای لوله‌شده زیر زانوی راست بگذار، زانو را آرام صاف کن تا پاشنه بالا بیاید، بعد پایین بیاور",
+        "SLOWLY STRAIGHTEN ↕ LOWER", "آرام صاف ↕ پایین",
+    ),
+    SHORT_ARC_QUAD_LEFT(
+        "Left Short Arc Quad", "باز کردن زانوی چپ روی رول",
+        DeskReliefPhase.KNEE_QUADS, DeskTrackingKind.KNEE_STRAIGHTEN,
+        KneeCareGuides.SHORT_ARC_BENT.mirrored(), KneeCareGuides.SHORT_ARC_STRAIGHT.mirrored(), 2000L,
+        "Left Quadriceps", "چهارسر ران چپ",
+        "Gives the left knee the same full straightening",
+        "همان صاف شدن کامل را به زانوی چپ هم می‌دهد",
+        "With a rolled towel under your left knee, slowly straighten the knee to lift your heel, then lower it",
+        "حوله‌ای لوله‌شده زیر زانوی چپ بگذار، زانو را آرام صاف کن تا پاشنه بالا بیاید، بعد پایین بیاور",
+        "SLOWLY STRAIGHTEN ↕ LOWER", "آرام صاف ↕ پایین",
+    ),
+    BRIDGE(
+        "Glute Bridge", "پل باسن",
+        DeskReliefPhase.KNEE_HIPS, DeskTrackingKind.HIP_LIFT,
+        KneeCareGuides.BRIDGE_DOWN, KneeCareGuides.BRIDGE_UP, 2500L,
+        "Glutes & Hamstrings", "باسن و همسترینگ",
+        "Strong glutes and hamstrings steady the knee from above and behind",
+        "باسن و همسترینگ قوی، زانو را از بالا و پشت ثابت نگه می‌دارند",
+        "Lie on your back with knees bent, squeeze your glutes and lift your hips, hold for 3 seconds, then lower",
+        "به پشت دراز بکش و زانوها را خم کن، باسن را سفت کن و لگن را بالا ببر، ۳ ثانیه نگه دار و پایین بیاور",
+        "SQUEEZE · LIFT ↕ LOWER", "سفت کن · بالا ↕ پایین",
+    ),
+    SINGLE_LEG_BRIDGE_RIGHT(
+        "Right Single-Leg Bridge", "پل تک‌پا با پای راست",
+        DeskReliefPhase.KNEE_HIPS, DeskTrackingKind.HIP_LIFT,
+        KneeCareGuides.SINGLE_BRIDGE_DOWN, KneeCareGuides.SINGLE_BRIDGE_UP, 2500L,
+        "Right Glute & Hamstring", "باسن و همسترینگ راست",
+        "Builds the one-legged control that stairs and walking ask for",
+        "کنترل روی یک پا را که پله و راه رفتن لازم دارند می‌سازد",
+        "Keep your right foot planted, hold your left leg straight out, and lift your hips with the right leg",
+        "پای راست را روی زمین نگه دار، پای چپ را صاف دراز کن و لگن را با پای راست بالا ببر",
+        "LIFT ON THE RIGHT ↕ LOWER", "بالا با پای راست ↕ پایین",
+    ),
+    SINGLE_LEG_BRIDGE_LEFT(
+        "Left Single-Leg Bridge", "پل تک‌پا با پای چپ",
+        DeskReliefPhase.KNEE_HIPS, DeskTrackingKind.HIP_LIFT,
+        KneeCareGuides.SINGLE_BRIDGE_DOWN.mirrored(), KneeCareGuides.SINGLE_BRIDGE_UP.mirrored(), 2500L,
+        "Left Glute & Hamstring", "باسن و همسترینگ چپ",
+        "Evens out hip strength between the two legs",
+        "قدرت لگن را بین دو پا یکسان می‌کند",
+        "Keep your left foot planted, hold your right leg straight out, and lift your hips with the left leg",
+        "پای چپ را روی زمین نگه دار، پای راست را صاف دراز کن و لگن را با پای چپ بالا ببر",
+        "LIFT ON THE LEFT ↕ LOWER", "بالا با پای چپ ↕ پایین",
+    ),
+    SIDE_LYING_ABDUCTION_RIGHT(
+        "Right Side-Lying Leg Lift", "بالا بردن پای راست به پهلو",
+        DeskReliefPhase.KNEE_HIPS, DeskTrackingKind.LEG_RAISE,
+        KneeCareGuides.SIDE_LYING_DOWN, KneeCareGuides.SIDE_LYING_UP, 1800L,
+        "Right Outer Hip (Glute Medius)", "عضلات کناری لگن راست",
+        "Outer hip muscles keep the knee from caving in",
+        "عضلات کناری لگن نمی‌گذارند زانو به داخل بچرخد",
+        "Lie on your left side, bending the bottom knee if you need balance, then lift your straight right leg up and slightly back, heel first",
+        "به پهلوی چپ دراز بکش (برای تعادل می‌توانی زانوی پایینی را خم کنی)، بعد پای راست صاف را با پاشنه کمی به بالا و عقب ببر",
+        "HEEL LEADS · UP ↕ DOWN", "پاشنه جلو · بالا ↕ پایین",
+    ),
+    SIDE_LYING_ABDUCTION_LEFT(
+        "Left Side-Lying Leg Lift", "بالا بردن پای چپ به پهلو",
+        DeskReliefPhase.KNEE_HIPS, DeskTrackingKind.LEG_RAISE,
+        KneeCareGuides.SIDE_LYING_DOWN.mirrored(), KneeCareGuides.SIDE_LYING_UP.mirrored(), 1800L,
+        "Left Outer Hip (Glute Medius)", "عضلات کناری لگن چپ",
+        "Balances outer hip strength on both sides",
+        "قدرت کناری لگن را در هر دو طرف متعادل می‌کند",
+        "Lie on your right side, bending the bottom knee if you need balance, then lift your straight left leg up and slightly back, heel first",
+        "به پهلوی راست دراز بکش (برای تعادل می‌توانی زانوی پایینی را خم کنی)، بعد پای چپ صاف را با پاشنه کمی به بالا و عقب ببر",
+        "HEEL LEADS · UP ↕ DOWN", "پاشنه جلو · بالا ↕ پایین",
     );
 
     val title: String get() = tr(enTitle, faTitle)
@@ -493,11 +633,27 @@ internal class DeskExerciseDetector(private var exercise: DeskExercise) {
         standingHipY = null
     }
 
-    fun update(dtMs: Long, pose: MotionPose?, tolerance: Float, fingersTracked: Boolean = true): TrackUpdate {
+    /**
+     * Reads one frame. [tolerance] is the pose match tolerance; [angleTolerance], in degrees, is how far a knee may
+     * stay off straight where a move asks for a straight leg.
+     */
+    fun update(
+        dtMs: Long,
+        pose: MotionPose?,
+        tolerance: Float,
+        fingersTracked: Boolean = true,
+        angleTolerance: Float = AppSettings().formAngleToleranceDegrees,
+    ): TrackUpdate {
         if (cooldownMs > 0L) cooldownMs = (cooldownMs - dtMs).coerceAtLeast(0L)
         if (pose == null || pose.torsoHeight <= 1f) {
-            return TrackUpdate(false, false, tr("Step into view so your upper body is visible", "در کادر بایست تا بالاتنه دیده شود"))
+            val cue = if (exercise.phase.program == ReliefProgram.KNEE) {
+                tr("Lie side-on to the camera with your whole body in view", "به پهلو نسبت به دوربین دراز بکش تا تمام بدنت دیده شود")
+            } else {
+                tr("Step into view so your upper body is visible", "در کادر بایست تا بالاتنه دیده شود")
+            }
+            return TrackUpdate(false, false, cue)
         }
+        if (exercise.trackingKind == DeskTrackingKind.LEGS_LONG) return legsLong(pose, angleTolerance)
 
         if (exercise.trackingKind == DeskTrackingKind.HOLD_RELEASE) {
             val status = exercise.guideA.evaluateStretch(pose, tolerance, seated = false)
@@ -737,11 +893,61 @@ internal class DeskExerciseDetector(private var exercise: DeskExercise) {
                 }
             }
 
-            DeskTrackingKind.HOLD_RELEASE -> {
+            DeskTrackingKind.LEG_RAISE, DeskTrackingKind.KNEE_STRAIGHTEN, DeskTrackingKind.HIP_LIFT -> {
+                val kind = exercise.trackingKind
+                val measure: (MotionPose) -> Float? = when (kind) {
+                    DeskTrackingKind.LEG_RAISE -> KneeMeasures::legLift
+                    DeskTrackingKind.KNEE_STRAIGHTEN -> KneeMeasures::bentKnee
+                    else -> KneeMeasures::hipLine
+                }
+                val value = measure(pose)
+                    ?: return TrackUpdate(false, false, tr("Keep your hips, knees and ankles in view", "لگن، زانوها و مچ پاها را در کادر نگه دار"))
+                // Where the move starts and ends, measured on the demo's two poses the same way as on the body.
+                val from = measure(exercise.guideA.asMotionPose()) ?: 0f
+                val to = measure(exercise.guideB.asMotionPose()) ?: 0f
+                val progress = if (to == from) 0f else (value - from) / (to - from)
+                val band = repBand(tolerance)
+                val kneeStraight = kind != DeskTrackingKind.LEG_RAISE ||
+                    (KneeMeasures.liftedKnee(pose) ?: 0f) >= CommonTargets.STRAIGHT - angleTolerance
+                val cues = KneeCues.of(kind)
+                if (progress <= band) {
+                    primed = true
+                    cue = cues.start
+                } else if (primed && progress >= 1f - band && !kneeStraight) {
+                    cue = tr("Keep the knee straight as you lift", "هنگام بالا بردن، زانو را صاف نگه دار")
+                } else if (primed && progress >= 1f - band && cooldownMs == 0L) {
+                    rep = true
+                    primed = false
+                    cooldownMs = REP_COOLDOWN_MS
+                    cue = cues.done
+                } else {
+                    cue = if (primed) cues.further else cues.back
+                }
+            }
+
+            DeskTrackingKind.LEGS_LONG, DeskTrackingKind.HOLD_RELEASE -> {
                 cue = tr("Hold steady", "ثابت نگه دار")
             }
         }
         return TrackUpdate(rep, false, cue, repSide = if (rep) lastSide else 0)
+    }
+
+    /** The quad set: held while both legs lie straight along the floor. */
+    private fun legsLong(pose: MotionPose, angleTolerance: Float): TrackUpdate {
+        val knee = KneeMeasures.bentKnee(pose)
+        val lift = KneeMeasures.legLift(pose)
+        if (knee == null || lift == null) {
+            return TrackUpdate(false, false, tr("Keep your hips, knees and ankles in view", "لگن، زانوها و مچ پاها را در کادر نگه دار"))
+        }
+        val straight = knee >= CommonTargets.STRAIGHT - angleTolerance
+        val down = lift <= (KneeMeasures.legLift(exercise.guideA.asMotionPose()) ?: 0f) + angleTolerance
+        val aligned = straight && down
+        val cue = when {
+            aligned -> tr("Tighten your thigh and press the knee down — hold!", "ران را سفت کن و زانو را به زمین فشار بده — نگه دار!")
+            !down -> tr("Rest both legs on the floor", "هر دو پا را روی زمین بگذار")
+            else -> tr("Straighten both knees along the floor", "هر دو زانو را روی زمین صاف کن")
+        }
+        return TrackUpdate(false, aligned, cue, LimbMatchStatus(true, true, aligned, aligned, true))
     }
 
     private companion object {
@@ -780,7 +986,7 @@ internal object DeskReliefPlanner {
     )
 
     /** The complete ergonomic curriculum, every exercise, for 10+ minute relief sessions. */
-    private val fullCurriculum = DeskExercise.entries.toList()
+    private val fullCurriculum = DeskExercise.entries.filter { it.phase.program == ReliefProgram.DESK }
 
     /** Extra activation & mobility loop for 15-20 minute deep rehab sessions. */
     private val deepLoop = listOf(
@@ -792,10 +998,38 @@ internal object DeskReliefPlanner {
         DeskExercise.DOORWAY_CHEST_OPENER,
     )
 
+    /**
+     * One knee-care set, ordered so the body moves from sitting to lying on the back to lying on each side: quad set,
+     * leg raises, short arc quads, bridge, side-lying lifts.
+     */
+    private val kneeSet = listOf(
+        DeskExercise.QUAD_SET,
+        DeskExercise.STRAIGHT_LEG_RAISE_RIGHT,
+        DeskExercise.STRAIGHT_LEG_RAISE_LEFT,
+        DeskExercise.SHORT_ARC_QUAD_RIGHT,
+        DeskExercise.SHORT_ARC_QUAD_LEFT,
+        DeskExercise.BRIDGE,
+        DeskExercise.SIDE_LYING_ABDUCTION_RIGHT,
+        DeskExercise.SIDE_LYING_ABDUCTION_LEFT,
+    )
+
+    /** Longer knee sessions add the harder single-leg bridges after the bridge. */
+    private val kneeFull = kneeSet.flatMap {
+        if (it == DeskExercise.BRIDGE) listOf(it, DeskExercise.SINGLE_LEG_BRIDGE_RIGHT, DeskExercise.SINGLE_LEG_BRIDGE_LEFT) else listOf(it)
+    }
+
     fun buildSchedule(duration: DeskReliefDuration, workSeconds: Int, restSeconds: Int): List<ScheduledDeskStep> =
         buildSchedule(duration.minutes * 60, workSeconds, restSeconds)
 
-    fun buildSchedule(totalSeconds: Int, workSeconds: Int, restSeconds: Int): List<ScheduledDeskStep> {
+    fun buildSchedule(duration: KneeCareDuration, workSeconds: Int, restSeconds: Int): List<ScheduledDeskStep> =
+        buildSchedule(duration.minutes * 60, workSeconds, restSeconds, ReliefProgram.KNEE)
+
+    fun buildSchedule(
+        totalSeconds: Int,
+        workSeconds: Int,
+        restSeconds: Int,
+        program: ReliefProgram = ReliefProgram.DESK,
+    ): List<ScheduledDeskStep> {
         val safeWork = workSeconds.coerceIn(15, 60)
         val safeRest = restSeconds.coerceIn(5, 25)
         val totalMs = totalSeconds.coerceAtLeast(safeWork) * 1000L
@@ -803,21 +1037,23 @@ internal object DeskReliefPlanner {
         val restMs = safeRest * 1000L
 
         val sequence = mutableListOf<DeskExercise>()
-        if (totalSeconds <= 360) {
-            sequence += quickBreakSequence
-        } else {
-            sequence += fullCurriculum
+        sequence += when (program) {
+            ReliefProgram.DESK -> if (totalSeconds <= 360) quickBreakSequence else fullCurriculum
+            ReliefProgram.KNEE -> if (totalSeconds <= 600) kneeSet else kneeFull
         }
 
         fun estMs(list: List<DeskExercise>): Long = list.mapIndexed { idx, ex ->
             scaledWorkMs(ex, workMs) + if (idx == 0) 0L else restMs
         }.sum()
 
-        // For 15-20 minute deep sessions, insert extra posture & wrist rounds before the final reset
+        // Longer desk sessions insert extra posture & wrist rounds before the final reset; knee sessions start
+        // another set of the same moves, as the routine's "up to three sets" asks.
         var loopIdx = 0
         while (estMs(sequence) + workMs + restMs <= totalMs + 15_000L && sequence.size < 40) {
-            val extra = deepLoop[loopIdx % deepLoop.size]
-            sequence.add((sequence.size - 1).coerceAtLeast(0), extra)
+            when (program) {
+                ReliefProgram.DESK -> sequence.add((sequence.size - 1).coerceAtLeast(0), deepLoop[loopIdx % deepLoop.size])
+                ReliefProgram.KNEE -> sequence.add(kneeSet[loopIdx % kneeSet.size])
+            }
             loopIdx++
         }
 
@@ -869,6 +1105,63 @@ internal object DeskReliefPlanner {
                 steps[i] = cur.copy(workMs = cur.workMs + step)
                 deltaMs -= step
             }
+        }
+    }
+}
+
+/**
+ * Body measures for the knee-care floor moves. Each reads both legs and keeps the one doing the move, so they work
+ * whichever side faces the camera and whichever leg the pose tracker calls left.
+ */
+internal object KneeMeasures {
+    private fun legs(pose: MotionPose) = listOfNotNull(pose.leftLeg, pose.rightLeg)
+
+    /** How far a leg's hip-to-ankle line rises above level, in degrees. */
+    private fun lift(leg: Leg): Float? {
+        val ankle = leg.ankle ?: return null
+        val dx = abs(ankle.x - leg.hip.x)
+        val dy = leg.hip.y - ankle.y
+        if (hypot(dx, dy) < 1e-3f) return null
+        return Math.toDegrees(atan2(dy, dx).toDouble()).toFloat()
+    }
+
+    private fun knee(leg: Leg): Float? = BodyAngle.jointAngle(leg.hip, leg.knee, leg.ankle)
+
+    /** The higher leg's lift off the floor, in degrees: a straight leg raise or a side-lying lift. */
+    fun legLift(pose: MotionPose): Float? = legs(pose).mapNotNull(::lift).maxOrNull()
+
+    /** The knee angle of the higher leg. */
+    fun liftedKnee(pose: MotionPose): Float? = legs(pose).filter { lift(it) != null }.maxByOrNull { lift(it)!! }?.let(::knee)
+
+    /** The more bent knee's angle, 180 when both are straight: a short arc quad straightening one knee. */
+    fun bentKnee(pose: MotionPose): Float? = legs(pose).mapNotNull(::knee).minOrNull()
+
+    /** The straighter shoulder-hip-knee angle, 180 when a bridge lines them up. */
+    fun hipLine(pose: MotionPose): Float? = legs(pose).mapNotNull { BodyAngle.jointAngle(pose.shoulderCenter, it.hip, it.knee) }.maxOrNull()
+}
+
+/** What the coach says through each part of a knee-care rep. */
+private class KneeCues(val start: String, val further: String, val done: String, val back: String) {
+    companion object {
+        fun of(kind: DeskTrackingKind): KneeCues = when (kind) {
+            DeskTrackingKind.LEG_RAISE -> KneeCues(
+                tr("Tighten your thigh, then lift the straight leg", "ران را سفت کن و پای صاف را بالا ببر"),
+                tr("Lift the straight leg a little higher", "پای صاف را کمی بالاتر ببر"),
+                tr("Good lift! Lower it slowly", "عالی! آرام پایین بیاور"),
+                tr("Lower the leg all the way down", "پا را کامل پایین بیاور"),
+            )
+            DeskTrackingKind.KNEE_STRAIGHTEN -> KneeCues(
+                tr("Now straighten the knee slowly", "حالا زانو را آرام صاف کن"),
+                tr("Straighten the knee all the way", "زانو را کامل صاف کن"),
+                tr("Fully straight! Lower your heel slowly", "کاملاً صاف! پاشنه را آرام پایین بیاور"),
+                tr("Lower your heel back to the floor", "پاشنه را دوباره روی زمین بگذار"),
+            )
+            else -> KneeCues(
+                tr("Squeeze your glutes and lift your hips", "باسن را سفت کن و لگن را بالا ببر"),
+                tr("Lift until knees, hips and shoulders line up", "بالا ببر تا زانو، لگن و شانه در یک خط باشند"),
+                tr("Strong bridge! Lower slowly", "پل محکم! آرام پایین بیا"),
+                tr("Lower your hips to the floor", "لگن را روی زمین پایین بیاور"),
+            )
         }
     }
 }

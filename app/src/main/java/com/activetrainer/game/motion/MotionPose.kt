@@ -153,6 +153,39 @@ internal fun TrackedPlayer.resilientMotionPose(
     }
 }
 
+/**
+ * Extracts a [MotionPose] for floor exercises, where the body sits back or lies flat: the shoulders need not be above
+ * the hips, so [MotionPose.torsoHeight] holds the shoulder-to-hip distance rather than their height difference. Seen
+ * side-on, the far shoulder or hip is often hidden, and the near one stands in for it. The sides keep the tracker's
+ * labels; the floor measures read both legs and do not depend on which is which.
+ */
+internal fun TrackedPlayer.floorMotionPose(transform: FrameTransform, visibility: Float): MotionPose? {
+    fun point(index: Int): Point? = landmarks.getOrNull(index)
+        ?.takeIf { it.visibility >= visibility && it.x.isFinite() && it.y.isFinite() }
+        ?.let { Point(transform.mapX(it.x), transform.mapY(it.y)) }
+
+    val ls = point(PoseLandmarks.LEFT_SHOULDER)
+    val rs = point(PoseLandmarks.RIGHT_SHOULDER)
+    val lh = point(PoseLandmarks.LEFT_HIP)
+    val rh = point(PoseLandmarks.RIGHT_HIP)
+    val leftShoulder = ls ?: rs ?: return null
+    val rightShoulder = rs ?: leftShoulder
+    val leftHip = lh ?: rh ?: return null
+    val rightHip = rh ?: leftHip
+    val hipCenter = Point((leftHip.x + rightHip.x) / 2f, (leftHip.y + rightHip.y) / 2f)
+    val shoulderCenter = Point((leftShoulder.x + rightShoulder.x) / 2f, (leftShoulder.y + rightShoulder.y) / 2f)
+    val torsoLength = shoulderCenter.distanceTo(hipCenter)
+    if (torsoLength <= 0f) return null
+
+    val left = Arm(leftShoulder, point(PoseLandmarks.LEFT_WRIST), point(PoseLandmarks.LEFT_ELBOW))
+    val right = Arm(rightShoulder, point(PoseLandmarks.RIGHT_WRIST), point(PoseLandmarks.RIGHT_ELBOW))
+    val leftAnkle = point(PoseLandmarks.LEFT_ANKLE)
+    val rightAnkle = point(PoseLandmarks.RIGHT_ANKLE)
+    val leftLeg = Leg(leftHip, point(PoseLandmarks.LEFT_KNEE), leftAnkle, point(PoseLandmarks.LEFT_FOOT_INDEX) ?: leftAnkle)
+    val rightLeg = Leg(rightHip, point(PoseLandmarks.RIGHT_KNEE), rightAnkle, point(PoseLandmarks.RIGHT_FOOT_INDEX) ?: rightAnkle)
+    return MotionPose(left, right, hipCenter, torsoLength, leftLeg, rightLeg, sampleIntervalMs)
+}
+
 /** The hand found at the body wrist [wristIndex], on the canvas. */
 private fun TrackedPlayer.handShape(wristIndex: Int, transform: FrameTransform): HandShape? = hands[wristIndex]?.let { hand ->
     HandShape(hand.points.map { Point(transform.mapX(it.x), transform.mapY(it.y)) }, hand.world)

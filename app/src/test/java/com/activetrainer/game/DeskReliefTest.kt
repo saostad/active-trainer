@@ -8,6 +8,7 @@ import com.activetrainer.game.motion.DeskReliefPhase
 import com.activetrainer.game.motion.DeskReliefPlanner
 import com.activetrainer.game.motion.DeskReliefStage
 import com.activetrainer.game.motion.DeskTrackingKind
+import com.activetrainer.game.motion.ReliefProgram
 import com.activetrainer.game.motion.toTestPose
 import com.activetrainer.game.motion.withGuideHands
 import com.activetrainer.settings.AppSettings
@@ -35,14 +36,15 @@ class DeskReliefTest {
             assertEquals("Duration mismatch for $duration", targetMs, totalMs)
 
             val phasesCovered = schedule.map { it.exercise.phase }.toSet()
-            assertEquals("All 4 desk-relief phases must be covered in $duration", DeskReliefPhase.entries.toSet(), phasesCovered)
+            val deskPhases = DeskReliefPhase.entries.filter { it.program == ReliefProgram.DESK }.toSet()
+            assertEquals("All 4 desk-relief phases must be covered in $duration", deskPhases, phasesCovered)
             assertEquals(DeskExercise.POSTURE_BREATH_RESET, schedule.last().exercise)
         }
     }
 
     @Test
     fun everyRepExerciseDetectorScoresCleanlyFromItsOwnGuides() {
-        val repExercises = DeskExercise.entries.filter { it.trackingKind != DeskTrackingKind.HOLD_RELEASE }
+        val repExercises = DeskExercise.entries.filter { !it.trackingKind.holds }
         assertTrue(repExercises.isNotEmpty())
         for (ex in repExercises) {
             val detector = DeskExerciseDetector(ex)

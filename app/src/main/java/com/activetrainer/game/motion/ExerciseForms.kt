@@ -118,5 +118,13 @@ internal object DeskForms {
         DeskExercise.SIDE_RIB_DECOMPRESS_LEFT -> ExerciseForm(hold = sideBendLeft() + straightKnees)
         DeskExercise.SIDE_RIB_DECOMPRESS_RIGHT -> ExerciseForm(hold = (sideBendLeft() + straightKnees).mirrored())
         DeskExercise.POSTURE_BREATH_RESET -> ExerciseForm(hold = straightKnees + upright + levelShoulders)
+        // Floor moves seen side-on: the joint checks are built for a body facing the camera, so the knee-care moves'
+        // own counters check the straight knee and the lift instead.
+        DeskExercise.QUAD_SET,
+        DeskExercise.STRAIGHT_LEG_RAISE_RIGHT, DeskExercise.STRAIGHT_LEG_RAISE_LEFT,
+        DeskExercise.SHORT_ARC_QUAD_RIGHT, DeskExercise.SHORT_ARC_QUAD_LEFT,
+        DeskExercise.BRIDGE, DeskExercise.SINGLE_LEG_BRIDGE_RIGHT, DeskExercise.SINGLE_LEG_BRIDGE_LEFT,
+        DeskExercise.SIDE_LYING_ABDUCTION_RIGHT, DeskExercise.SIDE_LYING_ABDUCTION_LEFT,
+        -> ExerciseForm.NONE
     }
 }

@@ -28,6 +28,19 @@ The hand moves follow common hand-therapy routines, for example
 hook to fist, finger spreads into a clasp, spider fingers and a hook grip pull. Only the movements
 were used; nothing from the video ships.
 
+- **Floor moves:** a guide's `view` can show the figure side-on, facing the screen's right or left. Its
+  limbs are then drawn in profile, the screen-left limbs being the figure's right side, nearest the
+  viewer when it faces right; `mirrored()` gives the other leg seen from the other side. A trunk
+  tipped past 45° turns the pelvis with it, fully at 90°, so lying poses lie flat. `centreShift`
+  centres a long lying figure on its stage. Floor poses are drawn 1.3× larger on the same floor line.
+
+The knee-care moves follow a physical therapist's beginner knee routine,
+[Tone and Tighten's "5 Exercises To Strengthen Your Knees"](https://www.youtube.com/watch?v=ikt6NME0k9E):
+quad set, straight leg raise, short arc quad, bridge (and single-leg bridge) and side-lying hip
+abduction. Only the movements were used; nothing from the video ships. A knee bent toward the camera
+cannot show its bend from the front, so the side-lying demo stacks both legs and the text offers the
+bent bottom knee for balance.
+
 To add a Mesh2Motion clip:
 
 1. Decode it, because the clips are meshopt-compressed: `npx @gltf-transform/cli copy in.glb tools/figure/source/clips/<name>.glb`.

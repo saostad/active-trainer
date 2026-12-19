@@ -75,9 +75,32 @@ internal data class GuideLimb(val start: Point, val joint: Point, val end: Point
     }
 }
 
+/** Which way the camera looks at a demo pose. */
+internal enum class GuideView {
+    /** The figure faces the viewer. */
+    FRONT,
+
+    /** The figure is seen side-on, its front toward the screen's right; its right side is nearest the viewer. */
+    FACING_RIGHT,
+
+    /** Side-on with its front toward the screen's left; its left side is nearest the viewer. */
+    FACING_LEFT;
+
+    val mirrored: GuideView
+        get() = when (this) {
+            FRONT -> FRONT
+            FACING_RIGHT -> FACING_LEFT
+            FACING_LEFT -> FACING_RIGHT
+        }
+}
+
 /**
  * A demo pose: where each limb is drawn, in body units around the hip centre (y down). [leftHand] and [rightHand],
  * on the screen-left and screen-right arms, shape the 3D figure's hands; null leaves a hand as the arm carries it.
+ *
+ * In a side [view] the limbs are drawn in profile: the screen-left limbs are the figure's right side, nearest the
+ * viewer when it faces right. [centreShift] moves the drawing that many body units toward the screen's left, so a
+ * figure lying or sitting with its legs out is centred on its stage rather than on its hips.
  */
 internal data class PoseGuide(
     val leftArm: GuideLimb,
@@ -86,10 +109,12 @@ internal data class PoseGuide(
     val rightLeg: GuideLimb,
     val leftHand: GuideHand? = null,
     val rightHand: GuideHand? = null,
+    val view: GuideView = GuideView.FRONT,
+    val centreShift: Float = 0f,
 ) {
     fun mirrored() = PoseGuide(
         rightArm.mirrored(), leftArm.mirrored(), rightLeg.mirrored(), leftLeg.mirrored(),
-        rightHand?.mirrored(), leftHand?.mirrored(),
+        rightHand?.mirrored(), leftHand?.mirrored(), view.mirrored, -centreShift,
     )
 
     fun lerp(to: PoseGuide, t: Float): PoseGuide = PoseGuide(
@@ -99,7 +124,31 @@ internal data class PoseGuide(
         rightLeg.lerp(to.rightLeg, t),
         lerpHand(leftHand, to.leftHand, t),
         lerpHand(rightHand, to.rightHand, t),
+        if (t < 0.5f) view else to.view,
+        centreShift + (to.centreShift - centreShift) * t,
     )
+
+    /**
+     * The whole body turned [degrees] around the hip centre, clockwise on screen: 90 lays a standing pose on its
+     * side with the head to the screen's right.
+     */
+    fun rotated(degrees: Float): PoseGuide {
+        val cx = (leftLeg.start.x + rightLeg.start.x) / 2f
+        val cy = (leftLeg.start.y + rightLeg.start.y) / 2f
+        val rad = Math.toRadians(degrees.toDouble())
+        val cos = kotlin.math.cos(rad).toFloat()
+        val sin = kotlin.math.sin(rad).toFloat()
+        fun Point.turn() = Point(cx + (x - cx) * cos - (y - cy) * sin, cy + (x - cx) * sin + (y - cy) * cos)
+        fun GuideLimb.turn() = GuideLimb(start.turn(), joint.turn(), end.turn())
+        return copy(
+            leftArm = leftArm.turn(),
+            rightArm = rightArm.turn(),
+            leftLeg = leftLeg.turn(),
+            rightLeg = rightLeg.turn(),
+            leftHand = leftHand?.leaning(degrees),
+            rightHand = rightHand?.leaning(degrees),
+        )
+    }
 
     /** The same pose with both hands held as [hand], the screen-right one mirrored. */
     fun withHands(hand: GuideHand) = copy(leftHand = hand, rightHand = hand.mirrored())
@@ -204,7 +253,19 @@ internal data class PoseGuide(
         pulsePhase: Float = 0f,
         clip: String? = null,
         clipCycles: Float = 0f,
-    ) = GuideFigure.draw(canvas, this, x, y, scale, color, status, pulsePhase, clip, clipCycles)
+    ) {
+        // A pose on the floor is long and low, so it is drawn larger, still resting on the same floor line.
+        val size = if (onFloor) scale * FLOOR_ZOOM else scale
+        GuideFigure.draw(canvas, this, x - centreShift * size, y + FLOOR * (scale - size), size, color, status, pulsePhase, clip, clipCycles)
+    }
+
+    /** Seen side-on, or with the trunk lying closer to level than upright: a floor exercise. */
+    val onFloor: Boolean
+        get() {
+            val dx = (leftArm.start.x + rightArm.start.x - leftLeg.start.x - rightLeg.start.x) / 2f
+            val dy = (leftArm.start.y + rightArm.start.y - leftLeg.start.y - rightLeg.start.y) / 2f
+            return view != GuideView.FRONT || abs(dx) > abs(dy)
+        }
 
     /**
      * Draws a close view of this pose's hands, as [focus] frames them [blend] of the way from the exercise's first
@@ -224,6 +285,12 @@ internal data class PoseGuide(
     ) = DemoFigure.drawHands(canvas, this, focus, focus.yawAt(blend), left, top, right, bottom, GuideFigure.tones(color, status, pulsePhase))
 
     companion object {
+        /** How far below the hips the figure's floor sits, in body units; the stages draw their floor line there. */
+        const val FLOOR = 1.83f
+
+        /** How much larger a floor pose is drawn than a standing one. */
+        private const val FLOOR_ZOOM = 1.3f
+
         private val shoulder = Point(-0.38f, -1f)
         private val hip = Point(-0.22f, 0f)
         private val stand = GuideLimb(hip, Point(-0.25f, 0.85f), Point(-0.28f, 1.7f))

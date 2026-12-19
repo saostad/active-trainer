@@ -51,6 +51,7 @@ class SettingsRepository(context: Context, private val notices: NoticeCenter) {
             yogaSessionDuration = readEnum(KEY_YOGA_DURATION, AppSettings().yogaSessionDuration),
             workoutDuration = readEnum(KEY_WORKOUT_DURATION, AppSettings().workoutDuration),
             deskReliefDuration = readEnum(KEY_DESK_RELIEF_DURATION, AppSettings().deskReliefDuration),
+            kneeCareDuration = readEnum(KEY_KNEE_CARE_DURATION, AppSettings().kneeCareDuration),
             showCameraPicture = readBool(KEY_CAMERA_PICTURE, AppSettings().showCameraPicture),
             showSkeleton = readBool(KEY_SKELETON, AppSettings().showSkeleton),
             showJointAngles = readBool(KEY_SHOW_JOINT_ANGLES, AppSettings().showJointAngles),
@@ -116,6 +117,7 @@ class SettingsRepository(context: Context, private val notices: NoticeCenter) {
             .putString(KEY_YOGA_DURATION, s.yogaSessionDuration.name)
             .putString(KEY_WORKOUT_DURATION, s.workoutDuration.name)
             .putString(KEY_DESK_RELIEF_DURATION, s.deskReliefDuration.name)
+            .putString(KEY_KNEE_CARE_DURATION, s.kneeCareDuration.name)
             .putBoolean(KEY_CAMERA_PICTURE, s.showCameraPicture)
             .putBoolean(KEY_SKELETON, s.showSkeleton)
             .putBoolean(KEY_SHOW_JOINT_ANGLES, s.showJointAngles)
@@ -192,6 +194,7 @@ class SettingsRepository(context: Context, private val notices: NoticeCenter) {
         const val KEY_YOGA_DURATION = "yogaSessionDuration"
         const val KEY_WORKOUT_DURATION = "workoutDuration"
         const val KEY_DESK_RELIEF_DURATION = "deskReliefDuration"
+        const val KEY_KNEE_CARE_DURATION = "kneeCareDuration"
         const val KEY_CAMERA_PICTURE = "showCameraPicture"
         const val KEY_SKELETON = "showSkeleton"
         const val KEY_SHOW_JOINT_ANGLES = "showJointAngles"

@@ -70,6 +70,14 @@ enum class DeskReliefDuration(private val enLabel: String, private val faLabel: 
     val label: String get() = tr(enLabel, faLabel)
 }
 
+enum class KneeCareDuration(private val enLabel: String, private val faLabel: String, val minutes: Int) {
+    MIN_10("10 min (Light)", "۱۰ دقیقه (سبک)", 10),
+    MIN_15("15 min (Standard)", "۱۵ دقیقه (استاندارد)", 15),
+    MIN_20("20 min (Full)", "۲۰ دقیقه (کامل)", 20);
+
+    val label: String get() = tr(enLabel, faLabel)
+}
+
 enum class GameDifficulty(
     private val enLabel: String,
     private val faLabel: String,
@@ -134,6 +142,9 @@ data class AppSettings(
     val deskReliefDuration: DeskReliefDuration = DeskReliefDuration.MIN_10,
     val deskReliefWorkSeconds: Int = 30,
     val deskReliefRestSeconds: Int = 10,
+    val kneeCareDuration: KneeCareDuration = KneeCareDuration.MIN_10,
+    val kneeCareWorkSeconds: Int = 40,
+    val kneeCareRestSeconds: Int = 15,
     val goalRates: Map<String, Int> = emptyMap(),
     val menuHoldSeconds: Float = 0.8f,
     val menuReachPercent: Float = 45f,
@@ -602,6 +613,26 @@ object SettingSpecs {
             read = { it.deskReliefRestSeconds.toFloat() }, write = { s, v -> s.copy(deskReliefRestSeconds = v.roundToInt()) },
         ),
     )
+    val kneeCare = listOf(
+        NumberSpec(
+            "kneeCareWorkSeconds",
+            "Knee exercise time",
+            "Seconds spent on each knee, thigh or hip exercise in Knee Care.",
+            15f, 60f, 5f, enUnit = " s",
+            faLabel = "مدت هر حرکت زانو",
+            faHelp = "مدت انجام هر تمرین زانو، ران یا لگن در تقویت زانو.",
+            read = { it.kneeCareWorkSeconds.toFloat() }, write = { s, v -> s.copy(kneeCareWorkSeconds = v.roundToInt()) },
+        ),
+        NumberSpec(
+            "kneeCareRestSeconds",
+            "Rest between knee moves",
+            "Seconds to rest and get into position for the next knee exercise.",
+            5f, 25f, 5f, enUnit = " s",
+            faLabel = "استراحت بین حرکات زانو",
+            faHelp = "فرصت استراحت و قرار گرفتن در وضعیت حرکت بعدی.",
+            read = { it.kneeCareRestSeconds.toFloat() }, write = { s, v -> s.copy(kneeCareRestSeconds = v.roundToInt()) },
+        ),
+    )
     val idleAutoCloseMinutes = NumberSpec(
         "idleAutoCloseMinutes",
         "Auto-close when idle",
@@ -613,7 +644,7 @@ object SettingSpecs {
         write = { s, v -> s.copy(idleAutoCloseMinutes = v.roundToInt()) },
     )
     val power = listOf(idleAutoCloseMinutes)
-    val all = playZone + playerLossToleranceList + tracking + fingers + round + yogaSessions + morningWorkout + deskRelief + gestureMenu + display + audio + power
+    val all = playZone + playerLossToleranceList + tracking + fingers + round + yogaSessions + morningWorkout + deskRelief + kneeCare + gestureMenu + display + audio + power
 }
 
 /** All validation problems, or an empty list when the settings are usable. */

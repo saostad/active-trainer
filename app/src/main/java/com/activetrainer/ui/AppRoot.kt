@@ -65,6 +65,7 @@ import com.activetrainer.i18n.tr
 import com.activetrainer.pose.CameraController
 import com.activetrainer.pose.PoseTracker
 import com.activetrainer.settings.DeskReliefDuration
+import com.activetrainer.settings.KneeCareDuration
 import com.activetrainer.settings.GameDifficulty
 import com.activetrainer.settings.WorkoutDuration
 import com.activetrainer.settings.YogaDuration
@@ -210,6 +211,8 @@ private fun HomeScreen(
                         onWorkoutDurationChange = { dur -> app.settings.update { it.copy(workoutDuration = dur) } },
                         deskReliefDuration = currentSettings.deskReliefDuration,
                         onDeskReliefDurationChange = { dur -> app.settings.update { it.copy(deskReliefDuration = dur) } },
+                        kneeCareDuration = currentSettings.kneeCareDuration,
+                        onKneeCareDurationChange = { dur -> app.settings.update { it.copy(kneeCareDuration = dur) } },
                         difficulty = currentSettings.difficultyFor(engine.selectedGame),
                         onDifficultyChange = { diff ->
                             app.settings.update { it.withDifficulty(engine.selectedGame, diff) }
@@ -346,6 +349,8 @@ private fun SessionCard(
     onWorkoutDurationChange: (WorkoutDuration) -> Unit,
     deskReliefDuration: DeskReliefDuration,
     onDeskReliefDurationChange: (DeskReliefDuration) -> Unit,
+    kneeCareDuration: KneeCareDuration,
+    onKneeCareDurationChange: (KneeCareDuration) -> Unit,
     difficulty: GameDifficulty,
     onDifficultyChange: (GameDifficulty) -> Unit,
     onSelect: (GameKind) -> Unit,
@@ -433,6 +438,16 @@ private fun SessionCard(
                     isSelected = { it == deskReliefDuration },
                     optionLabel = { it.label },
                     onSelect = onDeskReliefDurationChange,
+                )
+            }
+            if (selected == GameKind.KNEE_CARE) {
+                SettingDropdownRow(
+                    label = tr("Duration", "مدت"),
+                    options = KneeCareDuration.entries,
+                    selectedLabel = kneeCareDuration.label,
+                    isSelected = { it == kneeCareDuration },
+                    optionLabel = { it.label },
+                    onSelect = onKneeCareDurationChange,
                 )
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

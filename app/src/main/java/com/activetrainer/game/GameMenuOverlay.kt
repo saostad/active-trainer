@@ -24,6 +24,7 @@ import androidx.core.graphics.withSave
 import androidx.core.graphics.withTranslation
 import com.activetrainer.app
 import com.activetrainer.game.motion.DeskReliefGuides
+import com.activetrainer.game.motion.KneeCareGuides
 import com.activetrainer.game.motion.PartyCanvas
 import com.activetrainer.game.motion.Point
 import com.activetrainer.game.motion.PoseGuide
@@ -189,7 +190,8 @@ internal class GameMenuOverlay(private val context: Context? = null) {
         drawPageDots(canvas, engine.gridFirstColumn)
 
         val cue = gridStatusCue(engine.players.size, pointer.controller != null, pointer.armed, focused, activeScrollDir)
-        drawStatusLine(canvas, cue, 1008f)
+        // With more sessions than fit, the page dots take the space under the grid and the status line moves below them.
+        drawStatusLine(canvas, cue, if (MenuGrid.canScroll()) 1044f else 1008f)
     }
 
     private fun drawGridCard(canvas: Canvas, engine: GameEngine, kind: GameKind, bounds: RectF, focus: Boolean, progress: Float) {
@@ -232,6 +234,7 @@ internal class GameMenuOverlay(private val context: Context? = null) {
             GameKind.YOGA_FLOW -> tr("${s.yogaSessionDuration.minutes} min", "${AppLocale.num(s.yogaSessionDuration.minutes)} دقیقه")
             GameKind.MORNING_WORKOUT -> tr("${s.workoutDuration.minutes} min", "${AppLocale.num(s.workoutDuration.minutes)} دقیقه")
             GameKind.DESK_RELIEF -> tr("${s.deskReliefDuration.minutes} min", "${AppLocale.num(s.deskReliefDuration.minutes)} دقیقه")
+            GameKind.KNEE_CARE -> tr("${s.kneeCareDuration.minutes} min", "${AppLocale.num(s.kneeCareDuration.minutes)} دقیقه")
         }
         val rounds = engine.progress.statsFor(kind).roundsPlayed
         return if (rounds > 0) tr("$length · Completed $rounds×", "$length · ${AppLocale.num(rounds)} بار انجام شده") else length
@@ -254,6 +257,7 @@ internal class GameMenuOverlay(private val context: Context? = null) {
         GameKind.YOGA_FLOW -> PoseGuide.WARRIOR
         GameKind.MORNING_WORKOUT -> PoseGuide.VICTORY_STAR
         GameKind.DESK_RELIEF -> DeskReliefGuides.WRIST_PRAYER
+        GameKind.KNEE_CARE -> KneeCareGuides.LEG_RAISE_UP
     }
 
     private fun drawHeader(canvas: Canvas, engine: GameEngine, subtitle: String) {
@@ -527,6 +531,11 @@ internal class GameMenuOverlay(private val context: Context? = null) {
                 GameDifficulty.EASY -> tr("Gentle holds · Extra breathing", "کشش ملایم · تنفس بیشتر")
                 GameDifficulty.MEDIUM -> tr("Balanced desk & wrist rehab", "بازتوانی متعادل میز و مچ")
                 GameDifficulty.HARD -> tr("Deeper holds · Strict posture", "کشش عمیق‌تر · فرم دقیق‌تر")
+            }
+            GameKind.KNEE_CARE -> when (level) {
+                GameDifficulty.EASY -> tr("Shorter sets · Longer rest", "ست کوتاه‌تر · استراحت بیشتر")
+                GameDifficulty.MEDIUM -> tr("Balanced knee strengthening", "تقویت متعادل زانو")
+                GameDifficulty.HARD -> tr("Longer sets · Strict form", "ست طولانی‌تر · فرم دقیق")
             }
         }
         val goalLine = when (level) {

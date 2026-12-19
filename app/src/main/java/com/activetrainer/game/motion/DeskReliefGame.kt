@@ -64,6 +64,7 @@ internal class DeskReliefLogic(
     private val holdMsAccum = LongArray(playerCount.coerceAtLeast(1))
 
     private val detectors = Array(playerCount.coerceAtLeast(1)) { DeskExerciseDetector(schedule.first().exercise) }
+    private val angleTolerance = form.angleToleranceDegrees
     val formCoach = SessionFormCoach(playerCount, form).apply { startExercise(schedule.first().exercise) }
     val lastUpdates = arrayOfNulls<TrackUpdate>(playerCount.coerceAtLeast(1))
     private val events = mutableListOf<DeskReliefEvent>()
@@ -116,7 +117,7 @@ internal class DeskReliefLogic(
             stageElapsedMs += chunk
 
             for (slot in totalReps.indices) {
-                val raw = detectors[slot].update(chunk, poses[slot], tolerance, fingersTracked)
+                val raw = detectors[slot].update(chunk, poses[slot], tolerance, fingersTracked, angleTolerance)
                 val update = formCoach.coach(slot, poses[slot], raw, chunk, working = stage == DeskReliefStage.WORK)
                 lastUpdates[slot] = update
                 if (stage == DeskReliefStage.WORK) {
@@ -164,19 +165,22 @@ internal class DeskReliefLogic(
     }
 }
 
+/** A guided relief session: the desk break, or with [program] KNEE the knee-care floor routine. */
 internal class DeskReliefGame(
     settings: AppSettings,
     private val sound: SoundFx,
     private val progressRepo: GameProgressRepository? = null,
+    private val program: ReliefProgram = ReliefProgram.DESK,
 ) : Game {
-    override val kind = GameKind.DESK_RELIEF
+    override val kind = if (program == ReliefProgram.KNEE) GameKind.KNEE_CARE else GameKind.DESK_RELIEF
+    private val knee = program == ReliefProgram.KNEE
 
-    private val durationMinutes = settings.deskReliefDuration.minutes
-    private val schedule = DeskReliefPlanner.buildSchedule(
-        duration = settings.deskReliefDuration,
-        workSeconds = settings.deskReliefWorkSeconds,
-        restSeconds = settings.deskReliefRestSeconds,
-    )
+    private val durationMinutes = if (knee) settings.kneeCareDuration.minutes else settings.deskReliefDuration.minutes
+    private val schedule = if (knee) {
+        DeskReliefPlanner.buildSchedule(settings.kneeCareDuration, settings.kneeCareWorkSeconds, settings.kneeCareRestSeconds)
+    } else {
+        DeskReliefPlanner.buildSchedule(settings.deskReliefDuration, settings.deskReliefWorkSeconds, settings.deskReliefRestSeconds)
+    }
     private val logic = DeskReliefLogic(
         schedule = schedule,
         tolerance = settings.poseTolerancePercent / 100f,
@@ -216,10 +220,12 @@ internal class DeskReliefGame(
     /**
      * Smoothly animated pose guide between guideA and guideB, or breathing motion during REST. A hold whose two
      * guides differ (a fingertip press, a grip pull) moves gently between them; it is still checked against guideA.
+     * A knee-care rest shows the next move's starting position on the floor instead, so there is time to get into it.
      */
     internal val activeGuide: PoseGuide
         get() {
             val ex = logic.currentStep.exercise
+            if (logic.stage == DeskReliefStage.REST && knee) return ex.guideA
             if (logic.stage == DeskReliefStage.REST) {
                 val breath = computeBreathState(logic.stageElapsedMs)
                 return WorkoutGuides.BREATHE_EXHALE.lerp(WorkoutGuides.BREATHE_INHALE, breath.level)
@@ -261,7 +267,12 @@ internal class DeskReliefGame(
         val poses = if (transform == null) emptyMap() else buildMap {
             players.forEach { p ->
                 if (p.slot in 0 until settings.maxPlayers) {
-                    p.resilientMotionPose(transform, settings.landmarkVisibility)?.let { put(p.slot, it) }
+                    val pose = if (knee) {
+                        p.floorMotionPose(transform, settings.landmarkVisibility)
+                    } else {
+                        p.resilientMotionPose(transform, settings.landmarkVisibility)
+                    }
+                    pose?.let { put(p.slot, it) }
                 }
             }
         }
@@ -290,7 +301,7 @@ internal class DeskReliefGame(
         logic.advance(dtMs, poses)
 
         val isBreathingStage = logic.stage == DeskReliefStage.REST ||
-            logic.currentStep.exercise.trackingKind == DeskTrackingKind.HOLD_RELEASE
+            logic.currentStep.exercise.trackingKind.holds
         if (isBreathingStage && logic.stageElapsedMs >= 2_500L && logic.stageSecondsLeft > 3) {
             val inhaling = computeBreathState(logic.stageElapsedMs).inhaling
             if (inhaling != lastBreathInhaling) {
@@ -345,7 +356,9 @@ internal class DeskReliefGame(
         val phaseLabel = when {
             !hasStarted && countdownRemainingMs == countdownTotalMs -> "Waiting for player"
             !hasStarted -> "Get ready"
+            logic.isComplete && knee -> tr("Knee Care Complete", "تمرین زانو کامل شد")
             logic.isComplete -> tr("Relief Complete", "تمرین رفع خستگی کامل شد")
+            knee -> tr("$durationMinutes min Knee Care", "تقویت زانو ${AppLocale.num(durationMinutes)} دقیقه‌ای")
             else -> tr("$durationMinutes min Desk & Mouse Relief", "رفع خستگی میز و ماوس ${AppLocale.num(durationMinutes)} دقیقه‌ای")
         }
         return GameSummary(
@@ -370,7 +383,7 @@ internal class DeskReliefGame(
         val step = logic.currentStep
         val ex = step.exercise
         val isRest = logic.stage == DeskReliefStage.REST
-        val isHold = ex.trackingKind == DeskTrackingKind.HOLD_RELEASE
+        val isHold = ex.trackingKind.holds
         val primary = participants.firstOrNull() ?: 0
         val totalReps = logic.totalReps.sum()
         val totalHold = logic.holdSeconds.sum()
@@ -385,7 +398,7 @@ internal class DeskReliefGame(
             clockLabel = tr("Remaining", "باقی‌مانده"),
             metrics = listOf(
                 if (isHold) {
-                    HudMetric(tr("${logic.holdSeconds[primary]}s", "${AppLocale.num(logic.holdSeconds[primary])} ث"), tr("Stretch time", "زمان کشش"))
+                    HudMetric(tr("${logic.holdSeconds[primary]}s", "${AppLocale.num(logic.holdSeconds[primary])} ث"), holdLabel)
                 } else {
                     HudMetric("${logic.stepReps[primary]}", tr("Reps", "تکرار"))
                 },
@@ -399,7 +412,7 @@ internal class DeskReliefGame(
             canvas,
             participants.map { slot ->
                 val value = if (isHold) {
-                    if (logic.lastUpdates.getOrNull(slot)?.stretchAligned == true) tr("Holding", "در حال کشش") else tr("Adjust", "تنظیم فرم")
+                    if (logic.lastUpdates.getOrNull(slot)?.stretchAligned == true) tr("Holding", if (knee) "در حال نگه‌داشتن" else "در حال کشش") else tr("Adjust", "تنظیم فرم")
                 } else {
                     tr("${logic.stepReps[slot]} reps", "${AppLocale.num(logic.stepReps[slot])} تکرار")
                 }
@@ -425,7 +438,9 @@ internal class DeskReliefGame(
             ringFraction = 1f - logic.stageProgress,
             title = ex.title,
             subtitle = ex.targetArea,
-            hint = if (isRest) {
+            hint = if (isRest && knee) {
+                tr("Get into position", "در وضعیت حرکت بعدی قرار بگیر")
+            } else if (isRest) {
                 if (breath.inhaling) tr("Inhale slowly", "دم آرام") else tr("Exhale, drop your shoulders", "بازدم، شانه‌ها رها")
             } else {
                 ex.motionHint
@@ -447,7 +462,7 @@ internal class DeskReliefGame(
             { c, l, t, r, b -> guide.drawHands(c, it, guideBlend, l, t, r, b, Studio.FIGURE, status, pulsePhase) }
         }
         hud.drawCoach(canvas, card, closeUp) { c, cx, cy, scale ->
-            if (isRest) {
+            if (isRest && !knee) {
                 paint.color = ColorUtils.setAlphaComponent(Studio.CALM, (24 + breath.level * 40).toInt())
                 c.drawCircle(cx, cy - scale * 0.6f, scale * (0.9f + breath.level * 0.5f), paint)
             }
@@ -463,6 +478,9 @@ internal class DeskReliefGame(
             angles.draw(canvas, pose, readout.report, readout.neutral)
         }
     }
+
+    /** What held time is called: a quad set is a hold, not a stretch. */
+    private val holdLabel: String get() = if (knee) tr("Hold time", "زمان نگه‌داشتن") else tr("Stretch time", "زمان کشش")
 
     /** Good-form reps out of judged reps in this exercise, e.g. "7/9". */
     private fun goodFormMetric(slot: Int): HudMetric {
@@ -493,12 +511,23 @@ internal class DeskReliefGame(
             canvas,
             eyebrow = tr("Guided session", "جلسه راهنما"),
             title = kind.title,
-            facts = tr(
-                "$durationMinutes min · ${logic.totalSteps} exercises · For long hours at a desk",
-                "${AppLocale.num(durationMinutes)} دقیقه · ${AppLocale.num(logic.totalSteps)} حرکت · برای ساعت‌های طولانی پشت میز",
-            ),
+            facts = if (knee) {
+                tr(
+                    "$durationMinutes min · ${logic.totalSteps} exercises · On a mat on the floor",
+                    "${AppLocale.num(durationMinutes)} دقیقه · ${AppLocale.num(logic.totalSteps)} حرکت · روی زیرانداز روی زمین",
+                )
+            } else {
+                tr(
+                    "$durationMinutes min · ${logic.totalSteps} exercises · For long hours at a desk",
+                    "${AppLocale.num(durationMinutes)} دقیقه · ${AppLocale.num(logic.totalSteps)} حرکت · برای ساعت‌های طولانی پشت میز",
+                )
+            },
             sections = phases.map { it.title to it.accentColor },
-            instruction = tr("Stand facing the camera with your whole body in view", "رو به دوربین بایستید تا تمام بدنتان دیده شود"),
+            instruction = if (knee) {
+                tr("Sit on a mat side-on to the camera, legs out straight, with your whole body in view", "روی زیرانداز به پهلو نسبت به دوربین بنشین و پاها را صاف دراز کن تا تمام بدنت دیده شود")
+            } else {
+                tr("Stand facing the camera with your whole body in view", "رو به دوربین بایستید تا تمام بدنتان دیده شود")
+            },
         )
     }
 
@@ -518,13 +547,20 @@ internal class DeskReliefGame(
             stats = listOf(
                 HudMetric(tr("$durationMinutes min", "${AppLocale.num(durationMinutes)} دقیقه"), tr("Duration", "مدت")),
                 goodFormTile() ?: HudMetric("${logic.totalSteps}", tr("Exercises", "حرکت‌ها")),
-                HudMetric("$totalReps", tr("Mobility reps", "تکرارها")),
-                HudMetric(tr("${totalHold}s", "${AppLocale.num(totalHold)} ث"), tr("Stretch time", "زمان کشش")),
+                HudMetric("$totalReps", if (knee) tr("Reps", "تکرارها") else tr("Mobility reps", "تکرارها")),
+                HudMetric(tr("${totalHold}s", "${AppLocale.num(totalHold)} ث"), holdLabel),
             ),
-            note = tr(
-                "Repeat a short relief break every 2–3 hours of desk work to keep wrists, shoulders and back comfortable.",
-                "هر ۲ تا ۳ ساعت کار پشت میز، یک استراحت کوتاه انجام دهید تا مچ، شانه و کمر راحت بمانند.",
-            ),
+            note = if (knee) {
+                tr(
+                    "Do this routine most days. Stop any move that makes your knee pain sharper, and see a physical therapist if pain persists.",
+                    "این تمرین را بیشتر روزها انجام دهید. هر حرکتی که درد زانو را تیزتر کرد متوقف کنید و اگر درد ادامه داشت به فیزیوتراپ مراجعه کنید.",
+                )
+            } else {
+                tr(
+                    "Repeat a short relief break every 2–3 hours of desk work to keep wrists, shoulders and back comfortable.",
+                    "هر ۲ تا ۳ ساعت کار پشت میز، یک استراحت کوتاه انجام دهید تا مچ، شانه و کمر راحت بمانند.",
+                )
+            },
             players = participants.map { slot ->
                 PlayerLine(
                     AppLocale.playerLabel(slot),

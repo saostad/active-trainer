@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import com.activetrainer.audio.SoundFx
 import com.activetrainer.game.motion.DeskReliefGame
 import com.activetrainer.game.motion.MorningWorkoutGame
+import com.activetrainer.game.motion.ReliefProgram
 import com.activetrainer.game.motion.YogaFlowGame
 import com.activetrainer.game.motion.YogaTrainerGame
 import com.activetrainer.i18n.AppLocale
@@ -92,6 +93,12 @@ enum class GameKind(
         "A 5 to 20-minute mobility routine for long hours at a desk: wrists and forearms, neck, rounded shoulders, upper back and hips.",
         "تمرین تخصصی ۵، ۱۰، ۱۵ یا ۲۰ دقیقه‌ای برای رفع خستگی کار با ماوس، کیبورد و نشستن پشت میز: مچ و ساعد، گردن، شانه‌ها، بالای کمر و لگن.",
         "Mobility", "تحرک و اصلاح", 4, 0xFF14B8A6.toInt(), 0xFF38BDF8.toInt(),
+    ),
+    KNEE_CARE(
+        "Knee Care", "تقویت زانو",
+        "A 10 to 20-minute floor routine that strengthens the thighs and hips around a painful knee: quad sets, leg raises, short-arc quads, bridges and side leg lifts.",
+        "تمرین ۱۰ تا ۲۰ دقیقه‌ای روی زمین برای تقویت ران و لگن در زانودرد: انقباض چهارسر، بالا بردن پای صاف، باز کردن زانو روی رول، پل و بالا بردن پا به پهلو.",
+        "Rehab", "توانبخشی", 4, 0xFF60A5FA.toInt(), 0xFFA78BFA.toInt(),
     );
 
     val title: String get() = tr(enTitle, faTitle)
@@ -112,13 +119,13 @@ enum class GameKind(
 
     internal val backgroundMusic: SoundFx.Music?
         get() = when (this) {
-            YOGA_TRAINER, YOGA_FLOW, DESK_RELIEF -> SoundFx.Music.YOGA_ZEN
+            YOGA_TRAINER, YOGA_FLOW, DESK_RELIEF, KNEE_CARE -> SoundFx.Music.YOGA_ZEN
             MORNING_WORKOUT -> SoundFx.Music.DANCE_TROPICAL
         }
 
     internal val backgroundPlaylist: List<SoundFx.Music>
         get() = when (this) {
-            YOGA_TRAINER, YOGA_FLOW, DESK_RELIEF -> SoundFx.Music.ZEN_PLAYLIST
+            YOGA_TRAINER, YOGA_FLOW, DESK_RELIEF, KNEE_CARE -> SoundFx.Music.ZEN_PLAYLIST
             MORNING_WORKOUT -> SoundFx.Music.WORKOUT_WARMUP_PLAYLIST
         }
 
@@ -135,6 +142,7 @@ enum class GameKind(
             YOGA_FLOW -> YogaFlowGame(tuned, sound, progress)
             MORNING_WORKOUT -> MorningWorkoutGame(tuned, sound, progress)
             DESK_RELIEF -> DeskReliefGame(tuned, sound, progress)
+            KNEE_CARE -> DeskReliefGame(tuned, sound, progress, ReliefProgram.KNEE)
         }
     }
 }
@@ -181,6 +189,12 @@ fun AppSettings.effectiveFor(kind: GameKind): AppSettings {
         GameKind.DESK_RELIEF -> copy(
             deskReliefWorkSeconds = sScale("deskReliefWorkSeconds", 0.85f, 1.25f).roundToInt(),
             deskReliefRestSeconds = sShift("deskReliefRestSeconds", 5f, -5f).roundToInt(),
+            poseTolerancePercent = sShift("poseTolerancePercent", 10f, -6f),
+            formAngleToleranceDegrees = sShift("formAngleToleranceDegrees", 5f, -4f),
+        )
+        GameKind.KNEE_CARE -> copy(
+            kneeCareWorkSeconds = sScale("kneeCareWorkSeconds", 0.75f, 1.25f).roundToInt(),
+            kneeCareRestSeconds = sShift("kneeCareRestSeconds", 5f, -5f).roundToInt(),
             poseTolerancePercent = sShift("poseTolerancePercent", 10f, -6f),
             formAngleToleranceDegrees = sShift("formAngleToleranceDegrees", 5f, -4f),
         )

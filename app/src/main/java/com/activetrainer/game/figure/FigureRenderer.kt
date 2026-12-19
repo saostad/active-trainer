@@ -8,6 +8,7 @@ import android.graphics.Shader
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.withClip
 import androidx.core.graphics.withTranslation
+import com.activetrainer.game.motion.GuideView
 import com.activetrainer.game.motion.PoseGuide
 import kotlin.math.cos
 import kotlin.math.max
@@ -80,11 +81,20 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
     /** The guide last skinned, so a close-up of the same pose reuses it. */
     private var skinned: PoseGuide? = null
 
-    /** Draws [guide] standing on the floor, so squats and seated poses sink rather than lift their feet. */
+    /**
+     * Draws [guide] standing on the floor, so squats and seated poses sink rather than lift their feet, seen from the
+     * side its view asks for.
+     */
     fun drawGuide(canvas: Canvas, guide: PoseGuide, x: Float, y: Float, scale: Float, tones: IntArray) {
         skin(guide)
         var lowest = Float.MAX_VALUE
         for (v in 0 until vertexCount) lowest = min(lowest, world[v * 3 + 1])
+        when (guide.view) {
+            GuideView.FRONT -> toView(1f, 0f)
+            // A quarter turn either way: cos 0, sin +-1.
+            GuideView.FACING_RIGHT -> toView(0f, 1f)
+            GuideView.FACING_LEFT -> toView(0f, -1f)
+        }
         drawFull(canvas, x, y, scale, tones, lift = restFloor - lowest, lowest = restFloor)
     }
 
@@ -95,6 +105,7 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
         skinned = null
         var lowest = Float.MAX_VALUE
         for (v in 0 until vertexCount) lowest = min(lowest, world[v * 3 + 1])
+        toView(1f, 0f)
         drawFull(canvas, x, y, scale, tones, lift = 0f, lowest = lowest)
     }
 
@@ -150,20 +161,29 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
         skinned = guide
     }
 
+    /** Draws the figure already turned into [view], with the rest pose's hip centre at ([x], [y]). */
     private fun drawFull(canvas: Canvas, x: Float, y: Float, scale: Float, tones: IntArray, lift: Float, lowest: Float) {
-        toView(1f, 0f)
         val k = scale * FIT / skeleton.torsoLength
         val hip = skeleton.restHipCentre
+        // The parts resting on the floor, so a figure lying or sitting stretched out casts its shadow along its length.
+        val contact = lowest + skeleton.torsoLength * CONTACT_HEIGHT
+        var left = Float.MAX_VALUE
+        var right = -Float.MAX_VALUE
         for (v in 0 until vertexCount) {
             screen[v * 2] = x + (view[v * 3] - hip.x) * k
             screen[v * 2 + 1] = y - (view[v * 3 + 1] + lift - hip.y) * k
+            if (view[v * 3 + 1] + lift <= contact) {
+                left = min(left, screen[v * 2])
+                right = max(right, screen[v * 2])
+            }
         }
         shade(tones)
 
-        // A soft contact shadow under the feet.
         val floorY = y - (lowest - hip.y) * k
-        canvas.withTranslation(x, floorY) {
-            scale(skeleton.torsoLength * k * 0.9f, skeleton.torsoLength * k * 0.14f)
+        val standing = skeleton.torsoLength * k * SHADOW_HALF_WIDTH
+        val stretched = (right - left) / 2f > standing
+        canvas.withTranslation(if (stretched) (left + right) / 2f else x, floorY) {
+            scale(if (stretched) (right - left) / 2f else standing, skeleton.torsoLength * k * 0.14f)
             drawCircle(0f, 0f, 1f, shadowPaint)
         }
         drawMesh(canvas)
@@ -280,6 +300,12 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
 
         /** The mannequin's arms are longer than the guide's, so it is drawn a little smaller to stay in frame. */
         private const val FIT = 0.9f
+
+        /** Half the width of the shadow under a standing figure, in trunk lengths. */
+        private const val SHADOW_HALF_WIDTH = 0.9f
+
+        /** Parts of the figure up to this high above the floor, in trunk lengths, rest on it and cast the shadow. */
+        private const val CONTACT_HEIGHT = 0.12f
 
         /** A close-up fits one rest hand's width into this share of its box; two hands get [BOTH_HANDS_SPAN] times the room. */
         private const val HAND_FILL = 0.62f

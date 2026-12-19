@@ -37,16 +37,22 @@ class MenuGridTest {
     }
 
     @Test
-    fun allFourSessionsFitInATwoByTwoGridWithoutScrolling() {
+    fun fiveSessionsScrollAcrossATwoByTwoGrid() {
         val sessions = GameKind.entries
-        assertEquals(4, sessions.size)
-        assertEquals(2, MenuGrid.columnCount())
-        assertFalse(MenuGrid.canScroll())
+        assertEquals(5, sessions.size)
+        assertEquals(3, MenuGrid.columnCount())
+        assertTrue(MenuGrid.canScroll())
         assertEquals(GameKind.YOGA_TRAINER, MenuGrid.gameInCell(0, 0))
         assertEquals(GameKind.MORNING_WORKOUT, MenuGrid.gameInCell(0, 1))
         assertEquals(GameKind.YOGA_FLOW, MenuGrid.gameInCell(0, 2))
         assertEquals(GameKind.DESK_RELIEF, MenuGrid.gameInCell(0, 3))
         assertNull(MenuGrid.gameInCell(0, 4))
+        // Scrolled one column, Knee Care shows beside Morning Workout and its row below is empty.
+        assertEquals(GameKind.MORNING_WORKOUT, MenuGrid.gameInCell(1, 0))
+        assertEquals(GameKind.KNEE_CARE, MenuGrid.gameInCell(1, 1))
+        assertEquals(GameKind.DESK_RELIEF, MenuGrid.gameInCell(1, 2))
+        assertNull(MenuGrid.gameInCell(1, 3))
+        assertEquals(1, MenuGrid.firstColumnShowing(GameKind.KNEE_CARE, 0))
     }
 
     @Test

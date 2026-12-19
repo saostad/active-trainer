@@ -6,6 +6,8 @@ import com.activetrainer.game.motion.BodyAngle
 import com.activetrainer.game.motion.DeskExercise
 import com.activetrainer.game.motion.DeskForms
 import com.activetrainer.game.motion.FormChecker
+import com.activetrainer.game.motion.GuideView
+import com.activetrainer.game.motion.KneeCareGuides
 import com.activetrainer.game.motion.HandShape
 import com.activetrainer.game.motion.Leg
 import com.activetrainer.game.motion.MorningExercise
@@ -98,9 +100,47 @@ class DemoFigureTest {
                 val (guideLimb, upper, lower) = limb
                 val end = if (upper in skeleton.upperArm) skeleton.hand else skeleton.foot
                 val endBone = end[if (upper == skeleton.upperArm[0] || upper == skeleton.thigh[0]) 0 else 1]
-                assertSameDirection("$name $limbName upper", guideLimb.start, guideLimb.joint, at(upper), at(lower))
-                assertSameDirection("$name $limbName lower", guideLimb.joint, guideLimb.end, at(lower), at(endBone))
+                assertSameDirection("$name $limbName upper", guideLimb.start, guideLimb.joint, at(upper), at(lower), guide.view)
+                assertSameDirection("$name $limbName lower", guideLimb.joint, guideLimb.end, at(lower), at(endBone), guide.view)
             }
+        }
+    }
+
+    @Test
+    fun `a figure lying down lies flat from the shoulders through the pelvis`() {
+        val pose = FigurePose(skeleton.boneCount)
+        val globals = FloatArray(skeleton.boneCount * 16)
+        fun lowBack(guide: PoseGuide): Vec3 {
+            FigurePoser.fromGuide(skeleton, guide, pose)
+            skeleton.globals(pose, globals)
+            fun at(bone: Int) = Mat4.translation(globals, bone * 16)
+            val hips = (at(skeleton.thigh[0]) + at(skeleton.thigh[1])) * 0.5f
+            return (at(skeleton.spine[0]) - hips).normalized()
+        }
+        // Standing, the pelvis stays upright.
+        assertTrue(lowBack(PoseGuide.REST).y > 0.9f)
+        // Lying on the back or on the side, the low back runs along the floor instead of folding up at the waist.
+        for (guide in listOf(KneeCareGuides.BRIDGE_DOWN, KneeCareGuides.SIDE_LYING_DOWN, KneeCareGuides.SIDE_LYING_DOWN.mirrored())) {
+            val back = lowBack(guide)
+            assertTrue("low back $back", abs(back.y) < 0.4f)
+        }
+    }
+
+    @Test
+    fun `a side view lays the limbs in the figure's own front-back plane`() {
+        val pose = FigurePose(skeleton.boneCount)
+        val globals = FloatArray(skeleton.boneCount * 16)
+        for (guide in listOf(KneeCareGuides.LEG_RAISE_UP, KneeCareGuides.LEG_RAISE_UP.mirrored())) {
+            FigurePoser.fromGuide(skeleton, guide, pose)
+            skeleton.globals(pose, globals)
+            fun at(bone: Int) = Mat4.translation(globals, bone * 16)
+            val shin = (at(skeleton.foot[0]) - at(skeleton.calf[0])).normalized()
+            assertTrue("shin $shin", abs(shin.x) < 0.05f)
+            // The raised leg, the right one facing right and the left one mirrored, points forward and up; the camera
+            // turn decides which screen side "forward" is.
+            val side = if (guide.view == GuideView.FACING_RIGHT) 0 else 1
+            val leg = (at(skeleton.foot[side]) - at(skeleton.thigh[side])).normalized()
+            assertTrue("leg $leg", leg.z > 0.7f && leg.y > 0.4f)
         }
     }
 
@@ -285,10 +325,16 @@ class DemoFigureTest {
         to: Point,
         a: Vec3,
         b: Vec3,
+        view: GuideView = GuideView.FRONT,
     ) {
         val gx = to.x - from.x
         val gy = -(to.y - from.y)
-        val mx = b.x - a.x
+        // A side view shows the figure's front-back axis across the screen.
+        val mx = when (view) {
+            GuideView.FRONT -> b.x - a.x
+            GuideView.FACING_RIGHT -> b.z - a.z
+            GuideView.FACING_LEFT -> a.z - b.z
+        }
         val my = b.y - a.y
         val guideLength = hypot(gx, gy)
         val modelLength = hypot(mx, my)

@@ -2,7 +2,7 @@
 
 # Active Trainer
 
-A camera-based guided yoga, morning fitness, and ergonomic posture trainer for Android (with optional USB-C → HDMI TV output).
+A camera-based guided yoga, morning fitness, ergonomic posture and knee-care trainer for Android (with optional USB-C → HDMI TV output).
 Tracks bodies locally on the device using MediaPipe BlazePose or YOLO26-Pose LiteRT — video is never saved or uploaded.
 
 ## Sessions
@@ -11,6 +11,7 @@ Tracks bodies locally on the device using MediaPipe BlazePose or YOLO26-Pose Lit
 - **Yoga Flow**: Complete 15, 20, or 30-minute yoga classes flowing smoothly from warm-up to deep stretch.
 - **Morning Workout**: 10, 15, 20, or 30-minute full-body morning workouts covering warm-up, cardio, strength, and cool-down stretches with automatic rep counting and per-rep form checks (squat depth, knee lift, overhead reach) scored as good-form reps.
 - **Desk & Mouse Relief**: Targeted 5, 10, 15, or 20-minute physiotherapy & mobility routine built specifically for prolonged desk sitting, mouse, and keyboard use — covering wrists & forearms (median nerve glide, wrist flexor release), tech-neck & mouse-shoulder tension, chest opening & scapular retraction (W-to-Y wall angels, scapular rows, thoracic open-book sweeps), and hip/glute reactivation, with joint-angle checks on every held stretch and rep, and finger tracking for the hand and wrist stretches (open palms, spread fingers, wrists bent back).
+- **Knee Care**: 10, 15 or 20-minute floor routine that strengthens the thighs and hips around a painful knee: quad sets, straight leg raises, short-arc quads, bridges (single-leg bridges in longer sessions) and side-lying leg lifts, done on a mat lying side-on to the camera. Reps count from the leg lift, knee straightening and hip line; a leg raise only counts with the knee straight.
 
 ## Build and test
 
@@ -44,6 +45,9 @@ Hands are posed in code too: each guide can set the knuckle bend, finger-joint b
 and palm direction (`GuideHand`). Desk Relief's hand moves (hook to fist, spread and clasp, spider press,
 hook grip, nerve glide, prayer, overhead reach) show a close-up of the figure's hands beside it.
 Settings → "Hand close-up" turns it off.
+
+Knee Care's floor moves are drawn side-on (`GuideView.FACING_RIGHT` / `FACING_LEFT`): the camera turns
+a quarter round, and a trunk lying down takes the pelvis with it so the figure lies flat.
 
 For new moves, see [docs/animation-sources.md](docs/animation-sources.md): free sources, what each
 license allows, and how to add a clip. The [MoveKit exercise database](https://movekit-dev.github.io/exercise-database/)
