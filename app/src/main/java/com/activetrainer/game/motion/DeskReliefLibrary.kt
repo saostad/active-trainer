@@ -1,6 +1,6 @@
 package com.activetrainer.game.motion
 
-import com.activetrainer.audio.SoundFx
+import com.activetrainer.audio.MusicMood
 import com.activetrainer.i18n.tr
 import com.activetrainer.settings.AppSettings
 import com.activetrainer.settings.DeskReliefDuration
@@ -19,36 +19,37 @@ internal enum class DeskReliefPhase(
     private val enTitle: String,
     private val faTitle: String,
     val accentColor: Int,
-    val music: SoundFx.Music,
-    val playlist: List<SoundFx.Music>,
     val program: ReliefProgram = ReliefProgram.DESK,
 ) {
     WRISTS_ARMS(
         "Hands & Wrists", "دست و مچ",
-        0xFF2DD4BF.toInt(), SoundFx.Music.YOGA_ZEN, SoundFx.Music.ZEN_PLAYLIST,
+        0xFF2DD4BF.toInt(),
     ),
     NECK_SHOULDERS(
         "Neck & Shoulders", "گردن و شانه‌ها",
-        0xFF38BDF8.toInt(), SoundFx.Music.ZEN_BREEZE, SoundFx.Music.ZEN_PLAYLIST,
+        0xFF38BDF8.toInt(),
     ),
     POSTURE_BACK(
         "Upper Back & Chest", "بالای کمر و سینه",
-        0xFF34D399.toInt(), SoundFx.Music.DANCE_TROPICAL, SoundFx.Music.WORKOUT_WARMUP_PLAYLIST,
+        0xFF34D399.toInt(),
     ),
     HIPS_RESET(
         "Hips & Posture Reset", "لگن و تنظیم فرم بدن",
-        0xFFFBBF24.toInt(), SoundFx.Music.YOGA_ZEN, SoundFx.Music.ZEN_PLAYLIST,
+        0xFFFBBF24.toInt(),
     ),
     KNEE_QUADS(
         "Thigh & Knee", "ران و زانو",
-        0xFF60A5FA.toInt(), SoundFx.Music.YOGA_ZEN, SoundFx.Music.ZEN_PLAYLIST, ReliefProgram.KNEE,
+        0xFF60A5FA.toInt(), ReliefProgram.KNEE,
     ),
     KNEE_HIPS(
         "Glutes & Hips", "باسن و لگن",
-        0xFFA78BFA.toInt(), SoundFx.Music.ZEN_BREEZE, SoundFx.Music.ZEN_PLAYLIST, ReliefProgram.KNEE,
+        0xFFA78BFA.toInt(), ReliefProgram.KNEE,
     );
 
     val title: String get() = tr(enTitle, faTitle)
+
+    /** Every phase keeps the same upbeat playlist, so the music runs on across phase changes. */
+    val mood: MusicMood get() = MusicMood.ENERGY
 }
 
 internal enum class DeskTrackingKind {

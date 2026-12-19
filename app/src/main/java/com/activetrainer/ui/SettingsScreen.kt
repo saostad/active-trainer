@@ -45,9 +45,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.activetrainer.game.GameKind
-import com.activetrainer.game.difficultyFor
-import com.activetrainer.game.withDifficulty
 import com.activetrainer.i18n.AppLanguage
 import com.activetrainer.i18n.AppLocale
 import com.activetrainer.i18n.tr
@@ -56,7 +53,7 @@ import com.activetrainer.settings.AppSettings
 import com.activetrainer.settings.CameraChoice
 import com.activetrainer.settings.DeskReliefDuration
 import com.activetrainer.settings.KneeCareDuration
-import com.activetrainer.settings.GameDifficulty
+import com.activetrainer.settings.MusicStyle
 import com.activetrainer.settings.GamePlaySummary
 import com.activetrainer.settings.NumberSpec
 import com.activetrainer.settings.PlayStatsRepository
@@ -102,8 +99,8 @@ private enum class SettingsCategory(
     GAMES(
         "Session rules",
         "تنظیمات تمرین‌ها",
-        "Difficulty, yoga holds, and morning workout intervals",
-        "درجه سختی، مدت حرکات یوگا و بازه‌های ورزش صبحگاهی",
+        "Hold, move and rest times for each session",
+        "زمان حرکت، نگه داشتن و استراحت هر تمرین",
     ),
     CAMERA(
         "Camera & tracking",
@@ -383,22 +380,6 @@ fun SettingsScreen(repo: SettingsRepository, playStats: PlayStatsRepository, onB
                     }
                 }
                 if (category == SettingsCategory.GAMES) {
-                    item { Section(tr("Difficulty", "درجه سختی")) }
-                    item {
-                        ChoiceRow(
-                            tr("Set all sessions", "تنظیم برای همه تمرین‌ها"),
-                            GameDifficulty.entries,
-                            null,
-                            { it.label },
-                        ) { v -> update { it.withAllDifficulties(v) } }
-                    }
-                    GameKind.entries.forEach { kind ->
-                        item("diff_${kind.name}") {
-                            ChoiceRow(kind.title, GameDifficulty.entries, s.difficultyFor(kind), { it.label }) { v ->
-                                update { it.withDifficulty(kind, v) }
-                            }
-                        }
-                    }
                     item { Section(tr("All sessions", "همه تمرین‌ها")) }
                     SettingSpecs.round.forEach { spec -> item(spec.key) { NumberRow(spec, s, update) } }
                     item {
@@ -487,6 +468,9 @@ fun SettingsScreen(repo: SettingsRepository, playStats: PlayStatsRepository, onB
                     }
                     item { SwitchRow(tr("Sound effects", "افکت‌های صوتی"), s.soundOn) { v -> update { it.copy(soundOn = v) } } }
                     item { SwitchRow(tr("Background music", "موسیقی پس‌زمینه"), s.musicOn) { v -> update { it.copy(musicOn = v) } } }
+                    if (s.musicOn) {
+                        item { ChoiceRow(tr("Music style", "سبک موسیقی"), MusicStyle.entries, s.musicStyle, { it.label }) { v -> update { it.copy(musicStyle = v) } } }
+                    }
                     item {
                         SwitchRow(
                             tr("Voice coach (English & Persian)", "صدای مربی (فارسی و انگلیسی)"),

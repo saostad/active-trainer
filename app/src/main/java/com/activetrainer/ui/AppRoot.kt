@@ -57,8 +57,6 @@ import com.activetrainer.game.ArcadePage
 import com.activetrainer.game.EngineStatus
 import com.activetrainer.game.GameKind
 import com.activetrainer.game.GameView
-import com.activetrainer.game.difficultyFor
-import com.activetrainer.game.withDifficulty
 import com.activetrainer.i18n.AppLanguage
 import com.activetrainer.i18n.AppLocale
 import com.activetrainer.i18n.tr
@@ -66,7 +64,6 @@ import com.activetrainer.pose.CameraController
 import com.activetrainer.pose.PoseTracker
 import com.activetrainer.settings.DeskReliefDuration
 import com.activetrainer.settings.KneeCareDuration
-import com.activetrainer.settings.GameDifficulty
 import com.activetrainer.settings.WorkoutDuration
 import com.activetrainer.settings.YogaDuration
 import kotlinx.coroutines.flow.StateFlow
@@ -179,49 +176,21 @@ private fun HomeScreen(
                         )
                     }
                 }
-                val difficulty = engine.difficultySelection
-                if (difficulty != null) {
-                    Text(
-                        tr("${engine.selectedGame.title} — Difficulty", "${engine.selectedGame.title} — درجه سختی"),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    SettingDropdownRow(
-                        label = tr("Difficulty", "سختی"),
-                        options = GameDifficulty.entries,
-                        selectedLabel = difficulty.label,
-                        isSelected = { it == difficulty },
-                        optionLabel = { it.label },
-                        onSelect = app.engine::selectDifficulty,
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { app.engine.browseGames(-1) }) { Text(tr("Easier", "آسان‌تر")) }
-                        OutlinedButton(onClick = { app.engine.browseGames(1) }) { Text(tr("Harder", "سخت‌تر")) }
-                    }
-                    Button(onClick = { app.engine.startGame(engine.selectedGame) }) {
-                        Text(tr("Start ${engine.selectedGame.title} (${difficulty.shortLabel})", "شروع ${engine.selectedGame.title} (${difficulty.shortLabel})"))
-                    }
-                    TextButton(onClick = app.engine::cancelDifficultySelection) { Text(tr("Back", "بازگشت")) }
-                } else {
-                    SessionCard(
-                        engine = engine,
-                        selected = engine.selectedGame,
-                        yogaDuration = currentSettings.yogaSessionDuration,
-                        onYogaDurationChange = { dur -> app.settings.update { it.copy(yogaSessionDuration = dur) } },
-                        workoutDuration = currentSettings.workoutDuration,
-                        onWorkoutDurationChange = { dur -> app.settings.update { it.copy(workoutDuration = dur) } },
-                        deskReliefDuration = currentSettings.deskReliefDuration,
-                        onDeskReliefDurationChange = { dur -> app.settings.update { it.copy(deskReliefDuration = dur) } },
-                        kneeCareDuration = currentSettings.kneeCareDuration,
-                        onKneeCareDurationChange = { dur -> app.settings.update { it.copy(kneeCareDuration = dur) } },
-                        difficulty = currentSettings.difficultyFor(engine.selectedGame),
-                        onDifficultyChange = { diff ->
-                            app.settings.update { it.withDifficulty(engine.selectedGame, diff) }
-                        },
-                        onSelect = app.engine::selectGame,
-                        onStart = app.engine::startGame,
-                        onStop = app.engine::stopGame,
-                    )
-                }
+                SessionCard(
+                    engine = engine,
+                    selected = engine.selectedGame,
+                    yogaDuration = currentSettings.yogaSessionDuration,
+                    onYogaDurationChange = { dur -> app.settings.update { it.copy(yogaSessionDuration = dur) } },
+                    workoutDuration = currentSettings.workoutDuration,
+                    onWorkoutDurationChange = { dur -> app.settings.update { it.copy(workoutDuration = dur) } },
+                    deskReliefDuration = currentSettings.deskReliefDuration,
+                    onDeskReliefDurationChange = { dur -> app.settings.update { it.copy(deskReliefDuration = dur) } },
+                    kneeCareDuration = currentSettings.kneeCareDuration,
+                    onKneeCareDurationChange = { dur -> app.settings.update { it.copy(kneeCareDuration = dur) } },
+                    onSelect = app.engine::selectGame,
+                    onStart = app.engine::startGame,
+                    onStop = app.engine::stopGame,
+                )
                 NoticeList(notices, onDismiss = app.notices::clear)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
@@ -351,8 +320,6 @@ private fun SessionCard(
     onDeskReliefDurationChange: (DeskReliefDuration) -> Unit,
     kneeCareDuration: KneeCareDuration,
     onKneeCareDurationChange: (KneeCareDuration) -> Unit,
-    difficulty: GameDifficulty,
-    onDifficultyChange: (GameDifficulty) -> Unit,
     onSelect: (GameKind) -> Unit,
     onStart: (GameKind) -> Unit,
     onStop: () -> Unit,
@@ -402,14 +369,6 @@ private fun SessionCard(
         Column(Modifier.padding(12.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(selected.title, style = MaterialTheme.typography.titleLarge)
             Text(selected.description, style = MaterialTheme.typography.bodyMedium)
-            SettingDropdownRow(
-                label = tr("Difficulty", "سختی"),
-                options = GameDifficulty.entries,
-                selectedLabel = difficulty.label,
-                isSelected = { it == difficulty },
-                optionLabel = { it.label },
-                onSelect = onDifficultyChange,
-            )
             if (selected == GameKind.YOGA_FLOW) {
                 SettingDropdownRow(
                     label = tr("Duration", "مدت"),

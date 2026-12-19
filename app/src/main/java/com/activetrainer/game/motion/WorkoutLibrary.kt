@@ -1,6 +1,6 @@
 package com.activetrainer.game.motion
 
-import com.activetrainer.audio.SoundFx
+import com.activetrainer.audio.MusicMood
 import com.activetrainer.i18n.tr
 import com.activetrainer.settings.WorkoutDuration
 import kotlin.math.abs
@@ -11,13 +11,12 @@ internal enum class WorkoutPhase(
     private val enTitle: String,
     private val faTitle: String,
     val accentColor: Int,
-    val music: SoundFx.Music,
-    val playlist: List<SoundFx.Music>,
+    val mood: MusicMood,
 ) {
-    WARM_UP("Warm-Up", "گرم‌کردن", 0xFFFBBF24.toInt(), SoundFx.Music.DANCE_TROPICAL, SoundFx.Music.WORKOUT_WARMUP_PLAYLIST),
-    CARDIO("Cardio Wake-Up", "هوازی پرانرژی", 0xFFFB7185.toInt(), SoundFx.Music.DANCE_POP, SoundFx.Music.WORKOUT_CARDIO_PLAYLIST),
-    STRENGTH("Full-Body Strength", "قدرتی کل بدن", 0xFF34D399.toInt(), SoundFx.Music.STUDIO_GROOVE, SoundFx.Music.WORKOUT_STRENGTH_PLAYLIST),
-    COOLDOWN("Cool-Down Stretch", "کشش سرد کردن", 0xFF38BDF8.toInt(), SoundFx.Music.YOGA_ZEN, SoundFx.Music.ZEN_PLAYLIST);
+    WARM_UP("Warm-Up", "گرم‌کردن", 0xFFFBBF24.toInt(), MusicMood.ENERGY),
+    CARDIO("Cardio Wake-Up", "هوازی پرانرژی", 0xFFFB7185.toInt(), MusicMood.POWER),
+    STRENGTH("Full-Body Strength", "قدرتی کل بدن", 0xFF34D399.toInt(), MusicMood.POWER),
+    COOLDOWN("Cool-Down Stretch", "کشش سرد کردن", 0xFF38BDF8.toInt(), MusicMood.CALM);
 
     val title: String get() = tr(enTitle, faTitle)
 }

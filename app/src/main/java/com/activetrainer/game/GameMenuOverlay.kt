@@ -31,7 +31,6 @@ import com.activetrainer.game.motion.PoseGuide
 import com.activetrainer.i18n.AppLanguage
 import com.activetrainer.i18n.AppLocale
 import com.activetrainer.i18n.tr
-import com.activetrainer.settings.GameDifficulty
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.exp
@@ -73,10 +72,6 @@ internal class GameMenuOverlay(private val context: Context? = null) {
             drawSettingsNotice(canvas)
             return
         }
-        engine.difficultySelection?.let {
-            drawDifficultyPicker(canvas, engine, engine.selectedGame, it)
-            return
-        }
         if (engine.gridActive) {
             drawGrid(canvas, engine)
             return
@@ -94,7 +89,7 @@ internal class GameMenuOverlay(private val context: Context? = null) {
         val controller = engine.players.firstOrNull { it.trackId == gestures.playerSlot }?.slot
         val cue = mainMenuStatusCue(engine.players.size, controller, gestures.armed)
         drawStatusLine(canvas, cue, 828f)
-        val startLabel = if (replay) tr("Start again", "شروع مجدد") else tr("Choose intensity ›", "انتخاب شدت ›")
+        val startLabel = if (replay) tr("Start again", "شروع مجدد") else tr("Start ›", "شروع ›")
         control(canvas, DETAIL_BACK_CTRL, tr("‹  All sessions", "‹  همه تمرین‌ها"), tr("Left arm out", "دست چپ به کنار"), MenuGesture.PREVIOUS, gestures, engine.menuSuspended)
         control(canvas, DETAIL_START_CTRL, startLabel, tr("Raise one hand", "یک دست را بالا ببر"), MenuGesture.CONFIRM, gestures, engine.menuSuspended)
     }
@@ -415,135 +410,17 @@ internal class GameMenuOverlay(private val context: Context? = null) {
         val align = if (rtl) Paint.Align.RIGHT else Paint.Align.LEFT
         Studio.text(canvas, sessionMeta(engine, selected), if (rtl) imageDst.right else imageDst.left, imageDst.bottom + 62f, 28f, Studio.TEXT_MUTED, Studio.Weight.MEDIUM, align)
 
-        // The facts column: category, who can take part and intensity, then the title and what you do.
+        // The facts column: category and who can take part, then the title and what you do.
         val infoL = if (rtl) l + 40f else imageDst.right + 56f
         val infoR = if (rtl) imageDst.left - 56f else r - 40f
         val x = if (rtl) infoR else infoL
         var chipX = x
-        val diff = engine.settings.difficultyFor(selected)
-        for (label in listOf(selected.category, selected.playersLabel(engine.settings.maxPlayers), diff.shortLabel)) {
+        for (label in listOf(selected.category, selected.playersLabel(engine.settings.maxPlayers))) {
             chipX = Studio.chip(canvas, label, chipX, t + 44f, Studio.TEXT, 0x1FFFFFFF, 22f, 46f, alignEnd = rtl) + if (rtl) -12f else 12f
         }
         val titleSize = Studio.fit(selected.title, infoR - infoL, 72f, 48f, Studio.Weight.DISPLAY)
         Studio.text(canvas, selected.title, x, t + 196f, titleSize, Studio.TEXT, Studio.Weight.DISPLAY, align)
         detailDescription.draw(canvas, selected.description, infoL, t + 236f, (infoR - infoL).toInt(), Studio.TEXT_MUTED, maxLines = 6)
-    }
-
-    // ---- Universal pre-game difficulty picker (for all games except Magic Piano's 5-tier speed picker) -----------
-
-    private fun drawDifficultyPicker(
-        canvas: Canvas,
-        engine: GameEngine,
-        selectedGame: GameKind,
-        selectedDifficulty: GameDifficulty,
-    ) {
-        val previous = selectedDifficulty.offset(-1)
-        val next = selectedDifficulty.offset(1)
-        val gestures = engine.menuGestures
-        val suspended = engine.menuSuspended
-        canvas.drawRect(0f, 0f, GameSpace.WIDTH, GameSpace.HEIGHT, gridBackdrop)
-
-        val headerTitle = tr("Choose intensity", "انتخاب شدت تمرین")
-        ArcadeArt.drawDisplayText(canvas, headerTitle, 960f, 100f, 56f, Studio.TEXT, outlineWidth = 7f)
-        val subtitle = "${selectedGame.title}  ·  ${selectedGame.category}  ·  ${selectedGame.playersLabel(engine.settings.maxPlayers)}"
-        ArcadeArt.drawOutlinedText(canvas, subtitle, 960f, 144f, 28f, 0xFFE2E8F0.toInt(), outlineWidth = 3.5f)
-        ArcadeArt.drawGlassPill(canvas, BACK_CTRL.left, BACK_CTRL.top, BACK_CTRL.right, BACK_CTRL.bottom,
-            16f, 0xFF15243D.toInt(), accent, 2f)
-        ArcadeArt.drawOutlinedText(canvas, tr("‹ Back", "‹ بازگشت"), 132f, 105f, 32f, Color.WHITE, outlineWidth = 3f)
-
-        val cardRect = RectF()
-        GameDifficulty.entries.forEachIndexed { idx, level ->
-            difficultyCardRect(idx, cardRect)
-            val active = level == selectedDifficulty
-            val grow = if (active) 18f else 0f
-            val l = cardRect.left - grow * 0.45f
-            val t = cardRect.top - grow
-            val r = cardRect.right + grow * 0.45f
-            val b = cardRect.bottom + grow
-            Studio.panel(
-                canvas, l, t, r, b, Studio.RADIUS,
-                color = if (active) Studio.SURFACE_RAISED else Studio.SURFACE_SOLID,
-                border = if (active) Studio.ACCENT else Studio.HAIRLINE,
-                borderWidth = if (active) 3f else 1.5f,
-            )
-
-            val cx = (l + r) * 0.5f
-            val stars = idx + 1
-            Studio.eyebrow(canvas, tr("Level $stars", "سطح ${AppLocale.num(stars)}"), cx, t + 58f, if (active) Studio.ACCENT else Studio.TEXT_MUTED, 20f, Paint.Align.CENTER)
-            ArcadeArt.drawDisplayText(canvas, level.shortLabel, cx, t + 136f, if (active) 60f else 52f, Studio.TEXT, outlineWidth = 7f)
-
-            // Intensity meter: one bar per level.
-            val barW = 44f
-            val barGap = 10f
-            val total = GameDifficulty.entries.size
-            val barStart = cx - (total * barW + (total - 1) * barGap) / 2f
-            for (n in 0 until total) {
-                val bl = barStart + n * (barW + barGap)
-                Studio.roundRect(canvas, bl, t + 184f, bl + barW, t + 194f, 5f, if (n < stars) Studio.ACCENT else Studio.TRACK)
-            }
-
-            val paceLabel = when (level) {
-                GameDifficulty.EASY -> tr("Gentle", "ملایم")
-                GameDifficulty.MEDIUM -> tr("Standard", "استاندارد")
-                GameDifficulty.HARD -> tr("Challenging", "چالشی")
-            }
-            ArcadeArt.drawOutlinedText(canvas, paceLabel, cx, t + 270f, 30f, Studio.TEXT, outlineWidth = 3.5f)
-
-            val (detailLine, goalLine) = difficultyPreviewLines(selectedGame, level, engine.settings)
-            Studio.text(canvas, detailLine, cx, t + 340f, 25f, Studio.TEXT_MUTED, Studio.Weight.MEDIUM, Paint.Align.CENTER, maxWidth = r - l - 48f)
-            Studio.text(canvas, goalLine, cx, t + 384f, 23f, Studio.TEXT_FAINT, Studio.Weight.MEDIUM, Paint.Align.CENTER, maxWidth = r - l - 48f)
-
-            if (active) {
-                Studio.roundRect(canvas, l + 72f, b - 78f, r - 72f, b - 26f, 26f, Studio.ACCENT)
-                Studio.text(canvas, tr("Selected", "انتخاب‌شده"), cx, b - 43f, 24f, Studio.ON_ACCENT, Studio.Weight.SEMIBOLD, Paint.Align.CENTER, shadow = false)
-            }
-        }
-
-        val instruction = when {
-            suspended -> tr("Settings are open on the phone", "تنظیمات روی گوشی باز است")
-            gestures.playerSlot == null -> tr("Tap a level · Stand in the centre to use gestures", "یک سطح را لمس کنید · برای کنترل حرکتی وسط بایستید")
-            !gestures.armed -> tr("Lower your hands before choosing", "پیش از انتخاب، دست‌ها را پایین بیاورید")
-            else -> tr("Hold an arm out to the side to change intensity · Raise one hand to start", "برای تغییر شدت یک دست را به کنار نگه دارید · برای شروع یک دست را بالا ببرید")
-        }
-        ArcadeArt.drawOutlinedText(canvas, instruction, 960f, 822f, 31f, Color.WHITE, outlineWidth = 4f)
-        control(canvas, PREV_CTRL, "‹  ${previous.shortLabel}", tr("Hold left arm", "دست چپ به کنار"), MenuGesture.PREVIOUS, gestures, suspended)
-        control(canvas, START_CTRL, tr("Start · ${selectedDifficulty.shortLabel}", "شروع · ${selectedDifficulty.shortLabel}"), tr("Raise one hand", "یک دست را بالا ببرید"), MenuGesture.CONFIRM, gestures, suspended)
-        control(canvas, NEXT_CTRL, "${next.shortLabel}  ›", tr("Hold right arm", "دست راست به کنار"), MenuGesture.NEXT, gestures, suspended)
-    }
-
-    private fun difficultyPreviewLines(
-        kind: GameKind,
-        level: GameDifficulty,
-        @Suppress("UNUSED_PARAMETER") baseSettings: com.activetrainer.settings.AppSettings,
-    ): Pair<String, String> {
-        val detail = when (kind) {
-            GameKind.YOGA_TRAINER, GameKind.YOGA_FLOW -> when (level) {
-                GameDifficulty.EASY -> tr("Shorter holds · Wider tolerance", "نگه‌داشتن کوتاه‌تر · انعطاف بیشتر")
-                GameDifficulty.MEDIUM -> tr("Standard guided yoga", "یوگای راهنمای استاندارد")
-                GameDifficulty.HARD -> tr("Longer holds · Strict form", "نگه‌داشتن طولانی‌تر · فرم دقیق")
-            }
-            GameKind.MORNING_WORKOUT -> when (level) {
-                GameDifficulty.EASY -> tr("Shorter sets · Longer rest", "تمرین کوتاه‌تر · استراحت بیشتر")
-                GameDifficulty.MEDIUM -> tr("Balanced workout intervals", "بازه‌های ورزشی متعادل")
-                GameDifficulty.HARD -> tr("Longer sets · Quick rest", "تمرین طولانی‌تر · استراحت کوتاه")
-            }
-            GameKind.DESK_RELIEF -> when (level) {
-                GameDifficulty.EASY -> tr("Gentle holds · Extra breathing", "کشش ملایم · تنفس بیشتر")
-                GameDifficulty.MEDIUM -> tr("Balanced desk & wrist rehab", "بازتوانی متعادل میز و مچ")
-                GameDifficulty.HARD -> tr("Deeper holds · Strict posture", "کشش عمیق‌تر · فرم دقیق‌تر")
-            }
-            GameKind.KNEE_CARE -> when (level) {
-                GameDifficulty.EASY -> tr("Shorter sets · Longer rest", "ست کوتاه‌تر · استراحت بیشتر")
-                GameDifficulty.MEDIUM -> tr("Balanced knee strengthening", "تقویت متعادل زانو")
-                GameDifficulty.HARD -> tr("Longer sets · Strict form", "ست طولانی‌تر · فرم دقیق")
-            }
-        }
-        val goalLine = when (level) {
-            GameDifficulty.EASY -> tr("Good for recovery days", "مناسب روزهای ریکاوری")
-            GameDifficulty.MEDIUM -> tr("Recommended", "پیشنهادی")
-            GameDifficulty.HARD -> tr("For experienced users", "برای افراد باتجربه")
-        }
-        return detail to goalLine
     }
 
     // ---- Controls ------------------------------------------------------------------------------------------------
@@ -586,28 +463,13 @@ internal class GameMenuOverlay(private val context: Context? = null) {
 
         val PREV_CARD = RectF(38f, 210f, 330f, 675f)
         val NEXT_CARD = RectF(1590f, 210f, 1882f, 675f)
-        val PREV_CTRL = RectF(60f, 855f, 624f, 1002f)
-        val BACK_CTRL = RectF(48f, 48f, 216f, 126f)
         val RESTART_CTRL = RectF(1588f, 48f, 1872f, 126f)
         val GAME_CARD = RectF(368f, 152f, 1552f, 746f)
-        val START_CTRL = RectF(678f, 855f, 1242f, 1002f)
-        val NEXT_CTRL = RectF(1296f, 855f, 1860f, 1002f)
 
         val DETAIL_CARD = RectF(96f, 120f, 1824f, 790f)
         val DETAIL_PREVIEW = RectF(136f, 160f, 1036f, 666.25f)
         val DETAIL_BACK_CTRL = RectF(300f, 855f, 864f, 1002f)
         val DETAIL_START_CTRL = RectF(1056f, 855f, 1620f, 1002f)
-
-        fun difficultyCardRect(index: Int, out: RectF = RectF()): RectF {
-            val count = GameDifficulty.entries.size
-            val gap = 42f
-            val totalW = 1600f
-            val left = (GameSpace.WIDTH - totalW) * 0.5f
-            val w = (totalW - gap * (count - 1)) / count
-            val l = left + index * (w + gap)
-            out.set(l, 214f, l + w, 748f)
-            return out
-        }
     }
 }
 

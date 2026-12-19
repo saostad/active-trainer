@@ -54,6 +54,12 @@ For new moves, see [docs/animation-sources.md](docs/animation-sources.md): free 
 license allows, and how to add a clip. The [MoveKit exercise database](https://movekit-dev.github.io/exercise-database/)
 is the best paid source (clean MP4s need a pack; its watermarked previews must not ship).
 
+## Music
+
+Desk & Mouse Relief, Knee Care and the workout play upbeat house and EDM; yoga plays calm loops.
+Settings → "Display, sound & language" → "Music style" can override this for every session. The upbeat tracks are CC0 releases
+from OpenGameArt; [docs/music-credits.md](docs/music-credits.md) lists each track, artist and source.
+
 ## Fonts
 
 Bundled under the SIL Open Font License 1.1: [Inter 4.1](https://github.com/rsms/inter) for English and

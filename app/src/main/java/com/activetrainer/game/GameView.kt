@@ -19,7 +19,6 @@ import com.activetrainer.i18n.tr
 import com.activetrainer.pose.FrameTransform
 import com.activetrainer.pose.HandLandmarks
 import com.activetrainer.pose.PoseLandmarks
-import com.activetrainer.settings.GameDifficulty
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.hypot
@@ -126,27 +125,6 @@ class GameView(
                     val kind = menu.gameAtPoint(gx, gy, engine.gridFirstColumn) ?: return false
                     engine.pickGame(kind)
                 }
-            }
-            return true
-        }
-        if (engine.difficultySelection != null) {
-            val diffBox = RectF()
-            GameDifficulty.entries.forEachIndexed { idx, level ->
-                if (GameMenuOverlay.difficultyCardRect(idx, diffBox).contains(gx, gy)) {
-                    if (level == engine.difficultySelection) {
-                        engine.startGame(engine.selectedGame)
-                    } else {
-                        engine.selectDifficulty(level)
-                    }
-                    return true
-                }
-            }
-            when {
-                GameMenuOverlay.BACK_CTRL.contains(gx, gy) -> engine.cancelDifficultySelection()
-                GameMenuOverlay.PREV_CTRL.contains(gx, gy) -> engine.browseGames(-1)
-                GameMenuOverlay.NEXT_CTRL.contains(gx, gy) -> engine.browseGames(1)
-                GameMenuOverlay.START_CTRL.contains(gx, gy) -> engine.startGame(engine.selectedGame)
-                else -> return false
             }
             return true
         }

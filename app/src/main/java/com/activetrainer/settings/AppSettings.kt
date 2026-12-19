@@ -1,5 +1,6 @@
 package com.activetrainer.settings
 
+import com.activetrainer.audio.MusicMood
 import com.activetrainer.i18n.AppLanguage
 import com.activetrainer.i18n.AppLocale
 import com.activetrainer.i18n.tr
@@ -78,22 +79,21 @@ enum class KneeCareDuration(private val enLabel: String, private val faLabel: St
     val label: String get() = tr(enLabel, faLabel)
 }
 
-enum class GameDifficulty(
-    private val enLabel: String,
-    private val faLabel: String,
-    private val enShortLabel: String,
-    private val faShortLabel: String,
-    val accentColor: Int,
-    val goalMultiplier: Float,
-) {
-    EASY("Easy", "آسان", "Easy", "آسان", 0xFF4ADE80.toInt(), 0.75f),
-    MEDIUM("Medium", "متوسط", "Medium", "متوسط", 0xFF38BDF8.toInt(), 1.0f),
-    HARD("Hard", "سخت", "Hard", "سخت", 0xFFFB7185.toInt(), 1.35f);
+/** Which background music plays: each session's own choice, or one mood for every session. */
+enum class MusicStyle(private val enLabel: String, private val faLabel: String) {
+    MATCH_SESSION("Match session", "متناسب با تمرین"),
+    ENERGETIC("Energetic", "پرانرژی"),
+    CALM("Calm", "آرام"),
+    ;
 
     val label: String get() = tr(enLabel, faLabel)
-    val shortLabel: String get() = tr(enShortLabel, faShortLabel)
 
-    fun offset(delta: Int): GameDifficulty = entries[(ordinal + delta).mod(entries.size)]
+    /** The mood to play when the session asks for [session]. */
+    fun resolve(session: MusicMood): MusicMood = when (this) {
+        MATCH_SESSION -> session
+        ENERGETIC -> if (session == MusicMood.CALM) MusicMood.ENERGY else session
+        CALM -> MusicMood.CALM
+    }
 }
 
 /** Every tunable that changes how Active Trainer behaves. Defaults live here; the Settings screen edits them. */
@@ -171,10 +171,10 @@ data class AppSettings(
     val skeletonOpacityPercent: Int = 45,
     val sceneryOpacityPercent: Int = 65,
     val mirrorView: Boolean = true,
-    val gameDifficulties: Map<String, GameDifficulty> = emptyMap(),
     val preferHdmiAudio: Boolean = true,
     val soundOn: Boolean = true,
     val musicOn: Boolean = true,
+    val musicStyle: MusicStyle = MusicStyle.MATCH_SESSION,
     val voiceCoachOn: Boolean = true,
     val musicVolumePercent: Float = 45f,
     val effectsVolumePercent: Float = 90f,
@@ -197,14 +197,6 @@ data class AppSettings(
             val raw = 0.43f - (closestDepthPercent / 100f) * 0.45f
             maxOf(raw, minPlayerTorsoHeight + 0.06f)
         }
-
-    fun difficultyFor(name: String): GameDifficulty = gameDifficulties[name] ?: GameDifficulty.MEDIUM
-
-    fun withDifficulty(name: String, difficulty: GameDifficulty): AppSettings =
-        copy(gameDifficulties = gameDifficulties + (name to difficulty))
-
-    fun withAllDifficulties(difficulty: GameDifficulty): AppSettings =
-        copy(gameDifficulties = GoalSetting.entries.associate { it.name to difficulty })
 }
 
 /** Describes one numeric setting: its label, allowed range and how to read/write it. */

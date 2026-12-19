@@ -11,7 +11,7 @@ import com.activetrainer.settings.AppSettings
 import com.activetrainer.settings.CameraChoice
 import com.activetrainer.settings.DeskReliefDuration
 import com.activetrainer.settings.KneeCareDuration
-import com.activetrainer.settings.GameDifficulty
+import com.activetrainer.settings.MusicStyle
 import com.activetrainer.settings.GoalSetting
 import com.activetrainer.settings.PlayStatsRepository
 import com.activetrainer.settings.PoseModel
@@ -89,11 +89,8 @@ class LocalizationTest {
         WorkoutDuration.entries.forEach { assertTrue(hasPersianScript(it.label)) }
         DeskReliefDuration.entries.forEach { assertTrue(hasPersianScript(it.label)) }
         KneeCareDuration.entries.forEach { assertTrue(hasPersianScript(it.label)) }
-        GameDifficulty.entries.forEach {
-            assertTrue(hasPersianScript(it.label))
-            assertTrue(hasPersianScript(it.shortLabel))
-        }
         StatsPeriod.entries.forEach { assertTrue(hasPersianScript(it.label)) }
+        MusicStyle.entries.forEach { assertTrue(hasPersianScript(it.label)) }
         GoalSetting.entries.forEach { assertTrue(hasPersianScript(it.title)) }
         assertEquals(AppLanguage.ENGLISH, AppSettings().language)
     }

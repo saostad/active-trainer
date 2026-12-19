@@ -4,6 +4,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import androidx.core.graphics.ColorUtils
+import com.activetrainer.audio.MusicMood
 import com.activetrainer.audio.SoundFx
 import com.activetrainer.audio.VoiceCue
 import com.activetrainer.game.Game
@@ -252,9 +253,7 @@ internal class DeskReliefGame(
     override val roundFinished: Boolean get() = logic.isComplete
     override val musicActive: Boolean get() = hasStarted && !roundFinished
     override val wantsHands: Boolean get() = hasStarted && !roundFinished && logic.formCoach.usesHands
-    override val currentMusic: SoundFx.Music? get() = if (musicActive) logic.currentStep.exercise.phase.music else null
-    override val currentMusicPlaylist: List<SoundFx.Music>
-        get() = if (musicActive) logic.currentStep.exercise.phase.playlist else emptyList()
+    override val currentMusicMood: MusicMood? get() = if (musicActive) logic.currentStep.exercise.phase.mood else null
 
     override fun animateResults(dtMs: Long) {
         fx.update(dtMs)

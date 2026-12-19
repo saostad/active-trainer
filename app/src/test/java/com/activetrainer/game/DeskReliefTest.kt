@@ -13,7 +13,6 @@ import com.activetrainer.game.motion.toTestPose
 import com.activetrainer.game.motion.withGuideHands
 import com.activetrainer.settings.AppSettings
 import com.activetrainer.settings.DeskReliefDuration
-import com.activetrainer.settings.GameDifficulty
 import com.activetrainer.settings.SettingSpecs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -175,7 +174,7 @@ class DeskReliefTest {
     }
 
     @Test
-    fun settingsAndDifficultyTuningValidateCleanlyForDeskRelief() {
+    fun settingsValidateCleanlyForDeskRelief() {
         assertTrue(GameKind.entries.contains(GameKind.DESK_RELIEF))
         val defaults = AppSettings()
         assertEquals(DeskReliefDuration.MIN_10, defaults.deskReliefDuration)
@@ -198,16 +197,5 @@ class DeskReliefTest {
         assertNull(breakSpec.validate(0f))
         assertNull(breakSpec.validate(30f))
         assertNotNull(breakSpec.validate(35f))
-
-        val easy = defaults.withDifficulty(GameKind.DESK_RELIEF, GameDifficulty.EASY).effectiveFor(GameKind.DESK_RELIEF)
-        val hard = defaults.withDifficulty(GameKind.DESK_RELIEF, GameDifficulty.HARD).effectiveFor(GameKind.DESK_RELIEF)
-        assertTrue(easy.deskReliefWorkSeconds < defaults.deskReliefWorkSeconds)
-        assertTrue(hard.deskReliefWorkSeconds > defaults.deskReliefWorkSeconds)
-        assertTrue(easy.deskReliefReadySeconds > defaults.deskReliefReadySeconds)
-        assertTrue(hard.deskReliefReadySeconds < defaults.deskReliefReadySeconds)
-        assertTrue(easy.deskReliefBreakSeconds > defaults.deskReliefBreakSeconds)
-        assertTrue(hard.deskReliefBreakSeconds < defaults.deskReliefBreakSeconds)
-        assertTrue(easy.poseTolerancePercent > defaults.poseTolerancePercent)
-        assertTrue(hard.poseTolerancePercent < defaults.poseTolerancePercent)
     }
 }

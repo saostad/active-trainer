@@ -1,6 +1,9 @@
 package com.activetrainer.audio
 
 import com.activetrainer.game.GameKind
+import com.activetrainer.game.motion.DeskReliefPhase
+import com.activetrainer.game.motion.WorkoutPhase
+import com.activetrainer.settings.MusicStyle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -11,26 +14,43 @@ import kotlin.random.Random
 
 class MusicJukeboxTest {
     @Test
-    fun allMusicTracksHaveTitlesDistinctResourcesAndSessionsHaveMultiTrackPlaylists() {
-        assertEquals(15, SoundFx.Music.entries.size)
-        assertEquals(15, SoundFx.Music.entries.map { it.resource }.toSet().size)
+    fun allMusicTracksHaveTitlesDistinctResourcesAndEveryMoodHasAMultiTrackPlaylist() {
+        assertEquals(SoundFx.Music.entries.size, SoundFx.Music.entries.map { it.resource }.toSet().size)
         assertTrue(SoundFx.Music.entries.all { it.title.isNotBlank() })
-
-        for (kind in GameKind.entries) {
-            if (kind.backgroundMusic != null) {
-                val pl = kind.backgroundPlaylist
-                assertTrue("${kind.name} playlist should have >= 4 songs, got ${pl.size}", pl.size >= 4)
-                assertEquals("${kind.name} playlist has duplicate tracks", pl.size, pl.toSet().size)
-            } else {
-                assertTrue(kind.backgroundPlaylist.isEmpty())
-            }
+        for (mood in MusicMood.entries) {
+            val pl = mood.playlist
+            assertTrue("$mood playlist should have >= 4 songs, got ${pl.size}", pl.size >= 4)
+            assertEquals("$mood playlist has duplicate tracks", pl.size, pl.toSet().size)
+            assertTrue(pl.all { it.mood == mood })
         }
+    }
+
+    @Test
+    fun deskAndKneeSessionsPlayUpbeatMusicThroughEveryPhase() {
+        assertEquals(MusicMood.ENERGY, GameKind.DESK_RELIEF.musicMood)
+        assertEquals(MusicMood.ENERGY, GameKind.KNEE_CARE.musicMood)
+        // One mood for every phase keeps the same playlist, so a phase change never cuts the song.
+        assertTrue(DeskReliefPhase.entries.all { it.mood == MusicMood.ENERGY })
+        assertEquals(MusicMood.POWER, WorkoutPhase.CARDIO.mood)
+        assertEquals(MusicMood.POWER, WorkoutPhase.STRENGTH.mood)
+        assertEquals(MusicMood.CALM, WorkoutPhase.COOLDOWN.mood)
+        assertEquals(MusicMood.CALM, GameKind.YOGA_TRAINER.musicMood)
+        assertEquals(MusicMood.CALM, GameKind.YOGA_FLOW.musicMood)
+    }
+
+    @Test
+    fun musicStyleOverridesTheSessionMood() {
+        for (mood in MusicMood.entries) assertEquals(mood, MusicStyle.MATCH_SESSION.resolve(mood))
+        assertEquals(MusicMood.ENERGY, MusicStyle.ENERGETIC.resolve(MusicMood.CALM))
+        assertEquals(MusicMood.POWER, MusicStyle.ENERGETIC.resolve(MusicMood.POWER))
+        for (mood in MusicMood.entries) assertEquals(MusicMood.CALM, MusicStyle.CALM.resolve(mood))
+        assertEquals(MusicStyle.MATCH_SESSION, com.activetrainer.settings.AppSettings().musicStyle)
     }
 
     @Test
     fun jukeboxIsIdempotentCoversPlaylistWithoutImmediateRepeatsAndRemembersAcrossStop() {
         val jukebox = MusicJukebox(Random(17))
-        val playlist = SoundFx.Music.WORKOUT_CARDIO_PLAYLIST
+        val playlist = MusicMood.POWER.playlist
 
         assertTrue(jukebox.setPlaylist(playlist))
         assertFalse(jukebox.setPlaylist(playlist))
@@ -59,7 +79,7 @@ class MusicJukeboxTest {
     @Test
     fun shortTracksLoopOnceLongTracksRotateImmediatelyAndSingleTrackNeverRotates() {
         val jukebox = MusicJukebox(Random(9))
-        val playlist = SoundFx.Music.ZEN_PLAYLIST
+        val playlist = MusicMood.CALM.playlist
         jukebox.setPlaylist(playlist)
         val first = checkNotNull(jukebox.currentTrack)
 

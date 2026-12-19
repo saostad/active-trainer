@@ -228,7 +228,16 @@ internal object Studio {
     // ---- Paragraphs ----------------------------------------------------------------------------------------------
 
     /** Caches wrapped text so paragraphs are laid out only when their text, width or language changes. */
-    class Paragraph(private val size: Float, private val weight: Weight = Weight.REGULAR, private val lineSpacing: Float = 1.18f) {
+    /**
+     * A cached multi-line text layout. [faLineSpacing] is the spacing for Persian, whose font already sets lines
+     * further apart (1.56 em) than Inter (1.21 em).
+     */
+    class Paragraph(
+        private val size: Float,
+        private val weight: Weight = Weight.REGULAR,
+        private val lineSpacing: Float = 1.18f,
+        private val faLineSpacing: Float = lineSpacing,
+    ) {
         private val paint = TextPaint(Paint.ANTI_ALIAS_FLAG)
         private var layout: StaticLayout? = null
         private var key = ""
@@ -247,7 +256,7 @@ internal object Studio {
             return StaticLayout.Builder.obtain(rendered, 0, rendered.length, paint, width)
                 .setAlignment(alignment)
                 .setIncludePad(false)
-                .setLineSpacing(0f, lineSpacing)
+                .setLineSpacing(0f, if (AppLocale.isPersian) faLineSpacing else lineSpacing)
                 .setMaxLines(maxLines)
                 .setEllipsize(TextUtils.TruncateAt.END)
                 .build()

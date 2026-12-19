@@ -30,12 +30,10 @@ import com.activetrainer.debug.VirtualPoseDriver
 import com.activetrainer.display.TvDisplayController
 import com.activetrainer.game.GameKind
 import com.activetrainer.game.IdleTimeoutTracker
-import com.activetrainer.game.withDifficulty
 import com.activetrainer.pose.CameraController
 import com.activetrainer.pose.HandTracker
 import com.activetrainer.pose.SyntheticHands
 import com.activetrainer.pose.PoseTracker
-import com.activetrainer.settings.GameDifficulty
 import com.activetrainer.settings.YogaDuration
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -189,19 +187,6 @@ class MainActivity : ComponentActivity() {
             app.engine.previewCapture = intent.getBooleanExtra("sim_preview_capture", false)
         }
 
-        val simDiff = intent.getStringExtra("sim_difficulty")?.let { d ->
-            GameDifficulty.entries.firstOrNull { it.name.equals(d, ignoreCase = true) }
-        }
-        if (simDiff != null) {
-            app.settings.update { cur ->
-                val targetGame = intent.getStringExtra("auto_select")
-                    ?.let { sel -> GameKind.entries.firstOrNull { it.name.equals(sel, ignoreCase = true) } }
-                    ?: intent.getStringExtra("auto_game")
-                        ?.let { g -> GameKind.entries.firstOrNull { it.name.equals(g, ignoreCase = true) } }
-                if (targetGame != null) cur.withDifficulty(targetGame, simDiff) else cur.withAllDifficulties(simDiff)
-            }
-        }
-
         val autoGame = intent.getStringExtra("auto_game")
         if (autoGame != null) {
             if (autoGame.equals("MENU", ignoreCase = true)) {
@@ -217,7 +202,7 @@ class MainActivity : ComponentActivity() {
                     val playersOverride = if (intent.hasExtra("sim_count")) intent.getIntExtra("sim_count", 1) else null
                     val yogaMinutes = if (intent.hasExtra("sim_yoga_minutes")) intent.getIntExtra("sim_yoga_minutes", 15) else null
                     val yogaDuration = yogaMinutes?.let { mins -> YogaDuration.entries.firstOrNull { it.minutes == mins } }
-                    app.engine.startDebugGame(kind, roundOverride, countdownOverride, playersOverride, yogaDuration, simDiff)
+                    app.engine.startDebugGame(kind, roundOverride, countdownOverride, playersOverride, yogaDuration)
                 }
             }
         }

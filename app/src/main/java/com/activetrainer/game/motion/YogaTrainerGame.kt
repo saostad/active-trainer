@@ -5,6 +5,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.withSave
+import com.activetrainer.audio.MusicMood
 import com.activetrainer.audio.SoundFx
 import com.activetrainer.audio.VoiceCue
 import com.activetrainer.game.Game
@@ -217,9 +218,7 @@ internal class YogaTrainerGame(
 
     override val roundFinished: Boolean get() = logic.isComplete
     override val musicActive: Boolean get() = hasStarted && !roundFinished
-    override val currentMusic: SoundFx.Music? get() = if (musicActive) SoundFx.Music.YOGA_ZEN else null
-    override val currentMusicPlaylist: List<SoundFx.Music>
-        get() = if (musicActive) SoundFx.Music.ZEN_PLAYLIST else emptyList()
+    override val currentMusicMood: MusicMood? get() = if (musicActive) MusicMood.CALM else null
 
     override fun animateResults(dtMs: Long) {
         fx.update(dtMs)

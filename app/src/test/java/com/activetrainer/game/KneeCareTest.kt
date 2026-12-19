@@ -19,7 +19,6 @@ import com.activetrainer.pose.Landmark
 import com.activetrainer.pose.PoseLandmarks
 import com.activetrainer.pose.TrackedPlayer
 import com.activetrainer.settings.AppSettings
-import com.activetrainer.settings.GameDifficulty
 import com.activetrainer.settings.KneeCareDuration
 import com.activetrainer.settings.SettingSpecs
 import org.junit.Assert.assertEquals
@@ -156,7 +155,7 @@ class KneeCareTest {
     }
 
     @Test
-    fun settingsAndDifficultyTuningValidateCleanlyForKneeCare() {
+    fun settingsValidateCleanlyForKneeCare() {
         val defaults = AppSettings()
         assertEquals(KneeCareDuration.MIN_10, defaults.kneeCareDuration)
         assertEquals(40, defaults.kneeCareWorkSeconds)
@@ -169,12 +168,5 @@ class KneeCareTest {
         val restSpec = SettingSpecs.all.first { it.key == "kneeCareRestSeconds" }
         assertNull(restSpec.validate(5f))
         assertNotNull(restSpec.validate(30f))
-
-        val easy = defaults.withDifficulty(GameKind.KNEE_CARE, GameDifficulty.EASY).effectiveFor(GameKind.KNEE_CARE)
-        val hard = defaults.withDifficulty(GameKind.KNEE_CARE, GameDifficulty.HARD).effectiveFor(GameKind.KNEE_CARE)
-        assertTrue(easy.kneeCareWorkSeconds < defaults.kneeCareWorkSeconds)
-        assertTrue(hard.kneeCareWorkSeconds > defaults.kneeCareWorkSeconds)
-        assertTrue(easy.kneeCareRestSeconds > defaults.kneeCareRestSeconds)
-        assertTrue(hard.kneeCareRestSeconds < defaults.kneeCareRestSeconds)
     }
 }

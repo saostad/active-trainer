@@ -27,14 +27,6 @@ class SettingsRepository(context: Context, private val notices: NoticeCenter) {
     fun resetToDefaults(): String? = update { AppSettings(language = _settings.value.language) }
 
     private fun load(): AppSettings {
-        val difficulties = buildMap {
-            for (g in GoalSetting.entries) {
-                val key = "$KEY_DIFFICULTY_PREFIX${g.name}"
-                if (prefs.contains(key)) {
-                    put(g.name, readEnum(key, GameDifficulty.MEDIUM))
-                }
-            }
-        }
         val initialLanguage = if (prefs.contains(KEY_LANGUAGE)) {
             readEnum(KEY_LANGUAGE, AppLanguage.systemDefault())
         } else {
@@ -64,10 +56,10 @@ class SettingsRepository(context: Context, private val notices: NoticeCenter) {
             pauseWhenTooClose = readBool(KEY_PAUSE_WHEN_TOO_CLOSE, AppSettings().pauseWhenTooClose),
             pauseWhenPlayerLeaves = readBool(KEY_PAUSE_WHEN_PLAYER_LEAVES, AppSettings().pauseWhenPlayerLeaves),
             mirrorView = readBool(KEY_MIRROR, AppSettings().mirrorView),
-            gameDifficulties = difficulties,
             preferHdmiAudio = readBool(KEY_HDMI_AUDIO, AppSettings().preferHdmiAudio),
             soundOn = readBool(KEY_SOUND, AppSettings().soundOn),
             musicOn = readBool(KEY_MUSIC, AppSettings().musicOn),
+            musicStyle = readEnum(KEY_MUSIC_STYLE, AppSettings().musicStyle),
             voiceCoachOn = readBool(KEY_VOICE_COACH, AppSettings().voiceCoachOn),
             exitGestureEnabled = readBool(KEY_EXIT_GESTURE_ENABLED, AppSettings().exitGestureEnabled),
         )
@@ -133,11 +125,11 @@ class SettingsRepository(context: Context, private val notices: NoticeCenter) {
             .putBoolean(KEY_HDMI_AUDIO, s.preferHdmiAudio)
             .putBoolean(KEY_SOUND, s.soundOn)
             .putBoolean(KEY_MUSIC, s.musicOn)
+            .putString(KEY_MUSIC_STYLE, s.musicStyle.name)
             .putBoolean(KEY_VOICE_COACH, s.voiceCoachOn)
             .putBoolean(KEY_EXIT_GESTURE_ENABLED, s.exitGestureEnabled)
-        for (g in GoalSetting.entries) {
-            editor.putString("$KEY_DIFFICULTY_PREFIX${g.name}", s.difficultyFor(g.name).name)
-        }
+        // Sessions no longer have a difficulty level; drop the old per-session picks.
+        prefs.all.keys.filter { it.startsWith(LEGACY_DIFFICULTY_PREFIX) }.forEach(editor::remove)
         SettingSpecs.all.forEach { editor.putFloat(it.key, it.read(s)) }
         val ok = editor.commit()
         if (!ok) {
@@ -207,10 +199,11 @@ class SettingsRepository(context: Context, private val notices: NoticeCenter) {
         const val KEY_PAUSE_WHEN_TOO_CLOSE = "pauseWhenTooClose"
         const val KEY_PAUSE_WHEN_PLAYER_LEAVES = "pauseWhenPlayerLeaves"
         const val KEY_MIRROR = "mirrorView"
-        const val KEY_DIFFICULTY_PREFIX = "difficulty_"
+        const val LEGACY_DIFFICULTY_PREFIX = "difficulty_"
         const val KEY_HDMI_AUDIO = "preferHdmiAudio"
         const val KEY_SOUND = "soundOn"
         const val KEY_MUSIC = "musicOn"
+        const val KEY_MUSIC_STYLE = "musicStyle"
         const val KEY_VOICE_COACH = "voiceCoachOn"
         const val KEY_EXIT_GESTURE_ENABLED = "exitGestureEnabled"
     }

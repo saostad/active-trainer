@@ -145,37 +145,23 @@ class SoundFx(context: Context, private val notices: NoticeCenter) {
         PIANO_TAP, PIANO_MISS,
     }
 
-    enum class Music(internal val resource: Int, val title: String = "") {
-        TRAIL(R.raw.music_trail, "Trail"),
-        DREAM(R.raw.music_dream, "Dream"),
-        YOGA_ZEN(R.raw.music_yoga_zen, "Zen Garden"),
-        STUDIO_GROOVE(R.raw.music_studio_groove, "Studio Groove"),
-        DANCE_DISCO(R.raw.music_dance_disco, "Disco Boogie"),
-        DANCE_POP(R.raw.music_dance_pop, "Bubblegum Pop"),
-        DANCE_TROPICAL(R.raw.music_dance_tropical, "Tropical Bounce"),
-        DANCE_ROBOT(R.raw.music_dance_robot, "Robot Funk"),
-        DANCE_FIESTA(R.raw.music_dance_fiesta, "Carnival Fiesta"),
-        TURBO_RUSH(R.raw.music_turbo_rush, "Turbo Rush"),
-        SKY_GLIDER(R.raw.music_sky_glider, "Sky Glider"),
-        PIXEL_BOUNCE(R.raw.music_pixel_bounce, "Pixel Bounce"),
-        STARLIGHT_HOP(R.raw.music_starlight_hop, "Starlight Hop"),
-        DOJO_PULSE(R.raw.music_dojo_pulse, "Dojo Pulse"),
-        ZEN_BREEZE(R.raw.music_zen_breeze, "Zen Breeze");
-
-        companion object {
-            val ZEN_PLAYLIST = listOf(
-                YOGA_ZEN, ZEN_BREEZE, STARLIGHT_HOP, DREAM,
-            )
-            val WORKOUT_WARMUP_PLAYLIST = listOf(
-                DANCE_TROPICAL, PIXEL_BOUNCE, DANCE_FIESTA, SKY_GLIDER,
-            )
-            val WORKOUT_CARDIO_PLAYLIST = listOf(
-                TURBO_RUSH, DANCE_POP, DANCE_DISCO, DANCE_ROBOT, TRAIL,
-            )
-            val WORKOUT_STRENGTH_PLAYLIST = listOf(
-                DOJO_PULSE, STUDIO_GROOVE, TURBO_RUSH, DANCE_ROBOT,
-            )
-        }
+    /**
+     * Background tracks, grouped by [mood] into the playlists sessions ask for. The energetic and power tracks are
+     * CC0 releases from OpenGameArt; docs/music-credits.md lists each source and artist.
+     */
+    enum class Music(internal val resource: Int, val title: String, val mood: MusicMood) {
+        YOGA_ZEN(R.raw.music_yoga_zen, "Zen Garden", MusicMood.CALM),
+        ZEN_BREEZE(R.raw.music_zen_breeze, "Zen Breeze", MusicMood.CALM),
+        STARLIGHT_HOP(R.raw.music_starlight_hop, "Starlight Hop", MusicMood.CALM),
+        DREAM(R.raw.music_dream, "Dream", MusicMood.CALM),
+        FUNKY_HOUSE(R.raw.music_funky_house, "Funky House", MusicMood.ENERGY),
+        COOL_CITY(R.raw.music_cool_city, "Cool City", MusicMood.ENERGY),
+        SLAMPE(R.raw.music_slampe, "Slampe", MusicMood.ENERGY),
+        TUESDAY_NIGHT(R.raw.music_tuesday_night, "On a Tuesday Night", MusicMood.ENERGY),
+        CITY_ON_SPEED(R.raw.music_city_on_speed, "City on Speed", MusicMood.POWER),
+        ESPELHAR(R.raw.music_espelhar, "Espelhar", MusicMood.POWER),
+        TECHNOMANIA(R.raw.music_technomania, "Technomania 101", MusicMood.POWER),
+        JOYFULLY(R.raw.music_joyfully_loop, "Joyfully", MusicMood.POWER),
     }
 
     private enum class Channel { EFFECT, MUSIC }

@@ -8,6 +8,7 @@ import androidx.core.graphics.withClip
 import com.activetrainer.game.GameSpace
 import com.activetrainer.game.Studio
 import com.activetrainer.i18n.AppLocale
+import com.activetrainer.i18n.tr
 import java.util.Locale
 
 /** A number with its caption, as shown in the header and on the summary screen. */
@@ -49,10 +50,11 @@ internal data class PlayerLine(val label: String, val value: String, val color: 
  * live cue; and matching waiting, countdown and summary screens. Persian mirrors the layout.
  */
 internal class SessionHud {
-    private val titleText = Studio.Paragraph(44f, Studio.Weight.SEMIBOLD, 1.08f)
-    private val cueText = Studio.Paragraph(31f, Studio.Weight.MEDIUM, 1.2f)
-    /** Measures the cue at its full three lines; kept apart from [cueText] so neither re-lays out every frame. */
-    private val cueMeasure = Studio.Paragraph(31f, Studio.Weight.MEDIUM, 1.2f)
+    /** A title too long for one line, on two smaller lines that fit the title's slot. */
+    private val titleTwoLines = Studio.Paragraph(34f, Studio.Weight.SEMIBOLD, 1.0f)
+    private val cueText = Studio.Paragraph(31f, Studio.Weight.MEDIUM, CUE_SPACING, CUE_SPACING_FA)
+    /** Measures the cue's three-line slot; kept apart from [cueText] so neither re-lays out every frame. */
+    private val cueMeasure = Studio.Paragraph(31f, Studio.Weight.MEDIUM, CUE_SPACING, CUE_SPACING_FA)
     private val noteText = Studio.Paragraph(28f, Studio.Weight.REGULAR, 1.25f)
     private val waitingNote = Studio.Paragraph(30f, Studio.Weight.MEDIUM, 1.2f)
 
@@ -173,33 +175,24 @@ internal class SessionHud {
         Studio.ring(canvas, ringCx, ringCy, 44f, 7f, card.ringFraction, card.stageColor)
         Studio.text(canvas, card.ringValue, ringCx, ringCy + 12f, 34f, Studio.TEXT, Studio.Weight.DISPLAY, Paint.Align.CENTER, tabular = true)
 
-        // Title (one line when it fits at a readable size, otherwise two) and subtitle.
-        var y = top + 138f
-        val oneLine = Studio.fit(card.title, inW.toFloat(), 44f, 34f) >= 36f
-        if (oneLine) {
-            val size = Studio.fit(card.title, inW.toFloat(), 44f, 36f)
-            Studio.text(canvas, card.title, mx(inL), y + size * 0.82f, size, Studio.TEXT, Studio.Weight.SEMIBOLD, start)
-            y += size * 1.08f
+        // Every block below has a fixed slot, so the demonstration keeps one size however many lines the title,
+        // subtitle or cue take: the title shrinks to one line where it can, and a long one takes the subtitle's line.
+        val titleTop = top + TITLE_TOP
+        val titleSize = Studio.fit(card.title, inW.toFloat(), TITLE_SIZE, 0f)
+        if (titleSize >= TITLE_MIN_ONE_LINE) {
+            Studio.text(canvas, card.title, mx(inL), titleTop + TITLE_SIZE * 0.82f, titleSize, Studio.TEXT, Studio.Weight.SEMIBOLD, start)
+            card.subtitle?.let {
+                Studio.text(canvas, it, mx(inL), titleTop + TITLE_SIZE * 1.08f + 38f, 26f, Studio.TEXT_MUTED, Studio.Weight.MEDIUM, start, maxWidth = inW.toFloat())
+            }
         } else {
-            y = titleText.draw(canvas, card.title, if (rtl) mx(inR) else inL, y, inW, Studio.TEXT, maxLines = 2, alignment = alignment())
-        }
-        if (card.subtitle != null) {
-            Studio.text(canvas, card.subtitle, mx(inL), y + 38f, 26f, Studio.TEXT_MUTED, Studio.Weight.MEDIUM, start, maxWidth = inW.toFloat())
-            y += 50f
+            val lines = if (titleTwoLines.layout(card.title, inW, 2, alignment()).height <= TITLE_SLOT) 2 else 1
+            titleTwoLines.draw(canvas, card.title, if (rtl) mx(inR) else inL, titleTop, inW, Studio.TEXT, maxLines = lines, alignment = alignment())
         }
 
-        // The live cue sits under the demonstration and keeps up to three lines; the stage takes the rest.
-        val footerTop = bottom - 100f
-        val cueLayout = cueMeasure.layout(card.cue, inW, maxLines = 3, alignment = alignment())
-        val cueHeight = cueLayout.height.toFloat()
-        val stageTop = y + 24f
-        val hintSpace = when {
-            card.step != null -> STEP_SPACE
-            card.hint != null -> HINT_SPACE
-            else -> 0f
-        }
-        val stageHeight = (footerTop - 24f - cueHeight - 22f - hintSpace - stageTop).coerceIn(MIN_STAGE_HEIGHT, STAGE_HEIGHT)
-        val stageBottom = stageTop + stageHeight
+        val layout = CoachLayout.of(top, bottom, cueSlot())
+        val stageTop = layout.stageTop
+        val stageBottom = layout.stageBottom
+        val stageHeight = stageBottom - stageTop
         Studio.roundRect(canvas, mx(if (rtl) inR else inL), stageTop, mx(if (rtl) inL else inR), stageBottom, 20f, 0x0FFFFFFF)
         val figureScale = stageHeight / 4.5f
         // With a close-up, the figure keeps the start side of the stage and the hands take the end side.
@@ -228,20 +221,23 @@ internal class SessionHud {
         } else {
             card.hint?.let { Studio.eyebrow(canvas, it, mx(inL), stageBottom + 40f, Studio.TEXT_MUTED, 18f, start, maxWidth = inW.toFloat()) }
         }
-        // When the stage is already at its smallest, the cue keeps only the lines that fit above the footer.
-        val cueTop = stageBottom + 22f + hintSpace
-        val cueLine = cueHeight / cueLayout.lineCount.coerceAtLeast(1)
-        val cueLines = ((footerTop - CUE_FOOTER_GAP - cueTop) / cueLine).toInt().coerceIn(1, 3)
-        cueText.draw(canvas, card.cue, if (rtl) mx(inR) else inL, cueTop, inW, card.cueColor, maxLines = cueLines, alignment = alignment())
+        cueText.draw(canvas, card.cue, if (rtl) mx(inR) else inL, layout.cueTop, inW, card.cueColor, maxLines = CUE_LINES, alignment = alignment())
 
+        // What comes next, on one line under a hairline.
+        val footerTop = layout.footerTop
         Studio.roundRect(canvas, mx(if (rtl) inR else inL), footerTop, mx(if (rtl) inL else inR), footerTop + 1.5f, 0f, Studio.HAIRLINE)
+        val baseline = footerTop + FOOTER_BASELINE
+        Studio.eyebrow(canvas, card.nextLabel, mx(inL), baseline, Studio.TEXT_FAINT, 18f, start, maxWidth = inW.toFloat())
         if (card.next != null) {
-            Studio.eyebrow(canvas, card.nextLabel, mx(inL), footerTop + 40f, Studio.TEXT_FAINT, 18f, start)
-            Studio.text(canvas, card.next, mx(inL), footerTop + 78f, 28f, Studio.TEXT, Studio.Weight.SEMIBOLD, start, maxWidth = inW.toFloat())
-        } else {
-            Studio.eyebrow(canvas, card.nextLabel, mx(inL), footerTop + 58f, Studio.TEXT_FAINT, 18f, start)
+            val label = if (rtl) card.nextLabel else card.nextLabel.uppercase()
+            val labelWidth = Studio.measure(label, 18f, Studio.Weight.SEMIBOLD, tracking = 0.12f) + 16f
+            Studio.text(canvas, card.next, mx(inL + labelWidth), baseline, 28f, Studio.TEXT, Studio.Weight.SEMIBOLD, start, maxWidth = inW - labelWidth)
         }
     }
+
+    /** The height of three cue lines in the current language's font: the cue's slot, whatever the cue says. */
+    private fun cueSlot(): Float =
+        cueMeasure.layout(tr(CUE_REFERENCE_EN, CUE_REFERENCE_FA), 400, maxLines = CUE_LINES).height.toFloat()
 
     private fun alignment() = android.text.Layout.Alignment.ALIGN_NORMAL
 
@@ -323,7 +319,7 @@ internal class SessionHud {
         }
     }
 
-    private fun nextFirstLabel() = com.activetrainer.i18n.tr("First up", "اولین حرکت")
+    private fun nextFirstLabel() = tr("First up", "اولین حرکت")
 
     /** The end-of-session summary; it ends above the menu's status line and controls, which draw beneath it. */
     fun drawSummary(canvas: Canvas, eyebrow: String, title: String, stats: List<HudMetric>, note: String?, players: List<PlayerLine>) {
@@ -379,11 +375,19 @@ internal class SessionHud {
         const val CLOSE_UP_START = 0.52f
         const val CLOSE_UP_INSET = 12f
         const val CLOSE_UP_FILL = 0x14FFFFFF
-        const val STAGE_HEIGHT = 380f
-        const val HINT_SPACE = 34f
-        const val CUE_FOOTER_GAP = 8f
+        /** Where the title starts below the panel top, its size, and the most a title and subtitle may take. */
+        const val TITLE_TOP = 130f
+        const val TITLE_SIZE = 44f
+        const val TITLE_MIN_ONE_LINE = 32f
+        const val TITLE_SLOT = TITLE_SIZE * 1.08f + 50f
+        const val CUE_LINES = 3
+        const val CUE_SPACING = 1.1f
+        const val CUE_SPACING_FA = 0.92f
+        const val CUE_REFERENCE_EN = "Ag\nAg\nAg"
+        const val CUE_REFERENCE_FA = "گاف\nگاف\nگاف"
+        const val FOOTER_HEIGHT = 66f
+        const val FOOTER_BASELINE = 44f
         /** The step line under the stage: numbered dots, then the step's words. */
-        const val STEP_SPACE = 50f
         const val STEP_DOT_Y = 34f
         const val STEP_DOT_RADIUS = 15f
         const val STEP_DOT_GAP = 40f
@@ -392,8 +396,29 @@ internal class SessionHud {
         const val STEP_TEXT_MIN = 21f
         /** Keeps the summary clear of the menu's status line (y 828) and controls below it. */
         const val SUMMARY_BOTTOM = 790f
-        const val MIN_STAGE_HEIGHT = 220f
 
         fun clock(seconds: Int): String = "%d:%02d".format(Locale.US, seconds.coerceAtLeast(0) / 60, seconds.coerceAtLeast(0) % 60)
+    }
+}
+
+/**
+ * Where the coach panel's blocks sit, from the panel's [top] and [bottom] and the height of the cue's slot alone: no
+ * title, subtitle or cue text goes in, so the demonstration keeps one size from one card to the next.
+ */
+internal data class CoachLayout(val stageTop: Float, val stageBottom: Float, val cueTop: Float, val footerTop: Float) {
+    companion object {
+        /** Between the title's slot and the stage, and between the stage's step line and the cue. */
+        const val STAGE_GAP = 18f
+        const val CUE_GAP = 14f
+        /** The step line (or movement hint) under the stage. */
+        const val STEP_SPACE = 50f
+        const val CUE_FOOTER_GAP = 8f
+
+        fun of(top: Float, bottom: Float, cueSlot: Float): CoachLayout {
+            val stageTop = top + SessionHud.TITLE_TOP + SessionHud.TITLE_SLOT + STAGE_GAP
+            val footerTop = bottom - SessionHud.FOOTER_HEIGHT
+            val cueTop = footerTop - CUE_FOOTER_GAP - cueSlot
+            return CoachLayout(stageTop, cueTop - CUE_GAP - STEP_SPACE, cueTop, footerTop)
+        }
     }
 }

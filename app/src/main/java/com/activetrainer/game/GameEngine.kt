@@ -25,7 +25,6 @@ import com.activetrainer.pose.PoseSmoother
 import com.activetrainer.pose.PoseTracker
 import com.activetrainer.pose.TrackedPlayer
 import com.activetrainer.settings.AppSettings
-import com.activetrainer.settings.GameDifficulty
 import com.activetrainer.settings.PlayStatsRepository
 import com.activetrainer.settings.PoseBackend
 import com.activetrainer.settings.SettingsRepository
@@ -46,7 +45,6 @@ data class EngineStatus(
     val selectedGame: GameKind = GameKind.YOGA_TRAINER,
     val proximityPaused: Boolean = false,
     val playerPaused: Boolean = false,
-    val difficultySelection: GameDifficulty? = null,
     val menuPage: ArcadePage = ArcadePage.GAMES,
     val canGoBackInMenu: Boolean = false,
 )
@@ -127,13 +125,11 @@ class GameEngine(
         private set
     internal val gridPointer = MenuGridPointer()
     internal val gridActive get() =
-        menuPage == ArcadePage.GAMES && difficultySelection == null && game == null && menuView == MenuView.GRID
+        menuPage == ArcadePage.GAMES && game == null && menuView == MenuView.GRID
     internal var previewCapture = false
     internal val exitTracker = ExitGestureTracker()
     private val proximityGuard = ProximityGuard()
     internal val proximity: ProximitySnapshot get() = proximityGuard.snapshot
-    internal var difficultySelection: GameDifficulty? = null
-        private set
     internal var menuPage = ArcadePage.GAMES
         private set
     internal val menuSuspended get() = menuPage == ArcadePage.SETTINGS
@@ -244,40 +240,7 @@ class GameEngine(
     }
 
     private fun requestStart(kind: GameKind, starterTrackId: Int? = null) {
-        if (difficultySelection == null) {
-            game?.release()
-            menuPage = ArcadePage.GAMES
-            game = null
-            selectedGame = kind
-            difficultySelection = settings.difficultyFor(kind)
-            menuGestures.reset()
-            sound.stopRound()
-            sound.configure(settings)
-            sound.play(SoundFx.Sfx.SELECT)
-            touchInteraction()
-            publishStatus(_status.value.trackingFps)
-            return
-        }
         startGameInternal(kind, settings, starterTrackId)
-    }
-
-    internal fun cancelDifficultySelection() {
-        difficultySelection = null
-        menuGestures.reset()
-        touchInteraction()
-        sound.play(SoundFx.Sfx.BROWSE)
-        publishStatus(_status.value.trackingFps)
-    }
-
-    internal fun selectDifficulty(difficulty: GameDifficulty) {
-        if (difficultySelection != null) {
-            difficultySelection = difficulty
-        }
-        settingsRepo.update { it.withDifficulty(selectedGame, difficulty) }
-        touchInteraction()
-        sound.configure(settings)
-        sound.play(SoundFx.Sfx.BROWSE)
-        publishStatus(_status.value.trackingFps)
     }
 
     internal fun startDebugGame(
@@ -286,18 +249,14 @@ class GameEngine(
         countdownOverride: Int? = null,
         maxPlayersOverride: Int? = null,
         yogaDurationOverride: YogaDuration? = null,
-        difficultyOverride: GameDifficulty? = null,
     ) {
         val base = settingsRepo.settings.value
-        var overridden = base.copy(
+        val overridden = base.copy(
             roundSeconds = roundSecondsOverride ?: base.roundSeconds,
             countdownSeconds = countdownOverride ?: base.countdownSeconds,
             maxPlayers = maxPlayersOverride?.coerceIn(1, base.maxPlayers) ?: base.maxPlayers,
             yogaSessionDuration = yogaDurationOverride ?: base.yogaSessionDuration,
         )
-        if (difficultyOverride != null) {
-            overridden = overridden.withDifficulty(kind, difficultyOverride)
-        }
         roundSettingsOverride = overridden
         startGameInternal(kind, overridden)
     }
@@ -320,14 +279,8 @@ class GameEngine(
         starterTrackId: Int? = null,
     ) {
         game?.release()
-        val chosenDifficulty = difficultySelection
-        val runSettings = if (chosenDifficulty != null) {
-            effectiveSettings.withDifficulty(kind, chosenDifficulty)
-        } else {
-            effectiveSettings
-        }
         val next = try {
-            kind.create(runSettings, sound, progress, appContext)
+            kind.create(effectiveSettings, sound, progress, appContext)
         } catch (e: RuntimeException) {
             notices.error(
                 "game-start",
@@ -343,14 +296,10 @@ class GameEngine(
             roster.reset()
         }
         if (usesLiveRoster) {
-            val maxGameSlots = effectiveTrackerMaxSlots(runSettings.maxPlayers, next)
+            val maxGameSlots = effectiveTrackerMaxSlots(effectiveSettings.maxPlayers, next)
             val starter = starterTrackId?.let { id -> roomPlayers.firstOrNull { it.trackId == id } }
             roster.startRound(maxGameSlots, starter, currentFrame?.timestampMs ?: 0L)
         }
-        if (chosenDifficulty != null) {
-            settingsRepo.update { it.withDifficulty(kind, chosenDifficulty) }
-        }
-        difficultySelection = null
         rosterToastMs = 0L
         rosterToastText = null
         menuGestures.reset()
@@ -375,7 +324,6 @@ class GameEngine(
         menuView = MenuView.GRID
         gridPointer.reset()
         game?.release()
-        difficultySelection = null
         roundSettingsOverride = null
         game = null
         roster.reset()
@@ -396,7 +344,6 @@ class GameEngine(
     private fun openGame(kind: GameKind, sfx: SoundFx.Sfx) {
         menuPage = ArcadePage.GAMES
         menuView = MenuView.DETAIL
-        difficultySelection = null
         selectedGame = kind
         gridFirstColumn = MenuGrid.firstColumnShowing(kind, gridFirstColumn)
         if (game?.roundFinished == true) {
@@ -412,7 +359,6 @@ class GameEngine(
 
     internal fun showAllGames() {
         if (game != null) stopGame()
-        difficultySelection = null
         menuPage = ArcadePage.GAMES
         menuView = MenuView.GRID
         gridFirstColumn = MenuGrid.firstColumnShowing(selectedGame, gridFirstColumn)
@@ -443,7 +389,6 @@ class GameEngine(
     internal fun goBackInMenu() {
         when {
             menuSuspended -> closeSettings()
-            difficultySelection != null -> cancelDifficultySelection()
             game?.roundFinished == true || menuView == MenuView.DETAIL -> showAllGames()
         }
     }
@@ -643,7 +588,7 @@ class GameEngine(
         }
         if (menuVisible) {
             if (!menuSuspended) {
-                if (difficultySelection != null || game?.roundFinished == true || menuView == MenuView.DETAIL) {
+                if (game?.roundFinished == true || menuView == MenuView.DETAIL) {
                     updateExitGesture(frame, freshFrame, now, s, fromMenu = true)
                 } else exitTracker.reset()
                 if (!exitTracker.isOverlayVisible) updateMenu(frame, freshFrame, now, s)
@@ -653,7 +598,7 @@ class GameEngine(
         }
         val activeGame = game
         sound.setMusicPaused(prox.isGamePaused || playerPaused || menuSuspended)
-        sound.setBackgroundPlaylist(activeGame?.currentMusicPlaylist.orEmpty())
+        sound.setBackgroundPlaylist(activeGame?.currentMusicMood?.let { s.musicStyle.resolve(it).playlist }.orEmpty())
         renderFrameCounter++
         val hasTvDisplay = views.size > 1 && views.any { it.isTvPresentation }
         val redrawPhoneMirror = !hasTvDisplay || menuVisible || (renderFrameCounter % 3L == 0L)
@@ -703,14 +648,12 @@ class GameEngine(
             candidates, frame.timestampMs, (settings.menuHoldSeconds * 1000).toLong(), gapMs,
             centerRadius = GameSpace.WIDTH * settings.menuCenterWidthPercent / 200f,
         ) ?: return
-        val inPicker = difficultySelection != null
         when (command) {
             MenuGesture.CONFIRM -> when (menuPage) {
                 ArcadePage.GAMES -> requestStart(selectedGame, starterTrackId = slot)
                 ArcadePage.SETTINGS -> Unit
             }
-            MenuGesture.PREVIOUS -> if (inPicker) browseGames(-1) else showAllGames()
-            MenuGesture.NEXT -> if (inPicker) browseGames(1)
+            MenuGesture.PREVIOUS -> showAllGames()
             else -> Unit
         }
     }
@@ -743,19 +686,12 @@ class GameEngine(
     }
 
     internal fun browseGames(direction: Int) {
-        val diff = difficultySelection
-        if (diff == null && gridActive) {
+        if (gridActive) {
             scrollGrid(direction)
             return
         }
-        if (diff != null) {
-            val nextDiff = diff.offset(direction)
-            difficultySelection = nextDiff
-            settingsRepo.update { it.withDifficulty(selectedGame, nextDiff) }
-        } else {
-            selectedGame = selectedGame.offset(direction)
-            gridFirstColumn = MenuGrid.firstColumnShowing(selectedGame, gridFirstColumn)
-        }
+        selectedGame = selectedGame.offset(direction)
+        gridFirstColumn = MenuGrid.firstColumnShowing(selectedGame, gridFirstColumn)
         game?.release()
         game = null
         touchInteraction()
@@ -774,9 +710,8 @@ class GameEngine(
             selectedGame = selectedGame,
             proximityPaused = proximity.isGamePaused,
             playerPaused = playerPaused,
-            difficultySelection = difficultySelection,
             menuPage = menuPage,
-            canGoBackInMenu = menuVisible && (menuView == MenuView.DETAIL || difficultySelection != null),
+            canGoBackInMenu = menuVisible && menuView == MenuView.DETAIL,
         )
     }
 
