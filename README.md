@@ -42,9 +42,10 @@ motion-capture clip. The mannequin and clip are CC0 assets from
 `uv run tools/figure/build_figure.py`. Settings → "3D demo figure" switches back to the line figure.
 
 Hands are posed in code too: each guide can set the knuckle bend, finger-joint bend, spread, wrist bend
-and palm direction (`GuideHand`). Desk Relief's hand moves (hook to fist, spread and clasp, spider press,
-hook grip, nerve glide, prayer, overhead reach) show a close-up of the figure's hands beside it.
-Settings → "Hand close-up" turns it off.
+and tilt, thumb bend and palm direction (`GuideHand`). Desk Relief's hand moves (hook to fist, spread and
+clasp, spider press, hook grip, nerve glide, prayer, overhead reach) show a close-up of the figure's hands
+beside it, and a numbered step line under the demo names the pose being shown. Settings → "Hand close-up"
+turns the close-up off.
 
 Knee Care's floor moves are drawn side-on (`GuideView.FACING_RIGHT` / `FACING_LEFT`): the camera turns
 a quarter round, and a trunk lying down takes the pelvis with it so the figure lies flat.

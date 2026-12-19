@@ -9,12 +9,14 @@ import kotlin.math.sin
  *
  * [knuckles] bends the fingers where they join the hand and [joints] bends them along their length, each from 0,
  * straight, to 1, fully bent: a fist bends both, a hook fist only the joints, a tabletop only the knuckles. The
- * thumb folds with the two. [spread] runs from 0, fingers together, to 1, spread wide.
+ * thumb folds with the two unless [thumb] sets its own fold, from 0 at rest to 1 across the palm; below 0 it opens
+ * away from the palm, out to the side of the hand. [spread] runs from 0, fingers together, to 1, spread wide.
  *
  * [bend] is the wrist bend in degrees: positive bends the hand back, fingers toward the back of the hand, as when
- * pushing a palm away; negative folds it toward the palm. [palm] is the way the palm faces before the wrist bends,
- * in the figure's space (x to the screen's right, y up, z toward the viewer); the forearm turns to match it. Null
- * keeps the arm's own turn.
+ * pushing a palm away; negative folds it toward the palm. [tilt] bends the wrist sideways in degrees, in the palm's
+ * plane: positive swings the fingers toward the thumb side, negative toward the little finger. [palm] is the way the
+ * palm faces before the wrist bends, in the figure's space (x to the screen's right, y up, z toward the viewer); the
+ * forearm turns to match it. Null keeps the arm's own turn.
  */
 internal data class GuideHand(
     val knuckles: Float = 0f,
@@ -22,6 +24,8 @@ internal data class GuideHand(
     val spread: Float = 0f,
     val bend: Float = 0f,
     val palm: Vec3? = null,
+    val tilt: Float = 0f,
+    val thumb: Float? = null,
 ) {
     fun mirrored() = copy(palm = palm?.let { Vec3(-it.x, it.y, it.z) })
 
@@ -32,7 +36,12 @@ internal data class GuideHand(
         spread = spread + (to.spread - spread) * t,
         bend = bend + (to.bend - bend) * t,
         palm = if (palm != null && to.palm != null) palm + (to.palm - palm) * t else if (t < 0.5f) palm else to.palm,
+        tilt = tilt + (to.tilt - tilt) * t,
+        thumb = if (thumb == null && to.thumb == null) null else thumbFold + (to.thumbFold - thumbFold) * t,
     )
+
+    /** How far the thumb folds: its own setting, or with the fingers. */
+    val thumbFold: Float get() = thumb ?: ((knuckles + joints) / 2f)
 
     /** Turns the palm direction with the trunk; [degrees] as in [PoseGuide.leaning] (positive leans to the screen's right). */
     fun leaning(degrees: Float): GuideHand {

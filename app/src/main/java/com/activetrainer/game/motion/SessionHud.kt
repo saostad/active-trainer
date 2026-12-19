@@ -13,6 +13,9 @@ import java.util.Locale
 /** A number with its caption, as shown in the header and on the summary screen. */
 internal data class HudMetric(val value: String, val label: String, val color: Int = Studio.TEXT)
 
+/** Step [number] of [count] of a move, in a few words, shown under the demonstration. */
+internal data class CoachStep(val number: Int, val count: Int, val text: String)
+
 /** What the coach panel shows for the current exercise. */
 internal data class CoachCard(
     /** The stage chip, e.g. "Work", "Rest" or "Hold". */
@@ -33,6 +36,8 @@ internal data class CoachCard(
     val next: String?,
     /** An optional tag on the demonstration stage, e.g. "Seated". */
     val badge: String? = null,
+    /** The step the demonstration shows; it takes the hint's place under the stage. */
+    val step: CoachStep? = null,
 )
 
 /** A participant's live line when more than one person is training. */
@@ -46,6 +51,8 @@ internal data class PlayerLine(val label: String, val value: String, val color: 
 internal class SessionHud {
     private val titleText = Studio.Paragraph(44f, Studio.Weight.SEMIBOLD, 1.08f)
     private val cueText = Studio.Paragraph(31f, Studio.Weight.MEDIUM, 1.2f)
+    /** Measures the cue at its full three lines; kept apart from [cueText] so neither re-lays out every frame. */
+    private val cueMeasure = Studio.Paragraph(31f, Studio.Weight.MEDIUM, 1.2f)
     private val noteText = Studio.Paragraph(28f, Studio.Weight.REGULAR, 1.25f)
     private val waitingNote = Studio.Paragraph(30f, Studio.Weight.MEDIUM, 1.2f)
 
@@ -183,10 +190,14 @@ internal class SessionHud {
 
         // The live cue sits under the demonstration and keeps up to three lines; the stage takes the rest.
         val footerTop = bottom - 100f
-        val cueLines = cueText.layout(card.cue, inW, maxLines = 3, alignment = alignment()).lineCount
-        val cueHeight = cueLines * 31f * 1.2f
+        val cueLayout = cueMeasure.layout(card.cue, inW, maxLines = 3, alignment = alignment())
+        val cueHeight = cueLayout.height.toFloat()
         val stageTop = y + 24f
-        val hintSpace = if (card.hint != null) HINT_SPACE else 0f
+        val hintSpace = when {
+            card.step != null -> STEP_SPACE
+            card.hint != null -> HINT_SPACE
+            else -> 0f
+        }
         val stageHeight = (footerTop - 24f - cueHeight - 22f - hintSpace - stageTop).coerceIn(MIN_STAGE_HEIGHT, STAGE_HEIGHT)
         val stageBottom = stageTop + stageHeight
         Studio.roundRect(canvas, mx(if (rtl) inR else inL), stageTop, mx(if (rtl) inL else inR), stageBottom, 20f, 0x0FFFFFFF)
@@ -211,9 +222,17 @@ internal class SessionHud {
         }
         card.badge?.let { Studio.chip(canvas, it, mx(inR - 16f), stageBottom - 56f, Studio.TEXT, 0x33FFFFFF, 20f, 40f, alignEnd = !rtl) }
 
-        // The movement hint sits right under the demonstration, so it never covers raised hands.
-        card.hint?.let { Studio.eyebrow(canvas, it, mx(inL), stageBottom + 40f, Studio.TEXT_MUTED, 18f, start, maxWidth = inW.toFloat()) }
-        cueText.draw(canvas, card.cue, if (rtl) mx(inR) else inL, stageBottom + 22f + hintSpace, inW, card.cueColor, maxLines = 3, alignment = alignment())
+        // The step, or else the movement hint, sits right under the demonstration, so it never covers raised hands.
+        if (card.step != null) {
+            drawStep(canvas, card.step, inL, stageBottom, inW.toFloat())
+        } else {
+            card.hint?.let { Studio.eyebrow(canvas, it, mx(inL), stageBottom + 40f, Studio.TEXT_MUTED, 18f, start, maxWidth = inW.toFloat()) }
+        }
+        // When the stage is already at its smallest, the cue keeps only the lines that fit above the footer.
+        val cueTop = stageBottom + 22f + hintSpace
+        val cueLine = cueHeight / cueLayout.lineCount.coerceAtLeast(1)
+        val cueLines = ((footerTop - CUE_FOOTER_GAP - cueTop) / cueLine).toInt().coerceIn(1, 3)
+        cueText.draw(canvas, card.cue, if (rtl) mx(inR) else inL, cueTop, inW, card.cueColor, maxLines = cueLines, alignment = alignment())
 
         Studio.roundRect(canvas, mx(if (rtl) inR else inL), footerTop, mx(if (rtl) inL else inR), footerTop + 1.5f, 0f, Studio.HAIRLINE)
         if (card.next != null) {
@@ -225,6 +244,35 @@ internal class SessionHud {
     }
 
     private fun alignment() = android.text.Layout.Alignment.ALIGN_NORMAL
+
+    /** Numbered dots for the steps, the current one lit, then the step's words; step 1 comes first in reading order. */
+    private fun drawStep(canvas: Canvas, step: CoachStep, left: Float, stageBottom: Float, width: Float) {
+        val dotY = stageBottom + STEP_DOT_Y
+        var textStart = 0f
+        if (step.count > 1) {
+            for (n in 1..step.count) {
+                val x = mx(left + STEP_DOT_RADIUS + (n - 1) * STEP_DOT_GAP)
+                val current = n == step.number
+                if (current) {
+                    Studio.dot(canvas, x, dotY, STEP_DOT_RADIUS, Studio.ACCENT)
+                } else {
+                    val r = STEP_DOT_RADIUS - 1f
+                    Studio.outline(canvas, x - r, dotY - r, x + r, dotY + r, r, Studio.TEXT_FAINT, 2f)
+                }
+                Studio.text(
+                    canvas, "$n", x, dotY + STEP_DOT_RADIUS * 0.45f, STEP_DOT_RADIUS * 1.25f,
+                    if (current) Studio.SURFACE_SOLID else Studio.TEXT_FAINT, Studio.Weight.SEMIBOLD, Paint.Align.CENTER, shadow = false,
+                )
+            }
+            textStart = 2f * STEP_DOT_RADIUS + (step.count - 1) * STEP_DOT_GAP + STEP_TEXT_GAP
+        }
+        val room = width - textStart
+        val size = Studio.fit(step.text, room, STEP_TEXT_SIZE, STEP_TEXT_MIN)
+        Studio.text(
+            canvas, step.text, mx(left + textStart), dotY + size * 0.36f, size, Studio.TEXT, Studio.Weight.SEMIBOLD, start,
+            maxWidth = room,
+        )
+    }
 
     // ---- Before and after -----------------------------------------------------------------------------------------
 
@@ -333,6 +381,15 @@ internal class SessionHud {
         const val CLOSE_UP_FILL = 0x14FFFFFF
         const val STAGE_HEIGHT = 380f
         const val HINT_SPACE = 34f
+        const val CUE_FOOTER_GAP = 8f
+        /** The step line under the stage: numbered dots, then the step's words. */
+        const val STEP_SPACE = 50f
+        const val STEP_DOT_Y = 34f
+        const val STEP_DOT_RADIUS = 15f
+        const val STEP_DOT_GAP = 40f
+        const val STEP_TEXT_GAP = 16f
+        const val STEP_TEXT_SIZE = 28f
+        const val STEP_TEXT_MIN = 21f
         /** Keeps the summary clear of the menu's status line (y 828) and controls below it. */
         const val SUMMARY_BOTTOM = 790f
         const val MIN_STAGE_HEIGHT = 220f

@@ -6,6 +6,7 @@ import com.activetrainer.settings.AppSettings
 import com.activetrainer.settings.DeskReliefDuration
 import com.activetrainer.settings.KneeCareDuration
 import com.activetrainer.game.figure.HandCloseUp
+import com.activetrainer.game.figure.Vec3
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.hypot
@@ -95,24 +96,30 @@ internal object DeskReliefGuides {
         stand.mirrored(),
     ).withHands(GuideHand(bend = 85f, palm = GuideHand.DOWN))
 
-    /** Median nerve glide folded phase: elbows out, fingertips curled gently toward shoulders. */
+    /**
+     * Median nerve glide folded phase: elbows out at shoulder height, wrists folded so the fingertips rest on the front
+     * of the shoulders.
+     */
     val NERVE_FOLD = PoseGuide(
-        GuideLimb(shoulder, Point(-0.88f, -0.92f), Point(-0.46f, -1.16f)),
-        GuideLimb(shoulder.mirrored(), Point(0.88f, -0.92f), Point(0.46f, -1.16f)),
+        GuideLimb(shoulder, Point(-0.788f, -0.947f), Point(-0.484f, -1.176f)),
+        GuideLimb(shoulder.mirrored(), Point(0.788f, -0.947f), Point(0.484f, -1.176f)),
         stand,
         stand.mirrored(),
-    ).withHands(GuideHand(knuckles = 0.35f, joints = 0.45f, bend = -20f, palm = GuideHand.DOWN))
+    ).withHands(GuideHand(knuckles = 0.3f, joints = 0.3f, bend = -93.6f, palm = Vec3(0.633f, -0.42f, -0.65f), tilt = 48.1f))
 
     /**
-     * Wrist prayer release: elbows flared wide, palms pressed gently together at chest. The upper arms are drawn
-     * short so the 3D figure brings its elbows forward and its hands in front of the chest.
+     * Wrist prayer release: elbows lifted out to the sides, forearms level, palms pressed together in front of the
+     * breastbone, fingers up. The screen-left hand sits a thumb's width nearer the viewer so the two thumbs lie side by
+     * side, pointing back toward the chest, instead of across each other's palm.
      */
     val WRIST_PRAYER = PoseGuide(
-        GuideLimb(shoulder, Point(-0.60f, -0.80f), Point(-0.05f, -0.82f)),
-        GuideLimb(shoulder.mirrored(), Point(0.60f, -0.80f), Point(0.05f, -0.82f)),
+        GuideLimb(shoulder, Point(-0.566f, -0.857f), Point(-0.171f, -0.784f)),
+        GuideLimb(shoulder.mirrored(), Point(0.572f, -0.847f), Point(0.171f, -0.784f)),
         stand,
         stand.mirrored(),
-    ).withHands(GuideHand(bend = 88f, palm = GuideHand.DOWN))
+        GuideHand(bend = 100.2f, palm = Vec3(-0.184f, -0.983f, 0f), tilt = -0.6f, thumb = -0.3f),
+        GuideHand(bend = 98.5f, palm = Vec3(0.155f, -0.988f, 0f), tilt = -4.9f, thumb = -0.3f),
+    )
 
     /** Hands raised beside the shoulders, elbows low, palms to the viewer: the hook, fist and spread moves. */
     private val handsUp = GuideLimb(shoulder, Point(-0.66f, -0.55f), Point(-0.72f, -1.04f))
@@ -125,49 +132,62 @@ internal object DeskReliefGuides {
         .withHands(GuideHand(spread = 1f, palm = GuideHand.FRONT))
 
     /**
-     * Elbows out and forward, forearms across the chest: where the hands meet for the clasp, the spider press and the
-     * hook grip. Both segments are drawn short so the 3D figure holds its hands well in front of its chest.
+     * Fingers laced in front of the chest, palms facing each other and cupped a little apart. The screen-left hand sits
+     * half a finger nearer the viewer so each hand's fingers pass between the other's, and its thumb crosses over.
      */
-    private val chestElbow = Point(-0.533f, -0.70f)
-
-    /** Fingers laced together in front of the chest, palms facing each other. */
     val CLASPED = PoseGuide(
-        GuideLimb(shoulder, chestElbow, Point(-0.18f, -0.735f)),
-        GuideLimb(shoulder.mirrored(), chestElbow.mirrored(), Point(0.18f, -0.735f)),
+        GuideLimb(shoulder, Point(-0.548f, -0.712f), Point(-0.197f, -0.699f)),
+        GuideLimb(shoulder.mirrored(), Point(0.555f, -0.703f), Point(0.196f, -0.699f)),
         stand,
         stand.mirrored(),
-    ).withHands(GuideHand(knuckles = 0.5f, joints = 0.35f, spread = 0.6f, palm = GuideHand.SCREEN_RIGHT))
-
-    /** Fingertips touching in a tent in front of the chest, fingers spread. */
-    val SPIDER_TENT = PoseGuide(
-        GuideLimb(shoulder, Point(-0.50f, -0.68f), Point(-0.24f, -0.84f)),
-        GuideLimb(shoulder.mirrored(), Point(0.50f, -0.68f), Point(0.24f, -0.84f)),
-        stand,
-        stand.mirrored(),
-    ).withHands(GuideHand(knuckles = 0.1f, joints = 0.15f, spread = 0.8f, bend = 30f, palm = GuideHand.SCREEN_RIGHT))
-
-    /** The tent pressed: palms a little closer, fingers pushed straighter and wider. */
-    val SPIDER_PRESS = PoseGuide(
-        GuideLimb(shoulder, Point(-0.50f, -0.68f), Point(-0.21f, -0.85f)),
-        GuideLimb(shoulder.mirrored(), Point(0.50f, -0.68f), Point(0.21f, -0.85f)),
-        stand,
-        stand.mirrored(),
-    ).withHands(GuideHand(spread = 1f, bend = 42f, palm = GuideHand.SCREEN_RIGHT))
-
-    /** Fingers hooked into each other at the chest, the screen-left palm up and the screen-right palm down above it. */
-    val HOOK_GRIP = PoseGuide(
-        GuideLimb(shoulder, chestElbow, Point(-0.20f, -0.735f)),
-        GuideLimb(shoulder.mirrored(), Point(0.533f, -0.74f), Point(0.20f, -0.80f)),
-        stand,
-        stand.mirrored(),
-        GuideHand(knuckles = 0.15f, joints = 1f, palm = GuideHand.UP),
-        GuideHand(knuckles = 0.15f, joints = 1f, palm = GuideHand.DOWN),
+        GuideHand(knuckles = 0.5f, joints = 0.4f, spread = 1f, bend = 91.6f, palm = Vec3(-0.034f, -0.999f, 0f), tilt = 19.3f, thumb = 0.3f),
+        GuideHand(knuckles = 0.5f, joints = 0.4f, spread = 1f, bend = 90.2f, palm = GuideHand.DOWN, tilt = 17.1f, thumb = -0.3f),
     )
 
-    /** The hook grip pulled: elbows a touch wider, hands drawing apart against the hooked fingers. */
-    val HOOK_GRIP_PULLED = HOOK_GRIP.copy(
-        leftArm = GuideLimb(shoulder, Point(-0.56f, -0.70f), Point(-0.23f, -0.735f)),
-        rightArm = GuideLimb(shoulder.mirrored(), Point(0.56f, -0.74f), Point(0.23f, -0.80f)),
+    /**
+     * Fingertips touching in a tent in front of the chest: palms a hand's width apart, fingers spread and leaning in,
+     * the little-finger edges turned in a little so the middle, ring and little fingertips all meet.
+     */
+    val SPIDER_TENT = PoseGuide(
+        GuideLimb(shoulder, Point(-0.629f, -0.739f), Point(-0.306f, -0.698f)),
+        GuideLimb(shoulder.mirrored(), Point(0.629f, -0.739f), Point(0.306f, -0.698f)),
+        stand,
+        stand.mirrored(),
+    ).withHands(
+        GuideHand(knuckles = 0.15f, joints = 0.15f, spread = 0.8f, bend = 68.3f, palm = Vec3(-0.069f, -0.995f, -0.075f), tilt = 37.3f, thumb = 0.2f),
+    )
+
+    /** The tent pressed: palms closer, fingers bent back at the knuckles with the tips still touching. */
+    val SPIDER_PRESS = PoseGuide(
+        GuideLimb(shoulder, Point(-0.604f, -0.729f), Point(-0.270f, -0.698f)),
+        GuideLimb(shoulder.mirrored(), Point(0.604f, -0.729f), Point(0.270f, -0.698f)),
+        stand,
+        stand.mirrored(),
+    ).withHands(
+        GuideHand(knuckles = -0.09f, joints = 0.15f, spread = 1f, bend = 66.1f, palm = Vec3(-0.032f, -0.996f, -0.086f), tilt = 34.6f, thumb = 0f),
+    )
+
+    /**
+     * Fingers hooked into each other in front of the chest, elbows wide: the screen-left palm faces up with its fingers
+     * curled up, and the screen-right hand, a little higher, faces down with its fingers curled down into them.
+     */
+    val HOOK_GRIP = PoseGuide(
+        GuideLimb(shoulder, Point(-0.681f, -0.850f), Point(-0.317f, -0.758f)),
+        GuideLimb(shoulder.mirrored(), Point(0.706f, -0.927f), Point(0.316f, -0.895f)),
+        stand,
+        stand.mirrored(),
+        GuideHand(knuckles = 0.15f, joints = 0.55f, bend = -14.6f, palm = Vec3(0.245f, 0.969f, 0f), tilt = -34.3f),
+        GuideHand(knuckles = 0.15f, joints = 0.55f, bend = 4.3f, palm = Vec3(0.081f, -0.997f, 0f), tilt = 5.1f),
+    )
+
+    /** The hook grip pulled: the hands draw apart until the hooked fingers press against each other. */
+    val HOOK_GRIP_PULLED = PoseGuide(
+        GuideLimb(shoulder, Point(-0.686f, -0.853f), Point(-0.324f, -0.758f)),
+        GuideLimb(shoulder.mirrored(), Point(0.712f, -0.929f), Point(0.323f, -0.895f)),
+        stand,
+        stand.mirrored(),
+        GuideHand(knuckles = 0.15f, joints = 0.55f, bend = -15f, palm = Vec3(0.253f, 0.967f, 0f), tilt = -34.9f),
+        GuideHand(knuckles = 0.15f, joints = 0.55f, bend = 4.5f, palm = Vec3(0.085f, -0.996f, 0f), tilt = 5.9f),
     )
 
     /** Overhead finger & forearm decompression reach. */
@@ -205,13 +225,13 @@ internal object DeskReliefGuides {
     /** Goalpost / cactus chest opener for tight desk pectorals. */
     val GOALPOST_OPEN = WorkoutGuides.GOALPOST_STRETCH
 
-    /** Scapular rows start: arms reached forward/narrow like reaching toward a keyboard. */
+    /** Scapular rows start: arms reached forward shoulder-width apart, palms down as if over a keyboard. */
     val ROW_FORWARD = PoseGuide(
-        GuideLimb(shoulder, Point(-0.32f, -0.78f), Point(-0.16f, -0.82f)),
-        GuideLimb(shoulder.mirrored(), Point(0.32f, -0.78f), Point(0.16f, -0.82f)),
+        GuideLimb(shoulder, Point(-0.499f, -0.707f), Point(-0.314f, -0.670f)),
+        GuideLimb(shoulder.mirrored(), Point(0.499f, -0.707f), Point(0.314f, -0.670f)),
         stand,
         stand.mirrored(),
-    )
+    ).withHands(GuideHand.RELAXED.copy(bend = -8.6f, palm = Vec3(-0.003f, -0.995f, -0.101f), tilt = -38.3f))
 
     /** Scapular rows pull: elbows pulled wide and back to squeeze shoulder blades. */
     val ROW_SQUEEZE = PoseGuide(
@@ -219,7 +239,7 @@ internal object DeskReliefGuides {
         GuideLimb(shoulder.mirrored(), Point(0.92f, -0.82f), Point(1.12f, -0.86f)),
         stand,
         stand.mirrored(),
-    )
+    ).withHands(GuideHand.RELAXED.copy(palm = GuideHand.DOWN))
 
     /** Wall angels W-position: elbows tucked low and back, forearms vertical. */
     val WALL_ANGEL_W = PoseGuide(
@@ -275,6 +295,8 @@ internal enum class DeskExercise(
     val workScale: Float = 1f,
     /** A close view of the 3D figure's hands, for exercises where the fingers do the work. */
     val closeUp: HandCloseUp? = null,
+    /** What to do in each pose, shown under the demonstration in step with it. */
+    val steps: MoveSteps? = null,
 ) {
     MEDIAN_NERVE_GLIDE(
         "Median Nerve & Forearm Glide", "آزادسازی عصب و ساعد دست",
@@ -286,7 +308,8 @@ internal enum class DeskExercise(
         "Extend both arms wide pushing palms away, then gently bend elbows toward your shoulders",
         "هر دو دست را باز کن و کف دست‌ها را به بیرون فشار بده، سپس آرنج‌ها را به سمت شانه خم کن",
         "WIDE PALMS ↔ FOLD IN", "دست باز ↔ خم به شانه",
-        closeUp = HandCloseUp.screenRight(yawA = -55f, yawB = 0f),
+        closeUp = HandCloseUp.screenRight(yawA = -55f, yawB = -35f),
+        steps = MoveSteps("Arms wide, palms push out", "دست‌ها باز، کف دست رو به بیرون", "Fingertips to shoulders", "سر انگشت‌ها روی شانه"),
     ),
     WRIST_PRAYER_PRESS(
         "Wrist Flexor Prayer Stretch", "کشش دعایی مچ و ساعد",
@@ -300,6 +323,7 @@ internal enum class DeskExercise(
         "HOLD STEADY PALMS TOGETHER", "کف دست‌ها کنار هم ثابت",
         workScale = 0.85f,
         closeUp = HandCloseUp.both(30f),
+        steps = MoveSteps("Palms together, elbows out", "کف دست‌ها به هم، آرنج‌ها باز"),
     ),
     OVERHEAD_FINGER_DECOMPRESS(
         "Overhead Wrist & Arm Unwind", "کشش و آزادسازی بازو و مچ",
@@ -312,6 +336,7 @@ internal enum class DeskExercise(
         "هر دو دست را با انگشتان باز بلند به بالا بکش، سپس آرام پایین بیاور و شانه‌ها را رها کن",
         "REACH TALL ↕ DROP LONG", "کشش بالا ↕ رهاسازی پایین",
         closeUp = HandCloseUp.screenRight(0f),
+        steps = MoveSteps("Arms down, shoulders loose", "دست‌ها پایین، شانه‌ها رها", "Reach up, fingers wide", "بالا بکش، انگشت‌ها باز"),
     ),
     HOOK_FIST_GLIDE(
         "Hook-to-Fist Tendon Glide", "سُرِش تاندون: قلاب تا مشت",
@@ -324,6 +349,7 @@ internal enum class DeskExercise(
         "هر دو دست را بالا بیاور، انگشت‌ها را با بند اولِ صاف قلاب کن و بعد کامل مشت کن",
         "HOOK ↔ FIST", "قلاب ↔ مشت",
         closeUp = HandCloseUp.screenRight(-25f),
+        steps = MoveSteps("Bend fingers into a hook", "انگشت‌ها را قلاب کن", "Roll into a fist", "کامل مشت کن"),
     ),
     SPREAD_AND_CLASP(
         "Finger Spread & Clasp", "باز کردن و قفل کردن انگشت‌ها",
@@ -336,6 +362,7 @@ internal enum class DeskExercise(
         "هر ده انگشت را کاملاً باز کن، سپس جلوی سینه انگشت‌ها را در هم قفل کن",
         "SPREAD ↔ CLASP", "باز ↔ قفل",
         closeUp = HandCloseUp.screenRight(yawA = 0f, yawB = 25f),
+        steps = MoveSteps("Spread all ten fingers", "هر ده انگشت را باز کن", "Lace fingers together", "انگشت‌ها را در هم قفل کن"),
     ),
     SPIDER_FINGER_PRESS(
         "Spider Finger Press", "فشار انگشت‌های عنکبوتی",
@@ -349,6 +376,7 @@ internal enum class DeskExercise(
         "PRESS FINGERTIPS GENTLY", "سر انگشت‌ها را آرام فشار بده",
         workScale = 0.85f,
         closeUp = HandCloseUp.both(25f),
+        steps = MoveSteps("Fingertips touch, palms apart", "سر انگشت‌ها به هم، کف دست‌ها جدا", "Press palms closer", "کف دست‌ها را نزدیک‌تر کن"),
     ),
     HOOK_GRIP_PULL(
         "Hook Grip Pull-Apart", "کشش قلاب انگشت‌ها",
@@ -362,6 +390,7 @@ internal enum class DeskExercise(
         "HOOK & PULL APART", "قلاب کن و بکش",
         workScale = 0.85f,
         closeUp = HandCloseUp.both(25f),
+        steps = MoveSteps("Hook fingers, one palm up", "انگشت‌ها را قلاب کن، یک کف دست رو به بالا", "Pull apart gently", "آرام به دو طرف بکش"),
     ),
     SHOULDER_BLADE_DROP(
         "Mouse-Shoulder Lift & Drop", "رهاسازی شانه ماوس",

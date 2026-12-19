@@ -23,10 +23,7 @@ import com.activetrainer.pose.TrackedPlayer
 import com.activetrainer.settings.AppSettings
 import java.util.Locale
 import kotlin.math.PI
-import kotlin.math.abs
 import kotlin.math.ceil
-import kotlin.math.cos
-import kotlin.math.sin
 
 internal enum class DeskReliefStage { REST, WORK, COMPLETE }
 
@@ -206,16 +203,18 @@ internal class DeskReliefGame(
     private val shapes = PartyCanvas()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
-    /** How far the demo is from the exercise's first pose (0) to its second (1); 0 for a still hold. */
-    private val guideBlend: Float
+    /**
+     * Where the demo is between the exercise's first pose and its second, resting on each for a beat; a still hold
+     * stays on its first pose.
+     */
+    private val demoFrame: DemoFrame
         get() {
             val ex = logic.currentStep.exercise
-            if (ex.guideA == ex.guideB) return 0f
-            val period = (ex.tempoMs * 2L).coerceAtLeast(500L)
-            val cycle = (logic.elapsedMs % period).toFloat() / period
-            val tri = 1f - abs(2f * cycle - 1f)
-            return ((1f - cos(tri * PI.toFloat())) / 2f).coerceIn(0f, 1f)
+            if (ex.guideA == ex.guideB) return DemoFrame(0f)
+            return DemoCycle.at(logic.elapsedMs, ex.tempoMs)
         }
+
+    private val guideBlend: Float get() = demoFrame.blend
 
     /**
      * Smoothly animated pose guide between guideA and guideB, or breathing motion during REST. A hold whose two
@@ -449,6 +448,10 @@ internal class DeskReliefGame(
             cueColor = if (aligned) Studio.GOOD else Studio.TEXT,
             nextLabel = if (logic.nextStep != null) tr("Next", "بعدی") else tr("Final exercise", "حرکت آخر"),
             next = logic.nextStep?.exercise?.title,
+            step = ex.steps?.takeIf { !isRest }?.let { steps ->
+                val second = demoFrame.secondStep && steps.count > 1
+                CoachStep(if (second) 2 else 1, steps.count, steps.caption(second))
+            },
         )
         val status = if (!isRest && isHold) {
             logic.lastUpdates.firstOrNull { it?.stretchStatus != null }?.stretchStatus?.with(logic.formCoach.readout(primary)?.report)

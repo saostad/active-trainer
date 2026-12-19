@@ -279,13 +279,23 @@ internal object FigurePoser {
         return (Quat.axisAngle(axis, angle) * rotation).normalized()
     }
 
-    /** Bends the hand back (positive) or toward the palm about the axis across the wrist. */
+    /**
+     * Tilts the hand sideways in the palm's plane (toward the thumb when positive), then bends it back (positive) or
+     * toward the palm about the axis across the wrist.
+     */
     private fun bendWrist(base: Quat, skeleton: FigureSkeleton, side: Int, hand: GuideHand): Quat {
-        if (hand.bend == 0f) return base
-        val fingers = base.rotate(skeleton.handFingers[side])
+        if (hand.bend == 0f && hand.tilt == 0f) return base
         val palm = base.rotate(skeleton.handPalm[side])
+        var rotation = base
+        if (hand.tilt != 0f) {
+            // Turning about fingers x thumb side carries the fingers toward the thumb.
+            val axis = base.rotate(skeleton.handFingers[side]).cross(base.rotate(skeleton.handThumbSide[side])).normalized()
+            rotation = (Quat.axisAngle(axis, radians(hand.tilt)) * rotation).normalized()
+        }
+        if (hand.bend == 0f) return rotation
+        val fingers = rotation.rotate(skeleton.handFingers[side])
         // Turning about palm x fingers carries the fingers toward the back of the hand.
-        return (Quat.axisAngle(palm.cross(fingers).normalized(), radians(hand.bend)) * base).normalized()
+        return (Quat.axisAngle(palm.cross(fingers).normalized(), radians(hand.bend)) * rotation).normalized()
     }
 
     /**
@@ -317,7 +327,7 @@ internal object FigurePoser {
             curlAxes[finger] = pointing.cross(toward).normalized()
         }
         val bend = when {
-            finger == FigureSkeleton.THUMB -> (hand.knuckles + hand.joints) / 2f
+            finger == FigureSkeleton.THUMB -> hand.thumbFold
             segment == 0 -> hand.knuckles
             else -> hand.joints
         }

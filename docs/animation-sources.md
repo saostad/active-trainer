@@ -11,8 +11,11 @@ Licenses were checked on 2026-12-18; check them again before adding media.
 - **Every other move:** posed at runtime from the exercise's `PoseGuide`. A limb drawn shorter
   than its full length is read as reaching toward the viewer.
 - **Hands:** posed at runtime from the guide's `GuideHand`: knuckle bend, finger-joint bend, spread,
-  wrist bend and the way the palm faces. The forearm turns to match the palm. A desk exercise can
-  set `closeUp` to show the hands up close, with the camera turned to the angle that shows them best.
+  wrist bend, a sideways wrist tilt, thumb bend and the way the palm faces. The forearm turns to match
+  the palm. A desk exercise can set `closeUp` to show the hands up close, with the camera turned to the
+  angle that shows them best, and `steps` to name each pose in a few words under the demo.
+- **Timing:** the demo rests on each end pose for a beat (`DemoCycle.POSE_HOLD_MS`), then moves to
+  the other at the exercise's tempo.
 
 To add a hand move:
 
@@ -22,6 +25,10 @@ To add a hand move:
    length, so the figure brings them forward.
 3. `DemoFigureTest` measures the figure's own fingers the way the camera does and checks them
    against the exercise's finger checks.
+4. `HandContactTest` wraps the fingers, palms, arms, chest and head in capsules and fails when a
+   hand passes into the other hand or the body anywhere along the move, or when hands that should
+   touch (prayer, clasp, spider, hook grip) leave a gap. Hands that meet were placed by solving the
+   arm for a wrist position in 3D, so palms and fingertips touch without passing through.
 
 The hand moves follow common hand-therapy routines, for example
 [Virtual Hand Care's 5-minute finger stiffness routine](https://www.youtube.com/watch?v=2G6pHQJEbWQ):
