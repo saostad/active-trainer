@@ -7,6 +7,7 @@ import android.view.Choreographer
 import com.activetrainer.audio.SoundFx
 import com.activetrainer.audio.VoiceCue
 import com.activetrainer.core.NoticeCenter
+import com.activetrainer.game.figure.DemoFigure
 import com.activetrainer.game.motion.DeskReliefGame
 import com.activetrainer.game.motion.MorningWorkoutGame
 import com.activetrainer.game.motion.shoulderCenter
@@ -491,6 +492,7 @@ class GameEngine(
         lastFrameNanos = frameTimeNanos
         val s = settings
         sound.configure(s)
+        DemoFigure.enabled = s.figure3d
         val now = SystemClock.uptimeMillis()
         if (rosterToastMs > 0L) {
             rosterToastMs = (rosterToastMs - dtMs).coerceAtLeast(0L)

@@ -410,6 +410,16 @@ fun SettingsScreen(repo: SettingsRepository, playStats: PlayStatsRepository, onB
                             ),
                         ) { v -> update { it.copy(showJointAngles = v) } }
                     }
+                    item {
+                        SwitchRow(
+                            tr("3D demo figure", "آدمک سه‌بعدی"),
+                            s.figure3d,
+                            tr(
+                                "Shows each move on a shaded 3D figure. Off draws the simple line figure.",
+                                "هر حرکت را روی یک آدمک سه‌بعدی نشان می‌دهد. خاموش، آدمک خطی ساده را نشان می‌دهد.",
+                            ),
+                        ) { v -> update { it.copy(figure3d = v) } }
+                    }
 
 
                     item { Section(tr("Yoga sessions", "جلسات یوگا")) }

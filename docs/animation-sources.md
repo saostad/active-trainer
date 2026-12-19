@@ -3,6 +3,23 @@
 Where to get demo animations for new exercises, and what each source lets us ship.
 Licenses were checked on 2026-12-18; check them again before adding media.
 
+## What the app ships
+
+- **Mannequin:** `static/assets/human/model.glb` from [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app)
+  at commit `342da14956893dab0d2a4687588c2ce09f423e01`. CC0. It has a 66-bone rig, including fingers.
+- **Clips:** `jumping-jacks` from the same repo's `static/assets/human/animations/`. CC0.
+- **Every other move:** posed at runtime from the exercise's `PoseGuide`. A limb drawn shorter
+  than its full length is read as reaching toward the viewer.
+
+To add a Mesh2Motion clip:
+
+1. Decode it, because the clips are meshopt-compressed: `npx @gltf-transform/cli copy in.glb tools/figure/source/clips/<name>.glb`.
+2. Run `uv run tools/figure/build_figure.py`.
+3. Set `demoClip = "<name>"` on the exercise.
+
+Only use a clip that shows the same movement the form check counts, as seen from the front.
+For example, the jab clips punch toward the camera, but Shadow Boxing checks a punch out to the side.
+
 ## Main source: MoveKit
 
 [MoveKit exercise database](https://movekit-dev.github.io/exercise-database/) ([repo](https://github.com/movekit-dev/exercise-database))
@@ -53,7 +70,8 @@ Look up a slug: `https://movekit-dev.github.io/exercise-database/data/exercises.
 
 | Source | What it is | License | Fit |
 | --- | --- | --- | --- |
-| [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app) | 3D human clips (GLB) | CC0 | Free to ship. Only ~10 fitness clips: `jumping-jacks`, `burpee`, `pushup`, `punch-jab`, `punch-cross`, `jog`, `kick-side`, `kick-front`, `chest-open`, `meditate` |
+| [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app) | Rigged mannequin and 3D human clips (GLB) | CC0 | **In use.** Only ~10 fitness clips: `jumping-jacks`, `burpee`, `pushup`, `punch-jab`, `punch-cross`, `jog`, `kick-side`, `kick-front`, `chest-open`, `meditate` |
+| [Quaternius Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary.html) | 120+ humanoid clips on one rig | CC0 | Locomotion, combat and everyday moves; no yoga or stretches |
 | [OpenGym3D](https://github.com/AssiamahS/opengym3d) | Pipeline: pose keyframes or phone video → MediaPipe → retargeted 3D clip | MIT code; CC0 or own-capture clips | Best model to copy for our own clips |
 | [CMU Motion Capture](https://mocap.cs.cmu.edu/) | Raw mocap, BVH conversions | Free to use | Few exercise takes, uncleaned (joint flips) |
 | [Mixamo](https://www.mixamo.com/) | 3D clips incl. air squat, jumping jacks, burpee | Adobe terms: usable inside an app, not as redistributed files | Needs an Adobe account; no yoga set |

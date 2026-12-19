@@ -5,6 +5,8 @@ import android.graphics.Paint
 import android.graphics.Path
 import androidx.core.graphics.ColorUtils
 import com.activetrainer.game.Studio
+import com.activetrainer.game.figure.DemoFigure
+import com.activetrainer.game.figure.FigureRenderer
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.sin
@@ -155,9 +157,9 @@ internal data class PoseGuide(val leftArm: GuideLimb, val rightArm: GuideLimb, v
     }
 
     /**
-     * Draws the demonstration figure centred on ([x], [y]) with [scale] pixels per body unit: a solid torso, neck
-     * and head, tapered limbs, hands and feet. With a [status], matched body parts turn green and the parts still
-     * to fix gently pulse amber.
+     * Draws the demonstration figure centred on ([x], [y]) with [scale] pixels per body unit: the 3D mannequin
+     * posed like this guide (or playing [clip], [clipCycles] loops in), or the flat figure when 3D is off or
+     * could not load. With a [status], matched body parts turn green and the parts still to fix gently pulse amber.
      */
     @Suppress("UNUSED_PARAMETER")
     fun draw(
@@ -169,7 +171,9 @@ internal data class PoseGuide(val leftArm: GuideLimb, val rightArm: GuideLimb, v
         color: Int,
         status: LimbMatchStatus? = null,
         pulsePhase: Float = 0f,
-    ) = GuideFigure.draw(canvas, this, x, y, scale, color, status, pulsePhase)
+        clip: String? = null,
+        clipCycles: Float = 0f,
+    ) = GuideFigure.draw(canvas, this, x, y, scale, color, status, pulsePhase, clip, clipCycles)
 
     companion object {
         private val shoulder = Point(-0.38f, -1f)
@@ -238,9 +242,21 @@ private object GuideFigure {
         strokeJoin = Paint.Join.ROUND
     }
     private val torso = Path()
+    private val tones = IntArray(FigureRenderer.GROUPS)
     private const val EDGE = 0xB30B0D10.toInt()
 
-    fun draw(canvas: Canvas, guide: PoseGuide, x: Float, y: Float, scale: Float, color: Int, status: LimbMatchStatus?, pulsePhase: Float) {
+    fun draw(
+        canvas: Canvas,
+        guide: PoseGuide,
+        x: Float,
+        y: Float,
+        scale: Float,
+        color: Int,
+        status: LimbMatchStatus?,
+        pulsePhase: Float,
+        clip: String?,
+        clipCycles: Float,
+    ) {
         fun px(p: Point) = x + p.x * scale
         fun py(p: Point) = y + p.y * scale
         val pulse = 0.5f + 0.5f * sin(pulsePhase)
@@ -250,6 +266,14 @@ private object GuideFigure {
             false -> pending
             null -> color
         }
+        tones[FigureRenderer.TORSO] = tone(status?.torso)
+        tones[FigureRenderer.LEFT_ARM] = tone(status?.leftArm)
+        tones[FigureRenderer.RIGHT_ARM] = tone(status?.rightArm)
+        tones[FigureRenderer.LEFT_LEG] = tone(status?.leftLeg)
+        tones[FigureRenderer.RIGHT_LEG] = tone(status?.rightLeg)
+        val motion = clip?.let(DemoFigure::clip)
+        if (motion != null && DemoFigure.drawClip(canvas, motion, clipCycles * motion.durationMs, x, y, scale, tones)) return
+        if (DemoFigure.drawGuide(canvas, guide, x, y, scale, tones)) return
 
         val ls = guide.leftArm.start
         val rs = guide.rightArm.start

@@ -239,6 +239,8 @@ internal enum class MorningExercise(
     val workScale: Float = 1f,
     val restBeforeScale: Float = 1f,
     val seated: Boolean = false,
+    /** A motion-capture clip in the demo figure asset that shows this move better than the A↔B guide blend. */
+    val demoClip: String? = null,
 ) {
     OVERHEAD_REACH(
         "Overhead Reach", "کشش دست به آسمان",
@@ -279,6 +281,7 @@ internal enum class MorningExercise(
         "Jump feet wide and clap overhead, then hop back together",
         "با پرش پاها را باز کن و دست‌ها را بالای سر بزن، سپس دوباره جمع شو",
         "JUMP OUT ↕ TOGETHER", "پرش باز ↕ بسته", 9.5f,
+        demoClip = "jumping-jacks",
     ),
     HIGH_KNEES(
         "High Knees", "زانو بلند",

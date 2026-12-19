@@ -117,6 +117,7 @@ data class AppSettings(
     val poseTolerancePercent: Float = 30f,
     val formAngleToleranceDegrees: Float = 15f,
     val showJointAngles: Boolean = true,
+    val figure3d: Boolean = true,
     val fingerTracking: Boolean = true,
     val handCropScale: Float = 2.4f,
     val handConfidence: Float = 0.5f,

@@ -472,7 +472,10 @@ internal class MorningWorkoutGame(
                 paint.color = ColorUtils.setAlphaComponent(Studio.CALM, (24 + breath.level * 40).toInt())
                 c.drawCircle(cx, cy - scale * 0.6f, scale * (0.9f + breath.level * 0.5f), paint)
             }
-            activeGuide.draw(c, shapes, cx, cy, scale, Studio.FIGURE, status, logic.elapsedMs / 220f)
+            // A capture clip loops once per rep: two tempo beats.
+            val clip = if (isRest) null else ex.demoClip
+            val clipCycles = logic.elapsedMs / (ex.tempoMs * 2f).coerceAtLeast(400f)
+            activeGuide.draw(c, shapes, cx, cy, scale, Studio.FIGURE, status, logic.elapsedMs / 220f, clip, clipCycles)
         }
         fx.draw(canvas)
     }

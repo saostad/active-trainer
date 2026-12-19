@@ -5,6 +5,7 @@ import android.content.Context
 import com.activetrainer.audio.SoundFx
 import com.activetrainer.core.NoticeCenter
 import com.activetrainer.game.DisplayFont
+import com.activetrainer.game.figure.DemoFigure
 import com.activetrainer.game.GameEngine
 import com.activetrainer.game.GameProgressRepository
 import com.activetrainer.settings.PlayStatsRepository
@@ -28,6 +29,7 @@ class ActiveTrainerApp : Application() {
         super.onCreate()
         notices = NoticeCenter()
         DisplayFont.load(this)
+        DemoFigure.load(this, notices)
         settings = SettingsRepository(this, notices)
         progress = GameProgressRepository(this)
         playStats = PlayStatsRepository(this)

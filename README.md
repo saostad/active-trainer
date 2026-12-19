@@ -34,10 +34,15 @@ expected certificate. GitHub Actions uses the `APK_SIGNING_KEYSTORE_BASE64` and
 
 ## Guided animations
 
-Source for new exercise demo animations: the [MoveKit exercise database](https://movekit-dev.github.io/exercise-database/).
-Its metadata is CC BY 4.0, but the clean MP4 clips need a paid pack, and the watermarked previews
-must not ship. It has no yoga poses. See [docs/animation-sources.md](docs/animation-sources.md) for
-the license terms, a map from our exercises to MoveKit slugs, and the open alternatives.
+Every exercise is demonstrated by a shaded 3D mannequin, drawn on the device and posed from the same
+guide the form checks use. Limbs turn green or amber with the live form status. Jumping Jacks plays a
+motion-capture clip. The mannequin and clip are CC0 assets from
+[Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app) (commit `342da14`), converted by
+`uv run tools/figure/build_figure.py`. Settings → "3D demo figure" switches back to the line figure.
+
+For new moves, see [docs/animation-sources.md](docs/animation-sources.md): free sources, what each
+license allows, and how to add a clip. The [MoveKit exercise database](https://movekit-dev.github.io/exercise-database/)
+is the best paid source (clean MP4s need a pack; its watermarked previews must not ship).
 
 ## Fonts
 
