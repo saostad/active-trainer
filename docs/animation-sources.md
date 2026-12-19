@@ -1,0 +1,76 @@
+# Guided animation sources
+
+Where to get demo animations for new exercises, and what each source lets us ship.
+Licenses were checked on 2026-12-18; check them again before adding media.
+
+## Main source: MoveKit
+
+[MoveKit exercise database](https://movekit-dev.github.io/exercise-database/) ([repo](https://github.com/movekit-dev/exercise-database))
+has 697 exercises animated on one faceless 3D figure, as looping H.264 MP4s.
+
+| Part | License | Can the app ship it? |
+| --- | --- | --- |
+| Metadata (`data/exercises.json`: names, aliases, muscles, equipment, MET, 13 languages) | CC BY 4.0 | Yes, with the credit line below |
+| Watermarked 480p previews and posters on `previews.movekit.com` | Not open | No: development and evaluation only |
+| Clean MP4s and posters | Paid one-time pack ([pricing](https://movekit.com/packs)): Starter US$199, Home US$269, Gym US$329, Complete US$399 | Yes, after buying, self-hosted or bundled |
+
+Credit line for the metadata: `Exercise data by MoveKit (https://movekit.com), licensed under CC BY 4.0.`
+
+Do not ship the preview URLs, remove watermarks, mirror the media, or train models on the clips
+([NOTICE](https://github.com/movekit-dev/exercise-database/blob/main/NOTICE)).
+
+Coverage of our exercises: workout and desk moves only. **None of the yoga poses are in MoveKit.**
+Nearly all matches are in the Home Pack.
+
+| Our exercise | MoveKit slug | Match |
+| --- | --- | --- |
+| `JUMPING_JACKS` | `jumping-jack` | exact |
+| `HIGH_KNEES` | `high-knees-running` | exact |
+| `SHADOW_BOXING` | `shadow-boxing` | exact |
+| `SQUATS` | `bodyweight-squat` | exact |
+| `DESK_CHAIR_SQUATS` | `bodyweight-squat` | close |
+| `LUNGES` | `split-squat-isometric-hold` | close |
+| `ARM_OPENER` | `arm-circles-front-back` | close |
+| `SIDE_REACH`, `STRETCH_LEFT/RIGHT`, `SIDE_RIB_DECOMPRESS_LEFT/RIGHT` | `abdominals-stretch-variation-three` (standing side bend) | close |
+| `SEATED_STRADDLE` | `adductor-groin-stretch` | exact |
+| `SEATED_SIDE_LEFT/RIGHT` | `pilates-mermaid` | close |
+| `CHEST_OPENER` | `standing-wall-shoulder-opening-stretch` | close |
+| `DOORWAY_CHEST_OPENER` | `standing-wall-shoulder-opening-stretch`, `seated-thoracic-extension-chest-opener` | close |
+| `UPPER_TRAP_RELEASE_LEFT/RIGHT` | `seated-lateral-neck-flexion-hold` | exact |
+| `SHOULDER_BLADE_DROP`, `SCAPULAR_ROWS` | `seated-shoulder-rolls-scapular-retraction` | close |
+| `WRIST_PRAYER_PRESS`, `MEDIAN_NERVE_GLIDE` | `seated-wrist-flexor-stretch`, `seated-wrist-extensor-stretch` | close |
+| `THORACIC_OPEN_BOOK` | `quadruped-thoracic-rotation` | close |
+
+No match: all yoga poses, `WARMUP_MARCH`, `OVERHEAD_REACH`, `CROSS_CRUNCH`, `SKY_PRESS`,
+`SQUAT_REACH`, `SIDE_KICKS`, `SUMO_SQUATS`, `CORE_WOODCHOPS`, `SHOULDER_GOALPOST`,
+`SEATED_BUTTERFLY`, `SUNRISE_STRETCH`, `OVERHEAD_FINGER_DECOMPRESS`,
+`WALL_ANGELS`, `HIP_FLEXOR_MARCH`, `POSTURE_BREATH_RESET`.
+
+Look up a slug: `https://movekit-dev.github.io/exercise-database/data/exercises.json`
+(the `slug`, `name` and `aliases` fields).
+
+## Open alternatives
+
+| Source | What it is | License | Fit |
+| --- | --- | --- | --- |
+| [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app) | 3D human clips (GLB) | CC0 | Free to ship. Only ~10 fitness clips: `jumping-jacks`, `burpee`, `pushup`, `punch-jab`, `punch-cross`, `jog`, `kick-side`, `kick-front`, `chest-open`, `meditate` |
+| [OpenGym3D](https://github.com/AssiamahS/opengym3d) | Pipeline: pose keyframes or phone video → MediaPipe → retargeted 3D clip | MIT code; CC0 or own-capture clips | Best model to copy for our own clips |
+| [CMU Motion Capture](https://mocap.cs.cmu.edu/) | Raw mocap, BVH conversions | Free to use | Few exercise takes, uncleaned (joint flips) |
+| [Mixamo](https://www.mixamo.com/) | 3D clips incl. air squat, jumping jacks, burpee | Adobe terms: usable inside an app, not as redistributed files | Needs an Adobe account; no yoga set |
+| [free-exercise-db](https://github.com/yuhonas/free-exercise-db) | Start and end photos | Unlicense | Static, gym-focused |
+| [wger](https://wger.de) | Exercise images, some videos | CC BY-SA per image | Static, share-alike, uneven quality |
+
+Rejected:
+- [Workout Motions sample](https://github.com/workoutmotionsofficial/workout-motions-free-exercise-dataset): evaluation only.
+- ExerciseDB and GymVisual GIFs: copyrighted media.
+- [Flow exercise dataset](https://github.com/ozansozuozgit/flow-exercise-dataset): AI-generated SVGs with self-reported unclear provenance; gym-focused.
+- LottieFiles fitness packs: licensed per asset, and the large collections need a paid commercial license.
+
+## Own capture (covers everything, including yoga)
+
+1. Film a coach doing one clean rep or hold.
+2. Run the clip through the app's own pose tracker.
+3. Save the joint keyframes and drive the in-app demo figure with them.
+
+This gives full rights, works offline, and matches the joint-angle checks exactly.
+OpenGym3D's `pipeline/video_mocap.py` does the same thing for Blender.

@@ -32,6 +32,13 @@ treats each build as an in-place upgrade. The workflow checks that the APK is si
 expected certificate. GitHub Actions uses the `APK_SIGNING_KEYSTORE_BASE64` and
 `APK_SIGNING_KEYSTORE_PASSWORD` repository secrets.
 
+## Guided animations
+
+Source for new exercise demo animations: the [MoveKit exercise database](https://movekit-dev.github.io/exercise-database/).
+Its metadata is CC BY 4.0, but the clean MP4 clips need a paid pack, and the watermarked previews
+must not ship. It has no yoga poses. See [docs/animation-sources.md](docs/animation-sources.md) for
+the license terms, a map from our exercises to MoveKit slugs, and the open alternatives.
+
 ## Fonts
 
 Bundled under the SIL Open Font License 1.1: [Inter 4.1](https://github.com/rsms/inter) for English and
