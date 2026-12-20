@@ -257,8 +257,8 @@ internal class YogaFlowGame(
             )
             else -> {
                 val guide = lastPoseShown.guide
-                val progress = morphMs.toFloat() / MORPH_MS
-                studio.drawPractice(canvas, if (progress < 1f) previousGuide.lerp(guide, progress) else guide)
+                val progress = (morphMs.toFloat() / MORPH_MS).coerceIn(0f, 1f)
+                studio.drawPractice(canvas, previousGuide, guide, progress)
             }
         }
     }

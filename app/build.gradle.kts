@@ -137,3 +137,18 @@ dependencies {
 
     testImplementation("junit:junit:4.13.2")
 }
+
+// Run the real Kotlin pose solver offline. No exporter code or portable GLB ships in the APK.
+val sampleFigureMotions = tasks.register<JavaExec>("sampleFigureMotions") {
+    dependsOn("compileDebugUnitTestKotlin")
+    classpath = tasks.named<Test>("testDebugUnitTest").get().classpath
+    mainClass.set("com.activetrainer.game.figure.ExportMotionsKt")
+    args(layout.buildDirectory.file("figure/motions.bin").get().asFile.absolutePath,
+        providers.gradleProperty("figureExportFps").orElse("30").get())
+}
+
+tasks.register<Exec>("exportFigure") {
+    dependsOn(sampleFigureMotions)
+    workingDir(rootDir)
+    commandLine("python3", "tools/figure/export_glb.py")
+}

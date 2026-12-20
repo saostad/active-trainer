@@ -246,11 +246,20 @@ class MainActivity : ComponentActivity() {
                 intent.getBooleanExtra("sim_circuit_rest", false),
             )
         }
+        if (intent.hasExtra("sim_anatomy")) {
+            val styleName = intent.getStringExtra("sim_anatomy").orEmpty()
+            val style = com.activetrainer.settings.FigureAnatomyStyle.entries
+                .firstOrNull { it.name.equals(styleName, ignoreCase = true) }
+            if (style != null) {
+                app.settings.update { it.copy(anatomyStyle = style) }
+            }
+        }
         if (intent.hasExtra("sim_pose_gallery") || intent.hasExtra("sim_gallery_group")) {
             // A page of demo poses or muscle maps, from 0; -1 returns to the session.
             val group = intent.getStringExtra("sim_gallery_group")
             val page = if (intent.hasExtra("sim_pose_gallery")) intent.getIntExtra("sim_pose_gallery", 0).takeIf { it >= 0 } else 0
-            app.engine.debugPoseGallery(page, group)
+            val columns = intent.getIntExtra("sim_gallery_cols", 4)
+            app.engine.debugPoseGallery(page, group, columns)
         }
     }
 

@@ -69,6 +69,12 @@ internal class DeskReliefLogic(
 
     val currentStep: ScheduledDeskStep get() = schedule[stepIndex.coerceIn(0, schedule.lastIndex)]
     val nextStep: ScheduledDeskStep? get() = schedule.getOrNull(stepIndex + 1)
+    // The schedule stores a rest on the step it precedes.
+    val upcoming: ScheduledDeskStep? get() = when (stage) {
+        DeskReliefStage.REST -> currentStep
+        DeskReliefStage.WORK -> nextStep
+        DeskReliefStage.COMPLETE -> null
+    }
     val totalSteps: Int get() = schedule.size
     val isComplete: Boolean get() = stage == DeskReliefStage.COMPLETE
 
@@ -455,8 +461,9 @@ internal class DeskReliefGame(
             },
             cue = if (isRest) ex.cue else update?.cue ?: ex.cue,
             cueColor = if (aligned) Studio.GOOD else Studio.TEXT,
-            nextLabel = if (logic.nextStep != null) tr("Next", "بعدی") else tr("Final exercise", "حرکت آخر"),
-            next = logic.nextStep?.exercise?.title,
+            nextLabel = if (logic.upcoming != null) tr("Next", "بعدی") else tr("Final exercise", "حرکت آخر"),
+            next = logic.upcoming?.exercise?.demoAt(logic.stageElapsedMs),
+            previewPhase = pulsePhase,
             step = ex.steps?.takeIf { !breathing }?.let { steps ->
                 val second = !isRest && demoFrame.secondStep && steps.count > 1
                 CoachStep(if (second) 2 else 1, steps.count, steps.caption(second))
@@ -479,8 +486,14 @@ internal class DeskReliefGame(
             if (breathing) {
                 paint.color = ColorUtils.setAlphaComponent(Studio.CALM, (24 + breath.level * 40).toInt())
                 c.drawCircle(cx, cy - scale * 0.6f, scale * (0.9f + breath.level * 0.5f), paint)
+                WorkoutGuides.BREATHE_EXHALE.drawBlend(c, shapes, WorkoutGuides.BREATHE_INHALE, breath.level, cx, cy, scale, Studio.FIGURE, status = status, pulsePhase = pulsePhase, muscles = muscles)
+            } else if (focus != null || isRest || ex.guideA == ex.guideB) {
+                // Keep exact solved 2D->3D trajectory for hand-contact close-ups so fingers touch with millimeter precision.
+                guide.draw(c, shapes, cx, cy, scale, Studio.FIGURE, status = status, pulsePhase = pulsePhase, muscles = muscles)
+            } else {
+                val (from, to, t) = demoFrame.along(ex.guideA, ex.guideB)
+                from.drawBlend(c, shapes, to, t, cx, cy, scale, Studio.FIGURE, status = status, pulsePhase = pulsePhase, muscles = muscles)
             }
-            guide.draw(c, shapes, cx, cy, scale, Studio.FIGURE, status = status, pulsePhase = pulsePhase, muscles = muscles)
         }
         fx.draw(canvas)
     }

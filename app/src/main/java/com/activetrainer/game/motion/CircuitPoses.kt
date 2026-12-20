@@ -144,9 +144,9 @@ internal object CircuitPoses {
     val REACH_HIGH = PoseGuide.HIGH
     val STAND_HANDS_HEAD = front(armBehindHead, armBehindHead.m(), legStand, legStand.m()).withHands(behindHeadHand)
     val OPEN_HANDS_HEAD = front(armBehindHead, armBehindHead.m(), legHipWidth, legHipWidth.m()).withHands(behindHeadHand)
-    val SQUAT_HANDS_HEAD = front(armBehindHead, armBehindHead.m(), legSquat, legSquat.m()).withHands(behindHeadHand)
-    val SQUAT_CHEST = front(armChest, armChest.m(), legSquat, legSquat.m()).withHands(GuideHand.FIST_IN)
-    val HALF_SQUAT_CHEST = front(armChest, armChest.m(), legHalfSquat, legHalfSquat.m()).withHands(GuideHand.FIST_IN)
+    val SQUAT_HANDS_HEAD = front(armBehindHead, armBehindHead.m(), legSquat, legSquat.m()).withHands(behindHeadHand).copy(torsoPitch = 18f)
+    val SQUAT_CHEST = front(armChest, armChest.m(), legSquat, legSquat.m()).withHands(GuideHand.FIST_IN).copy(torsoPitch = 18f)
+    val HALF_SQUAT_CHEST = front(armChest, armChest.m(), legHalfSquat, legHalfSquat.m()).withHands(GuideHand.FIST_IN).copy(torsoPitch = 12f)
 
     /** Knee up and out to the elbow on the same side (the screen-left side), the trunk bending toward it. */
     val SIDE_CRUNCH = front(armElbowDown, armBehindHead.m(), legKneeSide, legStand.m())
@@ -253,6 +253,7 @@ internal object CircuitPoses {
     val STEP_SQUAT = front(armGuard, armGuard.m(), legStepSquatPlanted, legStepSquatOut)
         .withHands(GuideHand.FIST_FRONT)
         .withFeet(FootPose.TURNED_OUT)
+        .copy(torsoPitch = 16f)
 
     /** The screen-left heel kicked up behind as the screen-right fist punches across. */
     val HAMSTRING_PUNCH = front(armGuard, armPunch.m(), legHeelUp, legHipWidth.m())

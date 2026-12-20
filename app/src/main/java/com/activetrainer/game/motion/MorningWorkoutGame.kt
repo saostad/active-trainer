@@ -81,6 +81,12 @@ internal class MorningWorkoutLogic(
 
     val currentStep: ScheduledWorkoutStep get() = schedule[stepIndex.coerceIn(0, schedule.lastIndex)]
     val nextStep: ScheduledWorkoutStep? get() = schedule.getOrNull(stepIndex + 1)
+    // The schedule stores a rest on the step it precedes.
+    val upcoming: ScheduledWorkoutStep? get() = when (stage) {
+        WorkoutStage.REST -> currentStep
+        WorkoutStage.WORK -> nextStep
+        WorkoutStage.COMPLETE -> null
+    }
     val totalSteps: Int get() = schedule.size
     val isComplete: Boolean get() = stage == WorkoutStage.COMPLETE
 
@@ -186,6 +192,7 @@ internal class MorningWorkoutGame(
 ) : Game {
     override val kind = GameKind.MORNING_WORKOUT
 
+    private val demoHoldMs = settings.workoutDemoHoldMs.toLong()
     private val durationMinutes = settings.workoutDuration.minutes
     private val schedule = WorkoutSessionPlanner.buildSchedule(
         duration = settings.workoutDuration,
@@ -464,8 +471,9 @@ internal class MorningWorkoutGame(
             },
             cue = if (isRest) ex.cue else update?.cue ?: ex.cue,
             cueColor = if (aligned) Studio.GOOD else Studio.TEXT,
-            nextLabel = if (logic.nextStep != null) tr("Next", "بعدی") else tr("Final exercise", "حرکت آخر"),
-            next = logic.nextStep?.exercise?.title,
+            nextLabel = if (logic.upcoming != null) tr("Next", "بعدی") else tr("Final exercise", "حرکت آخر"),
+            next = logic.upcoming?.exercise?.demoAt(logic.stageElapsedMs, demoHoldMs),
+            previewPhase = pulsePhase,
             badge = if (ex.seated) tr("Seated on the floor", "نشسته روی زمین") else null,
             muscles = muscles,
             musclePulse = musclePulse,
@@ -475,11 +483,12 @@ internal class MorningWorkoutGame(
             if (isRest) {
                 paint.color = ColorUtils.setAlphaComponent(Studio.CALM, (24 + breath.level * 40).toInt())
                 c.drawCircle(cx, cy - scale * 0.6f, scale * (0.9f + breath.level * 0.5f), paint)
+                val exhale = if (ex.seated) WorkoutGuides.BREATHE_SEATED_EXHALE else WorkoutGuides.BREATHE_EXHALE
+                val inhale = if (ex.seated) WorkoutGuides.BREATHE_SEATED_INHALE else WorkoutGuides.BREATHE_INHALE
+                exhale.drawBlend(c, shapes, inhale, breath.level, cx, cy, scale, Studio.FIGURE, pulsePhase = pulsePhase)
+            } else {
+                ex.demoAt(logic.elapsedMs, demoHoldMs).draw(c, shapes, cx, cy, scale, pulsePhase, status)
             }
-            // A capture clip loops once per rep: two tempo beats.
-            val clip = if (isRest) null else ex.demoClip
-            val clipCycles = logic.elapsedMs / (ex.tempoMs * 2f).coerceAtLeast(400f)
-            activeGuide.draw(c, shapes, cx, cy, scale, Studio.FIGURE, status, pulsePhase, clip, clipCycles, muscles = muscles)
         }
         fx.draw(canvas)
     }

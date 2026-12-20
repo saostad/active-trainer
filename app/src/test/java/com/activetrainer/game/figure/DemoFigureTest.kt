@@ -37,7 +37,7 @@ class DemoFigureTest {
 
     @Test
     fun `asset holds a skinned mannequin with weights that sum to one`() {
-        assertEquals(66, asset.bones.size)
+        assertEquals(70, asset.bones.size)
         assertTrue(asset.vertexCount > 5000)
         for (v in 0 until asset.vertexCount) {
             val sum = (0 until 4).sumOf { asset.weights[v * 4 + it].toDouble() }

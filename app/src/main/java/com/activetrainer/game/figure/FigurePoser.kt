@@ -11,6 +11,7 @@ import kotlin.math.acos
 import kotlin.math.atan2
 import kotlin.math.floor
 import kotlin.math.hypot
+import kotlin.math.pow
 import kotlin.math.sqrt
 
 /** Local bone rotations plus the pelvis position: everything needed to skin the figure once. */
@@ -51,11 +52,30 @@ internal class FigureSkeleton(val asset: FigureAsset) {
     val clavicle = intArrayOf(asset.bone("clavicle_r"), asset.bone("clavicle_l"))
     val upperArm = intArrayOf(asset.bone("upperarm_r"), asset.bone("upperarm_l"))
     val lowerArm = intArrayOf(asset.bone("lowerarm_r"), asset.bone("lowerarm_l"))
+    val forearmChain = Array(2) { side ->
+        val suffix = if (side == 0) "r" else "l"
+        intArrayOf(lowerArm[side], asset.bone("lowerarm_twist1_$suffix"), asset.bone("lowerarm_twist2_$suffix"))
+    }
     val hand = intArrayOf(asset.bone("hand_r"), asset.bone("hand_l"))
     val thigh = intArrayOf(asset.bone("thigh_r"), asset.bone("thigh_l"))
     val calf = intArrayOf(asset.bone("calf_r"), asset.bone("calf_l"))
     val foot = intArrayOf(asset.bone("foot_r"), asset.bone("foot_l"))
     val ball = intArrayOf(asset.bone("ball_r"), asset.bone("ball_l"))
+
+    /**
+     * How far each bone trails the trunk when the figure moves from one pose to another, 0 (hips and lower back) to
+     * 1 (fingers and toes): a limb's far end finishes its move a beat after the joint it hangs from.
+     */
+    val followLag: FloatArray = FloatArray(boneCount) { i ->
+        val name = asset.bones[i].name
+        when {
+            name == "root" || name == "pelvis" || name == "spine_01" -> 0f
+            name.startsWith("spine") || name.startsWith("thigh") || name.startsWith("clavicle") -> 0.25f
+            name.startsWith("neck") || name.startsWith("upperarm") || name.startsWith("calf") -> 0.5f
+            name == "head" || name.startsWith("lowerarm") || name.startsWith("foot") -> 0.75f
+            else -> 1f
+        }
+    }
 
     val restPose = FigurePose(boneCount).also { pose ->
         asset.bones.forEachIndexed { i, bone -> pose.rotations[i] = bone.restRotation }
@@ -239,12 +259,17 @@ internal object FigurePoser {
             }
         } else {
             // Front view: a trunk tipped well over (e.g. side-lying) takes the pelvis with it.
+            // An explicit torsoPitch adds realistic athletic forward hip-hinge (squats, chair, lunges) in 3D.
             val tip = Quat.fromTo(restTrunk, trunk)
             val tilt = Math.toDegrees(acos(restTrunk.normalized().dot(trunk.normalized()).coerceIn(-1f, 1f).toDouble())).toFloat()
             val pelvisShare = ((tilt - PELVIS_TILT_FROM) / (PELVIS_TILT_FULL - PELVIS_TILT_FROM)).coerceIn(0f, 1f)
-            pelvisTurn = tip.fraction(pelvisShare)
+            val pitchPelvis = if (guide.torsoPitch != 0f) Quat.axisAngle(Vec3(1f, 0f, 0f), radians(guide.torsoPitch * 0.55f)) else Quat.IDENTITY
+            val pitchSpine = if (guide.torsoPitch != 0f) radians(guide.torsoPitch * 0.45f) else 0f
+            pelvisTurn = (pitchPelvis * tip.fraction(pelvisShare)).normalized()
             val step = tip.fraction((1f - pelvisShare) / skeleton.spine.size)
-            spineSteps = Array(skeleton.spine.size) { step }
+            spineSteps = Array(skeleton.spine.size) { i ->
+                if (pitchSpine != 0f) (Quat.axisAngle(Vec3(1f, 0f, 0f), pitchSpine * SPINE_WEIGHTS[i]) * step).normalized() else step
+            }
         }
 
         val targets = HashMap<Int, Vec3>(8)
@@ -316,7 +341,61 @@ internal object FigurePoser {
             global[b] = rotation
             out.rotations[b] = (parentRotation.conjugate() * rotation).normalized()
         }
+        // The solve above needs the full palm orientation at the wrist. Split off
+        // only the axial twist afterwards. All three offsets lie on the same
+        // axis, so wrist position, palm orientation and finger contacts stay put.
+        for (chain in skeleton.forearmChain) {
+            val turn = out.rotations[chain[0]]
+            val axis = bones[chain[1]].restTranslation.normalized()
+            val projection = axis * (turn.x * axis.x + turn.y * axis.y + turn.z * axis.z)
+            val twist = Quat(projection.x, projection.y, projection.z, turn.w).normalized()
+            val share = twist.fraction(1f / chain.size)
+            out.rotations[chain[0]] = (turn * twist.conjugate() * share).normalized()
+            for (i in 1 until chain.size) out.rotations[chain[i]] = share
+        }
         out.pelvis = bones[skeleton.pelvis].restTranslation
+    }
+
+    /**
+     * Smoothly interpolates every bone between [from] and [to] in 3D quaternion space (SLERP). With [lag] (one 0..1
+     * value per bone), a bone's progress is t^(1 + lag * [FOLLOW_THROUGH]): it sets off after the trunk and catches up
+     * by the end, never stopping on the way.
+     */
+    fun slerp(from: FigurePose, to: FigurePose, t: Float, out: FigurePose, lag: FloatArray? = null) {
+        val f = t.coerceIn(0f, 1f)
+        out.pelvis = Vec3(
+            from.pelvis.x + (to.pelvis.x - from.pelvis.x) * f,
+            from.pelvis.y + (to.pelvis.y - from.pelvis.y) * f,
+            from.pelvis.z + (to.pelvis.z - from.pelvis.z) * f,
+        )
+        for (i in out.rotations.indices) {
+            val progress = if (lag == null || lag[i] == 0f) f else f.pow(1f + lag[i] * FOLLOW_THROUGH)
+            out.rotations[i] = Quat.slerp(from.rotations[i], to.rotations[i], progress)
+        }
+    }
+
+    /** How much the fingers and toes trail the hips: at half way through a move they are 0.5^1.6 = 33% along. */
+    const val FOLLOW_THROUGH = 0.6f
+
+    /**
+     * Adds subtle, lifelike thoracic breathing and clavicle rise so holds and pauses feel alive rather than
+     * frozen plastic (about +/-1.4 degrees chest expansion and +/-1.1 degrees shoulder breath).
+     */
+    fun addVitality(skeleton: FigureSkeleton, pose: FigurePose, phase: Float) {
+        addBreath(skeleton, pose, kotlin.math.sin(phase * 0.42f))
+    }
+
+    fun addBreath(skeleton: FigureSkeleton, pose: FigurePose, breath: Float) {
+        if (kotlin.math.abs(breath) < 1e-4f) return
+        val chestExpand = Quat.axisAngle(Vec3(1f, 0f, 0f), radians(-1.1f * breath))
+        val s2 = skeleton.spine[1]
+        val s3 = skeleton.spine[2]
+        pose.rotations[s2] = (pose.rotations[s2] * chestExpand).normalized()
+        pose.rotations[s3] = (pose.rotations[s3] * chestExpand).normalized()
+        val cl0 = skeleton.clavicle[0]
+        val cl1 = skeleton.clavicle[1]
+        pose.rotations[cl0] = (pose.rotations[cl0] * Quat.axisAngle(Vec3(0f, 0f, 1f), radians(-1.1f * breath))).normalized()
+        pose.rotations[cl1] = (pose.rotations[cl1] * Quat.axisAngle(Vec3(0f, 0f, 1f), radians(1.1f * breath))).normalized()
     }
 
     /** Applies head tilt, yaw, and pitch in the upper chest's current orientation frame. */

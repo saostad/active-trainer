@@ -3,22 +3,29 @@ package com.activetrainer.game.figure
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.Shader
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.withClip
 import androidx.core.graphics.withTranslation
+import com.activetrainer.game.Studio
 import com.activetrainer.game.motion.GuideView
 import com.activetrainer.game.motion.PoseGuide
+import com.activetrainer.settings.FigureAnatomyStyle
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * Draws the skinned 3D mannequin with a plain [Canvas]: the mesh is skinned and lit on the CPU,
- * back faces are dropped, and the rest are drawn back to front with [Canvas.drawVertices].
+ * Draws the sculpted CC0 3D athletic mannequin with a plain [Canvas]: the mesh is skinned on the CPU
+ * (supporting smooth 3D quaternion SLERP blending and subtle breathing vitality), shaded with 3-point
+ * studio CGI lighting + baked ambient occlusion + directional muscle-fiber striations, projected with a
+ * subtle 3/4 perspective studio camera, and drawn back-to-front via [Canvas.drawVertices].
  * Not thread-safe: draw from the UI thread only.
  */
 internal class FigureRenderer(val skeleton: FigureSkeleton) {
@@ -27,23 +34,55 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
     private val triangleCount = asset.indices.size / 3
     private val muscleWeights = FigureMuscleWeights(asset)
     private val pose = FigurePose(skeleton.boneCount)
+    private val poseA = FigurePose(skeleton.boneCount)
+    private val poseB = FigurePose(skeleton.boneCount)
     private val globals = FloatArray(skeleton.boneCount * 16)
     private val skin = FloatArray(skeleton.boneCount * 16)
     private val world = FloatArray(vertexCount * 3)
     private val normals = FloatArray(vertexCount * 3)
 
-    /** The skinned figure as the camera sees it: turned for a close-up, otherwise as [world]. */
+    /** The skinned figure in camera space (after 3/4 yaw and elevation pitch). */
     private val view = FloatArray(vertexCount * 3)
-    private val light = FloatArray(vertexCount)
-    private val rim = FloatArray(vertexCount)
+    private val keyLight = FloatArray(vertexCount)
+    private val fillLight = FloatArray(vertexCount)
+    private val specLight = FloatArray(vertexCount)
+    private val rimLight = FloatArray(vertexCount)
+    private val viewNormal = FloatArray(vertexCount * 3)
+
+    /** Each vertex's unlit colour (0..1) and its specular, rim, glow and ambient occlusion, for the GPU path. */
+    private val albedo = FloatArray(vertexCount * 3)
+    private val material = FloatArray(vertexCount * 4)
+    private val bitmapPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+    private val srcRect = android.graphics.Rect()
+    private val dstRect = android.graphics.RectF()
+    private val clipRect = android.graphics.Rect()
+    private val canvasMatrix = android.graphics.Matrix()
+    private val matrixValues = FloatArray(9)
+
+    /** Draws on the GPU when set; [onGpuFailure] hears why it stopped, and the Canvas path takes over. */
+    var gpu: FigureGl? = null
+    var onGpuFailure: ((RuntimeException) -> Unit)? = null
     private val screen = FloatArray(vertexCount * 2)
     // Sized for every Android release's bounds check on drawVertices colours.
     private val colors = IntArray(vertexCount * 2)
     private val keys = LongArray(triangleCount)
     private val drawIndices = ShortArray(asset.indices.size)
     private val meshPaint = Paint()
-    private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        shader = RadialGradient(0f, 0f, 1f, 0x66000000, 0x00000000, Shader.TileMode.CLAMP)
+    private val matPath = Path()
+    private val matFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = 0xFF1A202B.toInt()
+    }
+    private val matEdgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 1.6f
+        color = 0x3393C5FD
+    }
+    private val shadowAmbientPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        shader = RadialGradient(0f, 0f, 1f, 0x62000000, 0x00000000, Shader.TileMode.CLAMP)
+    }
+    private val shadowCorePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        shader = RadialGradient(0f, 0f, 1f, 0x88000000.toInt(), 0x00000000, Shader.TileMode.CLAMP)
     }
 
     /** Which limb each vertex belongs to, for colouring it by that limb's form status. */
@@ -53,8 +92,25 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
         groupOf(asset.bones[asset.joints[v * 4 + best]].name)
     }
 
+    /** True for head, hands, and feet vertices rendered as pale connective/mannequin tips in Full Anatomy mode. */
+    private val isExtremity: BooleanArray = BooleanArray(vertexCount) { v ->
+        val py = asset.positions[v * 3 + 1]
+        val ax = abs(asset.positions[v * 3])
+        var best = 0
+        for (k in 1 until 4) if (asset.weights[v * 4 + k] > asset.weights[v * 4 + best]) best = k
+        val name = asset.bones[asset.joints[v * 4 + best]].name
+        name == "head" || py > 1.56f || py < 0.11f || ax > 0.67f ||
+            name.startsWith("hand") || name.startsWith("foot") || name.startsWith("ball") ||
+            listOf("thumb", "index", "middle", "ring", "pinky").any { name.startsWith(it) }
+    }
+
     /** The lowest point of the standing figure: the floor. */
     private val restFloor: Float = (0 until vertexCount).minOf { asset.positions[it * 3 + 1] }
+
+    /** The top of the standing figure's head. */
+    private val restTop: Float = (0 until vertexCount).maxOf { asset.positions[it * 3 + 1] }
+
+    private val clipFloors = HashMap<String, Float>()
 
     /** For each vertex, the hand it belongs to (0 screen-left, 1 screen-right), or -1. */
     private val handOf: IntArray = IntArray(vertexCount) { v ->
@@ -79,12 +135,12 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
         hi - lo
     }
 
-    /** The guide last skinned, so a close-up of the same pose reuses it. */
-    private var skinned: PoseGuide? = null
+    /** Cached skinning key so a hand close-up of the same pose reuses the skinned vertices. */
+    private var skinnedGuide: PoseGuide? = null
+    private var skinnedVitality: Float = Float.NaN
 
     /**
-     * Draws [guide] standing on the floor, so squats and seated poses sink rather than lift their feet, seen from the
-     * side its view asks for.
+     * Draws [guide] standing on the floor, viewed through our 3/4 studio perspective camera.
      */
     fun drawGuide(
         canvas: Canvas,
@@ -97,22 +153,57 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
         musclePulse: Float = 0.5f,
         hasFormStatus: Boolean = false,
         yawOverrideDegrees: Float? = null,
+        anatomyStyle: FigureAnatomyStyle = FigureAnatomyStyle.STUDIO_PEARL,
+        vitalityPhase: Float = 0f,
     ) {
-        skin(guide)
-        var lowest = Float.MAX_VALUE
-        for (v in 0 until vertexCount) lowest = min(lowest, world[v * 3 + 1])
-        if (yawOverrideDegrees != null) {
-            val yaw = Math.toRadians(yawOverrideDegrees.toDouble())
-            toView(cos(yaw).toFloat(), sin(yaw).toFloat())
-        } else {
-            when (guide.view) {
-                GuideView.FRONT -> toView(1f, 0f)
-                // A quarter turn either way: cos 0, sin +-1.
-                GuideView.FACING_RIGHT -> toView(0f, 1f)
-                GuideView.FACING_LEFT -> toView(0f, -1f)
-            }
+        skinGuide(guide, vitalityPhase)
+        renderSkinned(
+            canvas, guide.view, guide.onFloor, x, y, scale, tones,
+            muscles, musclePulse, hasFormStatus, yawOverrideDegrees, anatomyStyle,
+        )
+    }
+
+    /**
+     * Smoothly blends between [guideA] and [guideB] by [blend] (0..1) using true 3D quaternion SLERP on
+     * every bone so arms, legs, and spine sweep along natural rigid anatomical arcs without shrinking.
+     */
+    fun drawBlend(
+        canvas: Canvas,
+        guideA: PoseGuide,
+        guideB: PoseGuide,
+        blend: Float,
+        x: Float,
+        y: Float,
+        scale: Float,
+        tones: IntArray,
+        muscles: ExerciseMuscles? = null,
+        musclePulse: Float = 0.5f,
+        hasFormStatus: Boolean = false,
+        yawOverrideDegrees: Float? = null,
+        anatomyStyle: FigureAnatomyStyle = FigureAnatomyStyle.STUDIO_PEARL,
+        vitalityPhase: Float = 0f,
+    ) {
+        val t = blend.coerceIn(0f, 1f)
+        if (t <= 0.001f || guideA === guideB) {
+            drawGuide(canvas, guideA, x, y, scale, tones, muscles, musclePulse, hasFormStatus, yawOverrideDegrees, anatomyStyle, vitalityPhase)
+            return
         }
-        drawFull(canvas, x, y, scale, tones, lift = restFloor - lowest, lowest = restFloor, muscles = muscles, musclePulse = musclePulse, hasFormStatus = hasFormStatus)
+        if (t >= 0.999f) {
+            drawGuide(canvas, guideB, x, y, scale, tones, muscles, musclePulse, hasFormStatus, yawOverrideDegrees, anatomyStyle, vitalityPhase)
+            return
+        }
+        FigurePoser.fromGuide(skeleton, guideA, poseA)
+        FigurePoser.fromGuide(skeleton, guideB, poseB)
+        FigurePoser.slerp(poseA, poseB, t, pose, skeleton.followLag)
+        if (vitalityPhase != 0f) FigurePoser.addVitality(skeleton, pose, vitalityPhase)
+        skinVertices()
+        skinnedGuide = null
+        val refView = if (t < 0.5f) guideA.view else guideB.view
+        val onFloor = guideA.onFloor || guideB.onFloor
+        renderSkinned(
+            canvas, refView, onFloor, x, y, scale, tones,
+            muscles, musclePulse, hasFormStatus, yawOverrideDegrees, anatomyStyle,
+        )
     }
 
     /** Plays [clip] as captured, jumps included. */
@@ -127,15 +218,37 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
         muscles: ExerciseMuscles? = null,
         musclePulse: Float = 0.5f,
         hasFormStatus: Boolean = false,
+        anatomyStyle: FigureAnatomyStyle = FigureAnatomyStyle.STUDIO_PEARL,
     ) {
+        val clipFloor = floorOf(clip)
         FigurePoser.fromClip(skeleton, clip, timeMs, pose)
         skinVertices()
-        skinned = null
-        var lowest = Float.MAX_VALUE
-        for (v in 0 until vertexCount) lowest = min(lowest, world[v * 3 + 1])
-        toView(1f, 0f)
-        drawFull(canvas, x, y, scale, tones, lift = 0f, lowest = lowest, muscles = muscles, musclePulse = musclePulse, hasFormStatus = hasFormStatus)
+        skinnedGuide = null
+        toView(STUDIO_STANDING_YAW_DEG, STUDIO_STANDING_PITCH_DEG)
+        // The clip's lowest stance stands on the floor, so a jump leaves it and every landing meets it.
+        drawFull(
+            canvas, x, y, scale, tones, lift = restFloor - clipFloor, lowest = restFloor, onFloor = false,
+            muscles = muscles, musclePulse = musclePulse, hasFormStatus = hasFormStatus, anatomyStyle = anatomyStyle,
+        )
     }
+
+    /** The lowest any part of the figure reaches over the whole of [clip], worked out once per clip. */
+    private fun floorOf(clip: FigureClip): Float = clipFloors.getOrPut(clip.name) {
+        var low = Float.MAX_VALUE
+        for (f in 0 until clip.frameCount) {
+            FigurePoser.fromClip(skeleton, clip, f * 1000f / clip.fps, pose)
+            skinVertices()
+            for (v in 0 until vertexCount) low = min(low, world[v * 3 + 1])
+        }
+        skinnedGuide = null
+        low
+    }
+
+    /** How far below the hip centre ([drawGuide]'s y) the floor is, per unit of scale. */
+    val floorDrop: Float get() = (skeleton.restHipCentre.y - restFloor) * FIT / skeleton.torsoLength
+
+    /** The standing figure's height, per unit of scale. */
+    val standingHeight: Float get() = (restTop - restFloor) * FIT / skeleton.torsoLength
 
     /**
      * Draws a close view of the hands [focus] picks in [guide], with the figure turned [yawDegrees], filling the box
@@ -154,10 +267,10 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
         muscles: ExerciseMuscles? = null,
         musclePulse: Float = 0.5f,
         hasFormStatus: Boolean = false,
+        anatomyStyle: FigureAnatomyStyle = FigureAnatomyStyle.STUDIO_PEARL,
     ) {
-        skin(guide)
-        val yaw = Math.toRadians(yawDegrees.toDouble())
-        toView(cos(yaw).toFloat(), sin(yaw).toFloat())
+        skinGuide(guide, 0f)
+        toView(yawDegrees, 2f)
         var x0 = Float.MAX_VALUE
         var x1 = -Float.MAX_VALUE
         var y0 = Float.MAX_VALUE
@@ -181,15 +294,52 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
             screen[v * 2] = cx + (view[v * 3] - ox) * k
             screen[v * 2 + 1] = cy - (view[v * 3 + 1] - oy) * k
         }
-        shade(tones, muscles, musclePulse, hasFormStatus)
+        shade(tones, muscles, musclePulse, hasFormStatus, anatomyStyle)
         canvas.withClip(left, top, right, bottom) { drawMesh(this) }
     }
 
-    private fun skin(guide: PoseGuide) {
-        if (guide == skinned) return
+    private fun skinGuide(guide: PoseGuide, vitalityPhase: Float) {
+        if (guide == skinnedGuide && vitalityPhase == skinnedVitality) return
         FigurePoser.fromGuide(skeleton, guide, pose)
+        if (vitalityPhase != 0f) FigurePoser.addVitality(skeleton, pose, vitalityPhase)
         skinVertices()
-        skinned = guide
+        skinnedGuide = guide
+        skinnedVitality = vitalityPhase
+    }
+
+    private fun renderSkinned(
+        canvas: Canvas,
+        guideView: GuideView,
+        onFloor: Boolean,
+        x: Float,
+        y: Float,
+        scale: Float,
+        tones: IntArray,
+        muscles: ExerciseMuscles?,
+        musclePulse: Float,
+        hasFormStatus: Boolean,
+        yawOverrideDegrees: Float?,
+        anatomyStyle: FigureAnatomyStyle,
+    ) {
+        var lowest = Float.MAX_VALUE
+        for (v in 0 until vertexCount) lowest = min(lowest, world[v * 3 + 1])
+        if (yawOverrideDegrees != null) {
+            toView(yawOverrideDegrees, 3f)
+        } else {
+            when (guideView) {
+                GuideView.FRONT -> toView(
+                    if (onFloor) 6f else STUDIO_STANDING_YAW_DEG,
+                    if (onFloor) STUDIO_FLOOR_PITCH_DEG else STUDIO_STANDING_PITCH_DEG,
+                )
+                // Gentle 3/4 profile (14 deg off pure 90) so both limbs and exercise mat read with real 3D depth.
+                GuideView.FACING_RIGHT -> toView(STUDIO_SIDE_YAW_DEG, STUDIO_FLOOR_PITCH_DEG)
+                GuideView.FACING_LEFT -> toView(-STUDIO_SIDE_YAW_DEG, STUDIO_FLOOR_PITCH_DEG)
+            }
+        }
+        drawFull(
+            canvas, x, y, scale, tones, lift = restFloor - lowest, lowest = restFloor, onFloor = onFloor,
+            muscles = muscles, musclePulse = musclePulse, hasFormStatus = hasFormStatus, anatomyStyle = anatomyStyle,
+        )
     }
 
     /** Draws the figure already turned into [view], with the rest pose's hip centre at ([x], [y]). */
@@ -201,98 +351,312 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
         tones: IntArray,
         lift: Float,
         lowest: Float,
-        muscles: ExerciseMuscles? = null,
-        musclePulse: Float = 0.5f,
-        hasFormStatus: Boolean = false,
+        onFloor: Boolean,
+        muscles: ExerciseMuscles?,
+        musclePulse: Float,
+        hasFormStatus: Boolean,
+        anatomyStyle: FigureAnatomyStyle,
     ) {
         val k = scale * FIT / skeleton.torsoLength
         val hip = skeleton.restHipCentre
-        // The parts resting on the floor, so a figure lying or sitting stretched out casts its shadow along its length.
         val contact = lowest + skeleton.torsoLength * CONTACT_HEIGHT
         var left = Float.MAX_VALUE
         var right = -Float.MAX_VALUE
+        var screenBottom = -Float.MAX_VALUE
         for (v in 0 until vertexCount) {
-            screen[v * 2] = x + (view[v * 3] - hip.x) * k
-            screen[v * 2 + 1] = y - (view[v * 3 + 1] + lift - hip.y) * k
-            if (view[v * 3 + 1] + lift <= contact) {
-                left = min(left, screen[v * 2])
-                right = max(right, screen[v * 2])
+            val vx = view[v * 3] - hip.x
+            val vy = view[v * 3 + 1] + lift - hip.y
+            val vz = view[v * 3 + 2]
+            val persp = CAMERA_FOCAL / (CAMERA_FOCAL - vz).coerceAtLeast(1.8f)
+            val sx = x + vx * k * persp
+            val sy = y - vy * k * persp
+            screen[v * 2] = sx
+            screen[v * 2 + 1] = sy
+            if (sy > screenBottom) screenBottom = sy
+            if (world[v * 3 + 1] + lift <= contact) {
+                left = min(left, sx)
+                right = max(right, sx)
             }
         }
-        shade(tones, muscles, musclePulse, hasFormStatus)
+        shade(tones, muscles, musclePulse, hasFormStatus, anatomyStyle)
 
-        val floorY = y - (lowest - hip.y) * k
+        val floorY = max(y - (lowest - hip.y) * k, screenBottom - skeleton.torsoLength * k * 0.03f)
         val standing = skeleton.torsoLength * k * SHADOW_HALF_WIDTH
-        val stretched = (right - left) / 2f > standing
-        canvas.withTranslation(if (stretched) (left + right) / 2f else x, floorY) {
-            scale(if (stretched) (right - left) / 2f else standing, skeleton.torsoLength * k * 0.14f)
-            drawCircle(0f, 0f, 1f, shadowPaint)
+        val spanHalf = if (left < right) (right - left) / 2f else standing
+        val shadowHalfW = max(standing, spanHalf * 1.08f)
+        val shadowCx = if (left < right && spanHalf > standing * 0.85f) (left + right) / 2f else x
+
+        // Sleek 3D perspective studio exercise mat under floor poses (like ExerciseMotionLibrary)
+        if (onFloor && scale >= 32f) {
+            drawFloorMat(canvas, shadowCx, floorY, shadowHalfW, skeleton.torsoLength * k)
+        }
+
+        // Dual-layer grounded contact shadow (soft wide studio bounce + tight dark contact core)
+        canvas.withTranslation(shadowCx, floorY) {
+            scale(shadowHalfW * 1.15f, skeleton.torsoLength * k * 0.16f)
+            drawCircle(0f, 0f, 1f, shadowAmbientPaint)
+        }
+        canvas.withTranslation(shadowCx, floorY) {
+            scale(shadowHalfW * 0.78f, skeleton.torsoLength * k * 0.085f)
+            drawCircle(0f, 0f, 1f, shadowCorePaint)
         }
         drawMesh(canvas)
     }
 
-    /** Turns the skinned figure by the yaw whose cosine and sine are given, into [view], lighting it as it now faces. */
-    private fun toView(cos: Float, sin: Float) {
+    private fun drawFloorMat(canvas: Canvas, cx: Float, floorY: Float, halfW: Float, unitPx: Float) {
+        val matHalfFront = max(halfW * 1.28f, unitPx * 1.45f)
+        val matHalfBack = matHalfFront * 0.86f
+        val depthUp = unitPx * 0.24f
+        val depthDown = unitPx * 0.14f
+        matPath.rewind()
+        matPath.moveTo(cx - matHalfBack, floorY - depthUp)
+        matPath.lineTo(cx + matHalfBack, floorY - depthUp)
+        matPath.lineTo(cx + matHalfFront, floorY + depthDown)
+        matPath.lineTo(cx - matHalfFront, floorY + depthDown)
+        matPath.close()
+        canvas.drawPath(matPath, matFillPaint)
+        canvas.drawPath(matPath, matEdgePaint)
+    }
+
+    /** Turns the skinned figure by [yawDeg] around Y and [pitchDeg] around X into [view] and computes 3-point CGI lighting. */
+    private fun toView(yawDeg: Float, pitchDeg: Float) {
+        val yaw = Math.toRadians(yawDeg.toDouble())
+        val pit = Math.toRadians(pitchDeg.toDouble())
+        val cy = cos(yaw).toFloat()
+        val sy = sin(yaw).toFloat()
+        val cp = cos(pit).toFloat()
+        val sp = sin(pit).toFloat()
+        val pivotY = skeleton.restHipCentre.y
         for (v in 0 until vertexCount) {
             val i = v * 3
-            val x = world[i]
-            val z = world[i + 2]
-            view[i] = x * cos + z * sin
-            view[i + 1] = world[i + 1]
-            view[i + 2] = -x * sin + z * cos
-            val nx = normals[i] * cos + normals[i + 2] * sin
-            val ny = normals[i + 1]
-            val nz = -normals[i] * sin + normals[i + 2] * cos
-            val diffuse = max(0f, nx * LIGHT_X + ny * LIGHT_Y + nz * LIGHT_Z)
-            val edge = 1f - max(0f, nz)
-            light[v] = AMBIENT + DIFFUSE * diffuse
-            rim[v] = edge * edge * edge * RIM
+            val wx = world[i]
+            val wy = world[i + 1] - pivotY
+            val wz = world[i + 2]
+            // Yaw around Y
+            val vx = wx * cy + wz * sy
+            val vz1 = -wx * sy + wz * cy
+            // Elevation pitch around X
+            val vy = wy * cp - vz1 * sp
+            val vz = wy * sp + vz1 * cp
+            view[i] = vx
+            view[i + 1] = vy + pivotY
+            view[i + 2] = vz
+
+            val nwx = normals[i]
+            val nwy = normals[i + 1]
+            val nwz = normals[i + 2]
+            val nx = nwx * cy + nwz * sy
+            val nz1 = -nwx * sy + nwz * cy
+            val ny = nwy * cp - nz1 * sp
+            val nz = nwy * sp + nz1 * cp
+            viewNormal[i] = nx
+            viewNormal[i + 1] = ny
+            viewNormal[i + 2] = nz
+
+            // 1. Wrapped half-Lambert overhead studio key light (silky pearl modeling)
+            val ndotl = nx * KEY_X + ny * KEY_Y + nz * KEY_Z
+            val halfL = max(0f, ndotl * 0.5f + 0.5f)
+            keyLight[v] = AMBIENT + DIFFUSE * (halfL * halfL * 0.72f + max(0f, ndotl) * 0.28f)
+            // 2. Cool studio fill bounce from opposite side
+            fillLight[v] = max(0f, nx * FILL_X + ny * FILL_Y + nz * FILL_Z) * FILL_STRENGTH
+            // 3. Blinn-Phong satin specular highlight
+            val ndoth = max(0f, nx * HALF_X + ny * HALF_Y + nz * HALF_Z)
+            val s2 = ndoth * ndoth
+            val s4 = s2 * s2
+            val s8 = s4 * s4
+            specLight[v] = s8 * s8 * s4 // pow 20
+            // 4. Cool cyan-white studio Fresnel rim light
+            val edge = max(0f, 1f - max(0f, nz))
+            rimLight[v] = edge * edge * sqrt(edge) // pow 2.5
         }
     }
 
-    private fun shade(tones: IntArray, muscles: ExerciseMuscles?, musclePulse: Float, hasFormStatus: Boolean) {
-        val showMuscles = muscles != null
+    private fun shade(
+        tones: IntArray,
+        muscles: ExerciseMuscles?,
+        musclePulse: Float,
+        hasFormStatus: Boolean,
+        anatomyStyle: FigureAnatomyStyle,
+    ) {
+        val showMuscles = muscles != null && anatomyStyle != FigureAnatomyStyle.OFF
+        val ecorche = anatomyStyle == FigureAnatomyStyle.FULL_ANATOMY
         if (showMuscles) muscleWeights.prepare(muscles)
-        val priGain = if (hasFormStatus) 0.66f else (0.78f + 0.16f * musclePulse.coerceIn(0f, 1f))
-        val secGain = if (hasFormStatus) 0.42f else 0.58f
+        val pulse = musclePulse.coerceIn(0f, 1f)
+        val priGain = if (hasFormStatus) 0.74f else (0.84f + 0.14f * pulse)
+        val secGain = if (hasFormStatus) 0.48f else 0.64f
         val priArr = muscleWeights.primaryAmount
         val secArr = muscleWeights.secondaryAmount
+        val matArr = asset.material
+        val aoArr = asset.ao
+        val fibArr = asset.fiber
+
         for (v in 0 until vertexCount) {
-            val group = group[v]
-            var base = if (asset.ring[v]) ColorUtils.blendARGB(tones[group], RING_SHADE, 0.5f) else tones[group]
-            var muscleLift = 0f
-            if (showMuscles) {
-                val ringScale = if (asset.ring[v]) 0.55f else 1f
-                val sw = secArr[v] * secGain * ringScale
-                if (sw > 0.01f) base = ColorUtils.blendARGB(base, ExerciseMuscles.SECONDARY_COLOR, sw)
-                val pw = priArr[v] * priGain * ringScale
-                if (pw > 0.01f) {
-                    base = ColorUtils.blendARGB(base, ExerciseMuscles.PRIMARY_COLOR, pw)
-                    muscleLift = pw * 0.11f
+            val mat = matArr[v]
+            val ao = aoArr[v]
+            val fib = fibArr[v]
+            val g = group[v]
+            val tone = tones[g]
+
+            var br: Float
+            var bg: Float
+            var bb: Float
+            var specGain: Float
+            var rimGain: Float
+
+            when {
+                mat == FigureAsset.MATERIAL_SHORTS -> {
+                    // Sleek matte charcoal fitted gym shorts; subtly tints when form status is active
+                    val shortsBase = if (hasFormStatus) ColorUtils.blendARGB(SHORTS_COLOR, tone, 0.22f) else SHORTS_COLOR
+                    br = Color.red(shortsBase).toFloat()
+                    bg = Color.green(shortsBase).toFloat()
+                    bb = Color.blue(shortsBase).toFloat()
+                    specGain = 0.08f
+                    rimGain = 0.20f
+                }
+                mat == FigureAsset.MATERIAL_WAISTBAND -> {
+                    br = Color.red(WAISTBAND_COLOR).toFloat()
+                    bg = Color.green(WAISTBAND_COLOR).toFloat()
+                    bb = Color.blue(WAISTBAND_COLOR).toFloat()
+                    specGain = 0.16f
+                    rimGain = 0.28f
+                }
+                ecorche && !isExtremity[v] -> {
+                    // Full Écorché anatomical muscle fibers (deep crimson muscle bellies + striated perimysium)
+                    val fMod = 0.60f + 0.40f * fib
+                    val baseR = 176f * fMod
+                    val baseG = 48f * fMod
+                    val baseB = 46f * fMod
+                    if (hasFormStatus) {
+                        br = baseR * 0.68f + Color.red(tone) * 0.32f
+                        bg = baseG * 0.68f + Color.green(tone) * 0.32f
+                        bb = baseB * 0.68f + Color.blue(tone) * 0.32f
+                    } else {
+                        br = baseR
+                        bg = baseG
+                        bb = baseB
+                    }
+                    specGain = 0.28f
+                    rimGain = 0.30f
+                }
+                else -> {
+                    // Grey sculpting clay; a limb tints towards its form colour only while form is being judged.
+                    val skin = if (tone == Studio.FIGURE) SKIN_COLOR else ColorUtils.blendARGB(SKIN_COLOR, tone, 0.55f)
+                    br = Color.red(skin).toFloat()
+                    bg = Color.green(skin).toFloat()
+                    bb = Color.blue(skin).toFloat()
+                    specGain = 0.12f
+                    rimGain = 0.24f
                 }
             }
-            val l = light[v] + muscleLift
-            val glow = rim[v] * 255f
-            colors[v] = Color.rgb(
-                min(255f, Color.red(base) * l + glow).toInt(),
-                min(255f, Color.green(base) * l + glow).toInt(),
-                min(255f, Color.blue(base) * l + glow).toInt(),
-            )
+
+            var emissive = 0f
+            if (showMuscles) {
+                // Shorts show a muscle under them faintly, so glutes and hip work still read.
+                val cover = if (mat == FigureAsset.MATERIAL_SKIN) 1f else SHORTS_SHOW_THROUGH
+                val sw = secArr[v] * secGain * cover
+                if (sw > 0.01f) {
+                    val fMod = 0.86f + 0.14f * fib
+                    br = br * (1f - sw) + Color.red(ExerciseMuscles.SECONDARY_COLOR) * fMod * sw
+                    bg = bg * (1f - sw) + Color.green(ExerciseMuscles.SECONDARY_COLOR) * fMod * sw
+                    bb = bb * (1f - sw) + Color.blue(ExerciseMuscles.SECONDARY_COLOR) * fMod * sw
+                }
+                val pw = priArr[v] * priGain * cover
+                if (pw > 0.01f) {
+                    val fMod = 0.86f + 0.14f * fib
+                    val red = if (ecorche) ECORCHE_PRIMARY else ExerciseMuscles.PRIMARY_COLOR
+                    br = br * (1f - pw) + Color.red(red) * fMod * pw
+                    bg = bg * (1f - pw) + Color.green(red) * fMod * pw
+                    bb = bb * (1f - pw) + Color.blue(red) * fMod * pw
+                    specGain += 0.10f * pw
+                    emissive = max(emissive, pw * (0.06f + 0.05f * pulse))
+                }
+            }
+
+            albedo[v * 3] = br / 255f
+            albedo[v * 3 + 1] = bg / 255f
+            albedo[v * 3 + 2] = bb / 255f
+            material[v * 4] = specGain
+            material[v * 4 + 1] = rimGain
+            material[v * 4 + 2] = emissive
+            material[v * 4 + 3] = ao
+
+            val kL = keyLight[v] * ao + emissive
+            val fL = fillLight[v] * ao
+            val sp = specLight[v] * specGain * 255f
+            val rm = rimLight[v] * rimGain
+
+            val outR = (br * (kL + fL * 0.80f) + sp + rm * 176f).coerceIn(0f, 255f).toInt()
+            val outG = (bg * (kL + fL * 0.94f) + sp + rm * 218f).coerceIn(0f, 255f).toInt()
+            val outB = (bb * (kL + fL * 1.15f) + sp + rm * 255f).coerceIn(0f, 255f).toInt()
+            colors[v] = Color.rgb(outR, outG, outB)
         }
+    }
+
+    /** Draws the shaded figure: on the GPU when it can, else by dropping back faces and drawing back to front. */
+    private fun drawMesh(canvas: Canvas) {
+        val g = gpu
+        if (g != null) {
+            try {
+                if (drawOnGpu(canvas, g)) return
+            } catch (e: RuntimeException) {
+                gpu = null
+                onGpuFailure?.invoke(e)
+                g.release()
+            }
+        }
+        drawSorted(canvas)
+    }
+
+    /** Renders into a bitmap the size of the figure's on-screen box, at the canvas's own pixel density. */
+    @Suppress("DEPRECATION")
+    private fun drawOnGpu(canvas: Canvas, g: FigureGl): Boolean {
+        var x0 = Float.MAX_VALUE
+        var y0 = Float.MAX_VALUE
+        var x1 = -Float.MAX_VALUE
+        var y1 = -Float.MAX_VALUE
+        for (v in 0 until vertexCount) {
+            val sx = screen[v * 2]
+            val sy = screen[v * 2 + 1]
+            if (sx < x0) x0 = sx
+            if (sx > x1) x1 = sx
+            if (sy < y0) y0 = sy
+            if (sy > y1) y1 = sy
+        }
+        // Only the part that can be seen: a close-up clips the figure to its box.
+        if (canvas.getClipBounds(clipRect)) {
+            x0 = max(x0, clipRect.left.toFloat())
+            y0 = max(y0, clipRect.top.toFloat())
+            x1 = min(x1, clipRect.right.toFloat())
+            y1 = min(y1, clipRect.bottom.toFloat())
+        }
+        x0 -= EDGE_PAD
+        y0 -= EDGE_PAD
+        x1 += EDGE_PAD
+        y1 += EDGE_PAD
+        if (x1 <= x0 || y1 <= y0) return true
+        canvas.getMatrix(canvasMatrix)
+        canvasMatrix.getValues(matrixValues)
+        val density = sqrt(matrixValues[0] * matrixValues[0] + matrixValues[3] * matrixValues[3]).coerceIn(0.5f, 4f)
+        val out = g.render(screen, view, viewNormal, albedo, material, x0, y0, x1 - x0, y1 - y0, density) ?: return true
+        srcRect.set(0, 0, out.pixelWidth, out.pixelHeight)
+        dstRect.set(out.left, out.top, out.left + out.width, out.top + out.height)
+        canvas.drawBitmap(out.bitmap, srcRect, dstRect, bitmapPaint)
+        return true
     }
 
     /** Drops the triangles facing away and draws the rest back to front. */
-    private fun drawMesh(canvas: Canvas) {
+    private fun drawSorted(canvas: Canvas) {
         var count = 0
         val indices = asset.indices
         for (t in 0 until triangleCount) {
             val a = indices[t * 3].toInt() and 0xFFFF
             val b = indices[t * 3 + 1].toInt() and 0xFFFF
             val c = indices[t * 3 + 2].toInt() and 0xFFFF
-            val ax = view[a * 3]
-            val ay = view[a * 3 + 1]
-            val facing = (view[b * 3] - ax) * (view[c * 3 + 1] - ay) - (view[b * 3 + 1] - ay) * (view[c * 3] - ax)
-            if (facing <= 0f) continue
+            val ax = screen[a * 2]
+            val ay = screen[a * 2 + 1]
+            // Screen Y points down, so front-facing CCW triangles have negative 2D cross product.
+            val facing = (screen[b * 2] - ax) * (screen[c * 2 + 1] - ay) - (screen[b * 2 + 1] - ay) * (screen[c * 2] - ax)
+            if (facing >= 0f) continue
             val depth = view[a * 3 + 2] + view[b * 3 + 2] + view[c * 3 + 2]
             val sortable = ((depth + DEPTH_OFFSET) * DEPTH_SCALE).toLong().coerceIn(0L, MAX_DEPTH_KEY)
             keys[count++] = (sortable shl TRIANGLE_BITS) or t.toLong()
@@ -360,25 +724,58 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
         /** The mannequin's arms are longer than the guide's, so it is drawn a little smaller to stay in frame. */
         private const val FIT = 0.9f
 
+        /** Perspective studio camera distance (in metres; ~55mm portrait/studio lens). */
+        private const val CAMERA_FOCAL = 5.4f
+
+        /** Natural studio 3/4 angles (degrees) so every standing & floor move shows crisp 3D depth. */
+        private const val STUDIO_STANDING_YAW_DEG = 13f
+        private const val STUDIO_STANDING_PITCH_DEG = 5f
+        private const val STUDIO_SIDE_YAW_DEG = 76f
+        private const val STUDIO_FLOOR_PITCH_DEG = 7f
+
         /** Half the width of the shadow under a standing figure, in trunk lengths. */
-        private const val SHADOW_HALF_WIDTH = 0.9f
+        private const val SHADOW_HALF_WIDTH = 0.92f
 
         /** Parts of the figure up to this high above the floor, in trunk lengths, rest on it and cast the shadow. */
-        private const val CONTACT_HEIGHT = 0.12f
+        private const val CONTACT_HEIGHT = 0.13f
 
         /** A close-up fits one rest hand's width into this share of its box; two hands get [BOTH_HANDS_SPAN] times the room. */
         private const val HAND_FILL = 0.62f
         private const val BOTH_HANDS_SPAN = 1.35f
 
-        private const val RING_SHADE = 0xFF1E293B.toInt()
-        private const val AMBIENT = 0.42f
-        private const val DIFFUSE = 0.62f
-        private const val RIM = 0.22f
+        private const val SHORTS_COLOR = 0xFF1C1F24.toInt()
 
-        // Key light from the upper left, in front of the figure.
-        private const val LIGHT_X = -0.42f
-        private const val LIGHT_Y = 0.62f
-        private const val LIGHT_Z = 0.66f
+        /** Matte grey clay, like a sculptor's study figure. */
+        private const val SKIN_COLOR = 0xFFAFB1B4.toInt()
+
+        /** The working-muscle red in the full anatomy view, warmer against its dark muscle. */
+        private const val ECORCHE_PRIMARY = 0xFFFF6226.toInt()
+
+        /** How strongly a muscle under the shorts shows through them. */
+        private const val SHORTS_SHOW_THROUGH = 0.75f
+        private const val WAISTBAND_COLOR = 0xFF161B24.toInt()
+
+        private const val AMBIENT = 0.24f
+        private const val DIFFUSE = 0.80f
+        private const val FILL_STRENGTH = 0.28f
+
+        // Key light from upper-left front (normalized).
+        private const val KEY_X = -0.382f
+        private const val KEY_Y = 0.703f
+        private const val KEY_Z = 0.600f
+
+        // Cool fill bounce from opposite right-front (normalized).
+        private const val FILL_X = 0.744f
+        private const val FILL_Y = 0.336f
+        private const val FILL_Z = 0.576f
+
+        // Blinn-Phong half vector normalize(KEY + (0, 0, 1)).
+        private const val HALF_X = -0.214f
+        private const val HALF_Y = 0.394f
+        private const val HALF_Z = 0.894f
+
+        /** Canvas units added round the figure's box, so its anti-aliased edge is not cut. */
+        private const val EDGE_PAD = 2f
 
         private const val TRIANGLE_BITS = 20
         private const val TRIANGLE_MASK = (1L shl TRIANGLE_BITS) - 1

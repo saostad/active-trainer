@@ -4,10 +4,20 @@ import com.activetrainer.i18n.tr
 import kotlin.math.PI
 import kotlin.math.cos
 
-/** Where a two-pose demonstration is: [blend] from the first pose (0) to the second (1). */
-internal data class DemoFrame(val blend: Float) {
+/**
+ * Where a two-pose demonstration is: [blend] from the first pose (0) to the second (1), and whether it is
+ * [returning] from the second to the first.
+ */
+internal data class DemoFrame(val blend: Float, val returning: Boolean = false) {
     /** The step to caption: the pose the figure is nearer to, so the words always match what it shows. */
     val secondStep: Boolean get() = blend >= 0.5f
+
+    /**
+     * The poses in the order the figure is moving between them, and how far along that move it is. The 3D figure
+     * lets its hands and feet trail its trunk, so it needs to know which pose it is leaving.
+     */
+    fun <T> along(first: T, second: T): Triple<T, T, Float> =
+        if (returning) Triple(second, first, 1f - blend) else Triple(first, second, blend)
 }
 
 /**
@@ -23,17 +33,19 @@ internal object DemoCycle {
     fun at(elapsedMs: Long, moveMs: Long, holdMs: Long = POSE_HOLD_MS): DemoFrame {
         val move = moveMs.coerceAtLeast(MIN_MOVE_MS)
         val t = elapsedMs.mod(2L * (move + holdMs))
-        return DemoFrame(
-            when {
-                t < holdMs -> 0f
-                t < holdMs + move -> ease((t - holdMs).toFloat() / move)
-                t < 2L * holdMs + move -> 1f
-                else -> 1f - ease((t - 2L * holdMs - move).toFloat() / move)
-            },
-        )
+        return when {
+            t < holdMs -> DemoFrame(0f)
+            t < holdMs + move -> DemoFrame(ease((t - holdMs).toFloat() / move))
+            t < 2L * holdMs + move -> DemoFrame(1f)
+            else -> DemoFrame(1f - ease((t - 2L * holdMs - move).toFloat() / move), returning = true)
+        }
     }
 
-    private fun ease(x: Float) = ((1f - cos(x * PI.toFloat())) / 2f).coerceIn(0f, 1f)
+    // Smooth quintic athletic S-curve (zero jerk at start/peak for fluid, non-robotic movement).
+    private fun ease(x: Float): Float {
+        val t = x.coerceIn(0f, 1f)
+        return (t * t * t * (t * (t * 6f - 15f) + 10f)).coerceIn(0f, 1f)
+    }
 }
 
 /**

@@ -133,6 +133,8 @@ internal data class PoseGuide(
     val pelvisPitch: Float? = null,
     /** Spine twist in degrees around the trunk axis (positive turns chest toward screen-right). */
     val torsoYaw: Float = 0f,
+    /** Forward hip-hinge pitch in degrees for front-view squats, chair, and lunges (visible in 3/4 perspective). */
+    val torsoPitch: Float = 0f,
     /** Side-to-side head tilt in degrees (positive tilts ear toward screen-right shoulder). */
     val headTilt: Float = 0f,
     /** Head turn in degrees (positive looks toward screen-right). */
@@ -149,6 +151,7 @@ internal data class PoseGuide(
         rightHand?.mirrored(), leftHand?.mirrored(), view.mirrored, -centreShift,
         pelvisPitch = pelvisPitch,
         torsoYaw = -torsoYaw,
+        torsoPitch = torsoPitch,
         headTilt = -headTilt,
         headYaw = -headYaw,
         headPitch = headPitch,
@@ -168,6 +171,7 @@ internal data class PoseGuide(
         centreShift + (to.centreShift - centreShift) * t,
         pelvisPitch = lerpNullable(pelvisPitch, to.pelvisPitch, t),
         torsoYaw = torsoYaw + (to.torsoYaw - torsoYaw) * t,
+        torsoPitch = torsoPitch + (to.torsoPitch - torsoPitch) * t,
         headTilt = headTilt + (to.headTilt - headTilt) * t,
         headYaw = headYaw + (to.headYaw - headYaw) * t,
         headPitch = headPitch + (to.headPitch - headPitch) * t,
@@ -322,6 +326,37 @@ internal data class PoseGuide(
         GuideFigure.draw(canvas, this, x - centreShift * size, y + FLOOR * (scale - size), size, color, status, pulsePhase, clip, clipCycles, muscles, musclePulse, yawOverrideDegrees)
     }
 
+    /**
+     * Smoothly animates between this guide and [to] at [blend] (0..1) using true 3D quaternion SLERP
+     * on the 3D athlete (falling back to 2D lerp when 3D is off).
+     */
+    fun drawBlend(
+        canvas: Canvas,
+        shapes: PartyCanvas,
+        to: PoseGuide,
+        blend: Float,
+        x: Float,
+        y: Float,
+        scale: Float,
+        color: Int,
+        status: LimbMatchStatus? = null,
+        pulsePhase: Float = 0f,
+        clip: String? = null,
+        clipCycles: Float = 0f,
+        muscles: ExerciseMuscles? = null,
+        yawOverrideDegrees: Float? = null,
+    ) {
+        val t = blend.coerceIn(0f, 1f)
+        val floor = onFloor || to.onFloor
+        val size = if (floor) scale * FLOOR_ZOOM else scale
+        val shift = centreShift + (to.centreShift - centreShift) * t
+        val musclePulse = 0.5f + 0.5f * sin(pulsePhase)
+        GuideFigure.drawBlend(
+            canvas, this, to, t, x - shift * size, y + FLOOR * (scale - size), size, color,
+            status, pulsePhase, clip, clipCycles, muscles, musclePulse, yawOverrideDegrees,
+        )
+    }
+
     /** Seen side-on, or with the trunk lying closer to level than upright: a floor exercise. */
     val onFloor: Boolean
         get() {
@@ -392,7 +427,7 @@ internal data class PoseGuide(
             leftHand = PRAYER_LEFT_HAND, rightHand = PRAYER_RIGHT_HAND,
             leftFoot = FootPose.POINTED,
         )
-        val GODDESS = PoseGuide(cactus, cactus.mirrored(), squat, squat.mirrored())
+        val GODDESS = PoseGuide(cactus, cactus.mirrored(), squat, squat.mirrored(), torsoPitch = 10f)
             .withHands(GuideHand.OPEN.copy(spread = 0.25f, palm = GuideHand.FRONT))
             .withFeet(FootPose.TURNED_OUT)
 
@@ -412,6 +447,7 @@ internal data class PoseGuide(
             GuideLimb(shoulder.mirrored(), Point(0.62f, -1.42f), Point(0.72f, -1.86f)),
             GuideLimb(hip, Point(-0.50f, 0.56f), Point(-0.34f, 1.32f)),
             GuideLimb(hip.mirrored(), Point(0.50f, 0.56f), Point(0.34f, 1.32f)),
+            torsoPitch = 20f,
         ).withHands(GuideHand.OPEN.copy(palm = GuideHand.SCREEN_RIGHT))
 
         val CRESCENT = PoseGuide(
@@ -468,7 +504,7 @@ private object GuideFigure {
         tones(color, status, pulsePhase)
         val motion = clip?.let(DemoFigure::clip)
         if (motion != null && yawOverrideDegrees == null && DemoFigure.drawClip(canvas, motion, clipCycles * motion.durationMs, x, y, scale, tones, muscles, musclePulse, status != null)) return
-        if (DemoFigure.drawGuide(canvas, guide, x, y, scale, tones, muscles, musclePulse, status != null, yawOverrideDegrees)) return
+        if (DemoFigure.drawGuide(canvas, guide, x, y, scale, tones, muscles, musclePulse, status != null, yawOverrideDegrees, vitalityPhase = pulsePhase)) return
 
         val ls = guide.leftArm.start
         val rs = guide.rightArm.start
@@ -509,6 +545,30 @@ private object GuideFigure {
         limb(canvas, guide.rightLeg, tone(status?.rightLeg), scale, ::px, ::py, foot = true)
         limb(canvas, guide.leftArm, tone(status?.leftArm), scale, ::px, ::py, foot = false)
         limb(canvas, guide.rightArm, tone(status?.rightArm), scale, ::px, ::py, foot = false)
+    }
+
+    fun drawBlend(
+        canvas: Canvas,
+        from: PoseGuide,
+        to: PoseGuide,
+        blend: Float,
+        x: Float,
+        y: Float,
+        scale: Float,
+        color: Int,
+        status: LimbMatchStatus?,
+        pulsePhase: Float,
+        clip: String?,
+        clipCycles: Float,
+        muscles: ExerciseMuscles? = null,
+        musclePulse: Float = 0.5f,
+        yawOverrideDegrees: Float? = null,
+    ) {
+        tones(color, status, pulsePhase)
+        val motion = clip?.let(DemoFigure::clip)
+        if (motion != null && yawOverrideDegrees == null && DemoFigure.drawClip(canvas, motion, clipCycles * motion.durationMs, x, y, scale, tones, muscles, musclePulse, status != null)) return
+        if (DemoFigure.drawBlend(canvas, from, to, blend, x, y, scale, tones, muscles, musclePulse, status != null, yawOverrideDegrees, vitalityPhase = pulsePhase)) return
+        draw(canvas, from.lerp(to, blend), x, y, scale, color, status, pulsePhase, clip, clipCycles, muscles, musclePulse, yawOverrideDegrees)
     }
 
     /** A body part's colour: green when it matches, a pulsing amber while it still needs fixing. */

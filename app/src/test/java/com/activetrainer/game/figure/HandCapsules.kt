@@ -36,7 +36,9 @@ internal class HandCapsules(private val skeleton: FigureSkeleton) {
     private val mainBone = IntArray(asset.vertexCount) { v ->
         var best = 0
         for (k in 1 until 4) if (asset.weights[v * 4 + k] > asset.weights[v * 4 + best]) best = k
-        asset.joints[v * 4 + best]
+        // A forearm capsule spans all three roll bones from elbow to wrist.
+        val joint = asset.joints[v * 4 + best]
+        skeleton.forearmChain.firstOrNull { joint in it }?.first() ?: joint
     }
 
     private fun rest(bone: Int) = skeleton.restPosition[bone]

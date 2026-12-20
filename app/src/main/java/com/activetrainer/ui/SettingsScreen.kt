@@ -52,6 +52,7 @@ import com.activetrainer.settings.AnalysisResolution
 import com.activetrainer.settings.AppSettings
 import com.activetrainer.settings.CameraChoice
 import com.activetrainer.settings.DeskReliefDuration
+import com.activetrainer.settings.FigureAnatomyStyle
 import com.activetrainer.settings.KneeCareDuration
 import com.activetrainer.settings.MusicStyle
 import com.activetrainer.settings.GamePlaySummary
@@ -413,14 +414,12 @@ fun SettingsScreen(repo: SettingsRepository, playStats: PlayStatsRepository, onB
                         ) { v -> update { it.copy(handCloseUp = v) } }
                     }
                     item {
-                        SwitchRow(
-                            tr("Active muscle highlights", "نمایش عضلات درگیر"),
-                            s.showMuscles,
-                            tr(
-                                "Highlights the primary and secondary muscles worked on the 3D figure and body map.",
-                                "عضلات اصلی و کمکی درگیر در هر حرکت را روی آدمک سه‌بعدی و نقشه بدن نشان می‌دهد.",
-                            ),
-                        ) { v -> update { it.copy(showMuscles = v) } }
+                        ChoiceRow(
+                            tr("Muscle & anatomy view", "نمایش عضلات و آناتومی"),
+                            FigureAnatomyStyle.entries,
+                            s.anatomyStyle,
+                            { it.label },
+                        ) { v -> update { it.copy(anatomyStyle = v) } }
                     }
 
 

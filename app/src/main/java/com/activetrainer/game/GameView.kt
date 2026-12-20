@@ -13,6 +13,7 @@ import android.view.MotionEvent
 import android.widget.FrameLayout
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.withSave
+import com.activetrainer.game.figure.DemoFigure
 import com.activetrainer.core.NoticeLevel
 import com.activetrainer.i18n.AppLocale
 import com.activetrainer.i18n.tr
@@ -218,6 +219,7 @@ class GameView(
             drawSkeletons(canvas, transform, menuOverlay = !calibrationPreview)
         }
 
+        DemoFigure.beginFrame()
         if (!calibrationPreview) {
             engine.game?.draw(canvas)
         }
@@ -705,7 +707,7 @@ class GameView(
             val pausedSlots = roster.pausedSlots.ifEmpty { missing }
             val names = pausedSlots.joinToString(tr(" & ", " و ")) { AppLocale.playerTag(it) }.ifEmpty { tr("Player", "بازیکن") }
             ArcadeArt.drawGlassPill(canvas, 310f, 300f, 1610f, 745f, 44f, 0xEC101C32.toInt(), 0xFFFFD166.toInt(), 4.5f)
-            ArcadeArt.drawOutlinedText(canvas, tr("Paused", "متوقف شد"), cx, 425f, 76f, Studio.TEXT, outlineWidth = 8f)
+            ArcadeArt.drawOutlinedText(canvas, tr("Training is paused", "تمرین متوقف شد"), cx, 425f, 76f, Studio.TEXT, outlineWidth = 8f)
             ArcadeArt.drawOutlinedText(canvas, tr("Lost tracking for $names", "ردیابی $names قطع شد"), cx, 515f, 40f, Color.WHITE, outlineWidth = 4.5f)
             ArcadeArt.drawOutlinedText(
                 canvas,

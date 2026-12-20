@@ -33,6 +33,39 @@ class MuscleAndPoseRealismTest {
     }
 
     @Test
+    fun `muscle highlights fade out softly instead of ending at a hard edge`() {
+        for (group in MuscleGroup.entries) {
+            if (group == MuscleGroup.HANDS_WRISTS) continue
+            weights.prepare(ExerciseMuscles(primary = listOf(MuscleTarget(group))))
+            var lit = 0
+            var fading = 0
+            for (v in 0 until asset.vertexCount) {
+                val w = weights.primaryAmount[v]
+                if (w > 0.05f) lit++
+                if (w > 0.05f && w < 0.75f) fading++
+            }
+            assertTrue("$group: only $fading of $lit lit vertices fade", fading >= lit / 4)
+        }
+    }
+
+    @Test
+    fun `muscle highlights stay on their own body part`() {
+        fun lit(group: MuscleGroup, where: (x: Float, y: Float) -> Boolean): Int {
+            weights.prepare(ExerciseMuscles(primary = listOf(MuscleTarget(group))))
+            return (0 until asset.vertexCount).count { v ->
+                weights.primaryAmount[v] > 0.2f && where(abs(asset.positions[v * 3]), asset.positions[v * 3 + 1])
+            }
+        }
+        // Rest pose: arms level at y 1.46 from the shoulders at x 0.22, knees at y 0.54, hip joints at y 0.99.
+        assertEquals("biceps on the torso", 0, lit(MuscleGroup.BICEPS) { x, _ -> x < 0.2f })
+        assertEquals("chest on the arm", 0, lit(MuscleGroup.CHEST) { x, _ -> x > 0.26f })
+        assertEquals("abs on the chest or thighs", 0, lit(MuscleGroup.ABS) { _, y -> y > 1.32f || y < 0.9f })
+        assertEquals("quads below the knee", 0, lit(MuscleGroup.QUADS) { _, y -> y < 0.5f })
+        assertEquals("calves above the knee", 0, lit(MuscleGroup.CALVES) { _, y -> y > 0.58f })
+        assertEquals("shoulders past mid-arm", 0, lit(MuscleGroup.SHOULDERS) { x, _ -> x > 0.40f })
+    }
+
+    @Test
     fun `sided muscle targets isolate left and right halves accurately`() {
         val bilateral = listOf(
             MuscleGroup.SHOULDERS,

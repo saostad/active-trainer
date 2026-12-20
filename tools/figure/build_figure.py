@@ -4,11 +4,11 @@
 # ///
 """Convert the CC0 Mesh2Motion mannequin and its clips into the app's demo-figure asset.
 
+Legacy ATFG v1 only. For the current app run build_athlete.py in Blender.
 Usage: uv run tools/figure/build_figure.py
 Reads tools/figure/source/mannequin.glb and tools/figure/source/clips/*.glb
 (clips decoded from meshopt first: `npx @gltf-transform/cli copy in.glb out.glb`).
-Writes app/src/main/assets/figure/mannequin.bin. The layout is read by
-com.activetrainer.game.figure.FigureAsset; bump VERSION in both when it changes.
+Writes build/figure/legacy-mannequin.bin. The app now reads ATFG v2.
 """
 
 import io
@@ -23,7 +23,7 @@ VERSION = 1
 CLIP_FPS = 30.0
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "tools/figure/source"
-OUT = ROOT / "app/src/main/assets/figure/mannequin.bin"
+OUT = ROOT / "build/figure/legacy-mannequin.bin"
 
 COMPONENTS = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
 FORMATS = {5120: "b", 5121: "B", 5122: "h", 5123: "H", 5125: "I", 5126: "f"}

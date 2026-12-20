@@ -77,7 +77,8 @@ class VirtualPoseDriver(private val engine: GameEngine) {
     var leftKneeOffsetDegrees = 0f
 
     fun setPlayerCount(count: Int) {
-        playerCount = count.coerceIn(1, 2)
+        // Zero lets the debug session exercise the real lost-tracking pause.
+        playerCount = count.coerceIn(0, 2)
     }
 
     fun setExitGesture(enabled: Boolean) {

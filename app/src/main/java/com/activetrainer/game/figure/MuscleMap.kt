@@ -2,6 +2,8 @@ package com.activetrainer.game.figure
 
 import com.activetrainer.i18n.tr
 import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.sqrt
 
 /** Anatomical muscle groups highlighted on the 3D demo figure and front/back body map. */
 internal enum class MuscleGroup(
@@ -58,7 +60,7 @@ internal data class MuscleTarget(
     fun mirrored() = copy(side = side.mirrored())
 }
 
-/** Primary (vivid coral-red) and secondary/stabilizer (warm amber) muscles involved in one exercise. */
+/** Primary (working) and secondary (stabilizing) muscles involved in one exercise. */
 internal data class ExerciseMuscles(
     val primary: List<MuscleTarget>,
     val secondary: List<MuscleTarget> = emptyList(),
@@ -76,11 +78,43 @@ internal data class ExerciseMuscles(
             secondary = secondary.map { MuscleTarget(it) },
         )
 
-        /** Highlight colour for primary working muscles (vibrant anatomical coral-red). */
-        const val PRIMARY_COLOR = 0xFFF43F5E.toInt()
+        /** Highlight colour for the working muscles. */
+        const val PRIMARY_COLOR = 0xFFE0383E.toInt()
 
-        /** Highlight colour for secondary / stabilizer muscles (warm amber). */
-        const val SECONDARY_COLOR = 0xFFF59E0B.toInt()
+        /** Highlight colour for the stabilizing muscles: the same red, paler. */
+        const val SECONDARY_COLOR = 0xFFE89A90.toInt()
+    }
+}
+
+/**
+ * One soft muscle belly in the rest pose (metres; the figure faces +Z, its left side is +X). Bilateral bellies give
+ * |x| for [cx]. A vertex inside the ellipsoid is lit fully in its core and fades out towards the shell, so the lit
+ * patch is where the body's surface passes through it: a rounded, anatomical shape rather than a box.
+ */
+private class Belly(
+    val cx: Float, val cy: Float, val cz: Float,
+    val rx: Float, val ry: Float, val rz: Float,
+    /** Which way the surface must face to be lit: +1 front, -1 back, 0 any. */
+    val facing: Int = 0,
+) {
+    fun weight(ax: Float, y: Float, z: Float, nz: Float): Float {
+        val dx = (ax - cx) / rx
+        val dy = (y - cy) / ry
+        val dz = (z - cz) / rz
+        val d = sqrt(dx * dx + dy * dy + dz * dz)
+        if (d >= 1f) return 0f
+        val core = 1f - smoothstep(CORE, 1f, d)
+        val face = when {
+            facing > 0 -> smoothstep(-0.25f, 0.25f, nz)
+            facing < 0 -> smoothstep(-0.25f, 0.25f, -nz)
+            else -> 1f
+        }
+        return core * face
+    }
+
+    private companion object {
+        /** Share of the radius lit fully; the rest fades out. */
+        const val CORE = 0.45f
     }
 }
 
@@ -106,93 +140,64 @@ internal class FigureMuscleWeights(asset: FigureAsset) {
     init {
         val pos = asset.positions
         val nrm = asset.normals
-        val mainBone = Array(vertexCount) { v ->
+        val region = IntArray(vertexCount) { v ->
             var best = 0
             for (k in 1 until 4) if (asset.weights[v * 4 + k] > asset.weights[v * 4 + best]) best = k
-            asset.bones[asset.joints[v * 4 + best]].name
+            regionOf(asset.bones[asset.joints[v * 4 + best]].name)
         }
         for (v in 0 until vertexCount) {
             val px = pos[v * 3]
             val py = pos[v * 3 + 1]
             val pz = pos[v * 3 + 2]
-            val nx = nrm[v * 3]
-            val ny = nrm[v * 3 + 1]
             val nz = nrm[v * 3 + 2]
-            val bone = mainBone[v]
             val ax = abs(px)
-            val anx = abs(nx)
+            // Normal pointing towards the body's midline, for the inner thigh.
+            val medial = if (px > 0f) -nrm[v * 3] else nrm[v * 3]
 
             var bits = 0
             if (px <= 0.018f) bits = bits or RIGHT_BIT
             if (px >= -0.018f) bits = bits or LEFT_BIT
             sideBits[v] = bits.toByte()
 
-            fun set(m: MuscleGroup, value: Float) {
-                if (value > 0.01f) weights[m.ordinal * vertexCount + v] = value.coerceIn(0f, 1f)
+            for (shape in SHAPES) {
+                if (region[v] and shape.regions == 0) continue
+                var w = 0f
+                for (b in shape.bellies) w = max(w, b.weight(ax, py, pz, nz))
+                if (shape.group == MuscleGroup.INNER_THIGHS) w *= smoothstep(0.05f, 0.45f, medial)
+                if (shape.group == MuscleGroup.HANDS_WRISTS) w = smoothstep(WRIST_X - 0.03f, WRIST_X + 0.02f, ax)
+                val i = shape.group.ordinal * vertexCount + v
+                if (w > weights[i]) weights[i] = w
             }
+        }
+        soften(asset.indices)
+    }
 
-            if (bone == "neck_01" || (bone.startsWith("clavicle") && py > 1.43f && ax < 0.14f)) {
-                set(MuscleGroup.NECK_TRAPS, band(py, 1.44f, 1.62f, 0.025f))
-            }
-            if ((bone.startsWith("upperarm") && ax < 0.28f) || (bone.startsWith("clavicle") && ax > 0.10f && py > 1.37f)) {
-                set(MuscleGroup.SHOULDERS, smoothstep(0.10f, 0.16f, ax) * (1f - smoothstep(0.22f, 0.28f, ax)))
-            }
-            if (bone in CHEST_BONES && pz > 0.002f && nz > 0.12f) {
-                set(MuscleGroup.CHEST, band(py, 1.25f, 1.48f, 0.028f) * smoothstep(0.12f, 0.42f, nz) * (1f - smoothstep(0.13f, 0.18f, ax)))
-            }
-            if (bone in UPPER_BACK_BONES && pz < -0.015f && nz < -0.10f) {
-                set(MuscleGroup.UPPER_BACK, band(py, 1.27f, 1.52f, 0.028f) * smoothstep(0.10f, 0.42f, -nz))
-            }
-            if ((bone == "spine_02" || bone == "spine_03") && pz < 0.025f && ax > 0.05f) {
-                set(MuscleGroup.LATS, band(py, 1.14f, 1.40f, 0.028f) * smoothstep(0.045f, 0.09f, ax) * smoothstep(-0.15f, 0.28f, -nz + anx * 0.45f))
-            }
-            if ((bone == "spine_01" || bone == "spine_02" || bone == "pelvis") && pz < -0.018f && nz < -0.18f && ax < 0.105f) {
-                set(MuscleGroup.LOWER_BACK, band(py, 0.98f, 1.21f, 0.028f) * smoothstep(0.18f, 0.48f, -nz))
-            }
-            if ((bone == "pelvis" || bone == "spine_01" || bone == "spine_02") && pz > 0.018f && nz > 0.20f && ax < 0.098f) {
-                set(MuscleGroup.ABS, band(py, 0.95f, 1.29f, 0.028f) * smoothstep(0.20f, 0.52f, nz) * (1f - smoothstep(0.065f, 0.098f, ax)))
-            }
-            if ((bone == "spine_01" || bone == "spine_02") && ax > 0.06f) {
-                set(MuscleGroup.OBLIQUES, band(py, 0.99f, 1.28f, 0.028f) * smoothstep(0.058f, 0.092f, ax) * smoothstep(0.18f, 0.52f, anx))
-            }
-            if (bone.startsWith("upperarm") && ax >= 0.21f) {
-                val dist = smoothstep(0.21f, 0.28f, ax)
-                if (nz > -0.10f || pz > -0.064f) {
-                    set(MuscleGroup.BICEPS, dist * smoothstep(-0.18f, 0.24f, nz + ny * 0.30f))
+    /** Averages each weight with its mesh neighbours a few times, so no highlight shows a stepped edge. */
+    private fun soften(indices: ShortArray) {
+        val sum = FloatArray(vertexCount)
+        val count = IntArray(vertexCount)
+        for (pass in 0 until SOFTEN_PASSES) {
+            for (m in 0 until muscleCount) {
+                val base = m * vertexCount
+                sum.fill(0f)
+                count.fill(0)
+                var t = 0
+                while (t + 2 < indices.size) {
+                    val a = indices[t].toInt() and 0xFFFF
+                    val b = indices[t + 1].toInt() and 0xFFFF
+                    val c = indices[t + 2].toInt() and 0xFFFF
+                    val wa = weights[base + a]
+                    val wb = weights[base + b]
+                    val wc = weights[base + c]
+                    sum[a] += wb + wc; count[a] += 2
+                    sum[b] += wa + wc; count[b] += 2
+                    sum[c] += wa + wb; count[c] += 2
+                    t += 3
                 }
-                if (nz < 0.10f || pz < -0.066f) {
-                    set(MuscleGroup.TRICEPS, dist * smoothstep(-0.18f, 0.24f, -nz - ny * 0.30f))
+                for (v in 0 until vertexCount) {
+                    if (count[v] == 0) continue
+                    weights[base + v] = weights[base + v] * 0.5f + sum[v] / count[v] * 0.5f
                 }
-            }
-            if (bone.startsWith("lowerarm")) {
-                set(MuscleGroup.FOREARMS, 1f)
-            }
-            if (isHandBone(bone)) {
-                set(MuscleGroup.HANDS_WRISTS, 1f)
-            }
-            if ((bone == "pelvis" || bone.startsWith("thigh")) && pz < -0.008f && nz < -0.12f) {
-                set(MuscleGroup.GLUTES, band(py, 0.76f, 1.03f, 0.032f) * smoothstep(0.12f, 0.44f, -nz))
-            }
-            if ((bone == "pelvis" || bone.startsWith("thigh")) && ax > 0.088f && anx > 0.25f) {
-                set(MuscleGroup.OUTER_HIPS, band(py, 0.74f, 1.02f, 0.032f) * smoothstep(0.085f, 0.12f, ax) * smoothstep(0.25f, 0.58f, anx))
-            }
-            if ((bone == "pelvis" || bone.startsWith("thigh")) && pz > 0.015f && nz > 0.18f) {
-                set(MuscleGroup.HIP_FLEXORS, band(py, 0.79f, 1.00f, 0.028f) * smoothstep(0.18f, 0.48f, nz))
-            }
-            if (bone.startsWith("thigh") && (pz > -0.01f || nz > 0.05f)) {
-                set(MuscleGroup.QUADS, band(py, 0.53f, 0.89f, 0.032f) * smoothstep(0.02f, 0.38f, nz + anx * 0.18f))
-            }
-            if (bone.startsWith("thigh") && (pz < -0.005f || nz < -0.05f)) {
-                set(MuscleGroup.HAMSTRINGS, band(py, 0.53f, 0.84f, 0.032f) * smoothstep(0.02f, 0.38f, -nz + anx * 0.15f))
-            }
-            if (bone.startsWith("thigh") && ax < 0.09f) {
-                val medial = if (px > 0f) -nx else nx
-                if (medial > 0.15f) {
-                    set(MuscleGroup.INNER_THIGHS, band(py, 0.56f, 0.89f, 0.032f) * smoothstep(0.15f, 0.52f, medial))
-                }
-            }
-            if (bone.startsWith("calf") && (pz < -0.005f || nz < 0.05f)) {
-                set(MuscleGroup.CALVES, band(py, 0.14f, 0.51f, 0.032f) * smoothstep(-0.10f, 0.32f, -nz + anx * 0.18f))
             }
         }
     }
@@ -232,24 +237,156 @@ internal class FigureMuscleWeights(asset: FigureAsset) {
         }
     }
 
+    private class Shape(val group: MuscleGroup, val regions: Int, vararg val bellies: Belly)
+
     private companion object {
         const val RIGHT_BIT = 1
         const val LEFT_BIT = 2
         const val BOTH_BITS = RIGHT_BIT or LEFT_BIT
 
-        val CHEST_BONES = setOf("spine_02", "spine_03", "clavicle_l", "clavicle_r")
-        val UPPER_BACK_BONES = setOf("spine_02", "spine_03", "clavicle_l", "clavicle_r")
+        /** Mesh smoothing passes over the weights. */
+        const val SOFTEN_PASSES = 3
+
+        /** Distance of the wrist from the midline in the rest pose. */
+        const val WRIST_X = 0.76f
+
+        // Body regions, by each vertex's strongest bone.
+        const val HEAD = 1
+        const val NECK = 2
+        const val TORSO = 4
+        const val UPPER_ARM = 8
+        const val FOREARM = 16
+        const val HAND = 32
+        const val HIPS = 64
+        const val THIGH = 128
+        const val SHIN = 256
+        const val FOOT = 512
+
+        fun regionOf(bone: String): Int = when {
+            bone == "head" -> HEAD
+            bone == "neck_01" -> NECK
+            bone.startsWith("spine") || bone.startsWith("clavicle") -> TORSO
+            bone == "pelvis" -> HIPS
+            bone.startsWith("upperarm") -> UPPER_ARM
+            bone.startsWith("lowerarm") -> FOREARM
+            isHandBone(bone) -> HAND
+            bone.startsWith("thigh") -> THIGH
+            bone.startsWith("calf") -> SHIN
+            bone.startsWith("foot") || bone.startsWith("ball") -> FOOT
+            else -> 0
+        }
+
+        /**
+         * The muscle bellies on the rest-pose figure (1.83 m tall, arms out level at y 1.46, wrists at x 0.76,
+         * knees at y 0.54, the hips' joints at y 0.99).
+         */
+        val SHAPES = arrayOf(
+            // Upper trapezius: the slope from the neck to the shoulder, plus the sides of the neck.
+            Shape(
+                MuscleGroup.NECK_TRAPS, NECK or TORSO,
+                Belly(0.085f, 1.515f, -0.035f, 0.090f, 0.070f, 0.080f),
+                Belly(0.035f, 1.575f, -0.020f, 0.045f, 0.060f, 0.055f),
+            ),
+            // Deltoid: the cap over the shoulder joint, tapering to its insertion part-way down the arm.
+            Shape(
+                MuscleGroup.SHOULDERS, TORSO or UPPER_ARM,
+                Belly(0.235f, 1.462f, 0.012f, 0.085f, 0.085f, 0.090f),
+                Belly(0.300f, 1.462f, 0.012f, 0.050f, 0.060f, 0.065f),
+            ),
+            // Pectoralis major: a fan from the breastbone to the front of the armpit.
+            Shape(
+                MuscleGroup.CHEST, TORSO or UPPER_ARM,
+                Belly(0.080f, 1.375f, 0.135f, 0.100f, 0.080f, 0.060f, facing = 1),
+                Belly(0.155f, 1.410f, 0.095f, 0.060f, 0.055f, 0.060f, facing = 1),
+            ),
+            // Rhomboids and the middle and lower trapezius, between the shoulder blades.
+            Shape(
+                MuscleGroup.UPPER_BACK, TORSO or NECK,
+                Belly(0.075f, 1.390f, -0.100f, 0.095f, 0.100f, 0.060f, facing = -1),
+                Belly(0.035f, 1.270f, -0.085f, 0.050f, 0.080f, 0.050f, facing = -1),
+            ),
+            // Latissimus dorsi: the wide V from under the armpit down the sides of the back.
+            Shape(
+                MuscleGroup.LATS, TORSO or UPPER_ARM,
+                Belly(0.115f, 1.250f, -0.065f, 0.065f, 0.130f, 0.070f),
+                Belly(0.155f, 1.355f, -0.045f, 0.055f, 0.070f, 0.075f),
+            ),
+            // Erector spinae: two columns either side of the lower spine.
+            Shape(
+                MuscleGroup.LOWER_BACK, TORSO or HIPS,
+                Belly(0.036f, 1.120f, -0.062f, 0.036f, 0.150f, 0.060f, facing = -1),
+            ),
+            // Rectus abdominis: two columns either side of the midline, from the ribs to the pelvis.
+            Shape(
+                MuscleGroup.ABS, TORSO or HIPS,
+                Belly(0.048f, 1.130f, 0.135f, 0.062f, 0.165f, 0.055f, facing = 1),
+            ),
+            // External obliques: the sides of the waist.
+            Shape(
+                MuscleGroup.OBLIQUES, TORSO or HIPS,
+                Belly(0.125f, 1.120f, 0.045f, 0.055f, 0.130f, 0.090f),
+            ),
+            // Biceps: the front of the upper arm (palms face down in the rest pose).
+            Shape(
+                MuscleGroup.BICEPS, UPPER_ARM,
+                Belly(0.355f, 1.452f, 0.060f, 0.115f, 0.052f, 0.045f),
+            ),
+            // Triceps: the back of the upper arm.
+            Shape(
+                MuscleGroup.TRICEPS, UPPER_ARM,
+                Belly(0.345f, 1.458f, -0.035f, 0.125f, 0.055f, 0.045f),
+            ),
+            // Forearm flexors and extensors: their bellies sit in the upper two thirds of the forearm.
+            Shape(
+                MuscleGroup.FOREARMS, FOREARM or UPPER_ARM,
+                Belly(0.575f, 1.455f, 0.020f, 0.150f, 0.060f, 0.060f),
+            ),
+            Shape(MuscleGroup.HANDS_WRISTS, FOREARM or HAND),
+            // Gluteus maximus.
+            Shape(
+                MuscleGroup.GLUTES, HIPS or THIGH or TORSO,
+                Belly(0.085f, 0.890f, -0.080f, 0.100f, 0.110f, 0.075f, facing = -1),
+            ),
+            // Gluteus medius and tensor fasciae latae: the outside of the hip.
+            Shape(
+                MuscleGroup.OUTER_HIPS, HIPS or THIGH,
+                Belly(0.165f, 0.925f, -0.005f, 0.050f, 0.090f, 0.085f),
+            ),
+            // Iliopsoas and the top of rectus femoris, in the crease at the front of the hip.
+            Shape(
+                MuscleGroup.HIP_FLEXORS, HIPS or THIGH or TORSO,
+                Belly(0.095f, 0.915f, 0.110f, 0.060f, 0.080f, 0.050f, facing = 1),
+            ),
+            // Quadriceps: the front and outside of the thigh, with the teardrop of vastus medialis above the knee.
+            Shape(
+                MuscleGroup.QUADS, THIGH,
+                Belly(0.118f, 0.745f, 0.085f, 0.072f, 0.195f, 0.075f),
+                Belly(0.085f, 0.610f, 0.065f, 0.042f, 0.065f, 0.045f),
+            ),
+            // Hamstrings: the back of the thigh.
+            Shape(
+                MuscleGroup.HAMSTRINGS, THIGH,
+                Belly(0.108f, 0.735f, -0.050f, 0.068f, 0.185f, 0.060f, facing = -1),
+            ),
+            // Adductors: the inside of the thigh.
+            Shape(
+                MuscleGroup.INNER_THIGHS, THIGH or HIPS,
+                Belly(0.050f, 0.800f, 0.005f, 0.055f, 0.160f, 0.085f),
+            ),
+            // Gastrocnemius and soleus: the upper back of the lower leg.
+            Shape(
+                MuscleGroup.CALVES, SHIN,
+                Belly(0.118f, 0.390f, -0.058f, 0.064f, 0.150f, 0.066f, facing = -1),
+            ),
+        )
 
         fun isHandBone(bone: String) = bone.startsWith("hand") ||
             bone.startsWith("index") || bone.startsWith("middle") ||
             bone.startsWith("ring") || bone.startsWith("pinky") || bone.startsWith("thumb")
-
-        fun smoothstep(edge0: Float, edge1: Float, x: Float): Float {
-            val t = ((x - edge0) / (edge1 - edge0)).coerceIn(0f, 1f)
-            return t * t * (3f - 2f * t)
-        }
-
-        fun band(x: Float, lo: Float, hi: Float, feather: Float): Float =
-            smoothstep(lo - feather, lo + feather, x) * (1f - smoothstep(hi - feather, hi + feather, x))
     }
+}
+
+private fun smoothstep(edge0: Float, edge1: Float, x: Float): Float {
+    val t = ((x - edge0) / (edge1 - edge0)).coerceIn(0f, 1f)
+    return t * t * (3f - 2f * t)
 }

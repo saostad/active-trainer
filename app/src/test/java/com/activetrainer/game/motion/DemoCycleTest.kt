@@ -36,6 +36,21 @@ class DemoCycleTest {
     }
 
     @Test
+    fun `on the way back the demo names the pose it is leaving first`() {
+        val out = DemoCycle.at(hold + move / 3, move)
+        assertFalse(out.returning)
+        assertEquals(Triple("A", "B", out.blend), out.along("A", "B"))
+        val back = DemoCycle.at(2 * hold + move + move / 3, move)
+        assertTrue(back.returning)
+        val (from, to, t) = back.along("A", "B")
+        assertEquals("B", from)
+        assertEquals("A", to)
+        // The same place in the move, counted from the pose it is leaving.
+        assertEquals(1f - back.blend, t, 1e-6f)
+        assertTrue("a third of the way back", t in 0.1f..0.5f)
+    }
+
+    @Test
     fun `the step caption follows the pose the figure is nearer to`() {
         assertFalse(DemoCycle.at(hold + move / 3, move).secondStep)
         assertTrue(DemoCycle.at(hold + move * 2 / 3, move).secondStep)

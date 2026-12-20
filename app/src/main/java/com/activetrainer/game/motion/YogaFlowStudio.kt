@@ -54,7 +54,7 @@ internal class YogaFlowStudio(private val minutes: Int, private val flow: YogaFl
         YogaPhase.COOLDOWN -> tr("Cool down", "سرد کردن")
     }
 
-    fun drawPractice(canvas: Canvas, guide: PoseGuide) {
+    fun drawPractice(canvas: Canvas, from: PoseGuide, to: PoseGuide = from, blend: Float = 1f) {
         background(canvas)
         val step = flow.currentStep
         val holding = flow.stage == YogaFlowStage.HOLD
@@ -92,7 +92,7 @@ internal class YogaFlowStudio(private val minutes: Int, private val flow: YogaFl
         canvas.drawCircle(478f, 566f, 223f, paint)
         fill(canvas, 275f, 817f, 681f, 840f, 11f, MAT)
         // Keep the guide itself steady and neutral. Personal feedback is shown below the stage.
-        guide.draw(canvas, shapes, 478f, 575f, 135f, Studio.FIGURE, pulsePhase = pulsePhase, muscles = muscles)
+        from.drawBlend(canvas, shapes, to, blend, 478f, 575f, 135f, Studio.FIGURE, pulsePhase = pulsePhase, muscles = muscles)
         if (showMuscles) {
             val mapL = if (rtl) 104f else 684f
             MuscleDiagram.draw(canvas, muscles, mapL, 276f, mapL + 168f, 434f, musclePulse)
@@ -140,7 +140,7 @@ internal class YogaFlowStudio(private val minutes: Int, private val flow: YogaFl
         val nextX = if (rtl) 1804f else 980f
         label(canvas, if (next == null) tr("Finish", "پایان") else tr("Up next", "حرکت بعدی"), nextX, 833f, 25f, MUTED, colAlign)
         label(canvas, next?.pose?.title ?: tr("Take a moment to rest", "لحظه‌ای استراحت کن"), nextX, 890f, 40f, align = colAlign, face = serif)
-        next?.pose?.guide?.draw(canvas, shapes, if (rtl) 1049f else 1735f, 862f, 33f, MUTED)
+        next?.pose?.demo()?.preview(canvas, shapes, if (rtl) 1049f else 1735f, 788f, 184f, 142f, pulsePhase, MUTED)
         drawTracking(canvas, holding)
     }
 

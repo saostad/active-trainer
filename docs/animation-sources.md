@@ -5,9 +5,15 @@ Licenses were checked on 2026-12-18; check them again before adding media.
 
 ## What the app ships
 
-- **Mannequin:** `static/assets/human/model.glb` from [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app)
-  at commit `342da14956893dab0d2a4687588c2ce09f423e01`. CC0. It has a 66-bone rig, including fingers.
-- **Clips:** `jumping-jacks` from the same repo's `static/assets/human/animations/`. CC0.
+- **Figure:** the MakeHuman hm08 base mesh (body and eyes) with its game-engine rig, skin weights and the
+  male, lean-muscle and ideal-proportion targets, from [MPFB2](https://github.com/makehumancommunity/mpfb2)
+  `src/mpfb/data`. The assets are CC0 1.0 (the MPFB2 code is GPL, but none of it ships). Copies are in
+  `tools/figure/source/mpfb/`; `blender --background --python tools/figure/build_athlete.py` builds
+  `mannequin.bin` from them: an athletic 1.83 m man in grey clay with black shorts, a 70-bone rig with
+  fingers, and baked ambient occlusion.
+- **Clips:** `jumping-jacks` from [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app)'s
+  `static/assets/human/animations/` at commit `342da14956893dab0d2a4687588c2ce09f423e01`. CC0. Its mannequin
+  (`tools/figure/source/mannequin.glb`) supplies the rig the clip is retargeted from.
 - **Every other move:** posed at runtime from the exercise's `PoseGuide`. A limb drawn shorter
   than its full length is read as reaching toward the viewer.
 - **Hands:** posed at runtime from the guide's `GuideHand`: knuckle bend, finger-joint bend, spread,
@@ -15,7 +21,10 @@ Licenses were checked on 2026-12-18; check them again before adding media.
   the palm. A desk exercise can set `closeUp` to show the hands up close, with the camera turned to the
   angle that shows them best, and `steps` to name each pose in a few words under the demo.
 - **Timing:** the demo rests on each end pose for a beat (`DemoCycle.POSE_HOLD_MS`), then moves to
-  the other at the exercise's tempo.
+  the other at the exercise's tempo. The trunk leads each move and the arms and legs follow it through
+  (`FigureSkeleton.followLag`), so the hands and feet arrive a beat after the hips.
+- **Muscles:** each muscle group is a few soft ellipsoids on the rest-pose body (`MuscleMap.kt`), softened
+  across the mesh, so a working muscle lights up in its own rounded shape.
 
 To add a hand move:
 
@@ -65,8 +74,8 @@ far limbs.
 To add a Mesh2Motion clip:
 
 1. Decode it, because the clips are meshopt-compressed: `npx @gltf-transform/cli copy in.glb tools/figure/source/clips/<name>.glb`.
-2. Run `uv run tools/figure/build_figure.py`.
-3. Set `demoClip = "<name>"` on the exercise.
+2. Run `blender --background --factory-startup --python-exit-code 1 --python tools/figure/build_athlete.py`.
+3. Set `demoClip = "<name>"` on the exercise. Run `./gradlew :app:exportFigure` to update the [portable library](../models/README.md).
 
 Only use a clip that shows the same movement the form check counts, as seen from the front.
 For example, the jab clips punch toward the camera, but Shadow Boxing checks a punch out to the side.

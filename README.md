@@ -40,11 +40,15 @@ expected certificate. GitHub Actions uses the `APK_SIGNING_KEYSTORE_BASE64` and
 
 ## Guided animations
 
+The [reusable 3D library](models/README.md) includes a standalone [athlete.glb](models/athlete.glb) with
+named movements. The session panel plays the next movement beside its name, including during rest.
+
 Every exercise is demonstrated by a shaded 3D mannequin, drawn on the device and posed from the same
 guide the form checks use. Limbs turn green or amber with the live form status. Jumping Jacks plays a
-motion-capture clip. The mannequin and clip are CC0 assets from
-[Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app) (commit `342da14`), converted by
-`uv run tools/figure/build_figure.py`. Settings → "3D demo figure" switches back to the line figure.
+motion-capture clip. The figure is built from the CC0 [MakeHuman / MPFB2](https://github.com/makehumancommunity/mpfb2)
+base mesh and rig by `blender --background --python tools/figure/build_athlete.py`; the clip is CC0 from
+[Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app) (commit `342da14`). It is drawn with OpenGL ES 3,
+or with plain Canvas drawing and a notice where that is unavailable. Settings → "3D demo figure" switches back to the line figure.
 
 Hands are posed in code too: each guide can set the knuckle bend, finger-joint bend, spread, wrist bend
 and tilt, thumb bend and palm direction (`GuideHand`). Desk Relief's hand moves (hook to fist, spread and

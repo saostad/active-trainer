@@ -1,13 +1,12 @@
 package com.activetrainer.game.motion
 
-import com.activetrainer.game.GameSpace
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CoachLayoutTest {
     private val top = 222f
-    private val bottom = GameSpace.HEIGHT - 44f
+    private val bottom = SessionHud.PANEL_BOTTOM
 
     /** Three 31 px cue lines: Inter sets lines 1.21 em apart and Vazirmatn 1.5625 em, before the cue's spacing. */
     private val englishCue = 3 * 31f * 1.21f * SessionHud.CUE_SPACING
@@ -22,6 +21,8 @@ class CoachLayoutTest {
             assertTrue(layout.stageBottom + CoachLayout.STEP_SPACE <= layout.cueTop)
             assertEquals(layout.footerTop - CoachLayout.CUE_FOOTER_GAP - cueSlot, layout.cueTop, 1e-3f)
             assertTrue(layout.footerTop + SessionHud.FOOTER_BASELINE < bottom)
+            assertTrue(bottom - layout.footerTop >= 100f)
+            assertTrue(SessionHud.PREVIEW_WIDTH >= bottom - layout.footerTop)
         }
     }
 

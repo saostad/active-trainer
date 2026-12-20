@@ -96,6 +96,18 @@ enum class MusicStyle(private val enLabel: String, private val faLabel: String) 
     }
 }
 
+/** How the 3D figure shows the muscles an exercise works. */
+enum class FigureAnatomyStyle(private val en: String, private val fa: String) {
+    /** Grey clay figure in black shorts, with the working muscles in red. */
+    STUDIO_PEARL("Studio (Active)", "استودیویی (عضلات فعال)"),
+    /** Every muscle shown (écorché), with the working ones brighter. */
+    FULL_ANATOMY("Full anatomy", "آناتومی کامل"),
+    /** The clay figure without muscle highlights. */
+    OFF("Off", "خاموش");
+
+    val label: String get() = tr(en, fa)
+}
+
 /** Every tunable that changes how Active Trainer behaves. Defaults live here; the Settings screen edits them. */
 data class AppSettings(
     val language: AppLanguage = AppLanguage.ENGLISH,
@@ -128,8 +140,8 @@ data class AppSettings(
     val figure3d: Boolean = true,
     /** Desk hand exercises show a close view of the 3D figure's hands beside it. */
     val handCloseUp: Boolean = true,
-    /** Highlights active primary and secondary muscle groups on the 3D figure and front/back body map. */
-    val showMuscles: Boolean = true,
+    /** Visual anatomy & active muscle display style on the 3D figure and body map. */
+    val anatomyStyle: FigureAnatomyStyle = FigureAnatomyStyle.STUDIO_PEARL,
     val fingerTracking: Boolean = true,
     val handCropScale: Float = 2.4f,
     val handConfidence: Float = 0.5f,
@@ -141,6 +153,7 @@ data class AppSettings(
     val workoutDuration: WorkoutDuration = WorkoutDuration.MIN_15,
     val workoutWorkSeconds: Int = 35,
     val workoutRestSeconds: Int = 15,
+    val workoutDemoHoldMs: Int = 320,
     val deskReliefDuration: DeskReliefDuration = DeskReliefDuration.MIN_10,
     val deskReliefWorkSeconds: Int = 30,
     /** The pause to get into each next desk move. */
@@ -200,6 +213,7 @@ data class AppSettings(
     val exitHoldSeconds: Float = 2.5f,
     val idleAutoCloseMinutes: Int = 10,
 ) {
+    val showMuscles: Boolean get() = anatomyStyle != FigureAnatomyStyle.OFF
     val playerLossToleranceMs: Long get() = (playerLossToleranceSeconds * 1000).toLong()
 
     /** Minimum apparent torso height (fraction of frame height) required to track a person; 0 means unlimited depth. */
@@ -586,6 +600,15 @@ object SettingSpecs {
         ),
     )
     val morningWorkout = listOf(
+        NumberSpec(
+            "workoutDemoHoldMs",
+            "Demo pose hold",
+            "Time spent at each end of a two-pose movement in the demonstration and preview.",
+            0f, 1000f, 20f, enUnit = " ms",
+            faLabel = "مکث نمایش حرکت",
+            faHelp = "مدت مکث در هر انتهای حرکت دوحالته در نمایش و پیش‌نمایش.",
+            read = { it.workoutDemoHoldMs.toFloat() }, write = { s, v -> s.copy(workoutDemoHoldMs = v.roundToInt()) },
+        ),
         NumberSpec(
             "workoutWorkSeconds",
             "Exercise interval",

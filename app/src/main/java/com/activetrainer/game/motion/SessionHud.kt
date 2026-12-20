@@ -37,7 +37,8 @@ internal data class CoachCard(
     val cue: String,
     val cueColor: Int,
     val nextLabel: String,
-    val next: String?,
+    val next: MoveDemo?,
+    val previewPhase: Float,
     /** An optional tag on the demonstration stage, e.g. "Seated". */
     val badge: String? = null,
     /** The step the demonstration shows; it takes the hint's place under the stage. */
@@ -77,6 +78,7 @@ internal class SessionHud {
     /** Mirrors an x coordinate laid out left-to-right when the language reads right-to-left. */
     private fun mx(x: Float) = if (rtl) GameSpace.WIDTH - x else x
 
+    private val previewShapes = PartyCanvas()
     private val closeUpClip = Path()
 
     // ---- Header ---------------------------------------------------------------------------------------------------
@@ -168,7 +170,7 @@ internal class SessionHud {
         val left = EDGE - 16f
         val right = left + PANEL_WIDTH
         val top = 222f
-        val bottom = GameSpace.HEIGHT - 44f
+        val bottom = PANEL_BOTTOM
         Studio.panel(canvas, mx(if (rtl) right else left), top, mx(if (rtl) left else right), bottom)
 
         val inL = left + 36f
@@ -207,7 +209,15 @@ internal class SessionHud {
         val stageBottom = layout.stageBottom
         val stageHeight = stageBottom - stageTop
         Studio.roundRect(canvas, mx(if (rtl) inR else inL), stageTop, mx(if (rtl) inL else inR), stageBottom, 20f, 0x0FFFFFFF)
-        val figureScale = stageHeight / 4.5f
+        // The 3D figure stands on a floor near the stage's bottom, small enough that arms raised overhead still fit.
+        val floorDrop = DemoFigure.floorDrop
+        val standingHeight = DemoFigure.standingHeight
+        val floorY = stageBottom - stageHeight * STAGE_FLOOR_INSET
+        val figureScale = if (floorDrop != null && standingHeight != null) {
+            (floorY - stageTop - stageHeight * STAGE_TOP_INSET) / (standingHeight * OVERHEAD_REACH)
+        } else {
+            stageHeight / 4.5f
+        }
         val showMiniMap = muscles != null && closeUp == null
         // With a close-up, the figure takes the start side; with the compact muscle map, nudge slightly to balance the stage.
         val figureFrac = when {
@@ -216,9 +226,13 @@ internal class SessionHud {
             else -> 0.5f
         }
         val figureCx = mx(inL + inW * figureFrac)
-        val figureCy = stageTop + stageHeight * 0.5f
+        val figureCy = if (floorDrop != null) floorY - floorDrop * figureScale else stageTop + stageHeight * 0.5f
         val floorHalf = inW * if (closeUp != null) 0.2f else if (showMiniMap) 0.26f else 0.3f
-        Studio.roundRect(canvas, figureCx - floorHalf, figureCy + 1.83f * figureScale, figureCx + floorHalf, figureCy + 1.83f * figureScale + 3f, 1.5f, Studio.HAIRLINE)
+        // The 3D figure grounds itself with its shadow and mat; the flat one stands on a line.
+        if (floorDrop == null) {
+            val lineY = figureCy + 1.83f * figureScale
+            Studio.roundRect(canvas, figureCx - floorHalf, lineY, figureCx + floorHalf, lineY + 3f, 1.5f, Studio.HAIRLINE)
+        }
         drawFigure(canvas, figureCx, figureCy, figureScale)
         if (closeUp != null) {
             val a = mx(inL + inW * CLOSE_UP_START)
@@ -240,7 +254,8 @@ internal class SessionHud {
             val boxB = (boxT + MUSCLE_MAP_HEIGHT).coerceAtMost(stageBottom - MUSCLE_MAP_INSET)
             MuscleDiagram.draw(canvas, muscles, boxL, boxT, boxR, boxB, card.musclePulse)
         }
-        card.badge?.let { Studio.chip(canvas, it, mx(inR - 16f), stageBottom - 56f, Studio.TEXT, 0x33FFFFFF, 20f, 40f, alignEnd = !rtl) }
+        // Top start corner: the muscle map holds the end corner, and a floor move's hands and feet stay low.
+        card.badge?.let { Studio.chip(canvas, it, mx(inL + 16f), stageTop + 16f, Studio.TEXT, 0x33FFFFFF, 20f, 40f, alignEnd = rtl) }
 
         // The step, or else the movement hint, sits right under the demonstration, so it never covers raised hands.
         if (card.step != null) {
@@ -250,15 +265,27 @@ internal class SessionHud {
         }
         cueText.draw(canvas, card.cue, if (rtl) mx(inR) else inL, layout.cueTop, inW, card.cueColor, maxLines = CUE_LINES, alignment = alignment())
 
-        // What comes next, on one line under a hairline.
         val footerTop = layout.footerTop
         Studio.roundRect(canvas, mx(if (rtl) inR else inL), footerTop, mx(if (rtl) inL else inR), footerTop + 1.5f, 0f, Studio.HAIRLINE)
-        val baseline = footerTop + FOOTER_BASELINE
-        Studio.eyebrow(canvas, card.nextLabel, mx(inL), baseline, Studio.TEXT_FAINT, 18f, start, maxWidth = inW.toFloat())
-        if (card.next != null) {
-            val label = if (rtl) card.nextLabel else card.nextLabel.uppercase()
-            val labelWidth = Studio.measure(label, 18f, Studio.Weight.SEMIBOLD, tracking = 0.12f) + 16f
-            Studio.text(canvas, card.next, mx(inL + labelWidth), baseline, 28f, Studio.TEXT, Studio.Weight.SEMIBOLD, start, maxWidth = inW - labelWidth)
+        val next = card.next
+        if (next == null) {
+            Studio.eyebrow(canvas, card.nextLabel, mx(inL), footerTop + FOOTER_BASELINE, Studio.TEXT_FAINT, 18f, start)
+        } else {
+            val room = inW - PREVIEW_WIDTH - 12f
+            Studio.eyebrow(canvas, card.nextLabel, mx(inL), footerTop + 40f, Studio.TEXT_MUTED, 18f, start)
+            val size = Studio.fit(next.title, room, 30f)
+            Studio.text(canvas, next.title, mx(inL), footerTop + 78f, size, Studio.TEXT, Studio.Weight.SEMIBOLD, start, maxWidth = room)
+            val cx = mx(inR - PREVIEW_WIDTH / 2f)
+            val previewTop = footerTop + 6f
+            val height = FOOTER_HEIGHT - 12f
+            val l = cx - PREVIEW_WIDTH / 2f
+            val r = cx + PREVIEW_WIDTH / 2f
+            Studio.roundRect(canvas, l, previewTop, r, previewTop + height, 16f, CLOSE_UP_FILL)
+            closeUpClip.rewind()
+            closeUpClip.addRoundRect(l, previewTop, r, previewTop + height, 16f, 16f, Path.Direction.CW)
+            canvas.withClip(closeUpClip) {
+                next.preview(this, previewShapes, cx, previewTop, PREVIEW_WIDTH, height, card.previewPhase)
+            }
         }
     }
 
@@ -391,7 +418,7 @@ internal class SessionHud {
         val left = EDGE - 16f
         val right = left + PANEL_WIDTH
         val top = 222f
-        val bottom = GameSpace.HEIGHT - 44f
+        val bottom = PANEL_BOTTOM
         Studio.panel(canvas, mx(if (rtl) right else left), top, mx(if (rtl) left else right), bottom)
         val cx = mx((left + right) / 2f)
         val cy = top + 330f
@@ -454,6 +481,7 @@ internal class SessionHud {
     companion object {
         const val EDGE = 64f
         const val PANEL_WIDTH = 600f
+        const val PANEL_BOTTOM = GameSpace.HEIGHT - 20f
 
         /** Where the figure stands across the stage, and where the hand close-up starts, when there is one. */
         const val CLOSE_UP_FIGURE_CENTRE = 0.27f
@@ -463,6 +491,13 @@ internal class SessionHud {
 
         /** Mini Front & Back anatomical muscle map tucked in the stage's upper-end corner. */
         const val MUSCLE_MAP_FIGURE_CENTRE = 0.40f
+
+        /** The 3D figure's floor, up from the stage's bottom, and the room kept above raised hands: shares of its height. */
+        const val STAGE_FLOOR_INSET = 0.08f
+        const val STAGE_TOP_INSET = 0.04f
+
+        /** Reach with the arms raised overhead, as a share of standing height. */
+        const val OVERHEAD_REACH = 1.24f
         const val MUSCLE_MAP_WIDTH = 132f
         const val MUSCLE_MAP_HEIGHT = 114f
         const val MUSCLE_MAP_INSET = 8f
@@ -476,8 +511,9 @@ internal class SessionHud {
         const val CUE_SPACING_FA = 0.92f
         const val CUE_REFERENCE_EN = "Ag\nAg\nAg"
         const val CUE_REFERENCE_FA = "گاف\nگاف\nگاف"
-        const val FOOTER_HEIGHT = 66f
-        const val FOOTER_BASELINE = 44f
+        const val PREVIEW_WIDTH = 142f
+        const val FOOTER_HEIGHT = 112f
+        const val FOOTER_BASELINE = 58f
         /** The step line under the stage: numbered dots, then the step's words. */
         const val STEP_DOT_Y = 34f
         const val STEP_DOT_RADIUS = 15f
@@ -499,7 +535,7 @@ internal class SessionHud {
 internal data class CoachLayout(val stageTop: Float, val stageBottom: Float, val cueTop: Float, val footerTop: Float) {
     companion object {
         /** Between the title's slot and the stage, and between the stage's step line and the cue. */
-        const val STAGE_GAP = 18f
+        const val STAGE_GAP = 8f
         const val CUE_GAP = 14f
         /** The step line (or movement hint) under the stage. */
         const val STEP_SPACE = 50f

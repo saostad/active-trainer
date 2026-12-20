@@ -27,7 +27,7 @@ internal class FigureClip(
 
 /**
  * The demo figure: a skinned mannequin mesh and its motion clips, read from the binary that
- * tools/figure/build_figure.py writes (little-endian; the layout is documented there).
+ * tools/figure/build_athlete.py writes (little-endian; the layout is documented there).
  */
 internal class FigureAsset(
     val bones: List<FigureBone>,
@@ -38,8 +38,12 @@ internal class FigureAsset(
     val joints: IntArray,
     /** Four weights per vertex, summing to 1. */
     val weights: FloatArray,
-    /** True for the vertices of the joint rings, which are drawn darker. */
-    val ring: BooleanArray,
+    /** Material ID per vertex: 0 = smooth mannequin skin, 1 = matte charcoal gym shorts, 2 = waistband accent. */
+    val material: ByteArray,
+    /** Pre-baked studio ambient occlusion & anatomical muscle-groove cavity factor (0..1) per vertex. */
+    val ao: FloatArray,
+    /** Precomputed physiological muscle-fiber striation pattern (0..1) per vertex. */
+    val fiber: FloatArray,
     val indices: ShortArray,
     val clips: Map<String, FigureClip>,
 ) {
@@ -52,7 +56,10 @@ internal class FigureAsset(
     }
 
     companion object {
-        const val VERSION = 1
+        const val VERSION = 2
+        const val MATERIAL_SKIN: Byte = 0
+        const val MATERIAL_SHORTS: Byte = 1
+        const val MATERIAL_WAISTBAND: Byte = 2
         private const val MAGIC = 0x47465441 // "ATFG" read little-endian
 
         fun read(input: InputStream): FigureAsset = parse(ByteBuffer.wrap(input.readBytes()).order(ByteOrder.LITTLE_ENDIAN))
@@ -82,7 +89,9 @@ internal class FigureAsset(
             val normals = FloatArray(vertexCount * 3)
             val joints = IntArray(vertexCount * 4)
             val weights = FloatArray(vertexCount * 4)
-            val ring = BooleanArray(vertexCount)
+            val material = ByteArray(vertexCount)
+            val ao = FloatArray(vertexCount)
+            val fiber = FloatArray(vertexCount)
             for (v in 0 until vertexCount) {
                 for (k in 0 until 3) positions[v * 3 + k] = b.float
                 for (k in 0 until 3) normals[v * 3 + k] = b.float
@@ -92,7 +101,9 @@ internal class FigureAsset(
                     joints[v * 4 + k] = joint
                 }
                 for (k in 0 until 4) weights[v * 4 + k] = b.float
-                ring[v] = b.get().toInt() != 0
+                material[v] = b.get()
+                ao[v] = (b.get().toInt() and 0xFF) / 255f
+                fiber[v] = (b.get().toInt() and 0xFF) / 255f
             }
 
             val indexCount = b.int
@@ -120,7 +131,7 @@ internal class FigureAsset(
                 clips[name] = FigureClip(name, fps, frames, pelvis, rotations)
             }
             require(!b.hasRemaining()) { "figure file has ${b.remaining()} unread bytes" }
-            return FigureAsset(bones, positions, normals, joints, weights, ring, indices, clips)
+            return FigureAsset(bones, positions, normals, joints, weights, material, ao, fiber, indices, clips)
         }
 
         private fun ByteBuffer.vec3() = Vec3(float, float, float)

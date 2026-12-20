@@ -278,9 +278,10 @@ class GameEngine(
     }
 
     /** Debug only: shows a page of demo poses (or muscle maps) in a grid, or the session again with null. */
-    internal fun debugPoseGallery(page: Int?, group: String? = null) {
+    internal fun debugPoseGallery(page: Int?, group: String? = null, columns: Int = 4) {
         val g = game as? com.activetrainer.game.motion.CircuitGame ?: return
         if (group != null) g.galleryGroup = group
+        g.galleryColumns = columns.coerceIn(1, 6)
         g.galleryPage = page
     }
 
@@ -450,6 +451,7 @@ class GameEngine(
         sound.configure(s)
         DemoFigure.enabled = s.figure3d
         DemoFigure.handCloseUp = s.handCloseUp
+        DemoFigure.anatomyStyle = s.anatomyStyle
         DemoFigure.showMuscles = s.showMuscles
         val now = SystemClock.uptimeMillis()
         if (rosterToastMs > 0L) {

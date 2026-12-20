@@ -22,6 +22,7 @@ import com.activetrainer.pose.TrackedPlayer
 import com.activetrainer.settings.AppSettings
 import kotlin.math.PI
 import kotlin.math.ceil
+import kotlin.math.min
 
 internal enum class CircuitStage { REST, WORK, COMPLETE }
 
@@ -66,6 +67,12 @@ internal class CircuitLogic(
 
     val currentStep: CircuitStep get() = schedule[stepIndex.coerceIn(0, schedule.lastIndex)]
     val nextStep: CircuitStep? get() = schedule.getOrNull(stepIndex + 1)
+    // The schedule stores a rest on the step it precedes.
+    val upcoming: CircuitStep? get() = when (stage) {
+        CircuitStage.REST -> currentStep
+        CircuitStage.WORK -> nextStep
+        CircuitStage.COMPLETE -> null
+    }
     val totalSteps: Int get() = schedule.size
     val isComplete: Boolean get() = stage == CircuitStage.COMPLETE
 
@@ -196,6 +203,9 @@ internal class CircuitGame(
     /** Debug only: draws every demo pose (or muscle map) on a page of a grid instead of the session, to check them by eye. */
     internal var galleryPage: Int? = null
     internal var galleryGroup: String = "circuit"
+
+    /** Debug only: poses across each gallery page; one or two fill the screen to inspect a pose up close. */
+    internal var galleryColumns: Int = 4
 
     private val frame: KeyFrame get() = KeyCycle.at(logic.currentStep.move, logic.stageElapsedMs)
 
@@ -432,8 +442,9 @@ internal class CircuitGame(
             },
             cue = if (isRest) move.cue else update?.cue ?: move.cue,
             cueColor = if (aligned) Studio.GOOD else Studio.TEXT,
-            nextLabel = if (logic.nextStep != null) tr("Next", "بعدی") else tr("Final exercise", "حرکت آخر"),
-            next = logic.nextStep?.move?.title,
+            nextLabel = if (logic.upcoming != null) tr("Next", "بعدی") else tr("Final exercise", "حرکت آخر"),
+            next = logic.upcoming?.move?.demoAt(logic.stageElapsedMs),
+            previewPhase = pulsePhase,
             badge = if (move.sideOn) tr("Side-on to the camera", "به پهلو نسبت به دوربین") else null,
             step = when {
                 !isRest -> CoachStep(move.keys[shown].caption + 1, move.stepCount, move.caption(move.keys[shown].caption))
@@ -448,16 +459,17 @@ internal class CircuitGame(
         } else {
             null
         }
-        val guide = activeGuide
         hud.drawCoach(canvas, card) { c, cx, cy, scale ->
-            if (waterBreak) {
-                paint.color = ColorUtils.setAlphaComponent(Studio.CALM, (24 + breath.level * 40).toInt())
-                c.drawCircle(cx, cy - scale * 0.6f, scale * (0.9f + breath.level * 0.5f), paint)
+            when {
+                !isRest -> move.demoAt(logic.stageElapsedMs).draw(c, shapes, cx, cy, scale, pulsePhase, status)
+                waterBreak -> {
+                    paint.color = ColorUtils.setAlphaComponent(Studio.CALM, (24 + breath.level * 40).toInt())
+                    c.drawCircle(cx, cy - scale * 0.6f, scale * (0.9f + breath.level * 0.5f), paint)
+                    WorkoutGuides.BREATHE_EXHALE.drawBlend(c, shapes, WorkoutGuides.BREATHE_INHALE, breath.level, cx, cy, scale, Studio.FIGURE, pulsePhase = pulsePhase)
+                }
+                step.rest == CircuitRest.MARCH -> CircuitMove.MARCH.demoAt(logic.stageElapsedMs).draw(c, shapes, cx, cy, scale, pulsePhase)
+                else -> move.keys.first().guide.draw(c, shapes, cx, cy, scale, Studio.FIGURE, pulsePhase = pulsePhase, muscles = muscles)
             }
-            // A capture clip loops once per pass through the move's keys.
-            val clip = if (isRest) null else move.demoClip
-            val clipCycles = logic.stageElapsedMs / move.cycleMs.coerceAtLeast(400L).toFloat()
-            guide.draw(c, shapes, cx, cy, scale, Studio.FIGURE, status = status, pulsePhase = pulsePhase, clip = clip, clipCycles = clipCycles, muscles = muscles)
         }
         fx.draw(canvas)
     }
@@ -585,8 +597,8 @@ internal class CircuitGame(
     }
 
     private fun drawGallery(canvas: Canvas, page: Int) {
-        val columns = 4
-        val rows = 3
+        val columns = galleryColumns
+        val rows = if (columns <= 2) 1 else 3
         val perPage = columns * rows
         canvas.drawColor(Studio.BACKDROP)
         val cellW = GameSpace.WIDTH / columns
@@ -637,7 +649,7 @@ internal class CircuitGame(
         slice.forEachIndexed { i, (name, guide, muscles) ->
             val cx = (i % columns + 0.5f) * cellW
             val top = (i / columns) * cellH
-            guide.draw(canvas, shapes, cx, top + cellH * 0.52f, cellH / 5.2f, Studio.FIGURE, muscles = muscles)
+            guide.draw(canvas, shapes, cx, top + cellH * 0.52f, min(cellH, cellW * 1.3f) / 5.2f, Studio.FIGURE, muscles = muscles)
             Studio.text(canvas, name, cx, top + cellH - 14f, 20f, Studio.TEXT, Studio.Weight.MEDIUM, Paint.Align.CENTER)
         }
     }
