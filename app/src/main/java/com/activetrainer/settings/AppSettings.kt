@@ -148,6 +148,21 @@ data class AppSettings(
     val kneeCareDuration: KneeCareDuration = KneeCareDuration.MIN_10,
     val kneeCareWorkSeconds: Int = 40,
     val kneeCareRestSeconds: Int = 15,
+    /** Rounds of the Full-Body Burn circuit, each five moves. */
+    val fullBodyBurnRounds: Int = 5,
+    val fullBodyBurnWorkSeconds: Int = 40,
+    val fullBodyBurnRestSeconds: Int = 20,
+    /** Circuits of the Low-Impact Cardio class, between its warm-up and its burnout and cool-down. */
+    val lowImpactCircuits: Int = 5,
+    val lowImpactWorkSeconds: Int = 40,
+    /** The marching recovery between low-impact moves. */
+    val lowImpactMarchSeconds: Int = 20,
+    /** The water break halfway through the low-impact circuits; 0 turns it off. */
+    val lowImpactBreakSeconds: Int = 40,
+    /** Times through the ten Back Pain Core moves. */
+    val backCoreRounds: Int = 1,
+    val backCoreWorkSeconds: Int = 40,
+    val backCoreRestSeconds: Int = 20,
     val goalRates: Map<String, Int> = emptyMap(),
     val menuHoldSeconds: Float = 0.8f,
     val menuReachPercent: Float = 45f,
@@ -637,6 +652,72 @@ object SettingSpecs {
             read = { it.kneeCareRestSeconds.toFloat() }, write = { s, v -> s.copy(kneeCareRestSeconds = v.roundToInt()) },
         ),
     )
+    val fullBodyBurn = listOf(
+        NumberSpec(
+            "fullBodyBurnRounds", "Rounds", "Rounds of five moves in Full-Body Burn.",
+            1f, 5f, 1f,
+            faLabel = "تعداد دور", faHelp = "تعداد دورهای پنج‌حرکتی در تمرین شدید تمام بدن.",
+            read = { it.fullBodyBurnRounds.toFloat() }, write = { s, v -> s.copy(fullBodyBurnRounds = v.roundToInt()) },
+        ),
+        NumberSpec(
+            "fullBodyBurnWorkSeconds", "Work time", "Seconds of work on each Full-Body Burn move.",
+            20f, 60f, 5f, enUnit = " s",
+            faLabel = "زمان تمرین", faHelp = "مدت انجام هر حرکت در تمرین شدید تمام بدن.",
+            read = { it.fullBodyBurnWorkSeconds.toFloat() }, write = { s, v -> s.copy(fullBodyBurnWorkSeconds = v.roundToInt()) },
+        ),
+        NumberSpec(
+            "fullBodyBurnRestSeconds", "Rest time", "Seconds of rest before each next Full-Body Burn move.",
+            10f, 40f, 5f, enUnit = " s",
+            faLabel = "زمان استراحت", faHelp = "مدت استراحت پیش از هر حرکت بعدی در تمرین شدید تمام بدن.",
+            read = { it.fullBodyBurnRestSeconds.toFloat() }, write = { s, v -> s.copy(fullBodyBurnRestSeconds = v.roundToInt()) },
+        ),
+    )
+    val lowImpactCardio = listOf(
+        NumberSpec(
+            "lowImpactCircuits", "Circuits", "Circuits between the warm-up and the burnout in Low-Impact Cardio.",
+            1f, 5f, 1f,
+            faLabel = "تعداد مدار", faHelp = "تعداد مدارهای بین گرم‌کردن و بخش پایانی در هوازی کم‌فشار.",
+            read = { it.lowImpactCircuits.toFloat() }, write = { s, v -> s.copy(lowImpactCircuits = v.roundToInt()) },
+        ),
+        NumberSpec(
+            "lowImpactWorkSeconds", "Work time", "Seconds on each circuit move; the warm-up and cool-down moves take three quarters of it.",
+            20f, 60f, 5f, enUnit = " s",
+            faLabel = "زمان تمرین", faHelp = "مدت هر حرکت مدار؛ حرکات گرم‌کردن و سردکردن سه‌چهارم آن طول می‌کشند.",
+            read = { it.lowImpactWorkSeconds.toFloat() }, write = { s, v -> s.copy(lowImpactWorkSeconds = v.roundToInt()) },
+        ),
+        NumberSpec(
+            "lowImpactMarchSeconds", "Marching recovery", "Seconds of marching on the spot between circuit moves.",
+            10f, 40f, 5f, enUnit = " s",
+            faLabel = "ریکاوری با رژه", faHelp = "مدت رژه درجا بین حرکات مدار.",
+            read = { it.lowImpactMarchSeconds.toFloat() }, write = { s, v -> s.copy(lowImpactMarchSeconds = v.roundToInt()) },
+        ),
+        NumberSpec(
+            "lowImpactBreakSeconds", "Water break", "Seconds of water break halfway through the circuits, with three or more circuits.",
+            0f, 90f, 10f, enUnit = " s", enZeroLabel = "Off",
+            faLabel = "استراحت آب", faHelp = "مدت استراحت برای نوشیدن آب در میانه مدارها، وقتی سه مدار یا بیشتر باشد.",
+            read = { it.lowImpactBreakSeconds.toFloat() }, write = { s, v -> s.copy(lowImpactBreakSeconds = v.roundToInt()) },
+        ),
+    )
+    val backCore = listOf(
+        NumberSpec(
+            "backCoreRounds", "Rounds", "Times through the ten Back Pain Core moves.",
+            1f, 3f, 1f,
+            faLabel = "تعداد دور", faHelp = "تعداد دفعات انجام ده حرکت تقویت مرکز بدن برای کمردرد.",
+            read = { it.backCoreRounds.toFloat() }, write = { s, v -> s.copy(backCoreRounds = v.roundToInt()) },
+        ),
+        NumberSpec(
+            "backCoreWorkSeconds", "Work time", "Seconds on each Back Pain Core move.",
+            20f, 60f, 5f, enUnit = " s",
+            faLabel = "زمان تمرین", faHelp = "مدت انجام هر حرکت تقویت مرکز بدن.",
+            read = { it.backCoreWorkSeconds.toFloat() }, write = { s, v -> s.copy(backCoreWorkSeconds = v.roundToInt()) },
+        ),
+        NumberSpec(
+            "backCoreRestSeconds", "Rest time", "Seconds to rest and get into position for the next Back Pain Core move.",
+            10f, 40f, 5f, enUnit = " s",
+            faLabel = "زمان استراحت", faHelp = "فرصت استراحت و قرار گرفتن در وضعیت حرکت بعدی.",
+            read = { it.backCoreRestSeconds.toFloat() }, write = { s, v -> s.copy(backCoreRestSeconds = v.roundToInt()) },
+        ),
+    )
     val idleAutoCloseMinutes = NumberSpec(
         "idleAutoCloseMinutes",
         "Auto-close when idle",
@@ -648,7 +729,7 @@ object SettingSpecs {
         write = { s, v -> s.copy(idleAutoCloseMinutes = v.roundToInt()) },
     )
     val power = listOf(idleAutoCloseMinutes)
-    val all = playZone + playerLossToleranceList + tracking + fingers + round + yogaSessions + morningWorkout + deskRelief + kneeCare + gestureMenu + display + audio + power
+    val all = playZone + playerLossToleranceList + tracking + fingers + round + yogaSessions + morningWorkout + deskRelief + kneeCare + fullBodyBurn + lowImpactCardio + backCore + gestureMenu + display + audio + power
 }
 
 /** All validation problems, or an empty list when the settings are usable. */

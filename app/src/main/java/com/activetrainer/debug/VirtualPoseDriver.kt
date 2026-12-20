@@ -12,6 +12,7 @@ import android.os.SystemClock
 import com.activetrainer.game.Game
 import com.activetrainer.game.GameEngine
 import com.activetrainer.game.GameSpace
+import com.activetrainer.game.motion.CircuitGame
 import com.activetrainer.game.motion.DeskReliefGame
 import com.activetrainer.game.motion.MorningWorkoutGame
 import com.activetrainer.game.motion.Point
@@ -133,6 +134,7 @@ class VirtualPoseDriver(private val engine: GameEngine) {
             is YogaFlowGame -> buildPoseFromGuide(baseCx, baseHipY, torso, game.currentYogaPose.guide, mirror)
             is MorningWorkoutGame -> buildPoseFromGuide(baseCx, baseHipY, torso, game.activeGuide, mirror)
             is DeskReliefGame -> buildPoseFromGuide(baseCx, baseHipY, torso, game.activeGuide, mirror)
+            is CircuitGame -> buildPoseFromGuide(baseCx, baseHipY, torso, game.activeGuide, mirror)
             else -> {
                 val breathe = sin(t * 2f) * 8f
                 val lh = Point(baseCx - torso * 0.56f, baseHipY - torso * 0.05f + breathe)

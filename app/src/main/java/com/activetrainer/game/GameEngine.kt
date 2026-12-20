@@ -273,6 +273,15 @@ class GameEngine(
         (game as? DeskReliefGame)?.debugJumpTo(exerciseName, restStage)
     }
 
+    internal fun debugJumpCircuit(moveName: String?, restStage: Boolean) {
+        (game as? com.activetrainer.game.motion.CircuitGame)?.debugJumpTo(moveName, restStage)
+    }
+
+    /** Debug only: shows a page of the circuit demo poses in a grid, or the session again with null. */
+    internal fun debugPoseGallery(page: Int?) {
+        (game as? com.activetrainer.game.motion.CircuitGame)?.galleryPage = page
+    }
+
     private fun startGameInternal(
         kind: GameKind,
         effectiveSettings: AppSettings,

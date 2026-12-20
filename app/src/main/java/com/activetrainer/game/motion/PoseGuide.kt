@@ -26,11 +26,24 @@ internal data class LimbMatchStatus(
     val allMatched: Boolean get() = leftArm && rightArm && leftLeg && rightLeg && torso
 }
 
-internal data class GuideLimb(val start: Point, val joint: Point, val end: Point) {
-    fun mirrored() = GuideLimb(start.mirrored(), joint.mirrored(), end.mirrored())
+/**
+ * One arm or leg of a demo pose: shoulder or hip, elbow or knee, wrist or ankle. Seen from the front, a segment drawn
+ * shorter than its full length points toward the viewer, unless [upperBack] or [lowerBack] sends it away: a thigh
+ * reaching back in a reverse lunge, hands behind the head, a heel kicked up behind.
+ */
+internal data class GuideLimb(
+    val start: Point,
+    val joint: Point,
+    val end: Point,
+    val upperBack: Boolean = false,
+    val lowerBack: Boolean = false,
+) {
+    fun mirrored() = GuideLimb(start.mirrored(), joint.mirrored(), end.mirrored(), upperBack, lowerBack)
 
-    fun lerp(to: GuideLimb, t: Float): GuideLimb =
-        GuideLimb(start.lerp(to.start, t), joint.lerp(to.joint, t), end.lerp(to.end, t))
+    fun lerp(to: GuideLimb, t: Float): GuideLimb {
+        val near = if (t < 0.5f) this else to
+        return GuideLimb(start.lerp(to.start, t), joint.lerp(to.joint, t), end.lerp(to.end, t), near.upperBack, near.lowerBack)
+    }
 
     fun matches(start: Point, joint: Point?, end: Point?, tolerance: Float): Boolean {
         if (joint == null || end == null) return false
@@ -139,7 +152,7 @@ internal data class PoseGuide(
         val cos = kotlin.math.cos(rad).toFloat()
         val sin = kotlin.math.sin(rad).toFloat()
         fun Point.turn() = Point(cx + (x - cx) * cos - (y - cy) * sin, cy + (x - cx) * sin + (y - cy) * cos)
-        fun GuideLimb.turn() = GuideLimb(start.turn(), joint.turn(), end.turn())
+        fun GuideLimb.turn() = copy(start = start.turn(), joint = joint.turn(), end = end.turn())
         return copy(
             leftArm = leftArm.turn(),
             rightArm = rightArm.turn(),
@@ -171,7 +184,7 @@ internal data class PoseGuide(
         val sin = kotlin.math.sin(rad).toFloat()
         // Rotating (0, -1) by +degrees moves it toward +x, so a positive lean goes to the screen's right.
         fun Point.turn() = Point(cx + (x - cx) * cos - (y - cy) * sin, cy + (x - cx) * sin + (y - cy) * cos)
-        fun GuideLimb.turn() = GuideLimb(start.turn(), joint.turn(), end.turn())
+        fun GuideLimb.turn() = copy(start = start.turn(), joint = joint.turn(), end = end.turn())
         return copy(
             leftArm = leftArm.turn(),
             rightArm = rightArm.turn(),

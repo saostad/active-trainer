@@ -4,6 +4,8 @@ import android.content.Context
 import android.graphics.Canvas
 import com.activetrainer.audio.MusicMood
 import com.activetrainer.audio.SoundFx
+import com.activetrainer.game.motion.CircuitGame
+import com.activetrainer.game.motion.CircuitProgram
 import com.activetrainer.game.motion.DeskReliefGame
 import com.activetrainer.game.motion.MorningWorkoutGame
 import com.activetrainer.game.motion.ReliefProgram
@@ -97,6 +99,24 @@ enum class GameKind(
         "A 10 to 20-minute floor routine that strengthens the thighs and hips around a painful knee: quad sets, leg raises, short-arc quads, bridges and side leg lifts.",
         "تمرین ۱۰ تا ۲۰ دقیقه‌ای روی زمین برای تقویت ران و لگن در زانودرد: انقباض چهارسر، بالا بردن پای صاف، باز کردن زانو روی رول، پل و بالا بردن پا به پهلو.",
         "Rehab", "توانبخشی", 4, 0xFF60A5FA.toInt(), 0xFFA78BFA.toInt(),
+    ),
+    FULL_BODY_BURN(
+        "Full-Body Burn", "تمرین شدید تمام بدن",
+        "A 25-minute full-body interval circuit: five rounds of five moves, 40 seconds on and 20 off, with jumps, burpees, planks and squats.",
+        "تمرین اینتروال ۲۵ دقیقه‌ای تمام بدن: پنج دور از پنج حرکت، ۴۰ ثانیه تمرین و ۲۰ ثانیه استراحت، با پرش، برپی، پلانک و اسکوات.",
+        "Fitness", "تناسب اندام", 4, 0xFFF97316.toInt(), 0xFFF472B6.toInt(),
+    ),
+    LOW_IMPACT_CARDIO(
+        "Low-Impact Cardio", "هوازی کم‌فشار",
+        "A 26-minute standing cardio class with no jumping: boxing, lunges, side steps and knee drives in short circuits, with a warm-up and cool-down.",
+        "کلاس ۲۶ دقیقه‌ای هوازی ایستاده و بدون پرش: بوکس، لانج، گام به پهلو و بالا آوردن زانو در مدارهای کوتاه، با گرم‌کردن و سردکردن.",
+        "Fitness", "تناسب اندام", 4, 0xFFF43F5E.toInt(), 0xFFFBBF24.toInt(),
+    ),
+    BACK_CORE(
+        "Back Pain Core", "تقویت مرکز بدن برای کمردرد",
+        "A 10-minute floor routine that strengthens the core around a sore lower back: bridges, side planks, bird dogs, planks and gentle crunches.",
+        "تمرین ۱۰ دقیقه‌ای روی زمین برای تقویت عضلات مرکز بدن در کمردرد: پل، پلانک پهلو، برد داگ، پلانک و کرانچ ملایم.",
+        "Rehab", "توانبخشی", 4, 0xFF22D3EE.toInt(), 0xFF818CF8.toInt(),
     );
 
     val title: String get() = tr(enTitle, faTitle)
@@ -118,7 +138,8 @@ enum class GameKind(
     internal val musicMood: MusicMood
         get() = when (this) {
             YOGA_TRAINER, YOGA_FLOW -> MusicMood.CALM
-            MORNING_WORKOUT, DESK_RELIEF, KNEE_CARE -> MusicMood.ENERGY
+            MORNING_WORKOUT, DESK_RELIEF, KNEE_CARE, BACK_CORE -> MusicMood.ENERGY
+            FULL_BODY_BURN, LOW_IMPACT_CARDIO -> MusicMood.POWER
         }
 
     fun create(
@@ -134,6 +155,9 @@ enum class GameKind(
             MORNING_WORKOUT -> MorningWorkoutGame(limited, sound, progress)
             DESK_RELIEF -> DeskReliefGame(limited, sound, progress)
             KNEE_CARE -> DeskReliefGame(limited, sound, progress, ReliefProgram.KNEE)
+            FULL_BODY_BURN -> CircuitGame(limited, sound, progress, CircuitProgram.FULL_BODY_BURN)
+            LOW_IMPACT_CARDIO -> CircuitGame(limited, sound, progress, CircuitProgram.LOW_IMPACT_CARDIO)
+            BACK_CORE -> CircuitGame(limited, sound, progress, CircuitProgram.BACK_CORE)
         }
     }
 }

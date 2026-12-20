@@ -29,6 +29,9 @@ class MusicJukeboxTest {
     fun deskAndKneeSessionsPlayUpbeatMusicThroughEveryPhase() {
         assertEquals(MusicMood.ENERGY, GameKind.DESK_RELIEF.musicMood)
         assertEquals(MusicMood.ENERGY, GameKind.KNEE_CARE.musicMood)
+        assertEquals(MusicMood.POWER, GameKind.FULL_BODY_BURN.musicMood)
+        assertEquals(MusicMood.POWER, GameKind.LOW_IMPACT_CARDIO.musicMood)
+        assertEquals(MusicMood.ENERGY, GameKind.BACK_CORE.musicMood)
         // One mood for every phase keeps the same playlist, so a phase change never cuts the song.
         assertTrue(DeskReliefPhase.entries.all { it.mood == MusicMood.ENERGY })
         assertEquals(MusicMood.POWER, WorkoutPhase.CARDIO.mood)

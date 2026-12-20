@@ -198,8 +198,10 @@ internal object FigurePoser {
             GuideView.FACING_RIGHT -> profile(dx, dy, 1f)
             GuideView.FACING_LEFT -> profile(dx, dy, -1f)
         }
-        fun GuideLimb.upper(full: Float, forward: Float) = aim(joint.x - start.x, joint.y - start.y, full, forward)
-        fun GuideLimb.lower(full: Float, forward: Float) = aim(end.x - joint.x, end.y - joint.y, full, forward)
+        fun GuideLimb.upper(full: Float, forward: Float) =
+            aim(joint.x - start.x, joint.y - start.y, full, if (upperBack) -1f else forward)
+        fun GuideLimb.lower(full: Float, forward: Float) =
+            aim(end.x - joint.x, end.y - joint.y, full, if (lowerBack) -1f else forward)
 
         val hipCentre = mid(guide.leftLeg.start, guide.rightLeg.start)
         val shoulderCentre = mid(guide.leftArm.start, guide.rightArm.start)

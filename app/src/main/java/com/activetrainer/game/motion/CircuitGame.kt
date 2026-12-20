@@ -1,0 +1,594 @@
+package com.activetrainer.game.motion
+
+import android.graphics.Canvas
+import android.graphics.Paint
+import androidx.core.graphics.ColorUtils
+import com.activetrainer.audio.MusicMood
+import com.activetrainer.audio.SoundFx
+import com.activetrainer.audio.VoiceCue
+import com.activetrainer.game.Game
+import com.activetrainer.game.GameEffects
+import com.activetrainer.game.GameKind
+import com.activetrainer.game.GameProgressRepository
+import com.activetrainer.game.GameSpace
+import com.activetrainer.game.GameSummary
+import com.activetrainer.game.Palette
+import com.activetrainer.game.ParticleStyle
+import com.activetrainer.game.Studio
+import com.activetrainer.i18n.AppLocale
+import com.activetrainer.i18n.tr
+import com.activetrainer.pose.FrameTransform
+import com.activetrainer.pose.TrackedPlayer
+import com.activetrainer.settings.AppSettings
+import kotlin.math.PI
+import kotlin.math.ceil
+
+internal enum class CircuitStage { REST, WORK, COMPLETE }
+
+internal sealed interface CircuitEvent {
+    data object ENTER_WORK : CircuitEvent
+    data class ENTER_REST(val rest: CircuitRest) : CircuitEvent
+    data class REP_SCORED(val slot: Int, val stepReps: Int, val totalReps: Int) : CircuitEvent
+    data object SESSION_COMPLETE : CircuitEvent
+}
+
+private fun SessionFormCoach.startMove(move: CircuitMove) = startExercise(move.form, move.moveMs + move.holdMs)
+
+/** Runs a circuit session's clock and scoring for every person in view: rests, moves, reps and timed work. */
+internal class CircuitLogic(
+    private val schedule: List<CircuitStep>,
+    private val tolerance: Float,
+    playerCount: Int,
+    form: FormCheckConfig = FormCheckConfig.from(AppSettings()),
+) {
+    var stepIndex = 0
+        private set
+    var stage = if (schedule.first().restMs == 0L) CircuitStage.WORK else CircuitStage.REST
+        private set
+    var stageElapsedMs = 0L
+        private set
+    private val totalDurationMs = schedule.sumOf { it.totalMs }
+    var elapsedMs = 0L
+        private set
+
+    private val size = playerCount.coerceAtLeast(1)
+    val totalReps = IntArray(size)
+    val stepReps = IntArray(size)
+
+    /** Seconds held in position, or kept moving in a timed move. */
+    val activeSeconds = IntArray(size)
+    private val activeMs = LongArray(size)
+
+    private val detectors = Array(size) { CircuitDetector(schedule.first().move) }
+    val formCoach = SessionFormCoach(playerCount, form).apply { startMove(schedule.first().move) }
+    val lastUpdates = arrayOfNulls<TrackUpdate>(size)
+    private val events = mutableListOf<CircuitEvent>()
+
+    val currentStep: CircuitStep get() = schedule[stepIndex.coerceIn(0, schedule.lastIndex)]
+    val nextStep: CircuitStep? get() = schedule.getOrNull(stepIndex + 1)
+    val totalSteps: Int get() = schedule.size
+    val isComplete: Boolean get() = stage == CircuitStage.COMPLETE
+
+    val remainingSessionSeconds: Int
+        get() = ceil(((totalDurationMs - elapsedMs).coerceAtLeast(0L)) / 1000.0).toInt()
+
+    private val stageDurationMs: Long get() = if (stage == CircuitStage.REST) currentStep.restMs else currentStep.workMs
+
+    val stageSecondsLeft: Int
+        get() = ceil(((stageDurationMs - stageElapsedMs).coerceAtLeast(0L)) / 1000.0).toInt()
+
+    val stageProgress: Float
+        get() = (stageElapsedMs.toFloat() / stageDurationMs.coerceAtLeast(1L)).coerceIn(0f, 1f)
+
+    val sessionProgress: Float
+        get() = if (totalDurationMs <= 0L) 1f else (elapsedMs.toFloat() / totalDurationMs).coerceIn(0f, 1f)
+
+    fun consumeEvents(): List<CircuitEvent> = events.toList().also { events.clear() }
+
+    internal fun jumpTo(targetStepIndex: Int, targetStage: CircuitStage) {
+        stepIndex = targetStepIndex.coerceIn(0, schedule.lastIndex)
+        stage = if (targetStage == CircuitStage.REST && currentStep.restMs <= 0L) CircuitStage.WORK else targetStage
+        stageElapsedMs = 0L
+        elapsedMs = schedule.take(stepIndex).sumOf { it.totalMs } + if (stage == CircuitStage.WORK) currentStep.restMs else 0L
+        startStep()
+        events.clear()
+    }
+
+    private fun startStep() {
+        stepReps.fill(0)
+        detectors.forEach { it.reset(currentStep.move) }
+        formCoach.startMove(currentStep.move)
+        lastUpdates.fill(null)
+    }
+
+    fun advance(dtMs: Long, poses: Map<Int, MotionPose>) {
+        if (stage == CircuitStage.COMPLETE || dtMs <= 0L) return
+
+        var remainingDt = dtMs
+        while (remainingDt > 0L && stage != CircuitStage.COMPLETE) {
+            val chunk = remainingDt.coerceAtMost((stageDurationMs - stageElapsedMs).coerceAtLeast(1L))
+            remainingDt -= chunk
+            elapsedMs += chunk
+            stageElapsedMs += chunk
+            val working = stage == CircuitStage.WORK
+
+            for (slot in totalReps.indices) {
+                val raw = detectors[slot].update(chunk, poses[slot], tolerance)
+                val update = formCoach.coach(slot, poses[slot], raw, chunk, working)
+                lastUpdates[slot] = update
+                if (!working) continue
+                if (update.repAdded) {
+                    stepReps[slot]++
+                    totalReps[slot]++
+                    events += CircuitEvent.REP_SCORED(slot, stepReps[slot], totalReps[slot])
+                }
+                if (update.stretchAligned) {
+                    activeMs[slot] += chunk
+                    activeSeconds[slot] = (activeMs[slot] / 1000L).toInt()
+                }
+            }
+
+            if (stageElapsedMs < stageDurationMs) continue
+            if (stage == CircuitStage.REST) {
+                stage = CircuitStage.WORK
+                stageElapsedMs = 0L
+                startStep()
+                events += CircuitEvent.ENTER_WORK
+            } else if (stepIndex + 1 >= schedule.size) {
+                stage = CircuitStage.COMPLETE
+                stageElapsedMs = 0L
+                events += CircuitEvent.SESSION_COMPLETE
+            } else {
+                stepIndex++
+                stageElapsedMs = 0L
+                startStep()
+                if (currentStep.restMs > 0L) {
+                    stage = CircuitStage.REST
+                    events += CircuitEvent.ENTER_REST(currentStep.rest)
+                } else {
+                    stage = CircuitStage.WORK
+                    events += CircuitEvent.ENTER_WORK
+                }
+            }
+        }
+    }
+}
+
+/** A follow-along circuit session: Full-Body Burn, Low-Impact Cardio or Back Pain Core. */
+internal class CircuitGame(
+    settings: AppSettings,
+    private val sound: SoundFx,
+    private val progressRepo: GameProgressRepository? = null,
+    private val program: CircuitProgram,
+) : Game {
+    override val kind = when (program) {
+        CircuitProgram.FULL_BODY_BURN -> GameKind.FULL_BODY_BURN
+        CircuitProgram.LOW_IMPACT_CARDIO -> GameKind.LOW_IMPACT_CARDIO
+        CircuitProgram.BACK_CORE -> GameKind.BACK_CORE
+    }
+
+    private val schedule = CircuitPlanner.build(program, settings)
+    private val durationMinutes = CircuitPlanner.minutes(program, settings)
+    private val logic = CircuitLogic(
+        schedule = schedule,
+        tolerance = settings.poseTolerancePercent / 100f,
+        playerCount = settings.maxPlayers,
+        form = FormCheckConfig.from(settings),
+    )
+
+    private val countdownTotalMs = settings.countdownSeconds * 1000L
+    private var countdownRemainingMs = countdownTotalMs
+    private var hasStarted = false
+    private var lastCountdownTick = -1
+    private var lastStageTick = -1
+    private var lastBreathInhaling: Boolean? = null
+    private val hud = SessionHud()
+    private val participants = sortedSetOf<Int>()
+    private val angles = AngleOverlay()
+    private var lastPoses: Map<Int, MotionPose> = emptyMap()
+    private var showJointAngles = settings.showJointAngles
+    private var ambientClockMs = 0L
+
+    private val fx = GameEffects()
+    private val shapes = PartyCanvas()
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    /** Debug only: draws every demo pose on a page of a grid instead of the session, to check them by eye. */
+    internal var galleryPage: Int? = null
+
+    private val frame: KeyFrame get() = KeyCycle.at(logic.currentStep.move, logic.stageElapsedMs)
+
+    /**
+     * The demonstration: the move cycling through its keys; in a rest, the next move's starting position, a march on
+     * the spot, or breathing through a water break.
+     */
+    internal val activeGuide: PoseGuide
+        get() {
+            val step = logic.currentStep
+            if (logic.stage != CircuitStage.REST) return KeyCycle.guide(step.move, frame)
+            return when (step.rest) {
+                CircuitRest.MARCH -> KeyCycle.guide(CircuitMove.MARCH, KeyCycle.at(CircuitMove.MARCH, logic.stageElapsedMs))
+                CircuitRest.WATER_BREAK -> {
+                    val breath = computeBreathState(logic.stageElapsedMs)
+                    WorkoutGuides.BREATHE_EXHALE.lerp(WorkoutGuides.BREATHE_INHALE, breath.level)
+                }
+                CircuitRest.GET_READY, CircuitRest.NONE -> step.move.keys.first().guide
+            }
+        }
+
+    internal fun debugJumpTo(moveName: String?, restStage: Boolean) {
+        hasStarted = true
+        countdownRemainingMs = 0L
+        val stepNumber = moveName?.toIntOrNull()
+        val targetIdx = if (moveName == null) {
+            if (restStage && schedule.size > 1) 1 else 0
+        } else if (stepNumber != null) {
+            // A number is a step index; a negative one counts back from the last step.
+            (if (stepNumber < 0) schedule.size + stepNumber else stepNumber).coerceIn(0, schedule.lastIndex)
+        } else {
+            schedule.indexOfFirst { it.move.name.equals(moveName, ignoreCase = true) }.takeIf { it >= 0 } ?: 0
+        }
+        val targetStage = if (restStage && schedule[targetIdx].restMs > 0L) CircuitStage.REST else CircuitStage.WORK
+        logic.jumpTo(targetIdx, targetStage)
+    }
+
+    override val roundFinished: Boolean get() = logic.isComplete
+    override val musicActive: Boolean get() = hasStarted && !roundFinished
+    override val currentMusicMood: MusicMood? get() = if (musicActive) logic.currentStep.section.mood else null
+
+    override fun animateResults(dtMs: Long) {
+        fx.update(dtMs)
+    }
+
+    override fun update(dtMs: Long, players: List<TrackedPlayer>, transform: FrameTransform?, settings: AppSettings) {
+        fx.update(dtMs)
+        ambientClockMs += dtMs
+        if (logic.isComplete || galleryPage != null) return
+        players.forEach { if (it.slot in logic.totalReps.indices) participants.add(it.slot) }
+
+        val move = logic.currentStep.move
+        val poses = if (transform == null) emptyMap() else buildMap {
+            players.forEach { p ->
+                if (p.slot in 0 until settings.maxPlayers) p.circuitPose(move, transform, settings.landmarkVisibility)?.let { put(p.slot, it) }
+            }
+        }
+        lastPoses = poses
+        showJointAngles = settings.showJointAngles
+
+        if (!hasStarted) {
+            if (poses.isEmpty()) return
+            if (countdownRemainingMs > 0L) {
+                countdownRemainingMs = (countdownRemainingMs - dtMs).coerceAtLeast(0L)
+                val sec = ceil(countdownRemainingMs / 1000.0).toInt()
+                if (sec > 0 && sec != lastCountdownTick) {
+                    if (settings.soundOn) sound.play(SoundFx.Sfx.TICK)
+                    VoiceCue.forCountdown(sec)?.let { sound.speak(it, interrupt = true) }
+                    lastCountdownTick = sec
+                }
+                if (countdownRemainingMs > 0L) return
+            }
+            hasStarted = true
+            if (settings.soundOn) sound.play(SoundFx.Sfx.GO)
+            sound.speak(VoiceCue.COUNT_GO, interrupt = true)
+        }
+
+        logic.advance(dtMs, poses)
+
+        val step = logic.currentStep
+        val breathing = (logic.stage == CircuitStage.REST && step.rest == CircuitRest.WATER_BREAK) ||
+            (logic.stage == CircuitStage.WORK && step.move.count == CircuitCount.HOLD)
+        if (breathing && logic.stageElapsedMs >= 2_500L && logic.stageSecondsLeft > 3) {
+            val inhaling = computeBreathState(logic.stageElapsedMs).inhaling
+            if (inhaling != lastBreathInhaling) {
+                lastBreathInhaling = inhaling
+                sound.speak(if (inhaling) VoiceCue.BREATHE_IN else VoiceCue.BREATHE_OUT, minGapMs = 3_000L)
+            }
+        }
+
+        val secLeft = logic.stageSecondsLeft
+        if (secLeft in 1..3 && secLeft != lastStageTick) {
+            lastStageTick = secLeft
+            if (settings.soundOn) sound.play(SoundFx.Sfx.TICK)
+            VoiceCue.forCountdown(secLeft)?.let { sound.speak(it, interrupt = true) }
+        } else if (secLeft > 3) {
+            lastStageTick = -1
+        }
+
+        for (ev in logic.consumeEvents()) {
+            when (ev) {
+                is CircuitEvent.REP_SCORED -> {
+                    if (settings.soundOn) sound.play(if (ev.stepReps % 5 == 0) SoundFx.Sfx.COMBO_UP else SoundFx.Sfx.COLLECT)
+                    fx.burst(hud.primaryMetricX, hud.primaryMetricY, ParticleStyle.RING, 1, Studio.ACCENT, size = 18f, lifeMs = 520L)
+                }
+                CircuitEvent.ENTER_WORK -> {
+                    lastStageTick = -1
+                    lastBreathInhaling = null
+                    if (settings.soundOn) sound.play(SoundFx.Sfx.GO)
+                    sound.speak(VoiceCue.COUNT_GO, interrupt = true)
+                }
+                is CircuitEvent.ENTER_REST -> {
+                    lastStageTick = -1
+                    lastBreathInhaling = null
+                    if (settings.soundOn) sound.play(SoundFx.Sfx.UNLOCK)
+                    if (ev.rest != CircuitRest.MARCH) sound.speak(VoiceCue.REST_BREATHE, interrupt = true)
+                }
+                CircuitEvent.SESSION_COMPLETE -> {
+                    val bestReps = logic.totalReps.maxOrNull() ?: 0
+                    val bestActive = logic.activeSeconds.maxOrNull() ?: 0
+                    val target = (schedule.size * 2).coerceAtLeast(8)
+                    progressRepo?.recordRound(kind, bestReps + bestActive / 2, target = target, won = true, bestStreak = bestReps)
+                    if (settings.soundOn) sound.play(SoundFx.Sfx.STAR_AWARD)
+                    sound.speak(VoiceCue.YOGA_COMPLETE, interrupt = true)
+                }
+            }
+        }
+    }
+
+    override fun summary(): GameSummary {
+        val phaseLabel = when {
+            !hasStarted && countdownRemainingMs == countdownTotalMs -> "Waiting for player"
+            !hasStarted -> "Get ready"
+            logic.isComplete -> tr("${kind.title} Complete", "${kind.title} کامل شد")
+            else -> tr("$durationMinutes min ${kind.title}", "${kind.title} ${AppLocale.num(durationMinutes)} دقیقه‌ای")
+        }
+        return GameSummary(
+            phase = phaseLabel,
+            secondsLeft = logic.remainingSessionSeconds,
+            scores = logic.totalReps.toList(),
+            statusBadge = logic.currentStep.section.title,
+        )
+    }
+
+    override fun draw(canvas: Canvas) {
+        galleryPage?.let {
+            drawGallery(canvas, it)
+            return
+        }
+        if (logic.isComplete) {
+            drawCompletion(canvas)
+            fx.draw(canvas)
+            return
+        }
+        if (!hasStarted) {
+            if (countdownRemainingMs == countdownTotalMs) drawWaiting(canvas) else drawCountdown(canvas)
+            return
+        }
+
+        val step = logic.currentStep
+        val move = step.move
+        val isRest = logic.stage == CircuitStage.REST
+        val primary = participants.firstOrNull() ?: 0
+        val timed = move.count != CircuitCount.REPS
+        hud.drawHeader(
+            canvas,
+            session = kind.title,
+            step = tr(
+                "Exercise ${step.index + 1} of ${logic.totalSteps} · ${step.section.title}",
+                "حرکت ${AppLocale.num(step.index + 1)} از ${AppLocale.num(logic.totalSteps)} · ${step.section.title}",
+            ),
+            clock = SessionHud.clock(logic.remainingSessionSeconds),
+            clockLabel = tr("Remaining", "باقی‌مانده"),
+            metrics = listOf(
+                if (timed) {
+                    HudMetric(tr("${logic.activeSeconds[primary]}s", "${AppLocale.num(logic.activeSeconds[primary])} ث"), activeLabel(move))
+                } else {
+                    HudMetric("${logic.stepReps[primary]}", tr("Reps", "تکرار"))
+                },
+                if (!isRest && logic.formCoach.checksReps) goodFormMetric(primary)
+                else HudMetric("${logic.totalReps.sum()}", tr("Total reps", "کل تکرارها")),
+            ),
+            segments = sectionWeights,
+            progress = logic.sessionProgress,
+        )
+        hud.drawPlayers(
+            canvas,
+            participants.map { slot ->
+                val value = if (timed) {
+                    if (logic.lastUpdates.getOrNull(slot)?.stretchAligned == true) tr("On track", "درست") else tr("Adjust", "تنظیم فرم")
+                } else {
+                    tr("${logic.stepReps[slot]} reps", "${AppLocale.num(logic.stepReps[slot])} تکرار")
+                }
+                PlayerLine(AppLocale.playerTag(slot), value, Palette.player(slot))
+            },
+        )
+
+        val update = logic.lastUpdates.firstOrNull { it != null }
+        val aligned = !isRest && logic.lastUpdates.any { it?.stretchAligned == true }
+        val breath = computeBreathState(logic.stageElapsedMs)
+        val shown = frame.shownKey
+        val card = CoachCard(
+            stage = when {
+                !isRest && move.count == CircuitCount.HOLD -> tr("Hold", "نگه دار")
+                !isRest -> tr("Work", "تمرین")
+                step.rest == CircuitRest.MARCH -> tr("March · Up next", "رژه · حرکت بعدی")
+                step.rest == CircuitRest.WATER_BREAK -> tr("Water break · Up next", "استراحت آب · حرکت بعدی")
+                else -> tr("Rest · Up next", "استراحت · حرکت بعدی")
+            },
+            stageColor = when {
+                isRest -> Studio.CALM
+                aligned -> Studio.GOOD
+                else -> Studio.ACCENT
+            },
+            ringValue = "${logic.stageSecondsLeft}",
+            ringFraction = 1f - logic.stageProgress,
+            title = move.title,
+            subtitle = null,
+            hint = if (!isRest) {
+                null
+            } else {
+                when (step.rest) {
+                    CircuitRest.MARCH -> tr("Keep marching on the spot", "درجا رژه برو")
+                    CircuitRest.WATER_BREAK -> if (breath.inhaling) tr("Have some water, breathe in", "کمی آب بنوش، دم") else tr("Breathe out slowly", "بازدم آرام")
+                    else -> tr("Get into position", "در وضعیت حرکت بعدی قرار بگیر")
+                }
+            },
+            cue = if (isRest) move.cue else update?.cue ?: move.cue,
+            cueColor = if (aligned) Studio.GOOD else Studio.TEXT,
+            nextLabel = if (logic.nextStep != null) tr("Next", "بعدی") else tr("Final exercise", "حرکت آخر"),
+            next = logic.nextStep?.move?.title,
+            badge = if (move.sideOn) tr("Side-on to the camera", "به پهلو نسبت به دوربین") else null,
+            step = when {
+                !isRest -> CoachStep(move.keys[shown].caption + 1, move.stepCount, move.caption(move.keys[shown].caption))
+                step.rest == CircuitRest.GET_READY -> CoachStep(1, move.stepCount, move.caption(move.keys.first().caption))
+                else -> null
+            },
+        )
+        val status = if (!isRest && move.count == CircuitCount.HOLD) {
+            logic.lastUpdates.firstOrNull { it?.stretchStatus != null }?.stretchStatus?.with(logic.formCoach.readout(primary)?.report)
+        } else {
+            null
+        }
+        val pulsePhase = (ambientClockMs % 1200L) / 1200f * (2f * PI.toFloat())
+        val guide = activeGuide
+        val waterBreak = isRest && step.rest == CircuitRest.WATER_BREAK
+        hud.drawCoach(canvas, card) { c, cx, cy, scale ->
+            if (waterBreak) {
+                paint.color = ColorUtils.setAlphaComponent(Studio.CALM, (24 + breath.level * 40).toInt())
+                c.drawCircle(cx, cy - scale * 0.6f, scale * (0.9f + breath.level * 0.5f), paint)
+            }
+            // A capture clip loops once per pass through the move's keys.
+            val clip = if (isRest) null else move.demoClip
+            val clipCycles = logic.stageElapsedMs / move.cycleMs.coerceAtLeast(400L).toFloat()
+            guide.draw(c, shapes, cx, cy, scale, Studio.FIGURE, status = status, pulsePhase = pulsePhase, clip = clip, clipCycles = clipCycles)
+        }
+        fx.draw(canvas)
+    }
+
+    override fun drawForeground(canvas: Canvas) {
+        if (!showJointAngles || !hasStarted || logic.isComplete || logic.stage != CircuitStage.WORK || galleryPage != null) return
+        for ((slot, pose) in lastPoses) {
+            val readout = logic.formCoach.readout(slot) ?: continue
+            angles.draw(canvas, pose, readout.report, readout.neutral)
+        }
+    }
+
+    private fun activeLabel(move: CircuitMove): String =
+        if (move.count == CircuitCount.HOLD) tr("Hold time", "زمان نگه‌داشتن") else tr("Active time", "زمان فعال")
+
+    /** Good-form reps out of judged reps in this move, e.g. "7/9". */
+    private fun goodFormMetric(slot: Int): HudMetric {
+        val coach = logic.formCoach
+        val good = coach.stepGoodReps.getOrElse(slot) { 0 }
+        val judged = coach.stepJudgedReps.getOrElse(slot) { 0 }
+        return HudMetric(
+            tr("$good/$judged", "${AppLocale.num(good)}/${AppLocale.num(judged)}"),
+            tr("Good form", "فرم درست"),
+            if (judged > 0 && good == judged) Studio.GOOD else Studio.TEXT,
+        )
+    }
+
+    private fun goodFormTile(): HudMetric? = logic.formCoach.goodFormShare?.let { share ->
+        val percent = (share * 100f).toInt()
+        HudMetric(tr("$percent%", "${AppLocale.num(percent)}٪"), tr("Good-form reps", "تکرار با فرم درست"))
+    }
+
+    /** Each section's length, in order, for the header's segmented progress bar. */
+    private val sectionWeights: List<Float> = sections().map { section -> schedule.filter { it.section == section }.sumOf { it.totalMs }.toFloat() }
+
+    private fun sections(): List<CircuitSection> = schedule.map { it.section }.distinct()
+
+    /** The parts of the session for the start screen; the low-impact circuits share one line. */
+    private fun waitingSections(): List<Pair<String, Int>> {
+        val all = sections()
+        if (program != CircuitProgram.LOW_IMPACT_CARDIO) return all.map { it.title to it.accentColor }
+        val circuits = all.filter { it.circuit }
+        val count = circuits.size
+        val label = if (count == 1) circuits.first().title else tr("Circuits 1–$count", "مدارهای ۱ تا ${AppLocale.num(count)}")
+        val out = mutableListOf<Pair<String, Int>>()
+        var circuitsAdded = false
+        for (s in all) {
+            if (s in circuits) {
+                if (!circuitsAdded) out += label to s.accentColor
+                circuitsAdded = true
+            } else {
+                out += s.title to s.accentColor
+            }
+        }
+        return out
+    }
+
+    private fun drawWaiting(canvas: Canvas) {
+        val exercises = logic.totalSteps
+        val (where, instruction) = when (program) {
+            CircuitProgram.FULL_BODY_BURN -> tr("Room to jump and lie down", "جای کافی برای پرش و دراز کشیدن") to tr(
+                "Stand facing the camera with your whole body in view",
+                "رو به دوربین بایست تا تمام بدنت دیده شود",
+            )
+            CircuitProgram.LOW_IMPACT_CARDIO -> tr("Standing, no jumping", "ایستاده، بدون پرش") to tr(
+                "Stand facing the camera with your whole body in view",
+                "رو به دوربین بایست تا تمام بدنت دیده شود",
+            )
+            CircuitProgram.BACK_CORE -> tr("On a mat on the floor", "روی زیرانداز روی زمین") to tr(
+                "Mat side-on to the camera, whole body in view",
+                "زیرانداز پهلو به دوربین، تمام بدن در کادر",
+            )
+        }
+        hud.drawWaiting(
+            canvas,
+            eyebrow = tr("Guided session", "جلسه راهنما"),
+            title = kind.title,
+            facts = tr(
+                "$durationMinutes min · $exercises exercises · $where",
+                "${AppLocale.num(durationMinutes)} دقیقه · ${AppLocale.num(exercises)} حرکت · $where",
+            ),
+            sections = waitingSections(),
+            instruction = instruction,
+        )
+    }
+
+    private fun drawCountdown(canvas: Canvas) {
+        val num = ceil(countdownRemainingMs / 1000.0).toInt().coerceAtLeast(1)
+        val frac = ((countdownRemainingMs % 1000L).let { if (it == 0L) 1000L else it }) / 1000f
+        hud.drawCountdown(canvas, num, frac, tr("Get ready", "آماده شوید"), logic.currentStep.move.title)
+    }
+
+    private fun drawCompletion(canvas: Canvas) {
+        val totalReps = logic.totalReps.sum()
+        val totalActive = logic.activeSeconds.sum()
+        hud.drawSummary(
+            canvas,
+            eyebrow = tr("Session complete", "جلسه کامل شد"),
+            title = kind.title,
+            stats = listOf(
+                HudMetric(tr("$durationMinutes min", "${AppLocale.num(durationMinutes)} دقیقه"), tr("Duration", "مدت")),
+                goodFormTile() ?: HudMetric("${logic.totalSteps}", tr("Exercises", "حرکت‌ها")),
+                HudMetric("$totalReps", tr("Reps", "تکرارها")),
+                HudMetric(tr("${totalActive}s", "${AppLocale.num(totalActive)} ث"), tr("Active time", "زمان فعال")),
+            ),
+            note = if (program == CircuitProgram.BACK_CORE) {
+                tr(
+                    "Stop any move that makes your back pain sharper, and see a physical therapist if the pain persists.",
+                    "هر حرکتی که کمردرد را تیزتر کرد متوقف کنید و اگر درد ادامه داشت به فیزیوتراپ مراجعه کنید.",
+                )
+            } else {
+                null
+            },
+            players = participants.map { slot ->
+                PlayerLine(
+                    AppLocale.playerLabel(slot),
+                    tr(
+                        "${logic.totalReps[slot]} reps · ${logic.activeSeconds[slot]}s",
+                        "${AppLocale.num(logic.totalReps[slot])} تکرار · ${AppLocale.num(logic.activeSeconds[slot])} ث",
+                    ),
+                    Palette.player(slot),
+                )
+            },
+        )
+    }
+
+    private fun drawGallery(canvas: Canvas, page: Int) {
+        val columns = 4
+        val rows = 3
+        val perPage = columns * rows
+        val poses = CircuitPoses.ALL.drop(page * perPage).take(perPage)
+        canvas.drawColor(Studio.BACKDROP)
+        val cellW = GameSpace.WIDTH / columns
+        val cellH = GameSpace.HEIGHT / rows
+        poses.forEachIndexed { i, (name, guide) ->
+            val cx = (i % columns + 0.5f) * cellW
+            val top = (i / columns) * cellH
+            guide.draw(canvas, shapes, cx, top + cellH * 0.52f, cellH / 5.2f, Studio.FIGURE)
+            Studio.text(canvas, name, cx, top + cellH - 14f, 22f, Studio.TEXT, Studio.Weight.MEDIUM, Paint.Align.CENTER)
+        }
+    }
+}

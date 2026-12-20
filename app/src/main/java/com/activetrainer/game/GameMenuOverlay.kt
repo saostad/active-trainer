@@ -23,6 +23,9 @@ import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.withSave
 import androidx.core.graphics.withTranslation
 import com.activetrainer.app
+import com.activetrainer.game.motion.CircuitPlanner
+import com.activetrainer.game.motion.CircuitPoses
+import com.activetrainer.game.motion.CircuitProgram
 import com.activetrainer.game.motion.DeskReliefGuides
 import com.activetrainer.game.motion.KneeCareGuides
 import com.activetrainer.game.motion.PartyCanvas
@@ -31,6 +34,7 @@ import com.activetrainer.game.motion.PoseGuide
 import com.activetrainer.i18n.AppLanguage
 import com.activetrainer.i18n.AppLocale
 import com.activetrainer.i18n.tr
+import com.activetrainer.settings.AppSettings
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.exp
@@ -230,9 +234,17 @@ internal class GameMenuOverlay(private val context: Context? = null) {
             GameKind.MORNING_WORKOUT -> tr("${s.workoutDuration.minutes} min", "${AppLocale.num(s.workoutDuration.minutes)} دقیقه")
             GameKind.DESK_RELIEF -> tr("${s.deskReliefDuration.minutes} min", "${AppLocale.num(s.deskReliefDuration.minutes)} دقیقه")
             GameKind.KNEE_CARE -> tr("${s.kneeCareDuration.minutes} min", "${AppLocale.num(s.kneeCareDuration.minutes)} دقیقه")
+            GameKind.FULL_BODY_BURN -> circuitLength(CircuitProgram.FULL_BODY_BURN, s)
+            GameKind.LOW_IMPACT_CARDIO -> circuitLength(CircuitProgram.LOW_IMPACT_CARDIO, s)
+            GameKind.BACK_CORE -> circuitLength(CircuitProgram.BACK_CORE, s)
         }
         val rounds = engine.progress.statsFor(kind).roundsPlayed
         return if (rounds > 0) tr("$length · Completed $rounds×", "$length · ${AppLocale.num(rounds)} بار انجام شده") else length
+    }
+
+    private fun circuitLength(program: CircuitProgram, s: AppSettings): String {
+        val minutes = CircuitPlanner.minutes(program, s)
+        return tr("$minutes min", "${AppLocale.num(minutes)} دقیقه")
     }
 
     /** The session's illustration: the demonstration figure in a signature pose on a quiet stage. */
@@ -253,6 +265,9 @@ internal class GameMenuOverlay(private val context: Context? = null) {
         GameKind.MORNING_WORKOUT -> PoseGuide.VICTORY_STAR
         GameKind.DESK_RELIEF -> DeskReliefGuides.WRIST_PRAYER
         GameKind.KNEE_CARE -> KneeCareGuides.LEG_RAISE_UP
+        GameKind.FULL_BODY_BURN -> CircuitPoses.PLANK
+        GameKind.LOW_IMPACT_CARDIO -> CircuitPoses.HOOK_KNEE
+        GameKind.BACK_CORE -> CircuitPoses.BIRD_DOG
     }
 
     private fun drawHeader(canvas: Canvas, engine: GameEngine, subtitle: String) {

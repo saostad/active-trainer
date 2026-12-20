@@ -428,6 +428,15 @@ fun SettingsScreen(repo: SettingsRepository, playStats: PlayStatsRepository, onB
                     item { Section(tr("Knee Care", "تقویت زانو")) }
                     item { ChoiceRow(tr("Knee session duration", "مدت تمرین زانو"), KneeCareDuration.entries, s.kneeCareDuration, { it.label }) { v -> update { it.copy(kneeCareDuration = v) } } }
                     SettingSpecs.kneeCare.forEach { spec -> item(spec.key) { NumberRow(spec, s, update) } }
+
+                    item { Section(tr("Full-Body Burn", "تمرین شدید تمام بدن")) }
+                    SettingSpecs.fullBodyBurn.forEach { spec -> item(spec.key) { NumberRow(spec, s, update) } }
+
+                    item { Section(tr("Low-Impact Cardio", "هوازی کم‌فشار")) }
+                    SettingSpecs.lowImpactCardio.forEach { spec -> item(spec.key) { NumberRow(spec, s, update) } }
+
+                    item { Section(tr("Back Pain Core", "تقویت مرکز بدن برای کمردرد")) }
+                    SettingSpecs.backCore.forEach { spec -> item(spec.key) { NumberRow(spec, s, update) } }
                 }
                 if (category == SettingsCategory.DISPLAY) {
                     item("language_display_picker") {

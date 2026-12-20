@@ -240,6 +240,16 @@ class MainActivity : ComponentActivity() {
                 intent.getBooleanExtra("sim_desk_rest", false),
             )
         }
+        if (intent.hasExtra("sim_circuit_jump") || intent.hasExtra("sim_circuit_rest")) {
+            app.engine.debugJumpCircuit(
+                intent.getStringExtra("sim_circuit_jump"),
+                intent.getBooleanExtra("sim_circuit_rest", false),
+            )
+        }
+        if (intent.hasExtra("sim_pose_gallery")) {
+            // A page of the circuit demo poses, from 0; -1 returns to the session.
+            app.engine.debugPoseGallery(intent.getIntExtra("sim_pose_gallery", 0).takeIf { it >= 0 })
+        }
     }
 
     private fun hasCameraPermission() =

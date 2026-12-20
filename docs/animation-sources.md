@@ -48,6 +48,20 @@ abduction. Only the movements were used; nothing from the video ships. A knee be
 cannot show its bend from the front, so the side-lying demo stacks both legs and the text offers the
 bent bottom knee for balance.
 
+Three circuit sessions follow the order and timing of these classes. Only the movements were used;
+nothing from the videos ships.
+
+- **Full-Body Burn:** [Jae-ho's "25 Min Full Body Workout at Home"](https://www.youtube.com/watch?v=3EKcdVsYdk4),
+  five rounds of five moves, 40 s on and 20 s off.
+- **Low-Impact Cardio:** [Body Project's "30 minute fat burning home workout for beginners"](https://www.youtube.com/watch?v=gC_L9qAHVJ8),
+  warm-up, five circuits with a march between moves, a water break, a burnout and a cool-down.
+- **Back Pain Core:** [Tone and Tighten's "10-Minute Core Workout For Lower Back Pain Relief"](https://www.youtube.com/watch?v=WO1a3pWJiz0),
+  ten floor moves, 40 s each.
+
+Each circuit move (`CircuitMove`) lists two to four key poses, and the demo eases between them.
+Moves done on one side have a mirrored twin, and floor moves use `otherSide()` to swap the near and
+far limbs.
+
 To add a Mesh2Motion clip:
 
 1. Decode it, because the clips are meshopt-compressed: `npx @gltf-transform/cli copy in.glb tools/figure/source/clips/<name>.glb`.

@@ -37,22 +37,29 @@ class MenuGridTest {
     }
 
     @Test
-    fun fiveSessionsScrollAcrossATwoByTwoGrid() {
+    fun eightSessionsScrollAcrossATwoByTwoGrid() {
         val sessions = GameKind.entries
-        assertEquals(5, sessions.size)
-        assertEquals(3, MenuGrid.columnCount())
+        assertEquals(8, sessions.size)
+        assertEquals(4, MenuGrid.columnCount())
+        assertEquals(2, MenuGrid.maxFirstColumn())
         assertTrue(MenuGrid.canScroll())
         assertEquals(GameKind.YOGA_TRAINER, MenuGrid.gameInCell(0, 0))
         assertEquals(GameKind.MORNING_WORKOUT, MenuGrid.gameInCell(0, 1))
         assertEquals(GameKind.YOGA_FLOW, MenuGrid.gameInCell(0, 2))
         assertEquals(GameKind.DESK_RELIEF, MenuGrid.gameInCell(0, 3))
         assertNull(MenuGrid.gameInCell(0, 4))
-        // Scrolled one column, Knee Care shows beside Morning Workout and its row below is empty.
+        // Scrolled one column, Knee Care and Full-Body Burn show beside Morning Workout and Desk Relief.
         assertEquals(GameKind.MORNING_WORKOUT, MenuGrid.gameInCell(1, 0))
         assertEquals(GameKind.KNEE_CARE, MenuGrid.gameInCell(1, 1))
         assertEquals(GameKind.DESK_RELIEF, MenuGrid.gameInCell(1, 2))
-        assertNull(MenuGrid.gameInCell(1, 3))
+        assertEquals(GameKind.FULL_BODY_BURN, MenuGrid.gameInCell(1, 3))
+        // Scrolled to the end, the last column holds Low-Impact Cardio over Back Pain Core.
+        assertEquals(GameKind.LOW_IMPACT_CARDIO, MenuGrid.gameInCell(2, 1))
+        assertEquals(GameKind.BACK_CORE, MenuGrid.gameInCell(2, 3))
         assertEquals(1, MenuGrid.firstColumnShowing(GameKind.KNEE_CARE, 0))
+        // The grid wraps round, so the last column is one step to the left of the first.
+        assertEquals(-1, MenuGrid.firstColumnShowing(GameKind.BACK_CORE, 0))
+        assertEquals(GameKind.BACK_CORE, MenuGrid.gameInCell(-1, 2))
     }
 
     @Test

@@ -2,7 +2,7 @@
 
 # Active Trainer
 
-A camera-based guided yoga, morning fitness, ergonomic posture and knee-care trainer for Android (with optional USB-C → HDMI TV output).
+A camera-based guided yoga, fitness, ergonomic posture, knee-care and back-care trainer for Android (with optional USB-C → HDMI TV output).
 Tracks bodies locally on the device using MediaPipe BlazePose or YOLO26-Pose LiteRT — video is never saved or uploaded.
 
 ## Sessions
@@ -12,6 +12,11 @@ Tracks bodies locally on the device using MediaPipe BlazePose or YOLO26-Pose Lit
 - **Morning Workout**: 10, 15, 20, or 30-minute full-body morning workouts covering warm-up, cardio, strength, and cool-down stretches with automatic rep counting and per-rep form checks (squat depth, knee lift, overhead reach) scored as good-form reps.
 - **Desk & Mouse Relief**: Targeted 5, 10, 15, or 20-minute physiotherapy & mobility routine built specifically for prolonged desk sitting, mouse, and keyboard use — covering wrists & forearms (median nerve glide, wrist flexor release), tech-neck & mouse-shoulder tension, chest opening & scapular retraction (W-to-Y wall angels, scapular rows, thoracic open-book sweeps), and hip/glute reactivation, with joint-angle checks on every held stretch and rep, and finger tracking for the hand and wrist stretches (open palms, spread fingers, wrists bent back). Moves of one body area run back to back with a short get-ready (5 s by default) showing the next starting position, and a breathing break (15 s, can be turned off) comes after each area; the 5-minute break runs straight through.
 - **Knee Care**: 10, 15 or 20-minute floor routine that strengthens the thighs and hips around a painful knee: quad sets, straight leg raises, short-arc quads, bridges (single-leg bridges in longer sessions) and side-lying leg lifts, done on a mat lying side-on to the camera. Reps count from the leg lift, knee straightening and hip line; a leg raise only counts with the knee straight.
+- **Full-Body Burn**: 25-minute no-equipment interval workout: five rounds of five moves, 40 s on and 20 s rest, from jumping jacks, burpees and squat variations to plank walks, donkey kicks, bridges and back extensions. Standing and floor moves mix, and floor moves are shown side-on.
+- **Low-Impact Cardio**: 27-minute standing cardio class with no jumping: a warm-up, five short circuits of moves like hook and knee, shoulder raise lunges, punches and side-step squats with a march between moves and a water break halfway, a burnout of runs, punches and stars, and a stretching cool-down.
+- **Back Pain Core**: 10-minute floor routine for lower-back pain: single-leg bridges, side plank hip lifts, bird dog, plank, upper circle crunch, reverse crunch, tabletop toe taps and swimmer, on a mat side-on to the camera.
+
+Rounds, work, rest and break lengths for these three are under Settings. Reps count only when the body moves through a move's key poses, so holding still or doing a different move scores nothing; planks and stretches count held time.
 
 ## Build and test
 
@@ -56,7 +61,7 @@ is the best paid source (clean MP4s need a pack; its watermarked previews must n
 
 ## Music
 
-Desk & Mouse Relief, Knee Care and the workout play upbeat house and EDM; yoga plays calm loops.
+Desk & Mouse Relief, Knee Care, Back Pain Core and the workouts play upbeat house and EDM; yoga plays calm loops.
 Settings → "Display, sound & language" → "Music style" can override this for every session. The upbeat tracks are CC0 releases
 from OpenGameArt; [docs/music-credits.md](docs/music-credits.md) lists each track, artist and source.
 
