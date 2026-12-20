@@ -128,6 +128,8 @@ data class AppSettings(
     val figure3d: Boolean = true,
     /** Desk hand exercises show a close view of the 3D figure's hands beside it. */
     val handCloseUp: Boolean = true,
+    /** Highlights active primary and secondary muscle groups on the 3D figure and front/back body map. */
+    val showMuscles: Boolean = true,
     val fingerTracking: Boolean = true,
     val handCropScale: Float = 2.4f,
     val handConfidence: Float = 0.5f,

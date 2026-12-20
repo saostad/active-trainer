@@ -6,6 +6,7 @@ import android.graphics.Path
 import androidx.core.graphics.ColorUtils
 import com.activetrainer.game.Studio
 import com.activetrainer.game.figure.DemoFigure
+import com.activetrainer.game.figure.ExerciseMuscles
 import com.activetrainer.game.figure.FigureRenderer
 import com.activetrainer.game.figure.HandCloseUp
 import kotlin.math.abs
@@ -124,10 +125,36 @@ internal data class PoseGuide(
     val rightHand: GuideHand? = null,
     val view: GuideView = GuideView.FRONT,
     val centreShift: Float = 0f,
+    /**
+     * Optional pelvis pitch in degrees forward from upright (+90 prone, -90 supine, +105 deep forward fold).
+     * When set, the pelvis holds this angle (keeping hips & feet grounded in crunches and back extensions)
+     * while the spine curves smoothly toward the shoulders.
+     */
+    val pelvisPitch: Float? = null,
+    /** Spine twist in degrees around the trunk axis (positive turns chest toward screen-right). */
+    val torsoYaw: Float = 0f,
+    /** Side-to-side head tilt in degrees (positive tilts ear toward screen-right shoulder). */
+    val headTilt: Float = 0f,
+    /** Head turn in degrees (positive looks toward screen-right). */
+    val headYaw: Float = 0f,
+    /** Head nod in degrees (positive tucks chin toward chest, negative lifts chin). */
+    val headPitch: Float = 0f,
+    /** Clavicle elevation in degrees (positive shrugs shoulders up, negative presses them down). */
+    val shoulderLift: Float = 0f,
+    val leftFoot: FootPose = FootPose.AUTO,
+    val rightFoot: FootPose = FootPose.AUTO,
 ) {
     fun mirrored() = PoseGuide(
         rightArm.mirrored(), leftArm.mirrored(), rightLeg.mirrored(), leftLeg.mirrored(),
         rightHand?.mirrored(), leftHand?.mirrored(), view.mirrored, -centreShift,
+        pelvisPitch = pelvisPitch,
+        torsoYaw = -torsoYaw,
+        headTilt = -headTilt,
+        headYaw = -headYaw,
+        headPitch = headPitch,
+        shoulderLift = shoulderLift,
+        leftFoot = rightFoot,
+        rightFoot = leftFoot,
     )
 
     fun lerp(to: PoseGuide, t: Float): PoseGuide = PoseGuide(
@@ -139,6 +166,14 @@ internal data class PoseGuide(
         lerpHand(rightHand, to.rightHand, t),
         if (t < 0.5f) view else to.view,
         centreShift + (to.centreShift - centreShift) * t,
+        pelvisPitch = lerpNullable(pelvisPitch, to.pelvisPitch, t),
+        torsoYaw = torsoYaw + (to.torsoYaw - torsoYaw) * t,
+        headTilt = headTilt + (to.headTilt - headTilt) * t,
+        headYaw = headYaw + (to.headYaw - headYaw) * t,
+        headPitch = headPitch + (to.headPitch - headPitch) * t,
+        shoulderLift = shoulderLift + (to.shoulderLift - shoulderLift) * t,
+        leftFoot = if (t < 0.5f) leftFoot else to.leftFoot,
+        rightFoot = if (t < 0.5f) rightFoot else to.rightFoot,
     )
 
     /**
@@ -166,8 +201,20 @@ internal data class PoseGuide(
     /** The same pose with both hands held as [hand], the screen-right one mirrored. */
     fun withHands(hand: GuideHand) = copy(leftHand = hand, rightHand = hand.mirrored())
 
+    /** The same pose with both hands held identically (useful in side views where both palms face the same front/back direction). */
+    fun withSameHands(hand: GuideHand) = copy(leftHand = hand, rightHand = hand)
+
+    /** The same pose with both feet set to [foot]. */
+    fun withFeet(foot: FootPose) = copy(leftFoot = foot, rightFoot = foot)
+
     private fun lerpHand(from: GuideHand?, to: GuideHand?, t: Float): GuideHand? = when {
         from != null && to != null -> from.lerp(to, t)
+        t < 0.5f -> from
+        else -> to
+    }
+
+    private fun lerpNullable(from: Float?, to: Float?, t: Float): Float? = when {
+        from != null && to != null -> from + (to - from) * t
         t < 0.5f -> from
         else -> to
     }
@@ -266,10 +313,13 @@ internal data class PoseGuide(
         pulsePhase: Float = 0f,
         clip: String? = null,
         clipCycles: Float = 0f,
+        muscles: ExerciseMuscles? = null,
+        yawOverrideDegrees: Float? = null,
     ) {
         // A pose on the floor is long and low, so it is drawn larger, still resting on the same floor line.
         val size = if (onFloor) scale * FLOOR_ZOOM else scale
-        GuideFigure.draw(canvas, this, x - centreShift * size, y + FLOOR * (scale - size), size, color, status, pulsePhase, clip, clipCycles)
+        val musclePulse = 0.5f + 0.5f * sin(pulsePhase)
+        GuideFigure.draw(canvas, this, x - centreShift * size, y + FLOOR * (scale - size), size, color, status, pulsePhase, clip, clipCycles, muscles, musclePulse, yawOverrideDegrees)
     }
 
     /** Seen side-on, or with the trunk lying closer to level than upright: a floor exercise. */
@@ -295,7 +345,11 @@ internal data class PoseGuide(
         color: Int,
         status: LimbMatchStatus? = null,
         pulsePhase: Float = 0f,
-    ) = DemoFigure.drawHands(canvas, this, focus, focus.yawAt(blend), left, top, right, bottom, GuideFigure.tones(color, status, pulsePhase))
+        muscles: ExerciseMuscles? = null,
+    ) = DemoFigure.drawHands(
+        canvas, this, focus, focus.yawAt(blend), left, top, right, bottom,
+        GuideFigure.tones(color, status, pulsePhase), muscles, 0.5f + 0.5f * sin(pulsePhase), status != null,
+    )
 
     companion object {
         /** How far below the hips the figure's floor sits, in body units; the stages draw their floor line there. */
@@ -313,19 +367,34 @@ internal data class PoseGuide(
         private val cactus = GuideLimb(shoulder, Point(-0.87f, -1f), Point(-0.90f, -1.48f))
         private val squat = GuideLimb(hip, Point(-0.92f, 0.24f), Point(-0.94f, 1.08f))
 
+        /** Solved Anjali Mudra (palms pressed together in front of heart center, fingers pointing up). */
+        val PRAYER_LEFT_ARM = GuideLimb(shoulder, Point(-0.566f, -0.857f), Point(-0.171f, -0.784f))
+        val PRAYER_RIGHT_ARM = GuideLimb(shoulder.mirrored(), Point(0.572f, -0.847f), Point(0.171f, -0.784f))
+        val PRAYER_LEFT_HAND = GuideHand(bend = 100.2f, palm = com.activetrainer.game.figure.Vec3(-0.184f, -0.983f, 0f), tilt = -0.6f, thumb = -0.3f)
+        val PRAYER_RIGHT_HAND = GuideHand(bend = 98.5f, palm = com.activetrainer.game.figure.Vec3(0.155f, -0.988f, 0f), tilt = -4.9f, thumb = -0.3f)
+
         val HIGH = PoseGuide(raised, raised.mirrored(), stand, stand.mirrored())
+            .withHands(GuideHand.OPEN.copy(palm = GuideHand.SCREEN_RIGHT))
         val WINGS = PoseGuide(wings, wings.mirrored(), stand, stand.mirrored())
+            .withHands(GuideHand.OPEN.copy(palm = GuideHand.DOWN))
         val REST = PoseGuide(resting, resting.mirrored(), stand, stand.mirrored())
+            .withHands(GuideHand.RELAXED_IN)
         val WARRIOR = PoseGuide(
             wings, wings.mirrored(), GuideLimb(hip, Point(-1.04f, 0.28f), Point(-1.07f, 1.20f)),
             GuideLimb(hip.mirrored(), Point(0.74f, 0.60f), Point(1.28f, 1.20f)),
-        )
-        private val treeArm = GuideLimb(shoulder, Point(-0.53f, -0.65f), Point(-0.07f, -0.72f))
+            headYaw = -48f,
+            leftFoot = FootPose.TURNED_OUT,
+            rightFoot = FootPose.TURNED_OUT,
+        ).withHands(GuideHand.OPEN.copy(palm = GuideHand.DOWN))
         val TREE = PoseGuide(
-            treeArm, treeArm.mirrored(),
-            GuideLimb(hip, Point(-0.66f, 0.63f), Point(0f, 1.08f)), stand.mirrored(),
+            PRAYER_LEFT_ARM, PRAYER_RIGHT_ARM,
+            GuideLimb(hip, Point(-0.66f, 0.63f), Point(-0.14f, 1.04f)), stand.mirrored(),
+            leftHand = PRAYER_LEFT_HAND, rightHand = PRAYER_RIGHT_HAND,
+            leftFoot = FootPose.POINTED,
         )
         val GODDESS = PoseGuide(cactus, cactus.mirrored(), squat, squat.mirrored())
+            .withHands(GuideHand.OPEN.copy(spread = 0.25f, palm = GuideHand.FRONT))
+            .withFeet(FootPose.TURNED_OUT)
 
         /** Straight wide legs, arms in one line with the shoulders, trunk tipped 40° over the left leg. */
         val TRIANGLE = PoseGuide(
@@ -333,28 +402,33 @@ internal data class PoseGuide(
             wings.mirrored(),
             GuideLimb(hip, Point(-0.58f, 0.68f), Point(-0.92f, 1.38f)),
             GuideLimb(hip.mirrored(), Point(0.58f, 0.68f), Point(0.92f, 1.38f)),
-        ).leaning(-40f)
+            headYaw = 24f,
+            headPitch = -12f,
+            leftFoot = FootPose.TURNED_OUT,
+        ).withHands(GuideHand.OPEN.copy(palm = GuideHand.FRONT)).leaning(-40f)
 
         val CHAIR = PoseGuide(
             GuideLimb(shoulder, Point(-0.62f, -1.42f), Point(-0.72f, -1.86f)),
             GuideLimb(shoulder.mirrored(), Point(0.62f, -1.42f), Point(0.72f, -1.86f)),
             GuideLimb(hip, Point(-0.50f, 0.56f), Point(-0.34f, 1.32f)),
             GuideLimb(hip.mirrored(), Point(0.50f, 0.56f), Point(0.34f, 1.32f)),
-        )
+        ).withHands(GuideHand.OPEN.copy(palm = GuideHand.SCREEN_RIGHT))
 
         val CRESCENT = PoseGuide(
             raised,
             raised.mirrored(),
             GuideLimb(hip, Point(-0.96f, 0.30f), Point(-0.98f, 1.22f)),
             GuideLimb(hip.mirrored(), Point(0.68f, 0.66f), Point(1.24f, 1.24f)),
-        )
+            headPitch = -8f,
+            rightFoot = FootPose.TURNED_OUT,
+        ).withHands(GuideHand.OPEN.copy(palm = GuideHand.SCREEN_RIGHT))
 
         val VICTORY_STAR = PoseGuide(
             GuideLimb(shoulder, Point(-0.80f, -1.32f), Point(-1.18f, -1.66f)),
             GuideLimb(shoulder.mirrored(), Point(0.80f, -1.32f), Point(1.18f, -1.66f)),
             GuideLimb(hip, Point(-0.52f, 0.72f), Point(-0.82f, 1.44f)),
             GuideLimb(hip.mirrored(), Point(0.52f, 0.72f), Point(0.82f, 1.44f)),
-        )
+        ).withHands(GuideHand.OPEN.copy(spread = 0.25f, palm = GuideHand.FRONT))
     }
 }
 
@@ -384,14 +458,17 @@ private object GuideFigure {
         pulsePhase: Float,
         clip: String?,
         clipCycles: Float,
+        muscles: ExerciseMuscles? = null,
+        musclePulse: Float = 0.5f,
+        yawOverrideDegrees: Float? = null,
     ) {
         fun px(p: Point) = x + p.x * scale
         fun py(p: Point) = y + p.y * scale
         fun tone(ok: Boolean?): Int = tone(ok, color, pulsePhase)
         tones(color, status, pulsePhase)
         val motion = clip?.let(DemoFigure::clip)
-        if (motion != null && DemoFigure.drawClip(canvas, motion, clipCycles * motion.durationMs, x, y, scale, tones)) return
-        if (DemoFigure.drawGuide(canvas, guide, x, y, scale, tones)) return
+        if (motion != null && yawOverrideDegrees == null && DemoFigure.drawClip(canvas, motion, clipCycles * motion.durationMs, x, y, scale, tones, muscles, musclePulse, status != null)) return
+        if (DemoFigure.drawGuide(canvas, guide, x, y, scale, tones, muscles, musclePulse, status != null, yawOverrideDegrees)) return
 
         val ls = guide.leftArm.start
         val rs = guide.rightArm.start

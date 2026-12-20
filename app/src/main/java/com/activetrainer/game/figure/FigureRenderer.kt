@@ -25,6 +25,7 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
     private val asset = skeleton.asset
     private val vertexCount = asset.vertexCount
     private val triangleCount = asset.indices.size / 3
+    private val muscleWeights = FigureMuscleWeights(asset)
     private val pose = FigurePose(skeleton.boneCount)
     private val globals = FloatArray(skeleton.boneCount * 16)
     private val skin = FloatArray(skeleton.boneCount * 16)
@@ -85,28 +86,55 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
      * Draws [guide] standing on the floor, so squats and seated poses sink rather than lift their feet, seen from the
      * side its view asks for.
      */
-    fun drawGuide(canvas: Canvas, guide: PoseGuide, x: Float, y: Float, scale: Float, tones: IntArray) {
+    fun drawGuide(
+        canvas: Canvas,
+        guide: PoseGuide,
+        x: Float,
+        y: Float,
+        scale: Float,
+        tones: IntArray,
+        muscles: ExerciseMuscles? = null,
+        musclePulse: Float = 0.5f,
+        hasFormStatus: Boolean = false,
+        yawOverrideDegrees: Float? = null,
+    ) {
         skin(guide)
         var lowest = Float.MAX_VALUE
         for (v in 0 until vertexCount) lowest = min(lowest, world[v * 3 + 1])
-        when (guide.view) {
-            GuideView.FRONT -> toView(1f, 0f)
-            // A quarter turn either way: cos 0, sin +-1.
-            GuideView.FACING_RIGHT -> toView(0f, 1f)
-            GuideView.FACING_LEFT -> toView(0f, -1f)
+        if (yawOverrideDegrees != null) {
+            val yaw = Math.toRadians(yawOverrideDegrees.toDouble())
+            toView(cos(yaw).toFloat(), sin(yaw).toFloat())
+        } else {
+            when (guide.view) {
+                GuideView.FRONT -> toView(1f, 0f)
+                // A quarter turn either way: cos 0, sin +-1.
+                GuideView.FACING_RIGHT -> toView(0f, 1f)
+                GuideView.FACING_LEFT -> toView(0f, -1f)
+            }
         }
-        drawFull(canvas, x, y, scale, tones, lift = restFloor - lowest, lowest = restFloor)
+        drawFull(canvas, x, y, scale, tones, lift = restFloor - lowest, lowest = restFloor, muscles = muscles, musclePulse = musclePulse, hasFormStatus = hasFormStatus)
     }
 
     /** Plays [clip] as captured, jumps included. */
-    fun drawClip(canvas: Canvas, clip: FigureClip, timeMs: Float, x: Float, y: Float, scale: Float, tones: IntArray) {
+    fun drawClip(
+        canvas: Canvas,
+        clip: FigureClip,
+        timeMs: Float,
+        x: Float,
+        y: Float,
+        scale: Float,
+        tones: IntArray,
+        muscles: ExerciseMuscles? = null,
+        musclePulse: Float = 0.5f,
+        hasFormStatus: Boolean = false,
+    ) {
         FigurePoser.fromClip(skeleton, clip, timeMs, pose)
         skinVertices()
         skinned = null
         var lowest = Float.MAX_VALUE
         for (v in 0 until vertexCount) lowest = min(lowest, world[v * 3 + 1])
         toView(1f, 0f)
-        drawFull(canvas, x, y, scale, tones, lift = 0f, lowest = lowest)
+        drawFull(canvas, x, y, scale, tones, lift = 0f, lowest = lowest, muscles = muscles, musclePulse = musclePulse, hasFormStatus = hasFormStatus)
     }
 
     /**
@@ -123,6 +151,9 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
         right: Float,
         bottom: Float,
         tones: IntArray,
+        muscles: ExerciseMuscles? = null,
+        musclePulse: Float = 0.5f,
+        hasFormStatus: Boolean = false,
     ) {
         skin(guide)
         val yaw = Math.toRadians(yawDegrees.toDouble())
@@ -150,7 +181,7 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
             screen[v * 2] = cx + (view[v * 3] - ox) * k
             screen[v * 2 + 1] = cy - (view[v * 3 + 1] - oy) * k
         }
-        shade(tones)
+        shade(tones, muscles, musclePulse, hasFormStatus)
         canvas.withClip(left, top, right, bottom) { drawMesh(this) }
     }
 
@@ -162,7 +193,18 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
     }
 
     /** Draws the figure already turned into [view], with the rest pose's hip centre at ([x], [y]). */
-    private fun drawFull(canvas: Canvas, x: Float, y: Float, scale: Float, tones: IntArray, lift: Float, lowest: Float) {
+    private fun drawFull(
+        canvas: Canvas,
+        x: Float,
+        y: Float,
+        scale: Float,
+        tones: IntArray,
+        lift: Float,
+        lowest: Float,
+        muscles: ExerciseMuscles? = null,
+        musclePulse: Float = 0.5f,
+        hasFormStatus: Boolean = false,
+    ) {
         val k = scale * FIT / skeleton.torsoLength
         val hip = skeleton.restHipCentre
         // The parts resting on the floor, so a figure lying or sitting stretched out casts its shadow along its length.
@@ -177,7 +219,7 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
                 right = max(right, screen[v * 2])
             }
         }
-        shade(tones)
+        shade(tones, muscles, musclePulse, hasFormStatus)
 
         val floorY = y - (lowest - hip.y) * k
         val standing = skeleton.torsoLength * k * SHADOW_HALF_WIDTH
@@ -208,11 +250,28 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
         }
     }
 
-    private fun shade(tones: IntArray) {
+    private fun shade(tones: IntArray, muscles: ExerciseMuscles?, musclePulse: Float, hasFormStatus: Boolean) {
+        val showMuscles = muscles != null
+        if (showMuscles) muscleWeights.prepare(muscles)
+        val priGain = if (hasFormStatus) 0.66f else (0.78f + 0.16f * musclePulse.coerceIn(0f, 1f))
+        val secGain = if (hasFormStatus) 0.42f else 0.58f
+        val priArr = muscleWeights.primaryAmount
+        val secArr = muscleWeights.secondaryAmount
         for (v in 0 until vertexCount) {
             val group = group[v]
-            val base = if (asset.ring[v]) ColorUtils.blendARGB(tones[group], RING_SHADE, 0.5f) else tones[group]
-            val l = light[v]
+            var base = if (asset.ring[v]) ColorUtils.blendARGB(tones[group], RING_SHADE, 0.5f) else tones[group]
+            var muscleLift = 0f
+            if (showMuscles) {
+                val ringScale = if (asset.ring[v]) 0.55f else 1f
+                val sw = secArr[v] * secGain * ringScale
+                if (sw > 0.01f) base = ColorUtils.blendARGB(base, ExerciseMuscles.SECONDARY_COLOR, sw)
+                val pw = priArr[v] * priGain * ringScale
+                if (pw > 0.01f) {
+                    base = ColorUtils.blendARGB(base, ExerciseMuscles.PRIMARY_COLOR, pw)
+                    muscleLift = pw * 0.11f
+                }
+            }
+            val l = light[v] + muscleLift
             val glow = rim[v] * 255f
             colors[v] = Color.rgb(
                 min(255f, Color.red(base) * l + glow).toInt(),

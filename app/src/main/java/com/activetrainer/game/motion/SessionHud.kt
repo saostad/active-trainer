@@ -7,6 +7,9 @@ import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.withClip
 import com.activetrainer.game.GameSpace
 import com.activetrainer.game.Studio
+import com.activetrainer.game.figure.DemoFigure
+import com.activetrainer.game.figure.ExerciseMuscles
+import com.activetrainer.game.figure.MuscleDiagram
 import com.activetrainer.i18n.AppLocale
 import com.activetrainer.i18n.tr
 import java.util.Locale
@@ -39,6 +42,10 @@ internal data class CoachCard(
     val badge: String? = null,
     /** The step the demonstration shows; it takes the hint's place under the stage. */
     val step: CoachStep? = null,
+    /** Active primary and secondary muscles for the 3D figure, body map and muscle legend. */
+    val muscles: ExerciseMuscles? = null,
+    /** 0..1 gentle pulse synced to the exercise animation for primary muscle highlights. */
+    val musclePulse: Float = 0.5f,
 )
 
 /** A participant's live line when more than one person is training. */
@@ -179,10 +186,16 @@ internal class SessionHud {
         // subtitle or cue take: the title shrinks to one line where it can, and a long one takes the subtitle's line.
         val titleTop = top + TITLE_TOP
         val titleSize = Studio.fit(card.title, inW.toFloat(), TITLE_SIZE, 0f)
+        val muscles = card.muscles?.takeIf { DemoFigure.showMuscles }
         if (titleSize >= TITLE_MIN_ONE_LINE) {
             Studio.text(canvas, card.title, mx(inL), titleTop + TITLE_SIZE * 0.82f, titleSize, Studio.TEXT, Studio.Weight.SEMIBOLD, start)
-            card.subtitle?.let {
-                Studio.text(canvas, it, mx(inL), titleTop + TITLE_SIZE * 1.08f + 38f, 26f, Studio.TEXT_MUTED, Studio.Weight.MEDIUM, start, maxWidth = inW.toFloat())
+            val subY = titleTop + TITLE_SIZE * 1.08f + 38f
+            if (muscles != null) {
+                drawMuscleLegend(canvas, muscles, card.subtitle, inL, subY, inW.toFloat())
+            } else {
+                card.subtitle?.let {
+                    Studio.text(canvas, it, mx(inL), subY, 26f, Studio.TEXT_MUTED, Studio.Weight.MEDIUM, start, maxWidth = inW.toFloat())
+                }
             }
         } else {
             val lines = if (titleTwoLines.layout(card.title, inW, 2, alignment()).height <= TITLE_SLOT) 2 else 1
@@ -195,10 +208,16 @@ internal class SessionHud {
         val stageHeight = stageBottom - stageTop
         Studio.roundRect(canvas, mx(if (rtl) inR else inL), stageTop, mx(if (rtl) inL else inR), stageBottom, 20f, 0x0FFFFFFF)
         val figureScale = stageHeight / 4.5f
-        // With a close-up, the figure keeps the start side of the stage and the hands take the end side.
-        val figureCx = mx(if (closeUp != null) inL + inW * CLOSE_UP_FIGURE_CENTRE else (inL + inR) / 2f)
+        val showMiniMap = muscles != null && closeUp == null
+        // With a close-up, the figure takes the start side; with the compact muscle map, nudge slightly to balance the stage.
+        val figureFrac = when {
+            closeUp != null -> CLOSE_UP_FIGURE_CENTRE
+            showMiniMap -> MUSCLE_MAP_FIGURE_CENTRE
+            else -> 0.5f
+        }
+        val figureCx = mx(inL + inW * figureFrac)
         val figureCy = stageTop + stageHeight * 0.5f
-        val floorHalf = inW * if (closeUp != null) 0.2f else 0.3f
+        val floorHalf = inW * if (closeUp != null) 0.2f else if (showMiniMap) 0.26f else 0.3f
         Studio.roundRect(canvas, figureCx - floorHalf, figureCy + 1.83f * figureScale, figureCx + floorHalf, figureCy + 1.83f * figureScale + 3f, 1.5f, Studio.HAIRLINE)
         drawFigure(canvas, figureCx, figureCy, figureScale)
         if (closeUp != null) {
@@ -212,6 +231,14 @@ internal class SessionHud {
             closeUpClip.rewind()
             closeUpClip.addRoundRect(boxL, boxT, boxR, boxB, 16f, 16f, Path.Direction.CW)
             canvas.withClip(closeUpClip) { closeUp(this, boxL, boxT, boxR, boxB) }
+        } else if (showMiniMap) {
+            val a = mx(inR - MUSCLE_MAP_WIDTH - MUSCLE_MAP_INSET)
+            val b = mx(inR - MUSCLE_MAP_INSET)
+            val boxL = minOf(a, b)
+            val boxR = maxOf(a, b)
+            val boxT = stageTop + MUSCLE_MAP_INSET
+            val boxB = (boxT + MUSCLE_MAP_HEIGHT).coerceAtMost(stageBottom - MUSCLE_MAP_INSET)
+            MuscleDiagram.draw(canvas, muscles, boxL, boxT, boxR, boxB, card.musclePulse)
         }
         card.badge?.let { Studio.chip(canvas, it, mx(inR - 16f), stageBottom - 56f, Studio.TEXT, 0x33FFFFFF, 20f, 40f, alignEnd = !rtl) }
 
@@ -240,6 +267,64 @@ internal class SessionHud {
         cueMeasure.layout(tr(CUE_REFERENCE_EN, CUE_REFERENCE_FA), 400, maxLines = CUE_LINES).height.toFloat()
 
     private fun alignment() = android.text.Layout.Alignment.ALIGN_NORMAL
+
+    /**
+     * Draws a compact one-line muscle legend in the subtitle slot: coral dot + primary muscles,
+     * followed by amber dot + secondary muscles where space allows (with optional [prefix] such as a Sanskrit name).
+     */
+    private fun drawMuscleLegend(
+        canvas: Canvas,
+        muscles: ExerciseMuscles,
+        prefix: String?,
+        inL: Float,
+        baseline: Float,
+        maxWidth: Float,
+    ) {
+        val priText = muscles.primaryNames()
+        val secText = muscles.secondaryNames()
+        val pText = if (!prefix.isNullOrBlank()) "$prefix · " else ""
+        // Pick a font size (22 -> 18) that fits both primary and secondary cleanly on one line when possible.
+        val totalAt22 = Studio.measure(pText, 22f, Studio.Weight.MEDIUM) +
+            (if (priText.isNotEmpty()) Studio.measure(priText, 22f, Studio.Weight.SEMIBOLD) + 22f else 0f) +
+            (if (secText.isNotEmpty()) Studio.measure(secText, 22f, Studio.Weight.MEDIUM) + 34f else 0f)
+        val textSize = when {
+            totalAt22 <= maxWidth -> 22f
+            totalAt22 * (20f / 22f) <= maxWidth -> 20f
+            else -> 18.5f
+        }
+        val dotR = textSize * 0.25f
+        val dotY = baseline - textSize * 0.32f
+        var cursor = 0f
+
+        if (pText.isNotEmpty()) {
+            val pW = Studio.measure(pText, textSize, Studio.Weight.MEDIUM)
+            if (pW < maxWidth * 0.40f) {
+                Studio.text(canvas, pText, mx(inL + cursor), baseline, textSize, Studio.TEXT_FAINT, Studio.Weight.MEDIUM, start)
+                cursor += pW
+            }
+        }
+
+        if (priText.isNotEmpty() && cursor + 30f < maxWidth) {
+            Studio.dot(canvas, mx(inL + cursor + dotR), dotY, dotR, ExerciseMuscles.PRIMARY_COLOR)
+            cursor += dotR * 2f + 7f
+            val priMeasured = Studio.measure(priText, textSize, Studio.Weight.SEMIBOLD)
+            val secNeeded = if (secText.isNotEmpty()) Studio.measure(secText, textSize, Studio.Weight.MEDIUM) + dotR * 2f + 22f else 0f
+            val priBudget = if (cursor + priMeasured + secNeeded <= maxWidth) {
+                priMeasured
+            } else {
+                val secReserve = if (secText.isNotEmpty()) minOf(maxWidth * 0.36f, secNeeded) else 0f
+                (maxWidth - cursor - secReserve).coerceAtLeast(maxWidth * 0.45f).coerceAtMost(maxWidth - cursor)
+            }
+            Studio.text(canvas, priText, mx(inL + cursor), baseline, textSize, Studio.TEXT, Studio.Weight.SEMIBOLD, start, maxWidth = priBudget)
+            cursor += minOf(priMeasured, priBudget) + 14f
+
+            if (secText.isNotEmpty() && cursor + 50f < maxWidth) {
+                Studio.dot(canvas, mx(inL + cursor + dotR), dotY, dotR, ExerciseMuscles.SECONDARY_COLOR)
+                cursor += dotR * 2f + 7f
+                Studio.text(canvas, secText, mx(inL + cursor), baseline, textSize, Studio.TEXT_MUTED, Studio.Weight.MEDIUM, start, maxWidth = maxWidth - cursor)
+            }
+        }
+    }
 
     /** Numbered dots for the steps, the current one lit, then the step's words; step 1 comes first in reading order. */
     private fun drawStep(canvas: Canvas, step: CoachStep, left: Float, stageBottom: Float, width: Float) {
@@ -375,6 +460,12 @@ internal class SessionHud {
         const val CLOSE_UP_START = 0.52f
         const val CLOSE_UP_INSET = 12f
         const val CLOSE_UP_FILL = 0x14FFFFFF
+
+        /** Mini Front & Back anatomical muscle map tucked in the stage's upper-end corner. */
+        const val MUSCLE_MAP_FIGURE_CENTRE = 0.40f
+        const val MUSCLE_MAP_WIDTH = 132f
+        const val MUSCLE_MAP_HEIGHT = 114f
+        const val MUSCLE_MAP_INSET = 8f
         /** Where the title starts below the panel top, its size, and the most a title and subtitle may take. */
         const val TITLE_TOP = 130f
         const val TITLE_SIZE = 44f

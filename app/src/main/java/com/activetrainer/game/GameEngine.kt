@@ -277,9 +277,11 @@ class GameEngine(
         (game as? com.activetrainer.game.motion.CircuitGame)?.debugJumpTo(moveName, restStage)
     }
 
-    /** Debug only: shows a page of the circuit demo poses in a grid, or the session again with null. */
-    internal fun debugPoseGallery(page: Int?) {
-        (game as? com.activetrainer.game.motion.CircuitGame)?.galleryPage = page
+    /** Debug only: shows a page of demo poses (or muscle maps) in a grid, or the session again with null. */
+    internal fun debugPoseGallery(page: Int?, group: String? = null) {
+        val g = game as? com.activetrainer.game.motion.CircuitGame ?: return
+        if (group != null) g.galleryGroup = group
+        g.galleryPage = page
     }
 
     private fun startGameInternal(
@@ -448,6 +450,7 @@ class GameEngine(
         sound.configure(s)
         DemoFigure.enabled = s.figure3d
         DemoFigure.handCloseUp = s.handCloseUp
+        DemoFigure.showMuscles = s.showMuscles
         val now = SystemClock.uptimeMillis()
         if (rosterToastMs > 0L) {
             rosterToastMs = (rosterToastMs - dtMs).coerceAtLeast(0L)

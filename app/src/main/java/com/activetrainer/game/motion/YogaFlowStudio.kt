@@ -10,6 +10,9 @@ import androidx.core.graphics.withTranslation
 import com.activetrainer.game.DisplayFont
 import com.activetrainer.game.Palette
 import com.activetrainer.game.Studio
+import com.activetrainer.game.figure.DemoFigure
+import com.activetrainer.game.figure.ExerciseMuscles
+import com.activetrainer.game.figure.MuscleDiagram
 import com.activetrainer.i18n.AppLanguage
 import com.activetrainer.i18n.AppLocale
 import com.activetrainer.i18n.tr
@@ -81,11 +84,19 @@ internal class YogaFlowStudio(private val minutes: Int, private val flow: YogaFl
             MUTED,
             if (rtl) Paint.Align.RIGHT else Paint.Align.LEFT,
         )
+        val muscles = ExerciseMusclesLibrary.forYoga(step.pose)
+        val showMuscles = DemoFigure.showMuscles
+        val pulsePhase = flow.elapsedMs / 350f
+        val musclePulse = 0.5f + 0.5f * kotlin.math.sin(pulsePhase)
         paint.color = HALO
         canvas.drawCircle(478f, 566f, 223f, paint)
         fill(canvas, 275f, 817f, 681f, 840f, 11f, MAT)
         // Keep the guide itself steady and neutral. Personal feedback is shown below the stage.
-        guide.draw(canvas, shapes, 478f, 575f, 135f, Studio.FIGURE)
+        guide.draw(canvas, shapes, 478f, 575f, 135f, Studio.FIGURE, pulsePhase = pulsePhase, muscles = muscles)
+        if (showMuscles) {
+            val mapL = if (rtl) 104f else 684f
+            MuscleDiagram.draw(canvas, muscles, mapL, 276f, mapL + 168f, 434f, musclePulse)
+        }
         label(
             canvas,
             tr("Pose ${flow.stepIndex + 1} of ${flow.totalSteps}", "حرکت ${flow.stepIndex + 1} از ${flow.totalSteps}"),
@@ -105,24 +116,55 @@ internal class YogaFlowStudio(private val minutes: Int, private val flow: YogaFl
 
         val colX = if (rtl) 1838f else 949f
         val colAlign = if (rtl) Paint.Align.RIGHT else Paint.Align.LEFT
-        label(canvas, step.pose.title, if (rtl) 1838f else 946f, 443f, 66f, align = colAlign, face = serif)
-        label(canvas, step.pose.sanskrit, colX, 492f, 28f, MUTED, colAlign)
-        canvas.withTranslation(if (rtl) 1838f - 780f else 949f, 537f) { instructionLayout(step.pose).draw(this) }
-        label(canvas, step.pose.breatheCue, colX, 667f, 31f, SAGE, colAlign)
+        label(canvas, step.pose.title, if (rtl) 1838f else 946f, 434f, 66f, align = colAlign, face = serif)
+        label(canvas, step.pose.sanskrit, colX, 480f, 28f, MUTED, colAlign)
+        val layout = instructionLayout(step.pose)
+        val instTop = 508f
+        canvas.withTranslation(if (rtl) 1838f - 780f else 949f, instTop) { layout.draw(this) }
+        val breathY = maxOf(634f, instTop + layout.height + 34f).coerceAtMost(676f)
+        label(canvas, step.pose.breatheCue, colX, breathY, 30f, SAGE, colAlign)
+        val muscleY = (breathY + 44f).coerceAtMost(720f)
+        if (showMuscles) {
+            drawFlowMuscles(canvas, muscles, colX, muscleY, rtl)
+        }
         val easierOption = when (step.pose) {
             YogaPose.TREE_LEFT, YogaPose.TREE_RIGHT, YogaPose.STORK_LEFT, YogaPose.STORK_RIGHT ->
                 tr("For balance, keep the toes of your lifted foot down.", "برای تعادل بهتر، نوک انگشتان پای بالا را روی زمین نگه دار.")
             else -> tr("A smaller movement is fine.", "انجام حرکت با دامنه کمتر هم کاملاً عالی است.")
         }
-        label(canvas, easierOption, colX, 718f, 28f, MUTED, colAlign)
+        val easierY = if (showMuscles) (muscleY + 38f).coerceAtMost(758f) else (breathY + 46f)
+        label(canvas, easierOption, colX, easierY, 25f, MUTED, colAlign)
 
-        fill(canvas, 946f, 766f, 1838f, 925f, 28f, STAGE)
+        fill(canvas, 946f, 782f, 1838f, 936f, 28f, STAGE)
         val next = flow.nextStep
         val nextX = if (rtl) 1804f else 980f
-        label(canvas, if (next == null) tr("Finish", "پایان") else tr("Up next", "حرکت بعدی"), nextX, 819f, 25f, MUTED, colAlign)
-        label(canvas, next?.pose?.title ?: tr("Take a moment to rest", "لحظه‌ای استراحت کن"), nextX, 876f, 40f, align = colAlign, face = serif)
-        next?.pose?.guide?.draw(canvas, shapes, if (rtl) 1049f else 1735f, 848f, 33f, MUTED)
+        label(canvas, if (next == null) tr("Finish", "پایان") else tr("Up next", "حرکت بعدی"), nextX, 833f, 25f, MUTED, colAlign)
+        label(canvas, next?.pose?.title ?: tr("Take a moment to rest", "لحظه‌ای استراحت کن"), nextX, 890f, 40f, align = colAlign, face = serif)
+        next?.pose?.guide?.draw(canvas, shapes, if (rtl) 1049f else 1735f, 862f, 33f, MUTED)
         drawTracking(canvas, holding)
+    }
+
+    private fun drawFlowMuscles(canvas: Canvas, muscles: ExerciseMuscles, edgeX: Float, baseline: Float, rtl: Boolean) {
+        val textSize = 25f
+        val dotR = 6.5f
+        val dotY = baseline - textSize * 0.32f
+        val dir = if (rtl) -1f else 1f
+        val align = if (rtl) Paint.Align.RIGHT else Paint.Align.LEFT
+        var cursor = 0f
+
+        val pri = muscles.primaryNames()
+        if (pri.isNotEmpty()) {
+            Studio.dot(canvas, edgeX + dir * (cursor + dotR), dotY, dotR, ExerciseMuscles.PRIMARY_COLOR)
+            cursor += dotR * 2f + 10f
+            Studio.text(canvas, pri, edgeX + dir * cursor, baseline, textSize, INK, Studio.Weight.SEMIBOLD, align, shadow = false, maxWidth = 460f)
+            cursor += minOf(Studio.measure(pri, textSize, Studio.Weight.SEMIBOLD), 460f) + 24f
+        }
+        val sec = muscles.secondaryNames()
+        if (sec.isNotEmpty() && cursor < 720f) {
+            Studio.dot(canvas, edgeX + dir * (cursor + dotR), dotY, dotR, ExerciseMuscles.SECONDARY_COLOR)
+            cursor += dotR * 2f + 10f
+            Studio.text(canvas, sec, edgeX + dir * cursor, baseline, textSize, MUTED, Studio.Weight.MEDIUM, align, shadow = false, maxWidth = (860f - cursor).coerceAtLeast(120f))
+        }
     }
 
     private fun drawTracking(canvas: Canvas, holding: Boolean) {

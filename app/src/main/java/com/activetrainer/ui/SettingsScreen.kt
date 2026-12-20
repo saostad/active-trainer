@@ -412,6 +412,16 @@ fun SettingsScreen(repo: SettingsRepository, playStats: PlayStatsRepository, onB
                             ),
                         ) { v -> update { it.copy(handCloseUp = v) } }
                     }
+                    item {
+                        SwitchRow(
+                            tr("Active muscle highlights", "نمایش عضلات درگیر"),
+                            s.showMuscles,
+                            tr(
+                                "Highlights the primary and secondary muscles worked on the 3D figure and body map.",
+                                "عضلات اصلی و کمکی درگیر در هر حرکت را روی آدمک سه‌بعدی و نقشه بدن نشان می‌دهد.",
+                            ),
+                        ) { v -> update { it.copy(showMuscles = v) } }
+                    }
 
 
                     item { Section(tr("Yoga sessions", "جلسات یوگا")) }

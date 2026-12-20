@@ -119,7 +119,7 @@ internal enum class CircuitMove(
     ),
     SQUAT_CALF_RAISE(
         "Squat & Calf Raise", "اسکوات و بالا رفتن روی پنجه", CircuitCount.REPS,
-        listOf(key(CircuitPoses.SQUAT_CHEST, 0), key(CircuitPoses.STAND, 1)),
+        listOf(key(CircuitPoses.SQUAT_CHEST, 0), key(CircuitPoses.CALF_RAISE_TOP, 1)),
         listOf(say("Squat down", "اسکوات پایین"), say("Stand and rise onto your toes", "بایست و روی پنجه برو")),
         "Push through your heels, then rise up tall", "از پاشنه فشار بده و بعد بلند شو",
         moveMs = 650L, holdMs = 300L, repKeys = setOf(0), form = ExerciseForm(reps = peak(CommonTargets.squatDepth)),

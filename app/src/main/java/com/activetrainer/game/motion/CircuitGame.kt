@@ -193,8 +193,9 @@ internal class CircuitGame(
     private val shapes = PartyCanvas()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
-    /** Debug only: draws every demo pose on a page of a grid instead of the session, to check them by eye. */
+    /** Debug only: draws every demo pose (or muscle map) on a page of a grid instead of the session, to check them by eye. */
     internal var galleryPage: Int? = null
+    internal var galleryGroup: String = "circuit"
 
     private val frame: KeyFrame get() = KeyCycle.at(logic.currentStep.move, logic.stageElapsedMs)
 
@@ -396,6 +397,13 @@ internal class CircuitGame(
         val aligned = !isRest && logic.lastUpdates.any { it?.stretchAligned == true }
         val breath = computeBreathState(logic.stageElapsedMs)
         val shown = frame.shownKey
+        val waterBreak = isRest && step.rest == CircuitRest.WATER_BREAK
+        val muscles = when {
+            waterBreak -> null
+            isRest && step.rest == CircuitRest.MARCH -> ExerciseMusclesLibrary.forCircuit(CircuitMove.MARCH)
+            else -> ExerciseMusclesLibrary.forCircuit(move)
+        }
+        val pulsePhase = (ambientClockMs % 1200L) / 1200f * (2f * PI.toFloat())
         val card = CoachCard(
             stage = when {
                 !isRest && move.count == CircuitCount.HOLD -> tr("Hold", "نگه دار")
@@ -432,15 +440,15 @@ internal class CircuitGame(
                 step.rest == CircuitRest.GET_READY -> CoachStep(1, move.stepCount, move.caption(move.keys.first().caption))
                 else -> null
             },
+            muscles = muscles,
+            musclePulse = 0.5f + 0.5f * kotlin.math.sin(pulsePhase),
         )
         val status = if (!isRest && move.count == CircuitCount.HOLD) {
             logic.lastUpdates.firstOrNull { it?.stretchStatus != null }?.stretchStatus?.with(logic.formCoach.readout(primary)?.report)
         } else {
             null
         }
-        val pulsePhase = (ambientClockMs % 1200L) / 1200f * (2f * PI.toFloat())
         val guide = activeGuide
-        val waterBreak = isRest && step.rest == CircuitRest.WATER_BREAK
         hud.drawCoach(canvas, card) { c, cx, cy, scale ->
             if (waterBreak) {
                 paint.color = ColorUtils.setAlphaComponent(Studio.CALM, (24 + breath.level * 40).toInt())
@@ -449,7 +457,7 @@ internal class CircuitGame(
             // A capture clip loops once per pass through the move's keys.
             val clip = if (isRest) null else move.demoClip
             val clipCycles = logic.stageElapsedMs / move.cycleMs.coerceAtLeast(400L).toFloat()
-            guide.draw(c, shapes, cx, cy, scale, Studio.FIGURE, status = status, pulsePhase = pulsePhase, clip = clip, clipCycles = clipCycles)
+            guide.draw(c, shapes, cx, cy, scale, Studio.FIGURE, status = status, pulsePhase = pulsePhase, clip = clip, clipCycles = clipCycles, muscles = muscles)
         }
         fx.draw(canvas)
     }
@@ -580,15 +588,57 @@ internal class CircuitGame(
         val columns = 4
         val rows = 3
         val perPage = columns * rows
-        val poses = CircuitPoses.ALL.drop(page * perPage).take(perPage)
         canvas.drawColor(Studio.BACKDROP)
         val cellW = GameSpace.WIDTH / columns
         val cellH = GameSpace.HEIGHT / rows
-        poses.forEachIndexed { i, (name, guide) ->
+
+        if (galleryGroup.equals("muscles", ignoreCase = true)) {
+            val all = com.activetrainer.game.figure.MuscleGroup.entries
+            val slice = all.drop(page * perPage).take(perPage)
+            slice.forEachIndexed { i, m ->
+                val cx = (i % columns + 0.5f) * cellW
+                val top = (i / columns) * cellH
+                val muscles = com.activetrainer.game.figure.ExerciseMuscles.of(m)
+                val s = cellH / 5.2f
+                // Front and back 3D views side-by-side to inspect every muscle region on the mannequin!
+                PoseGuide.REST.draw(canvas, shapes, cx - cellW * 0.20f, top + cellH * 0.50f, s, Studio.FIGURE, muscles = muscles, yawOverrideDegrees = 0f)
+                PoseGuide.REST.draw(canvas, shapes, cx + cellW * 0.20f, top + cellH * 0.50f, s, Studio.FIGURE, muscles = muscles, yawOverrideDegrees = 180f)
+                Studio.text(canvas, m.name, cx, top + cellH - 14f, 22f, Studio.TEXT, Studio.Weight.MEDIUM, Paint.Align.CENTER)
+            }
+            return
+        }
+
+        val items: List<Triple<String, PoseGuide, com.activetrainer.game.figure.ExerciseMuscles?>> = when (galleryGroup.lowercase()) {
+            "desk" -> DeskExercise.entries.filter { it.phase.program == ReliefProgram.DESK }.flatMap { ex ->
+                val m = ExerciseMusclesLibrary.forDesk(ex)
+                if (ex.guideA == ex.guideB) listOf(Triple(ex.name, ex.guideA, m))
+                else listOf(Triple("${ex.name} A", ex.guideA, m), Triple("${ex.name} B", ex.guideB, m))
+            }
+            "knee" -> DeskExercise.entries.filter { it.phase.program == ReliefProgram.KNEE }.flatMap { ex ->
+                val m = ExerciseMusclesLibrary.forDesk(ex)
+                if (ex.guideA == ex.guideB) listOf(Triple(ex.name, ex.guideA, m))
+                else listOf(Triple("${ex.name} A", ex.guideA, m), Triple("${ex.name} B", ex.guideB, m))
+            }
+            "workout" -> MorningExercise.entries.flatMap { ex ->
+                val m = ExerciseMusclesLibrary.forWorkout(ex)
+                if (ex.guideA == ex.guideB) listOf(Triple(ex.name, ex.guideA, m))
+                else listOf(Triple("${ex.name} A", ex.guideA, m), Triple("${ex.name} B", ex.guideB, m))
+            }
+            "yoga" -> YogaPose.entries.map { p -> Triple(p.name, p.guide, ExerciseMusclesLibrary.forYoga(p)) }
+            else -> {
+                val poseMuscles = CircuitMove.entries.flatMap { mv ->
+                    val m = ExerciseMusclesLibrary.forCircuit(mv)
+                    mv.keys.map { it.guide to m }
+                }.toMap()
+                CircuitPoses.ALL.map { (name, guide) -> Triple(name, guide, poseMuscles[guide]) }
+            }
+        }
+        val slice = items.drop(page * perPage).take(perPage)
+        slice.forEachIndexed { i, (name, guide, muscles) ->
             val cx = (i % columns + 0.5f) * cellW
             val top = (i / columns) * cellH
-            guide.draw(canvas, shapes, cx, top + cellH * 0.52f, cellH / 5.2f, Studio.FIGURE)
-            Studio.text(canvas, name, cx, top + cellH - 14f, 22f, Studio.TEXT, Studio.Weight.MEDIUM, Paint.Align.CENTER)
+            guide.draw(canvas, shapes, cx, top + cellH * 0.52f, cellH / 5.2f, Studio.FIGURE, muscles = muscles)
+            Studio.text(canvas, name, cx, top + cellH - 14f, 20f, Studio.TEXT, Studio.Weight.MEDIUM, Paint.Align.CENTER)
         }
     }
 }

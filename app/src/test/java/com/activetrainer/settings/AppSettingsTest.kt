@@ -124,6 +124,7 @@ class AppSettingsTest {
         val defaults = AppSettings()
         assertTrue(defaults.pauseWhenPlayerLeaves)
         assertTrue(defaults.showSkeleton)
+        assertTrue(defaults.showMuscles)
         assertEquals(45, defaults.skeletonOpacityPercent)
     }
 }

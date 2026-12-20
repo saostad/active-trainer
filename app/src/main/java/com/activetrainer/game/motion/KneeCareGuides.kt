@@ -34,6 +34,7 @@ internal object KneeCareGuides {
 
     private fun sideOn(arm: GuideLimb, nearLeg: GuideLimb, farLeg: GuideLimb, shift: Float) =
         PoseGuide(arm, arm, nearLeg, farLeg, view = GuideView.FACING_RIGHT, centreShift = shift)
+            .withSameHands(GuideHand.PROP_PALM)
 
     /** Long sitting, leaning back on the hands, both legs straight out: the quad set's resting position. */
     val LONG_SIT = sideOn(propArm(shoulders(30f)), legFlat, legFlat, shift = 0.55f)
@@ -71,27 +72,41 @@ internal object KneeCareGuides {
     /** Lying on the back, arms along the floor toward the hips. */
     private val lyingArm = GuideLimb(Point(-1f, 0f), Point(-0.52f, 0.03f), Point(-0.06f, 0.05f))
 
-    /** Bridge, start: lying on the back with both knees bent and feet flat. */
+    /** Bridge, start: lying on the back with both knees bent and feet flat, palms flat on floor. */
     val BRIDGE_DOWN = PoseGuide(
         lyingArm, lyingArm,
         GuideLimb(hip, Point(0.553f, -0.659f), Point(1.01f, 0.07f)),
         GuideLimb(hip, Point(0.553f, -0.659f), Point(1.01f, 0.07f)),
         view = GuideView.FACING_RIGHT,
         centreShift = 0.05f,
-    )
+        leftFoot = FootPose.FLAT,
+        rightFoot = FootPose.FLAT,
+    ).withSameHands(GuideHand.MAT_DOWN)
 
     /** The hips lifted until shoulders, hips and knees line up, about 25 degrees up from the floor. */
     private val bridgeShoulder = Point(-0.906f, 0.423f)
     private val bridgeArm = GuideLimb(bridgeShoulder, Point(-0.46f, 0.46f), Point(-0.02f, 0.48f))
     private val bridgeLeg = GuideLimb(hip, Point(0.779f, -0.363f), Point(0.98f, 0.473f))
 
-    val BRIDGE_UP = PoseGuide(bridgeArm, bridgeArm, bridgeLeg, bridgeLeg, view = GuideView.FACING_RIGHT, centreShift = 0.05f)
+    val BRIDGE_UP = PoseGuide(
+        bridgeArm, bridgeArm, bridgeLeg, bridgeLeg,
+        view = GuideView.FACING_RIGHT,
+        centreShift = 0.05f,
+        leftFoot = FootPose.FLAT,
+        rightFoot = FootPose.FLAT,
+    ).withSameHands(GuideHand.MAT_DOWN)
 
     /** Single-leg bridge, start: right foot planted, left leg held straight out from the bent hip. */
-    val SINGLE_BRIDGE_DOWN = BRIDGE_DOWN.copy(rightLeg = GuideLimb(hip, Point(0.553f, -0.659f), Point(1.106f, -1.318f)))
+    val SINGLE_BRIDGE_DOWN = BRIDGE_DOWN.copy(
+        rightLeg = GuideLimb(hip, Point(0.553f, -0.659f), Point(1.106f, -1.318f)),
+        rightFoot = FootPose.POINTED,
+    )
 
     /** Single-leg bridge, top: hips lifted on the right leg, the left leg in line with the body. */
-    val SINGLE_BRIDGE_UP = BRIDGE_UP.copy(rightLeg = GuideLimb(hip, Point(0.779f, -0.363f), Point(1.558f, -0.727f)))
+    val SINGLE_BRIDGE_UP = BRIDGE_UP.copy(
+        rightLeg = GuideLimb(hip, Point(0.779f, -0.363f), Point(1.558f, -0.727f)),
+        rightFoot = FootPose.POINTED,
+    )
 
     /**
      * Side-lying leg lift, drawn as a standing pose and then laid down on the left side: legs long and stacked, the
@@ -106,10 +121,15 @@ internal object KneeCareGuides {
         val topLeg = GuideLimb(topHip, Point(topHip.x + 0.86f * dx, 0.86f * dy), Point(topHip.x + 1.72f * dx, 1.72f * dy))
         return PoseGuide(
             GuideLimb(Point(-0.38f, -1f), Point(-0.20f, -0.75f), Point(0.25f, -0.70f)),
-            GuideLimb(Point(0.38f, -1f), Point(0.52f, -1.46f), Point(0.18f, -1.62f)),
+            GuideLimb(Point(0.38f, -1f), Point(0.56f, -1.36f), Point(0.22f, -1.42f)),
             topLeg,
             GuideLimb(Point(0.22f, 0f), Point(0.25f, 0.86f), Point(0.28f, 1.72f)),
-        ).rotated(90f).copy(centreShift = -0.2f)
+        ).rotated(90f).copy(
+            centreShift = -0.2f,
+            // Top hand planted flat on the floor in front of the chest; bottom hand cradling under the head.
+            leftHand = GuideHand.OPEN.copy(palm = GuideHand.SCREEN_LEFT, bend = 72f),
+            rightHand = GuideHand(knuckles = 0.25f, joints = 0.28f, palm = GuideHand.SCREEN_LEFT),
+        )
     }
 
     /** Side-lying hip abduction, start: the top (right) leg straight, resting along the line of the body. */

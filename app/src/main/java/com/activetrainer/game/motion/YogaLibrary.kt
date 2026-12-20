@@ -28,7 +28,7 @@ private object YogaGuides {
         GuideLimb(shoulder.copy(x = -shoulder.x), Point(0.49f, -0.52f), Point(0.54f, -0.05f)),
         stand,
         stand.mirrored(),
-    )
+    ).withHands(GuideHand.OPEN.copy(palm = GuideHand.FRONT))
 
     val UPWARD_SALUTE = PoseGuide.HIGH
 
@@ -39,6 +39,9 @@ private object YogaGuides {
         GuideLimb(Point(0.28f, -1.04f), Point(0.06f, -1.48f), Point(-0.28f, -1.84f)),
         stand,
         stand.mirrored(),
+        leftHand = GuideHand.RELAXED_IN,
+        rightHand = GuideHand.OPEN.copy(palm = GuideHand.SCREEN_LEFT),
+        headTilt = -12f,
     ).leaning(-10f)
 
     val CHAIR = PoseGuide.CHAIR
@@ -52,6 +55,12 @@ private object YogaGuides {
         GuideLimb(Point(0.40f, -0.92f), Point(0.66f, -0.54f), Point(0.92f, -0.16f)),
         GuideLimb(hip, Point(-1.02f, 0.28f), Point(-1.05f, 1.22f)),
         GuideLimb(hip.copy(x = -hip.x), Point(0.74f, 0.62f), Point(1.26f, 1.22f)),
+        leftHand = GuideHand.OPEN.copy(palm = GuideHand.SCREEN_RIGHT),
+        rightHand = GuideHand.RELAXED.copy(palm = GuideHand.SCREEN_LEFT),
+        headPitch = -12f,
+        headYaw = -16f,
+        leftFoot = FootPose.TURNED_OUT,
+        rightFoot = FootPose.TURNED_OUT,
     )
 
     val GODDESS = PoseGuide.GODDESS
@@ -65,13 +74,16 @@ private object YogaGuides {
         GuideLimb(shoulder.copy(x = -shoulder.x), Point(0.82f, -1.02f), Point(1.20f, -1.04f)),
         GuideLimb(hip, Point(-0.26f, -0.18f), Point(-0.26f, 0.56f)),
         stand.mirrored(),
-    )
+        leftFoot = FootPose.POINTED,
+    ).withHands(GuideHand.OPEN.copy(palm = GuideHand.DOWN))
 
     val PRAYER_MOUNTAIN = PoseGuide(
-        GuideLimb(shoulder, Point(-0.54f, -0.66f), Point(-0.08f, -0.74f)),
-        GuideLimb(shoulder.copy(x = -shoulder.x), Point(0.54f, -0.66f), Point(0.08f, -0.74f)),
+        PoseGuide.PRAYER_LEFT_ARM,
+        PoseGuide.PRAYER_RIGHT_ARM,
         stand,
         stand.mirrored(),
+        leftHand = PoseGuide.PRAYER_LEFT_HAND,
+        rightHand = PoseGuide.PRAYER_RIGHT_HAND,
     )
 
     // Keep wideLeg referenced cleanly if needed in future expansions

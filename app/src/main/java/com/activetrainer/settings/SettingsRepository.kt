@@ -49,6 +49,7 @@ class SettingsRepository(context: Context, private val notices: NoticeCenter) {
             showJointAngles = readBool(KEY_SHOW_JOINT_ANGLES, AppSettings().showJointAngles),
             figure3d = readBool(KEY_FIGURE_3D, AppSettings().figure3d),
             handCloseUp = readBool(KEY_HAND_CLOSE_UP, AppSettings().handCloseUp),
+            showMuscles = readBool(KEY_SHOW_MUSCLES, AppSettings().showMuscles),
             fingerTracking = readBool(KEY_FINGER_TRACKING, AppSettings().fingerTracking),
             prioritizeSmallerBodies = readBool(KEY_PRIORITIZE_SMALLER_BODIES, AppSettings().prioritizeSmallerBodies),
             showPlayerDividerLines = readBool(KEY_SHOW_PLAYER_DIVIDER_LINES, AppSettings().showPlayerDividerLines),
@@ -115,6 +116,7 @@ class SettingsRepository(context: Context, private val notices: NoticeCenter) {
             .putBoolean(KEY_SHOW_JOINT_ANGLES, s.showJointAngles)
             .putBoolean(KEY_FIGURE_3D, s.figure3d)
             .putBoolean(KEY_HAND_CLOSE_UP, s.handCloseUp)
+            .putBoolean(KEY_SHOW_MUSCLES, s.showMuscles)
             .putBoolean(KEY_FINGER_TRACKING, s.fingerTracking)
             .putBoolean(KEY_PRIORITIZE_SMALLER_BODIES, s.prioritizeSmallerBodies)
             .putBoolean(KEY_SHOW_PLAYER_DIVIDER_LINES, s.showPlayerDividerLines)
@@ -192,6 +194,7 @@ class SettingsRepository(context: Context, private val notices: NoticeCenter) {
         const val KEY_SHOW_JOINT_ANGLES = "showJointAngles"
         const val KEY_FIGURE_3D = "figure3d"
         const val KEY_HAND_CLOSE_UP = "handCloseUp"
+        const val KEY_SHOW_MUSCLES = "showMuscles"
         const val KEY_FINGER_TRACKING = "fingerTracking"
         const val KEY_PRIORITIZE_SMALLER_BODIES = "prioritizeSmallerBodies"
         const val KEY_SHOW_PLAYER_DIVIDER_LINES = "showPlayerDividerLines"

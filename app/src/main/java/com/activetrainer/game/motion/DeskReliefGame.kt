@@ -427,6 +427,9 @@ internal class DeskReliefGame(
         val update = logic.lastUpdates.firstOrNull { it != null }
         val aligned = !isRest && logic.lastUpdates.any { it?.stretchAligned == true }
         val breath = computeBreathState(logic.stageElapsedMs)
+        val muscles = if (breathing) null else ExerciseMusclesLibrary.forDesk(ex)
+        val pulsePhase = (ambientClockMs % 1200L) / 1200f * (2f * PI.toFloat())
+        val musclePulse = 0.5f + 0.5f * kotlin.math.sin(pulsePhase)
         val card = CoachCard(
             stage = when {
                 gettingReady -> tr("Get ready", "آماده شو")
@@ -442,7 +445,7 @@ internal class DeskReliefGame(
             ringValue = "${logic.stageSecondsLeft}",
             ringFraction = 1f - logic.stageProgress,
             title = ex.title,
-            subtitle = ex.targetArea,
+            subtitle = if (muscles != null && DemoFigure.showMuscles) null else ex.targetArea,
             hint = if (isRest && !breathing) {
                 tr("Get into position", "در وضعیت حرکت بعدی قرار بگیر")
             } else if (isRest) {
@@ -458,25 +461,26 @@ internal class DeskReliefGame(
                 val second = !isRest && demoFrame.secondStep && steps.count > 1
                 CoachStep(if (second) 2 else 1, steps.count, steps.caption(second))
             },
+            muscles = muscles,
+            musclePulse = musclePulse,
         )
         val status = if (!isRest && isHold) {
             logic.lastUpdates.firstOrNull { it?.stretchStatus != null }?.stretchStatus?.with(logic.formCoach.readout(primary)?.report)
         } else {
             null
         }
-        val pulsePhase = (ambientClockMs % 1200L) / 1200f * (2f * PI.toFloat())
         val guide = activeGuide
         val focus = ex.closeUp?.takeIf { !breathing && DemoFigure.showsHands }
         val blend = if (isRest) 0f else guideBlend
         val closeUp: ((Canvas, Float, Float, Float, Float) -> Unit)? = focus?.let {
-            { c, l, t, r, b -> guide.drawHands(c, it, blend, l, t, r, b, Studio.FIGURE, status, pulsePhase) }
+            { c, l, t, r, b -> guide.drawHands(c, it, blend, l, t, r, b, Studio.FIGURE, status, pulsePhase, muscles) }
         }
         hud.drawCoach(canvas, card, closeUp) { c, cx, cy, scale ->
             if (breathing) {
                 paint.color = ColorUtils.setAlphaComponent(Studio.CALM, (24 + breath.level * 40).toInt())
                 c.drawCircle(cx, cy - scale * 0.6f, scale * (0.9f + breath.level * 0.5f), paint)
             }
-            guide.draw(c, shapes, cx, cy, scale, Studio.FIGURE, status = status, pulsePhase = pulsePhase)
+            guide.draw(c, shapes, cx, cy, scale, Studio.FIGURE, status = status, pulsePhase = pulsePhase, muscles = muscles)
         }
         fx.draw(canvas)
     }

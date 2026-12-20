@@ -63,6 +63,9 @@ internal data class GuideHand(
         /** Degrees a finger folds at its middle and end joints when [joints] is 1: with the knuckle, past 180° in a fist. */
         val JOINT_DEGREES = floatArrayOf(96f, 62f)
 
+        /** Palm facing away from the viewer (toward the back). */
+        val BACK = Vec3(0f, 0f, -1f)
+
         /** Palm facing the floor, for a hand that continues the arm. */
         val DOWN = Vec3(0f, -1f, 0f)
 
@@ -72,15 +75,63 @@ internal data class GuideHand(
         /** Palm facing the screen's right, toward the body for the screen-left hand. */
         val SCREEN_RIGHT = Vec3(1f, 0f, 0f)
 
+        /** Palm facing the screen's left, away from the body for the screen-left hand. */
+        val SCREEN_LEFT = Vec3(-1f, 0f, 0f)
+
         /** Palm facing the ceiling. */
         val UP = Vec3(0f, 1f, 0f)
 
         /** Fingers loose and a little curled, as a hand rests. */
         val RELAXED = GuideHand(knuckles = 0.2f, joints = 0.25f, spread = 0.1f)
 
+        /** Relaxed hanging hand with palm facing inward toward the body. */
+        val RELAXED_IN = RELAXED.copy(palm = SCREEN_RIGHT)
+
+        /** Gently open flat hand with fingers together, as in yoga poses and stretches. */
+        val OPEN = GuideHand(knuckles = 0.06f, joints = 0.08f, spread = 0.08f)
+
         val FIST = GuideHand(knuckles = 1f, joints = 1f)
+
+        /** Closed fist with palm facing inward (running, jump rope, rows, overhead press rack). */
+        val FIST_IN = FIST.copy(palm = SCREEN_RIGHT)
+
+        /** Closed fist with knuckles up / palm facing down (horizontal boxing punch). */
+        val FIST_DOWN = FIST.copy(palm = DOWN)
+
+        /** Closed fist with palm facing the viewer (overhead press / front guard). */
+        val FIST_FRONT = FIST.copy(palm = FRONT)
+
+        /** Hand planted flat on the floor beneath the shoulder (plank, tabletop, crouch), fingers pointing forward. */
+        val FLOOR_PALM = GuideHand(knuckles = 0.04f, joints = 0.05f, spread = 0.22f, bend = 84f, palm = BACK)
+
+        /** Hand propped flat on the floor behind the hips (long sitting in Knee Care), fingers pointing back. */
+        val PROP_PALM = GuideHand(knuckles = 0.05f, joints = 0.06f, spread = 0.18f, bend = 76f, palm = FRONT)
+
+        /** Hand resting flat on the floor beside the hips when lying on the back (bridges, crunches). */
+        val MAT_DOWN = GuideHand(knuckles = 0.08f, joints = 0.10f, spread = 0.10f, palm = DOWN)
 
         /** Knuckles straight, fingers folded down to touch the palm's top. */
         val HOOK = GuideHand(joints = 1f)
     }
+}
+
+/** How one foot and its toes are posed on the 3D figure. */
+internal enum class FootPose {
+    /** Flat on the floor when the shin is near vertical; softly relaxed (slightly pointed) otherwise. */
+    AUTO,
+
+    /** Foot flat against the floor. */
+    FLAT,
+
+    /** Ankle plantarflexed (toes softly pointed along the shin: prone floor moves, tabletop, kicks). */
+    POINTED,
+
+    /** Ankle flexed with toes tucked under to bear weight on the balls of the feet (planks, lunges). */
+    TUCKED_TOES,
+
+    /** Heel lifted high onto the ball of the foot (calf raises). */
+    TIPTOE,
+
+    /** Flat on the floor with toes turned naturally outward (sumo squat, goddess, warrior). */
+    TURNED_OUT,
 }

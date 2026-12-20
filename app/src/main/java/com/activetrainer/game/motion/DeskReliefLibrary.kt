@@ -205,6 +205,7 @@ internal object DeskReliefGuides {
         GuideLimb(shoulder.mirrored(), Point(0.52f, -0.46f), Point(0.62f, 0.06f)),
         stand,
         stand.mirrored(),
+        shoulderLift = -8f,
     ).withHands(GuideHand.RELAXED.copy(palm = GuideHand.SCREEN_RIGHT))
 
     /** Elevated shrug/lift start position before pressing shoulders down. */
@@ -213,14 +214,18 @@ internal object DeskReliefGuides {
         GuideLimb(shoulder.mirrored(), Point(0.66f, -1.14f), Point(0.56f, -1.58f)),
         stand,
         stand.mirrored(),
+        shoulderLift = 12f,
     ).withHands(GuideHand.RELAXED.copy(palm = GuideHand.SCREEN_RIGHT))
 
-    /** Left upper-trap release: left arm presses down heavy, right hand lifts gently overhead to tilt right. */
+    /** Left upper-trap release: left arm presses down heavy, head tilts gently right, right hand supports overhead. */
     val TRAP_RELEASE_LEFT = PoseGuide(
         GuideLimb(Point(-0.40f, -0.94f), Point(-0.50f, -0.42f), Point(-0.56f, 0.14f)),
-        GuideLimb(Point(0.36f, -1.04f), Point(0.62f, -1.36f), Point(0.18f, -1.52f)),
+        GuideLimb(Point(0.36f, -1.04f), Point(0.66f, -1.36f), Point(0.32f, -1.56f)),
         stand,
         stand.mirrored(),
+        leftHand = GuideHand.OPEN.copy(palm = GuideHand.SCREEN_LEFT, bend = 55f),
+        rightHand = GuideHand.RELAXED.copy(palm = GuideHand.DOWN),
+        headTilt = 26f,
     )
 
     /** Goalpost / cactus chest opener for tight desk pectorals. */
@@ -234,37 +239,39 @@ internal object DeskReliefGuides {
         stand.mirrored(),
     ).withHands(GuideHand.RELAXED.copy(bend = -8.6f, palm = Vec3(-0.003f, -0.995f, -0.101f), tilt = -38.3f))
 
-    /** Scapular rows pull: elbows pulled wide and back to squeeze shoulder blades. */
+    /** Scapular rows pull: elbows pulled wide and back with closed fists to squeeze shoulder blades. */
     val ROW_SQUEEZE = PoseGuide(
         GuideLimb(shoulder, Point(-0.92f, -0.82f), Point(-1.12f, -0.86f)),
         GuideLimb(shoulder.mirrored(), Point(0.92f, -0.82f), Point(1.12f, -0.86f)),
         stand,
         stand.mirrored(),
-    ).withHands(GuideHand.RELAXED.copy(palm = GuideHand.DOWN))
+    ).withHands(GuideHand.FIST.copy(palm = GuideHand.DOWN))
 
-    /** Wall angels W-position: elbows tucked low and back, forearms vertical. */
+    /** Wall angels W-position: elbows tucked low and back, forearms vertical, palms open forward. */
     val WALL_ANGEL_W = PoseGuide(
         GuideLimb(shoulder, Point(-0.74f, -0.62f), Point(-0.94f, -1.08f)),
         GuideLimb(shoulder.mirrored(), Point(0.74f, -0.62f), Point(0.94f, -1.08f)),
         stand,
         stand.mirrored(),
-    )
+    ).withHands(GuideHand.OPEN.copy(palm = GuideHand.FRONT))
 
-    /** Wall angels Y-position: arms gliding tall and slightly wide overhead. */
+    /** Wall angels Y-position: arms gliding tall and slightly wide overhead, palms open forward. */
     val WALL_ANGEL_Y = PoseGuide(
         GuideLimb(shoulder, Point(-0.68f, -1.38f), Point(-0.96f, -1.84f)),
         GuideLimb(shoulder.mirrored(), Point(0.68f, -1.38f), Point(0.96f, -1.84f)),
         stand,
         stand.mirrored(),
-    )
+    ).withHands(GuideHand.OPEN.copy(palm = GuideHand.FRONT))
 
-    /** Thoracic open-book sweep left: left arm opens wide, right hand crosses chest. */
+    /** Thoracic open-book sweep left: chest and gaze rotate left as the left arm opens wide. */
     val OPEN_BOOK_LEFT = PoseGuide(
         GuideLimb(shoulder, Point(-0.92f, -0.96f), Point(-1.42f, -0.98f)),
         GuideLimb(shoulder.mirrored(), Point(0.24f, -0.78f), Point(-0.14f, -0.88f)),
         stand,
         stand.mirrored(),
-    )
+        torsoYaw = -24f,
+        headYaw = -26f,
+    ).withHands(GuideHand.OPEN.copy(palm = GuideHand.FRONT))
 
     /** Neutral open-palm posture reset. */
     val POSTURE_RESET = PoseGuide(
@@ -272,7 +279,7 @@ internal object DeskReliefGuides {
         GuideLimb(shoulder.mirrored(), Point(0.56f, -0.56f), Point(0.72f, -0.14f)),
         stand,
         stand.mirrored(),
-    )
+    ).withHands(GuideHand.OPEN.copy(palm = GuideHand.FRONT))
 
     private fun Point.mirrored() = copy(x = -x)
 }

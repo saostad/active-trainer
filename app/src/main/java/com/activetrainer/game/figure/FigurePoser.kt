@@ -1,10 +1,12 @@
 package com.activetrainer.game.figure
 
+import com.activetrainer.game.motion.FootPose
 import com.activetrainer.game.motion.GuideHand
 import com.activetrainer.game.motion.GuideLimb
 import com.activetrainer.game.motion.GuideView
 import com.activetrainer.game.motion.Point
 import com.activetrainer.game.motion.PoseGuide
+import kotlin.math.PI
 import kotlin.math.acos
 import kotlin.math.atan2
 import kotlin.math.floor
@@ -43,14 +45,17 @@ internal class FigureSkeleton(val asset: FigureAsset) {
     val pelvis = asset.bone("pelvis")
     val spine = intArrayOf(asset.bone("spine_01"), asset.bone("spine_02"), asset.bone("spine_03"))
     val neck = asset.bone("neck_01")
+    val head = asset.bone("head")
 
     /** Index 0 is the screen-left side (the figure's right, since it faces the viewer), 1 the screen-right side. */
+    val clavicle = intArrayOf(asset.bone("clavicle_r"), asset.bone("clavicle_l"))
     val upperArm = intArrayOf(asset.bone("upperarm_r"), asset.bone("upperarm_l"))
     val lowerArm = intArrayOf(asset.bone("lowerarm_r"), asset.bone("lowerarm_l"))
     val hand = intArrayOf(asset.bone("hand_r"), asset.bone("hand_l"))
     val thigh = intArrayOf(asset.bone("thigh_r"), asset.bone("thigh_l"))
     val calf = intArrayOf(asset.bone("calf_r"), asset.bone("calf_l"))
     val foot = intArrayOf(asset.bone("foot_r"), asset.bone("foot_l"))
+    val ball = intArrayOf(asset.bone("ball_r"), asset.bone("ball_l"))
 
     val restPose = FigurePose(boneCount).also { pose ->
         asset.bones.forEachIndexed { i, bone -> pose.rotations[i] = bone.restRotation }
@@ -179,6 +184,9 @@ internal object FigurePoser {
     private const val PELVIS_TILT_FROM = 45f
     private const val PELVIS_TILT_FULL = 90f
 
+    /** Progressive share of spine bending across spine_01, spine_02, spine_03 (sums to 1). */
+    private val SPINE_WEIGHTS = floatArrayOf(0.22f, 0.36f, 0.42f)
+
     /** Degrees each finger bone folds when fully bent, knuckle first. */
     private val FINGER_CURL = floatArrayOf(GuideHand.KNUCKLE_DEGREES, GuideHand.JOINT_DEGREES[0], GuideHand.JOINT_DEGREES[1])
     private val THUMB_CURL = floatArrayOf(30f, 36f, 50f)
@@ -208,12 +216,36 @@ internal object FigurePoser {
         val trunk = aim(shoulderCentre.x - hipCentre.x, shoulderCentre.y - hipCentre.y, TRUNK * ARM_FLAT, 1f)
         val restTrunk = mid(skeleton.restPosition[skeleton.upperArm[0]], skeleton.restPosition[skeleton.upperArm[1]]) -
             skeleton.restHipCentre
-        // A trunk tipped well over takes the pelvis with it, so a figure lying down lies flat instead of folding at the waist.
-        val tip = Quat.fromTo(restTrunk, trunk)
-        val tilt = Math.toDegrees(acos(restTrunk.normalized().dot(trunk.normalized()).coerceIn(-1f, 1f).toDouble())).toFloat()
-        val pelvisShare = ((tilt - PELVIS_TILT_FROM) / (PELVIS_TILT_FULL - PELVIS_TILT_FROM)).coerceIn(0f, 1f)
-        val pelvisTurn = tip.fraction(pelvisShare)
-        val spineStep = tip.fraction((1f - pelvisShare) / skeleton.spine.size)
+        val pelvisTurn: Quat
+        val spineSteps: Array<Quat>
+        if (view != GuideView.FRONT || guide.pelvisPitch != null) {
+            // In side views (or whenever pelvisPitch is explicit), pitch around the figure's true left-right X axis
+            // so deep forward folds (>120 deg) never flip sideways and crunches/back-extensions keep the pelvis grounded.
+            val restPitch = atan2(restTrunk.z, restTrunk.y)
+            val totalPitch = atan2(trunk.z, trunk.y)
+            val deltaPitch = wrapRadians(totalPitch - restPitch)
+            val pitchAxis = Vec3(1f, 0f, 0f)
+            if (guide.pelvisPitch != null) {
+                val pDelta = wrapRadians(radians(guide.pelvisPitch) - restPitch)
+                val sDelta = wrapRadians(deltaPitch - pDelta)
+                pelvisTurn = Quat.axisAngle(pitchAxis, pDelta)
+                spineSteps = Array(skeleton.spine.size) { i -> Quat.axisAngle(pitchAxis, sDelta * SPINE_WEIGHTS[i]) }
+            } else {
+                val tiltDeg = Math.toDegrees(kotlin.math.abs(deltaPitch).toDouble()).toFloat()
+                val pelvisShare = ((tiltDeg - PELVIS_TILT_FROM) / (PELVIS_TILT_FULL - PELVIS_TILT_FROM)).coerceIn(0f, 1f)
+                pelvisTurn = Quat.axisAngle(pitchAxis, deltaPitch * pelvisShare)
+                val sDelta = deltaPitch * (1f - pelvisShare)
+                spineSteps = Array(skeleton.spine.size) { i -> Quat.axisAngle(pitchAxis, sDelta * SPINE_WEIGHTS[i]) }
+            }
+        } else {
+            // Front view: a trunk tipped well over (e.g. side-lying) takes the pelvis with it.
+            val tip = Quat.fromTo(restTrunk, trunk)
+            val tilt = Math.toDegrees(acos(restTrunk.normalized().dot(trunk.normalized()).coerceIn(-1f, 1f).toDouble())).toFloat()
+            val pelvisShare = ((tilt - PELVIS_TILT_FROM) / (PELVIS_TILT_FULL - PELVIS_TILT_FROM)).coerceIn(0f, 1f)
+            pelvisTurn = tip.fraction(pelvisShare)
+            val step = tip.fraction((1f - pelvisShare) / skeleton.spine.size)
+            spineSteps = Array(skeleton.spine.size) { step }
+        }
 
         val targets = HashMap<Int, Vec3>(8)
         val arms = arrayOf(guide.leftArm, guide.rightArm)
@@ -233,17 +265,34 @@ internal object FigurePoser {
         }
 
         val hands = arrayOf(guide.leftHand, guide.rightHand)
+        val feet = arrayOf(guide.leftFoot, guide.rightFoot)
         val curlAxes = Array(2) { arrayOfNulls<Vec3>(5) }
         val global = arrayOfNulls<Quat>(bones.size)
+        val trunkAxis = trunk.normalized()
         for (b in skeleton.order) {
             val parent = bones[b].parent
             val parentRotation = if (parent < 0) Quat.IDENTITY else global[parent]!!
             val base = (parentRotation * bones[b].restRotation).normalized()
             val target = targets[b]
             val role = skeleton.fingerRole[b]
+            val spineIdx = skeleton.spine.indexOf(b)
             val rotation = when {
                 b == skeleton.pelvis -> (pelvisTurn * base).normalized()
-                b in skeleton.spine -> (spineStep * base).normalized()
+                spineIdx >= 0 -> {
+                    var r = (spineSteps[spineIdx] * base).normalized()
+                    if (guide.torsoYaw != 0f) {
+                        r = (Quat.axisAngle(trunkAxis, radians(guide.torsoYaw * SPINE_WEIGHTS[spineIdx])) * r).normalized()
+                    }
+                    r
+                }
+                b == skeleton.neck || b == skeleton.head -> {
+                    val share = if (b == skeleton.neck) 0.42f else 0.58f
+                    poseHeadBone(base, global[skeleton.spine.last()]!!, skeleton, guide, share)
+                }
+                b == skeleton.clavicle[0] || b == skeleton.clavicle[1] -> {
+                    val side = if (b == skeleton.clavicle[0]) 0 else 1
+                    poseClavicle(base, global[skeleton.spine.last()]!!, skeleton, side, guide.shoulderLift)
+                }
                 target != null -> {
                     val pointing = base.rotate(bones[skeleton.childOf(b)].restTranslation)
                     val aimed = (Quat.fromTo(pointing, target) * base).normalized()
@@ -258,14 +307,85 @@ internal object FigurePoser {
                     shapeFinger(base, bones[skeleton.childOf(b)].restTranslation, global[skeleton.hand[side]]!!, skeleton, side,
                         (role / 10) % 10, role % 10, hands[side]!!, curlAxes[side])
                 }
-                b == skeleton.foot[0] -> Quat.slerp(base, skeleton.restRotation[b], footFlat[0])
-                b == skeleton.foot[1] -> Quat.slerp(base, skeleton.restRotation[b], footFlat[1])
+                b == skeleton.foot[0] -> poseFoot(base, skeleton, 0, feet[0], footFlat[0])
+                b == skeleton.foot[1] -> poseFoot(base, skeleton, 1, feet[1], footFlat[1])
+                b == skeleton.ball[0] -> poseBall(base, global[skeleton.foot[0]]!!, skeleton, 0, feet[0])
+                b == skeleton.ball[1] -> poseBall(base, global[skeleton.foot[1]]!!, skeleton, 1, feet[1])
                 else -> base
             }
             global[b] = rotation
             out.rotations[b] = (parentRotation.conjugate() * rotation).normalized()
         }
         out.pelvis = bones[skeleton.pelvis].restTranslation
+    }
+
+    /** Applies head tilt, yaw, and pitch in the upper chest's current orientation frame. */
+    private fun poseHeadBone(base: Quat, chestRot: Quat, skeleton: FigureSkeleton, guide: PoseGuide, share: Float): Quat {
+        if (guide.headTilt == 0f && guide.headYaw == 0f && guide.headPitch == 0f) return base
+        val chestDelta = (chestRot * skeleton.restRotation[skeleton.spine.last()].conjugate()).normalized()
+        val right = chestDelta.rotate(Vec3(1f, 0f, 0f))
+        val up = chestDelta.rotate(Vec3(0f, 1f, 0f))
+        val forward = chestDelta.rotate(Vec3(0f, 0f, 1f))
+        var r = base
+        if (guide.headYaw != 0f) r = (Quat.axisAngle(up, radians(guide.headYaw * share)) * r).normalized()
+        if (guide.headPitch != 0f) r = (Quat.axisAngle(right, radians(guide.headPitch * share)) * r).normalized()
+        if (guide.headTilt != 0f) r = (Quat.axisAngle(forward, radians(-guide.headTilt * share)) * r).normalized()
+        return r
+    }
+
+    /** Lifts (positive) or depresses (negative) a clavicle around the chest's front-back axis. */
+    private fun poseClavicle(base: Quat, chestRot: Quat, skeleton: FigureSkeleton, side: Int, liftDegrees: Float): Quat {
+        if (liftDegrees == 0f) return base
+        val chestDelta = (chestRot * skeleton.restRotation[skeleton.spine.last()].conjugate()).normalized()
+        val forward = chestDelta.rotate(Vec3(0f, 0f, 1f))
+        // side 0 is screen-left (-X): rotating around +Z by -angle lifts -X toward +Y.
+        val sign = if (side == 0) -1f else 1f
+        return (Quat.axisAngle(forward, radians(liftDegrees * sign)) * base).normalized()
+    }
+
+    /** Poses one foot (ankle pitch and turnout) for [mode]. */
+    private fun poseFoot(base: Quat, skeleton: FigureSkeleton, side: Int, mode: FootPose, flat: Float): Quat {
+        val rest = skeleton.restRotation[skeleton.foot[side]]
+        val footDelta = (base * rest.conjugate()).normalized()
+        val footRight = footDelta.rotate(Vec3(1f, 0f, 0f))
+        return when (mode) {
+            FootPose.AUTO -> {
+                if (flat > 0.01f) {
+                    Quat.slerp(base, rest, flat)
+                } else {
+                    // Horizontal or lifted leg: relax the ankle slightly (~18 deg plantarflexion) instead of a rigid 90-deg boot.
+                    (Quat.axisAngle(footRight, radians(18f)) * base).normalized()
+                }
+            }
+            FootPose.FLAT -> rest
+            FootPose.POINTED -> (Quat.axisAngle(footRight, radians(42f)) * base).normalized()
+            FootPose.TUCKED_TOES -> (Quat.axisAngle(footRight, radians(-28f)) * base).normalized()
+            FootPose.TIPTOE -> (Quat.axisAngle(Vec3(1f, 0f, 0f), radians(40f)) * rest).normalized()
+            FootPose.TURNED_OUT -> {
+                val levelled = Quat.slerp(base, rest, flat.coerceAtLeast(0.85f))
+                val sign = if (side == 0) -1f else 1f
+                (Quat.axisAngle(Vec3(0f, 1f, 0f), radians(28f * sign)) * levelled).normalized()
+            }
+        }
+    }
+
+    /** Bends the toe/ball joint so planks balance on tucked toes and calf raises stand on the balls of the feet. */
+    private fun poseBall(base: Quat, footRot: Quat, skeleton: FigureSkeleton, side: Int, mode: FootPose): Quat {
+        val angle = when (mode) {
+            FootPose.TUCKED_TOES -> -38f
+            FootPose.TIPTOE -> -40f
+            else -> return base
+        }
+        val footDelta = (footRot * skeleton.restRotation[skeleton.foot[side]].conjugate()).normalized()
+        val footRight = footDelta.rotate(Vec3(1f, 0f, 0f))
+        return (Quat.axisAngle(footRight, radians(angle)) * base).normalized()
+    }
+
+    private fun wrapRadians(rad: Float): Float {
+        var r = rad
+        while (r > PI) r -= (2.0 * PI).toFloat()
+        while (r < -PI) r += (2.0 * PI).toFloat()
+        return r
     }
 
     /**

@@ -377,6 +377,8 @@ internal class YogaTrainerGame(
             YogaTrainerStage.MASTERED -> 1f
             else -> logic.bestMasteryRatio()
         }
+        val muscles = ExerciseMusclesLibrary.forYoga(pose)
+        val pulsePhase = logic.sessionElapsedMs / 250f
         val card = CoachCard(
             stage = when (stage) {
                 YogaTrainerStage.TRANSITION -> tr("Move into the pose", "به حالت حرکت بروید")
@@ -405,11 +407,13 @@ internal class YogaTrainerGame(
             cueColor = if (stage == YogaTrainerStage.MASTERED || fb?.aligned == true) Studio.GOOD else Studio.TEXT,
             nextLabel = if (logic.nextPose != null) tr("Next", "بعدی") else tr("Final pose", "حرکت آخر"),
             next = logic.nextPose?.title,
+            muscles = muscles,
+            musclePulse = 0.5f + 0.5f * sin(pulsePhase),
         )
         val morphT = (morphMs.toFloat() / MORPH_MS).coerceIn(0f, 1f)
         val guide = if (morphT < 1f) previousGuide.lerp(pose.guide, morphT) else pose.guide
         hud.drawCoach(canvas, card) { c, cx, cy, scale ->
-            guide.draw(c, shapes, cx, cy, scale, Studio.FIGURE, fb?.status?.with(fb.form), logic.sessionElapsedMs / 250f)
+            guide.draw(c, shapes, cx, cy, scale, Studio.FIGURE, fb?.status?.with(fb.form), pulsePhase, muscles = muscles)
         }
         fx.draw(canvas)
     }

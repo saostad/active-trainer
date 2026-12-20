@@ -246,9 +246,11 @@ class MainActivity : ComponentActivity() {
                 intent.getBooleanExtra("sim_circuit_rest", false),
             )
         }
-        if (intent.hasExtra("sim_pose_gallery")) {
-            // A page of the circuit demo poses, from 0; -1 returns to the session.
-            app.engine.debugPoseGallery(intent.getIntExtra("sim_pose_gallery", 0).takeIf { it >= 0 })
+        if (intent.hasExtra("sim_pose_gallery") || intent.hasExtra("sim_gallery_group")) {
+            // A page of demo poses or muscle maps, from 0; -1 returns to the session.
+            val group = intent.getStringExtra("sim_gallery_group")
+            val page = if (intent.hasExtra("sim_pose_gallery")) intent.getIntExtra("sim_pose_gallery", 0).takeIf { it >= 0 } else 0
+            app.engine.debugPoseGallery(page, group)
         }
     }
 

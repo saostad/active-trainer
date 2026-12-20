@@ -439,6 +439,9 @@ internal class MorningWorkoutGame(
         val update = logic.lastUpdates.firstOrNull()
         val aligned = !isRest && update?.stretchAligned == true
         val breath = currentBreath()
+        val muscles = if (isRest) null else ExerciseMusclesLibrary.forWorkout(ex)
+        val pulsePhase = logic.elapsedMs / 220f
+        val musclePulse = 0.5f + 0.5f * sin(pulsePhase)
         val card = CoachCard(
             stage = when {
                 isRest -> tr("Rest · Up next", "استراحت · حرکت بعدی")
@@ -464,6 +467,8 @@ internal class MorningWorkoutGame(
             nextLabel = if (logic.nextStep != null) tr("Next", "بعدی") else tr("Final exercise", "حرکت آخر"),
             next = logic.nextStep?.exercise?.title,
             badge = if (ex.seated) tr("Seated on the floor", "نشسته روی زمین") else null,
+            muscles = muscles,
+            musclePulse = musclePulse,
         )
         val status = if (!isRest && isStretch) update?.stretchStatus?.with(logic.formCoach.readout(primary)?.report) else null
         hud.drawCoach(canvas, card) { c, cx, cy, scale ->
@@ -474,7 +479,7 @@ internal class MorningWorkoutGame(
             // A capture clip loops once per rep: two tempo beats.
             val clip = if (isRest) null else ex.demoClip
             val clipCycles = logic.elapsedMs / (ex.tempoMs * 2f).coerceAtLeast(400f)
-            activeGuide.draw(c, shapes, cx, cy, scale, Studio.FIGURE, status, logic.elapsedMs / 220f, clip, clipCycles)
+            activeGuide.draw(c, shapes, cx, cy, scale, Studio.FIGURE, status, pulsePhase, clip, clipCycles, muscles = muscles)
         }
         fx.draw(canvas)
     }
