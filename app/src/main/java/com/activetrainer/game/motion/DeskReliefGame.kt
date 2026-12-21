@@ -4,6 +4,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import androidx.core.graphics.ColorUtils
+import com.activetrainer.audio.HandCoachLine
 import com.activetrainer.audio.MusicMood
 import com.activetrainer.audio.SoundFx
 import com.activetrainer.audio.VoiceCue
@@ -39,20 +40,21 @@ private fun SessionFormCoach.startExercise(exercise: DeskExercise) =
     startExercise(DeskForms.forExercise(exercise), exercise.tempoMs)
 
 internal class DeskReliefLogic(
-    private val schedule: List<ScheduledDeskStep>,
+    schedule: List<ScheduledDeskStep>,
     private val tolerance: Float,
     playerCount: Int,
     form: FormCheckConfig = FormCheckConfig.from(AppSettings()),
     /** False when finger tracking is off in Settings, so moves counted on the fingers say they cannot count. */
     private val fingersTracked: Boolean = true,
 ) {
+    private var schedule = schedule
     var stepIndex = 0
         private set
     var stage = if (schedule.first().restMs == 0L) DeskReliefStage.WORK else DeskReliefStage.REST
         private set
     var stageElapsedMs = 0L
         private set
-    private val totalDurationMs = schedule.sumOf { it.totalMs }
+    private var totalDurationMs = schedule.sumOf { it.totalMs }
     var elapsedMs = 0L
         private set
 
@@ -97,6 +99,15 @@ internal class DeskReliefLogic(
         get() = if (totalDurationMs <= 0L) 1f else (elapsedMs.toFloat() / totalDurationMs).coerceIn(0f, 1f)
 
     fun consumeEvents(): List<DeskReliefEvent> = events.toList().also { events.clear() }
+
+    /** Carries on with [plan], the same moves with other pause lengths, from the start of the current move's pause. */
+    fun replan(plan: List<ScheduledDeskStep>) {
+        if (stage == DeskReliefStage.COMPLETE) return
+        schedule = plan
+        totalDurationMs = plan.sumOf { it.totalMs }
+        elapsedMs = plan.take(stepIndex).sumOf { it.totalMs }
+        jumpTo(stepIndex, DeskReliefStage.REST)
+    }
 
     internal fun jumpTo(targetStepIndex: Int, targetStage: DeskReliefStage) {
         stepIndex = targetStepIndex.coerceIn(0, schedule.lastIndex)
@@ -169,24 +180,62 @@ internal class DeskReliefLogic(
     }
 }
 
-/** A guided relief session: the desk break, or with [program] KNEE the knee-care floor routine. */
+/** A guided relief session: the desk break, or with [program] KNEE the knee-care floor routine, or HAND the coached hand routine. */
 internal class DeskReliefGame(
     settings: AppSettings,
     private val sound: SoundFx,
     private val progressRepo: GameProgressRepository? = null,
     private val program: ReliefProgram = ReliefProgram.DESK,
 ) : Game {
-    override val kind = if (program == ReliefProgram.KNEE) GameKind.KNEE_CARE else GameKind.DESK_RELIEF
+    override val kind = when (program) {
+        ReliefProgram.DESK -> GameKind.DESK_RELIEF
+        ReliefProgram.KNEE -> GameKind.KNEE_CARE
+        ReliefProgram.HAND -> GameKind.HAND_CARE
+    }
     private val knee = program == ReliefProgram.KNEE
+    private val hand = program == ReliefProgram.HAND
 
-    private val durationMinutes = if (knee) settings.kneeCareDuration.minutes else settings.deskReliefDuration.minutes
-    private val schedule = if (knee) {
-        DeskReliefPlanner.buildSchedule(settings.kneeCareDuration, settings.kneeCareWorkSeconds, settings.kneeCareRestSeconds)
-    } else {
-        DeskReliefPlanner.buildSchedule(
+    private val handHoldMs = HandCareSession.holdMs(settings)
+    private var language = AppLocale.current
+    private var routine = if (hand) HandCareSession.plans(settings) else emptyList()
+    private val durationMinutes = when (program) {
+        ReliefProgram.DESK -> settings.deskReliefDuration.minutes
+        ReliefProgram.KNEE -> settings.kneeCareDuration.minutes
+        ReliefProgram.HAND -> HandCareSession.minutes(routine)
+    }
+    private var schedule = when (program) {
+        ReliefProgram.DESK -> DeskReliefPlanner.buildSchedule(
             settings.deskReliefDuration, settings.deskReliefWorkSeconds, settings.deskReliefReadySeconds, settings.deskReliefBreakSeconds,
         )
+        ReliefProgram.KNEE -> DeskReliefPlanner.buildSchedule(settings.kneeCareDuration, settings.kneeCareWorkSeconds, settings.kneeCareRestSeconds)
+        ReliefProgram.HAND -> DeskReliefPlanner.handSchedule(settings.handCareWorkSeconds) { i, _ -> routine[i].introMs }
     }
+
+    /** What the coach says and shows for each step; null for a move of the whole body. */
+    private var coaching: List<HandCoachPlan?> =
+        if (hand) routine else schedule.map { HandCareSession.deskPlan(it.exercise, it.workMs, settings) }
+    private val plan: HandCoachPlan? get() = coaching[logic.currentStep.index]
+
+    /** How far into its coaching the current hand move is; the hand routine explains during the pause before the move. */
+    private val planMs: Long
+        get() = when {
+            !hand -> if (logic.stage == DeskReliefStage.WORK) logic.stageElapsedMs else 0L
+            logic.stage == DeskReliefStage.WORK -> logic.currentStep.restMs + logic.stageElapsedMs
+            else -> logic.stageElapsedMs
+        }
+    /** The coach is the only guide when the voice is on; without it, or by choice, the words are written out. */
+    private var captions = showsCaptions(settings)
+    private var waitedMs = 0L
+    private var unseenMs = 0L
+    private var alignedMs = 0L
+    private var praised = false
+    private var askedForHands = false
+    private var spokenStep = -1
+    private var spokenMs = -1L
+    private val handStage = HandStage()
+
+    /** How far the picture has moved aside for the hand routine's wide panel, 0..1. */
+    private var aside = 0f
     private val logic = DeskReliefLogic(
         schedule = schedule,
         tolerance = settings.poseTolerancePercent / 100f,
@@ -206,6 +255,7 @@ internal class DeskReliefGame(
     private val angles = AngleOverlay()
     private var lastPoses: Map<Int, MotionPose> = emptyMap()
     private var showJointAngles = settings.showJointAngles
+    private val fingersTracked = settings.fingerTracking
     private val figurePulseMs = settings.figurePulseMs.toFloat()
     private var ambientClockMs = 0L
 
@@ -259,8 +309,15 @@ internal class DeskReliefGame(
 
     override val roundFinished: Boolean get() = logic.isComplete
     override val musicActive: Boolean get() = hasStarted && !roundFinished
-    override val wantsHands: Boolean get() = hasStarted && !roundFinished && logic.formCoach.usesHands
-    override val currentMusicMood: MusicMood? get() = if (musicActive) logic.currentStep.exercise.phase.mood else null
+    override val wantsHands: Boolean
+        get() = hasStarted && !roundFinished && (logic.formCoach.usesHands || logic.currentStep.exercise.trackingKind.readsFingers)
+    override val cameraShift: Float
+        get() {
+            if (!hand || roundFinished) return 0f
+            val eased = aside * aside * (3f - 2f * aside)
+            return eased * SessionHud.HAND_CAMERA_SHIFT * if (AppLocale.isPersian) -1f else 1f
+        }
+    override val currentMusicMood: MusicMood? get() = if (musicActive) if (hand) kind.musicMood else logic.currentStep.exercise.phase.mood else null
 
     override fun animateResults(dtMs: Long) {
         fx.update(dtMs)
@@ -285,30 +342,42 @@ internal class DeskReliefGame(
             }
         }
 
+        captions = showsCaptions(settings)
+        if (AppLocale.current != language) changeLanguage(settings)
+
         lastPoses = poses
         showJointAngles = settings.showJointAngles
 
         if (!hasStarted) {
-            if (poses.isEmpty()) return
+            if (poses.isEmpty()) {
+                if (hand) askToSitDown(dtMs)
+                return
+            }
             if (countdownRemainingMs > 0L) {
                 countdownRemainingMs = (countdownRemainingMs - dtMs).coerceAtLeast(0L)
                 val sec = ceil(countdownRemainingMs / 1000.0).toInt()
                 if (sec > 0 && sec != lastCountdownTick) {
                     if (settings.soundOn) sound.play(SoundFx.Sfx.TICK)
-                    VoiceCue.forCountdown(sec)?.let { sound.speak(it, interrupt = true) }
+                    // The hand coach has the only voice in the hand routine, and greets the person next.
+                    if (!hand) VoiceCue.forCountdown(sec)?.let { sound.speak(it, interrupt = true) }
                     lastCountdownTick = sec
                 }
                 if (countdownRemainingMs > 0L) return
             }
             hasStarted = true
             if (settings.soundOn) sound.play(SoundFx.Sfx.GO)
-            sound.speak(VoiceCue.COUNT_GO, interrupt = true)
+            if (!hand) sound.speak(VoiceCue.COUNT_GO, interrupt = true)
             lastBreathInhaling = null
         }
 
+        aside = (aside + dtMs / ASIDE_MS).coerceAtMost(1f)
         logic.advance(dtMs, poses)
+        if (!logic.isComplete) {
+            speakCoaching()
+            respondToHands(dtMs, poses.values, settings)
+        }
 
-        val isBreathingStage = (logic.stage == DeskReliefStage.REST && (knee || logic.currentStep.breathingBreak)) ||
+        val isBreathingStage = plan == null && (logic.stage == DeskReliefStage.REST && (knee || logic.currentStep.breathingBreak)) ||
             (logic.stage == DeskReliefStage.WORK && logic.currentStep.exercise.trackingKind.holds)
         if (isBreathingStage && logic.stageElapsedMs >= 2_500L && logic.stageSecondsLeft > 3) {
             val inhaling = computeBreathState(logic.stageElapsedMs).inhaling
@@ -319,10 +388,12 @@ internal class DeskReliefGame(
         }
 
         val secLeft = logic.stageSecondsLeft
-        if (secLeft in 1..3 && secLeft != lastStageTick) {
+        // The hand coach is still talking when an explanation ends, so only the end of the move itself counts down.
+        val countsDown = !hand || logic.stage == DeskReliefStage.WORK
+        if (countsDown && secLeft in 1..3 && secLeft != lastStageTick) {
             lastStageTick = secLeft
             if (settings.soundOn) sound.play(SoundFx.Sfx.TICK)
-            VoiceCue.forCountdown(secLeft)?.let { sound.speak(it, interrupt = true) }
+            if (!hand) VoiceCue.forCountdown(secLeft)?.let { sound.speak(it, interrupt = true) }
         } else if (secLeft > 3) {
             lastStageTick = -1
         }
@@ -339,7 +410,7 @@ internal class DeskReliefGame(
                     lastStageTick = -1
                     lastBreathInhaling = null
                     if (settings.soundOn) sound.play(SoundFx.Sfx.GO)
-                    sound.speak(VoiceCue.COUNT_GO, interrupt = true)
+                    if (!hand) sound.speak(VoiceCue.COUNT_GO, interrupt = true)
                 }
                 DeskReliefEvent.ENTER_REST -> {
                     lastStageTick = -1
@@ -355,10 +426,87 @@ internal class DeskReliefGame(
                     val target = (schedule.size * 2).coerceAtLeast(8)
                     progressRepo?.recordRound(kind, score, target = target, won = true, bestStreak = bestReps)
                     if (settings.soundOn) sound.play(SoundFx.Sfx.STAR_AWARD)
-                    sound.speak(VoiceCue.YOGA_COMPLETE, interrupt = true)
+                    sound.speak(if (hand) HandCoachLine.HAND_OUTRO else VoiceCue.YOGA_COMPLETE, interrupt = true)
                 }
             }
         }
+    }
+
+    private fun showsCaptions(settings: AppSettings) =
+        settings.handCoachCaptions || !settings.voiceCoachOn || settings.voiceVolumePercent <= 0f
+
+    /** With nobody in view yet, the coach says how to sit, and again now and then. */
+    private fun askToSitDown(dtMs: Long) {
+        val before = waitedMs - WAIT_LEAD_MS
+        waitedMs += dtMs
+        val now = waitedMs - WAIT_LEAD_MS
+        if (now >= 0L && (before < 0L || before / WAIT_REPEAT_MS != now / WAIT_REPEAT_MS)) sound.speak(HandCoachLine.HAND_WAIT)
+    }
+
+    /**
+     * The other language's recordings run for other lengths, so the coaching is laid out again; the hand routine
+     * explains the current move afresh, as someone who just switched has not followed it.
+     */
+    private fun changeLanguage(settings: AppSettings) {
+        language = AppLocale.current
+        sound.stopVoice()
+        if (hand) {
+            routine = HandCareSession.plans(settings)
+            coaching = routine
+            schedule = DeskReliefPlanner.handSchedule(settings.handCareWorkSeconds) { i, _ -> routine[i].introMs }
+            logic.replan(schedule)
+            spokenStep = -1
+        } else {
+            coaching = schedule.map { HandCareSession.deskPlan(it.exercise, it.workMs, settings) }
+        }
+    }
+
+    /** Answers what the camera sees, once per move and only in a gap between the coach's own lines. */
+    private fun respondToHands(dtMs: Long, poses: Collection<MotionPose>, settings: AppSettings) {
+        val plan = plan ?: return
+        if (logic.stage != DeskReliefStage.WORK) {
+            unseenMs = 0L
+            alignedMs = 0L
+            praised = false
+            askedForHands = false
+            return
+        }
+        val exercise = logic.currentStep.exercise
+        val seen = poses.any { pose ->
+            if (exercise.trackingKind.readsFingers) pose.left.fingers != null || pose.right.fingers != null
+            else pose.left.hand != null || pose.right.hand != null
+        }
+        unseenMs = if (seen) 0L else unseenMs + dtMs
+        // Hands on a table are often below the picture, and that is fine: only the counting misses them.
+        val canLift = exercise != DeskExercise.TABLE_HOOK_PRESS && countsReps(exercise)
+        val primary = participants.firstOrNull() ?: 0
+        if (logic.lastUpdates[primary]?.stretchAligned == true) alignedMs += dtMs
+        val line = when {
+            canLift && !askedForHands && unseenMs >= settings.playerLossToleranceMs -> HandCoachLine.HAND_UNSEEN
+            !praised && (logic.stepReps[primary] >= PRAISE_REPS || alignedMs >= PRAISE_HOLD_MS) -> HandCoachLine.HAND_GOOD
+            else -> return
+        }
+        val room = line.spoken(language).durationMs + RESPONSE_GAP_MS
+        val now = planMs
+        if (plan.lines.any { it.atMs < now + room && it.endMs > now }) return
+        if (line == HandCoachLine.HAND_UNSEEN) askedForHands = true else praised = true
+        sound.speak(line)
+    }
+
+    /** Says the lines whose moment has come. A line the session jumped past, as after a long stall, stays unsaid. */
+    private fun speakCoaching() {
+        val plan = plan ?: return
+        if (!hand && logic.stage != DeskReliefStage.WORK) return
+        val step = logic.currentStep.index
+        val now = planMs
+        if (step != spokenStep) {
+            spokenStep = step
+            spokenMs = -1L
+        }
+        plan.starting(spokenMs, now).lastOrNull()?.let {
+            if (now - it.atMs < LATE_LINE_MS) sound.speak(it.line, interrupt = !it.beat)
+        }
+        spokenMs = now
     }
 
     override fun summary(): GameSummary {
@@ -366,8 +514,10 @@ internal class DeskReliefGame(
             !hasStarted && countdownRemainingMs == countdownTotalMs -> "Waiting for player"
             !hasStarted -> "Get ready"
             logic.isComplete && knee -> tr("Knee Care Complete", "تمرین زانو کامل شد")
+            logic.isComplete && hand -> tr("Hand Care Complete", "تمرین دست کامل شد")
             logic.isComplete -> tr("Relief Complete", "تمرین رفع خستگی کامل شد")
             knee -> tr("$durationMinutes min Knee Care", "تقویت زانو ${AppLocale.num(durationMinutes)} دقیقه‌ای")
+            hand -> tr("$durationMinutes min Hand Care", "مراقبت از دست ${AppLocale.num(durationMinutes)} دقیقه‌ای")
             else -> tr("$durationMinutes min Desk & Mouse Relief", "رفع خستگی میز و ماوس ${AppLocale.num(durationMinutes)} دقیقه‌ای")
         }
         return GameSummary(
@@ -398,25 +548,27 @@ internal class DeskReliefGame(
         val primary = participants.firstOrNull() ?: 0
         val totalReps = logic.totalReps.sum()
         val totalHold = logic.holdSeconds.sum()
+        hud.drawPictureEdge(canvas, cameraShift)
         hud.drawHeader(
             canvas,
             session = kind.title,
             step = tr(
-                "Exercise ${step.index + 1} of ${logic.totalSteps} · ${ex.phase.title}",
-                "حرکت ${AppLocale.num(step.index + 1)} از ${AppLocale.num(logic.totalSteps)} · ${ex.phase.title}",
+                "Exercise ${step.index + 1} of ${logic.totalSteps}" + if (hand) "" else " · ${ex.phase.title}",
+                "حرکت ${AppLocale.num(step.index + 1)} از ${AppLocale.num(logic.totalSteps)}" + if (hand) "" else " · ${ex.phase.title}",
             ),
             clock = SessionHud.clock(logic.remainingSessionSeconds),
             clockLabel = tr("Remaining", "باقی‌مانده"),
-            metrics = listOf(
+            metrics = listOfNotNull(
                 if (isHold) {
                     HudMetric(tr("${logic.holdSeconds[primary]}s", "${AppLocale.num(logic.holdSeconds[primary])} ث"), holdLabel)
                 } else {
-                    HudMetric("${logic.stepReps[primary]}", tr("Reps", "تکرار"))
+                    HudMetric(if (countsReps(ex)) "${logic.stepReps[primary]}" else "—", tr("Reps", "تکرار"))
                 },
-                if (!isRest && logic.formCoach.checksReps) goodFormMetric(primary)
+                if (hand) null
+                else if (!isRest && logic.formCoach.checksReps) goodFormMetric(primary)
                 else HudMetric("$totalReps", tr("Total reps", "کل تکرارها")),
             ),
-            segments = phaseWeights,
+            segments = if (hand) schedule.map { it.totalMs.toFloat() } else phaseWeights,
             progress = logic.sessionProgress,
         )
         hud.drawPlayers(
@@ -433,9 +585,35 @@ internal class DeskReliefGame(
 
         val update = logic.lastUpdates.firstOrNull { it != null }
         val aligned = !isRest && logic.lastUpdates.any { it?.stretchAligned == true }
+        val coached = plan
+        val coachedFrame = coached?.frameAt(planMs)
+        val caption = coached?.takeIf { captions && (hand || !isRest) }?.captionAt(planMs)?.spoken(AppLocale.current)?.text
+        val handPulse = ambientClockMs / figurePulseMs * (2f * PI.toFloat())
+        if (hand && coached != null && coachedFrame != null) {
+            hud.drawHandCoach(
+                canvas,
+                HandCard(
+                    stage = if (isRest) tr("Watch first", "اول نگاه کن") else tr("Follow along", "همراه شو"),
+                    stageColor = if (isRest) Studio.CALM else Studio.ACCENT,
+                    ringValue = "${logic.stageSecondsLeft}",
+                    ringFraction = 1f - logic.stageProgress,
+                    title = ex.title,
+                    steps = coached.demo.steps.map { it.name },
+                    step = coachedFrame.step,
+                    caption = if (captions) caption ?: ex.cue else null,
+                    nextLabel = if (logic.nextStep != null) tr("Next", "بعدی") else tr("Final exercise", "حرکت آخر"),
+                    next = logic.nextStep?.exercise?.title,
+                    // The voice gives feedback; only a missing count needs its reason in writing.
+                    live = update?.cue?.takeIf { !isRest && it != ex.cue && (captions || !countsReps(ex)) },
+                    liveColor = if (aligned) Studio.GOOD else Studio.WARN,
+                ),
+            ) { c, l, t, r, b -> handStage.draw(c, coached.demo, coachedFrame, l, t, r, b, handPulse) }
+            fx.draw(canvas)
+            return
+        }
         val breath = computeBreathState(logic.stageElapsedMs)
         val muscles = if (breathing) null else ExerciseMusclesLibrary.forDesk(ex)
-        val pulsePhase = ambientClockMs / figurePulseMs * (2f * PI.toFloat())
+        val pulsePhase = handPulse
         val musclePulse = 0.5f + 0.5f * kotlin.math.sin(pulsePhase)
         val card = CoachCard(
             stage = when {
@@ -460,12 +638,14 @@ internal class DeskReliefGame(
             } else {
                 ex.motionHint
             },
-            cue = if (isRest) ex.cue else update?.cue ?: ex.cue,
-            cueColor = if (aligned) Studio.GOOD else Studio.TEXT,
+            cue = caption ?: if (isRest) ex.cue else update?.cue ?: ex.cue,
+            cueColor = if (aligned && caption == null) Studio.GOOD else Studio.TEXT,
             nextLabel = if (logic.upcoming != null) tr("Next", "بعدی") else tr("Final exercise", "حرکت آخر"),
-            next = logic.upcoming?.exercise?.demoAt(logic.stageElapsedMs),
+            next = logic.upcoming?.exercise?.demoAt(logic.stageElapsedMs, handHoldMs),
             previewPhase = pulsePhase,
-            step = ex.steps?.takeIf { !breathing }?.let { steps ->
+            step = if (coached != null && coachedFrame != null && !breathing) {
+                CoachStep(coachedFrame.step + 1, coached.demo.steps.size, coached.demo.steps[coachedFrame.step].name)
+            } else ex.steps?.takeIf { !breathing }?.let { steps ->
                 val second = !isRest && demoFrame.secondStep && steps.count > 1
                 CoachStep(if (second) 2 else 1, steps.count, steps.caption(second))
             },
@@ -483,7 +663,10 @@ internal class DeskReliefGame(
         val closeUp: ((Canvas, Float, Float, Float, Float) -> Unit)? = focus?.let {
             { c, l, t, r, b -> guide.drawHands(c, it, blend, l, t, r, b, Studio.FIGURE, status, pulsePhase, muscles) }
         }
-        hud.drawCoach(canvas, card, closeUp) { c, cx, cy, scale ->
+        val hands: ((Canvas, Float, Float, Float, Float) -> Unit)? =
+            if (coached == null || coachedFrame == null || focus == null) null
+            else { c, l, t, r, b -> handStage.draw(c, coached.demo, coachedFrame, l, t, r, b, pulsePhase) }
+        hud.drawCoach(canvas, card, closeUp, hands) { c, cx, cy, scale ->
             if (breathing) {
                 paint.color = ColorUtils.setAlphaComponent(Studio.CALM, (24 + breath.level * 40).toInt())
                 c.drawCircle(cx, cy - scale * 0.6f, scale * (0.9f + breath.level * 0.5f), paint)
@@ -492,19 +675,22 @@ internal class DeskReliefGame(
                 // Keep exact solved 2D->3D trajectory for hand-contact close-ups so fingers touch with millimeter precision.
                 guide.draw(c, shapes, cx, cy, scale, Studio.FIGURE, status = status, pulsePhase = pulsePhase, muscles = muscles)
             } else {
-                ex.demoAt(logic.stageElapsedMs).draw(c, shapes, cx, cy, scale, pulsePhase, status)
+                ex.demoAt(logic.stageElapsedMs, handHoldMs).draw(c, shapes, cx, cy, scale, pulsePhase, status)
             }
         }
         fx.draw(canvas)
     }
 
     override fun drawForeground(canvas: Canvas) {
-        if (!showJointAngles || !hasStarted || logic.isComplete || logic.stage != DeskReliefStage.WORK) return
+        if (hand || !showJointAngles || !hasStarted || logic.isComplete || logic.stage != DeskReliefStage.WORK) return
         for ((slot, pose) in lastPoses) {
             val readout = logic.formCoach.readout(slot) ?: continue
             angles.draw(canvas, pose, readout.report, readout.neutral)
         }
     }
+
+    /** A move counted on the fingers cannot be counted with finger tracking off; its live cue says so. */
+    private fun countsReps(exercise: DeskExercise) = fingersTracked || !exercise.trackingKind.readsFingers
 
     /** What held time is called: a quad set is a hold, not a stretch. */
     private val holdLabel: String get() = if (knee) tr("Hold time", "زمان نگه‌داشتن") else tr("Stretch time", "زمان کشش")
@@ -538,22 +724,25 @@ internal class DeskReliefGame(
             canvas,
             eyebrow = tr("Guided session", "جلسه راهنما"),
             title = kind.title,
-            facts = if (knee) {
-                tr(
+            facts = when (program) {
+                ReliefProgram.KNEE -> tr(
                     "$durationMinutes min · ${logic.totalSteps} exercises · On a mat on the floor",
                     "${AppLocale.num(durationMinutes)} دقیقه · ${AppLocale.num(logic.totalSteps)} حرکت · روی زیرانداز روی زمین",
                 )
-            } else {
-                tr(
+                ReliefProgram.DESK -> tr(
                     "$durationMinutes min · ${logic.totalSteps} exercises · For long hours at a desk",
                     "${AppLocale.num(durationMinutes)} دقیقه · ${AppLocale.num(logic.totalSteps)} حرکت · برای ساعت‌های طولانی پشت میز",
                 )
+                ReliefProgram.HAND -> tr(
+                    "$durationMinutes min · Seated, at a table or with your lap free",
+                    "${AppLocale.num(durationMinutes)} دقیقه · نشسته، پشت میز یا روی صندلی",
+                )
             },
-            sections = phases.map { it.title to it.accentColor },
-            instruction = if (knee) {
-                tr("Sit on a mat side-on to the camera, legs out straight, with your whole body in view", "روی زیرانداز به پهلو نسبت به دوربین بنشین و پاها را صاف دراز کن تا تمام بدنت دیده شود")
-            } else {
-                tr("Stand facing the camera with your whole body in view", "رو به دوربین بایستید تا تمام بدنتان دیده شود")
+            sections = if (hand) schedule.map { it.exercise.title to it.exercise.phase.accentColor } else phases.map { it.title to it.accentColor },
+            instruction = when (program) {
+                ReliefProgram.KNEE -> tr("Sit on a mat side-on to the camera, legs out straight, with your whole body in view", "روی زیرانداز به پهلو نسبت به دوربین بنشین و پاها را صاف دراز کن تا تمام بدنت دیده شود")
+                ReliefProgram.DESK -> tr("Stand facing the camera with your whole body in view", "رو به دوربین بایستید تا تمام بدنتان دیده شود")
+                ReliefProgram.HAND -> tr("Sit facing the camera with your head, shoulders and hands in view", "رو به دوربین بنشین تا سر، شانه‌ها و دست‌هایت دیده شود")
             },
         )
     }
@@ -574,16 +763,22 @@ internal class DeskReliefGame(
             stats = listOf(
                 HudMetric(tr("$durationMinutes min", "${AppLocale.num(durationMinutes)} دقیقه"), tr("Duration", "مدت")),
                 goodFormTile() ?: HudMetric("${logic.totalSteps}", tr("Exercises", "حرکت‌ها")),
-                HudMetric("$totalReps", if (knee) tr("Reps", "تکرارها") else tr("Mobility reps", "تکرارها")),
+                HudMetric(
+                    if (schedule.any { countsReps(it.exercise) && !it.exercise.trackingKind.holds }) "$totalReps" else "—",
+                    if (program == ReliefProgram.DESK) tr("Mobility reps", "تکرارها") else tr("Reps", "تکرارها"),
+                ),
                 HudMetric(tr("${totalHold}s", "${AppLocale.num(totalHold)} ث"), holdLabel),
             ),
-            note = if (knee) {
-                tr(
+            note = when (program) {
+                ReliefProgram.HAND -> tr(
+                    "Do this once a day. Stop any move that hurts, and see a doctor or hand therapist if pain or stiffness stays.",
+                    "روزی یک بار انجامش بده. هر حرکتی که درد داشت متوقف کن و اگر درد یا خشکی ماند، به پزشک یا درمانگر دست مراجعه کن.",
+                )
+                ReliefProgram.KNEE -> tr(
                     "Do this routine most days. Stop any move that makes your knee pain sharper, and see a physical therapist if pain persists.",
                     "این تمرین را بیشتر روزها انجام دهید. هر حرکتی که درد زانو را تیزتر کرد متوقف کنید و اگر درد ادامه داشت به فیزیوتراپ مراجعه کنید.",
                 )
-            } else {
-                tr(
+                ReliefProgram.DESK -> tr(
                     "Repeat a short relief break every 2–3 hours of desk work to keep wrists, shoulders and back comfortable.",
                     "هر ۲ تا ۳ ساعت کار پشت میز، یک استراحت کوتاه انجام دهید تا مچ، شانه و کمر راحت بمانند.",
                 )
@@ -596,5 +791,22 @@ internal class DeskReliefGame(
                 )
             },
         )
+    }
+
+    private companion object {
+        /** How long the picture takes to move aside for the wide panel. */
+        const val ASIDE_MS = 700f
+
+        /** A line this late no longer matches what the hands are doing. */
+        const val LATE_LINE_MS = 600L
+
+        /** When the coach first asks an empty picture to sit down, and how often again. */
+        const val WAIT_LEAD_MS = 1_500L
+        const val WAIT_REPEAT_MS = 20_000L
+
+        /** The coach says "that's it" after this many repetitions, or this long in a held move, and leaves this much air before its next line. */
+        const val PRAISE_REPS = 3
+        const val PRAISE_HOLD_MS = 6_000L
+        const val RESPONSE_GAP_MS = 400L
     }
 }

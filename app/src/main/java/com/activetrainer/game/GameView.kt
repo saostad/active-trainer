@@ -180,6 +180,7 @@ class GameView(
                 bitmapPaint.alpha = effectiveBrightness * 255 / 100
                 dest.set(t.destLeft, t.destTop, t.destRight, t.destBottom)
                 canvas.withSave {
+                    translate(t.shiftX, 0f)
                     if (t.mirror) scale(-1f, 1f, GameSpace.WIDTH / 2f, 0f)
                     if (frame.rotationDegrees == 0) {
                         drawBitmap(frame.bitmap, null, dest, bitmapPaint)

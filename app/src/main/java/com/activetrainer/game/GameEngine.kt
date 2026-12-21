@@ -488,7 +488,14 @@ class GameEngine(
         views.forEach { it.invalidate() }
     }
 
-    fun transformFor(frame: PoseFrame) =
+    /** Where [frame] is on the screen, moved aside while a session with a wide panel runs. */
+    fun transformFor(frame: PoseFrame) = FrameTransform(
+        GameSpace.WIDTH, GameSpace.HEIGHT, frame.width.toFloat(), frame.height.toFloat(), settings.mirrorView,
+        shiftX = if (menuVisible) 0f else game?.cameraShift ?: 0f,
+    )
+
+    /** [frame] centred, for telling people apart by where they stand in the room. */
+    private fun roomTransform(frame: PoseFrame) =
         FrameTransform(GameSpace.WIDTH, GameSpace.HEIGHT, frame.width.toFloat(), frame.height.toFloat(), settings.mirrorView)
 
     internal fun attach(view: GameView) {
@@ -587,7 +594,7 @@ class GameEngine(
                 dtMs = dtMs,
                 timestampMs = currentFrame?.timestampMs ?: now,
                 roomPlayers = if (now - lastFrameReceivedMs <= signalGraceMs) roomPlayers else emptyList(),
-                transform = currentFrame?.let(::transformFor),
+                transform = currentFrame?.let(::roomTransform),
                 landmarkVisibility = s.landmarkVisibility,
                 eliminatedGameSlots = emptySet(),
                 configuredLimit = s.maxPlayers,

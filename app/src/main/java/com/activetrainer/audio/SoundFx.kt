@@ -275,7 +275,7 @@ class SoundFx(context: Context, private val notices: NoticeCenter) {
      * Gently ducks background music while speaking and skips overlapping cues unless [interrupt] is true.
      */
     fun speak(
-        cue: VoiceCue,
+        cue: VoiceClip,
         interrupt: Boolean = false,
         minGapMs: Long = 0L,
         allowDuringPause: Boolean = false,

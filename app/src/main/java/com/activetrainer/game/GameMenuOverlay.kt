@@ -23,10 +23,16 @@ import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.withSave
 import androidx.core.graphics.withTranslation
 import com.activetrainer.app
+import com.activetrainer.game.figure.DemoFigure
 import com.activetrainer.game.motion.CircuitPlanner
 import com.activetrainer.game.motion.CircuitPoses
 import com.activetrainer.game.motion.CircuitProgram
+import com.activetrainer.game.motion.DeskExercise
 import com.activetrainer.game.motion.DeskReliefGuides
+import com.activetrainer.game.motion.HandCareSession
+import com.activetrainer.game.motion.HandDemos
+import com.activetrainer.game.motion.HandGuides
+import com.activetrainer.game.motion.HandStage
 import com.activetrainer.game.motion.KneeCareGuides
 import com.activetrainer.game.motion.PartyCanvas
 import com.activetrainer.game.motion.Point
@@ -53,6 +59,7 @@ internal class GameMenuOverlay(private val context: Context? = null) {
     private val cardDescriptions = mutableMapOf<GameKind, Studio.Paragraph>()
     private val detailDescription = Studio.Paragraph(32f, Studio.Weight.REGULAR, 1.3f)
     private val figureShapes = PartyCanvas()
+    private val handStage = HandStage()
     private val accent = Studio.ACCENT
     private var lastSelected: GameKind? = null
     private var animStartMs = 0L
@@ -311,6 +318,7 @@ internal class GameMenuOverlay(private val context: Context? = null) {
             GameKind.YOGA_FLOW -> tr("${s.yogaSessionDuration.minutes} min", "${AppLocale.num(s.yogaSessionDuration.minutes)} دقیقه")
             GameKind.MORNING_WORKOUT -> tr("${s.workoutDuration.minutes} min", "${AppLocale.num(s.workoutDuration.minutes)} دقیقه")
             GameKind.DESK_RELIEF -> tr("${s.deskReliefDuration.minutes} min", "${AppLocale.num(s.deskReliefDuration.minutes)} دقیقه")
+            GameKind.HAND_CARE -> HandCareSession.minutes(s).let { tr("$it min", "${AppLocale.num(it)} دقیقه") }
             GameKind.KNEE_CARE -> tr("${s.kneeCareDuration.minutes} min", "${AppLocale.num(s.kneeCareDuration.minutes)} دقیقه")
             GameKind.FULL_BODY_BURN -> circuitLength(CircuitProgram.FULL_BODY_BURN, s)
             GameKind.LOW_IMPACT_CARDIO -> circuitLength(CircuitProgram.LOW_IMPACT_CARDIO, s)
@@ -328,6 +336,12 @@ internal class GameMenuOverlay(private val context: Context? = null) {
     /** The session's illustration: the demonstration figure in a signature pose on a quiet stage. */
     private fun drawIllustration(canvas: Canvas, kind: GameKind, dst: RectF, corner: Float) {
         Studio.roundRect(canvas, dst.left, dst.top, dst.right, dst.bottom, corner, 0x0DFFFFFF)
+        // A whole figure would show the hands too small to tell what the session is about.
+        val hands = HandDemos.of(DeskExercise.SPREAD_AND_CLASP, 0L)
+        if (kind == GameKind.HAND_CARE && hands != null && DemoFigure.showsHands) {
+            handStage.draw(canvas, hands, hands.holding(0), dst.left, dst.top, dst.right, dst.bottom, 0f, corner)
+            return
+        }
         paint.color = 0x0DFFFFFF
         val scale = dst.height() / 4.6f
         val cx = dst.centerX()
@@ -342,6 +356,7 @@ internal class GameMenuOverlay(private val context: Context? = null) {
         GameKind.YOGA_FLOW -> PoseGuide.WARRIOR
         GameKind.MORNING_WORKOUT -> PoseGuide.VICTORY_STAR
         GameKind.DESK_RELIEF -> DeskReliefGuides.WRIST_PRAYER
+        GameKind.HAND_CARE -> HandGuides.SPREAD_HANDS
         GameKind.KNEE_CARE -> KneeCareGuides.LEG_RAISE_UP
         GameKind.FULL_BODY_BURN -> CircuitPoses.PLANK
         GameKind.LOW_IMPACT_CARDIO -> CircuitPoses.HOOK_KNEE

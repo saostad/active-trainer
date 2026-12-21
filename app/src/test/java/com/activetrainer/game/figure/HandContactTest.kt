@@ -2,6 +2,8 @@ package com.activetrainer.game.figure
 
 import com.activetrainer.game.motion.DeskExercise
 import com.activetrainer.game.motion.DeskReliefGuides
+import com.activetrainer.game.motion.HandDemos
+import com.activetrainer.game.motion.HandGuides
 import com.activetrainer.game.motion.PoseGuide
 import java.io.File
 import java.nio.ByteBuffer
@@ -33,7 +35,8 @@ class HandContactTest {
 
     @Test
     fun `no move passes a hand through the other hand or into the body`() {
-        val failures = DeskExercise.entries.flatMap { exercise ->
+        // Hand moves follow their own path between poses; HandDemoTest checks the whole of it.
+        val failures = DeskExercise.entries.filter { HandDemos.of(it, 1_000L) == null }.flatMap { exercise ->
             BLENDS.mapNotNull { t ->
                 val overlap = capsules.deepest(posed(exercise.guideA.lerp(exercise.guideB, t)))
                 overlap?.takeIf { it.share > MAX_OVERLAP }
@@ -47,11 +50,11 @@ class HandContactTest {
     fun `hands that meet in a move touch`() {
         val meeting = mapOf(
             "prayer" to DeskReliefGuides.WRIST_PRAYER,
-            "clasp" to DeskReliefGuides.CLASPED,
-            "spider tent" to DeskReliefGuides.SPIDER_TENT,
-            "spider press" to DeskReliefGuides.SPIDER_PRESS,
-            "hook grip" to DeskReliefGuides.HOOK_GRIP,
-            "hook grip pulled" to DeskReliefGuides.HOOK_GRIP_PULLED,
+            "clasp" to HandGuides.CLASPED,
+            "spider tent" to HandGuides.SPIDER_WIDE,
+            "spider press" to HandGuides.SPIDER_CLOSED,
+            "hook grip" to HandGuides.GRIP_LINKED,
+            "hook grip pulled" to HandGuides.GRIP_PULLED,
         )
         for ((name, guide) in meeting) {
             val (pair, gap) = capsules.closestHands(posed(guide))
@@ -61,7 +64,7 @@ class HandContactTest {
 
     @Test
     fun `the hook grip's fingers catch each other`() {
-        for (guide in listOf(DeskReliefGuides.HOOK_GRIP, DeskReliefGuides.HOOK_GRIP_PULLED)) {
+        for (guide in listOf(HandGuides.GRIP_LINKED, HandGuides.GRIP_PULLED)) {
             posed(guide)
             // The screen-left hand's fingers curl up from below, the screen-right hand's curl down from above; each of
             // the left hand's fingers lines up with the right hand's finger on the same side of the grip.

@@ -41,10 +41,18 @@ To add a hand move:
    touch (prayer, clasp, spider, hook grip) leave a gap. Hands that meet were placed by solving the
    arm for a wrist position in 3D, so palms and fingertips touch without passing through.
 
+The finger moves (spider, hook to fist, table hook, hook grip, spread and clasp) have a richer demonstration of
+their own, in `HandDemo.kt`: a loop of stops with the poses the hands pass through between them, how long each push
+or pull is held and which way it goes, a camera angle, and a table if there is one. `HandGuides.kt` holds the poses,
+solved in 3D so fingertips meet, hooks catch and hands rest on the table. The view is framed once for the whole loop, so
+the hands move in it and it stays still. `HandDemoTest` checks the whole path, not only the stops: no hand passes
+through the other or the table, spider fingertips stay together and every finger stays in view.
+`HandCoach.kt` times the demonstration to the coach's words; see [voice-credits.md](voice-credits.md).
+
 The hand moves follow common hand-therapy routines, for example
 [Virtual Hand Care's 5-minute finger stiffness routine](https://www.youtube.com/watch?v=2G6pHQJEbWQ):
-hook to fist, finger spreads into a clasp, spider fingers and a hook grip pull. Only the movements
-were used; nothing from the video ships.
+hook to fist, finger spreads into a clasp, spider fingers, a hook stretch on the table and a hook grip pull. Only
+the movements were used, and the coach's words are our own; nothing from the video ships.
 
 - **Floor moves:** a guide's `view` can show the figure side-on, facing the screen's right or left. Its
   limbs are then drawn in profile, the screen-left limbs being the figure's right side, nearest the

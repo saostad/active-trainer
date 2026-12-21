@@ -99,6 +99,8 @@ internal object DeskForms {
         DeskExercise.SPIDER_FINGER_PRESS -> ExerciseForm(hold = bentElbows + spreadFingers)
         // Hooked fingers hide each other, so only the arms are checked.
         DeskExercise.HOOK_GRIP_PULL -> ExerciseForm(hold = bentElbows)
+        // Reps are counted from the fingers; on a table the camera's view of the arms says nothing about form.
+        DeskExercise.TABLE_HOOK_PRESS -> ExerciseForm.NONE
         DeskExercise.SHOULDER_BLADE_DROP -> ExerciseForm(reps = peak(armsDown))
         DeskExercise.UPPER_TRAP_RELEASE_LEFT -> ExerciseForm(hold = listOf(AngleTarget(BodyAngle.LEFT_SHOULDER, 15f, AngleRule.AT_MOST)))
         DeskExercise.UPPER_TRAP_RELEASE_RIGHT -> ExerciseForm(hold = listOf(AngleTarget(BodyAngle.RIGHT_SHOULDER, 15f, AngleRule.AT_MOST)))

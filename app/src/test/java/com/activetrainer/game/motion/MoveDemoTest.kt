@@ -54,9 +54,11 @@ class MoveDemoTest {
         assertEquals(0.5f, out.blend, 0.001f)
         assertEquals(0.5f, back.blend, 0.001f)
         val fingers = DeskExercise.HOOK_FIST_GLIDE
-        val demo = fingers.demoAt(fingers.tempoMs + DemoCycle.POSE_HOLD_MS)
-        assertSame(fingers.closeUp, demo.hands)
-        assertEquals(1f, demo.blend, 0f)
+        // A hand move plays its close-up loop, so its next-up preview shows the same hands as the lesson.
+        val loop = requireNotNull(HandDemos.of(fingers, 1_000L))
+        val demo = fingers.demoAt(loop.moveStart(1) + loop.stop(1).moveMs + 10L, 1_000L)
+        assertSame(loop, demo.handDemo)
+        assertEquals(HandGuides.FIST_HANDS, demo.from)
         val jumping = MorningExercise.JUMPING_JACKS
         assertEquals("jumping-jacks", jumping.demoAt(0, hold).clip)
         assertEquals(0.5f, jumping.demoAt(jumping.tempoMs, hold).clipCycles, 0f)

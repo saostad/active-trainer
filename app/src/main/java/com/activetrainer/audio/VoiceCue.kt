@@ -1,12 +1,10 @@
 package com.activetrainer.audio
 
-import com.activetrainer.i18n.AppLanguage
-
 /**
  * Bundled bilingual neural voice cues stored in `assets/voice/{en,fa}/<clipId>.ogg`.
  * Works 100% offline in both English and Persian without depending on Android TTS language packs.
  */
-enum class VoiceCue(val clipId: String) {
+enum class VoiceCue(override val clipId: String) : VoiceClip {
     // Yoga breathing & coaching
     BREATHE_IN("breathe_in"),
     BREATHE_OUT("breathe_out"),
@@ -58,8 +56,6 @@ enum class VoiceCue(val clipId: String) {
     GOAL_REACHED("goal_reached"),
     VICTORY("victory"),
     TIMES_UP("times_up");
-
-    fun assetPath(language: AppLanguage): String = "voice/${language.code}/$clipId.ogg"
 
     companion object {
         fun forCountdown(seconds: Int): VoiceCue? = when (seconds) {

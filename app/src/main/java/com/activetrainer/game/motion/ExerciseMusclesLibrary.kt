@@ -55,6 +55,7 @@ internal object ExerciseMusclesLibrary {
         DeskExercise.SPREAD_AND_CLASP -> m(HANDS_WRISTS, FOREARMS)
         DeskExercise.SPIDER_FINGER_PRESS -> m(HANDS_WRISTS, FOREARMS)
         DeskExercise.HOOK_GRIP_PULL -> m(HANDS_WRISTS, FOREARMS, secondary = listOf(BICEPS, UPPER_BACK))
+        DeskExercise.TABLE_HOOK_PRESS -> m(HANDS_WRISTS, FOREARMS)
         DeskExercise.SHOULDER_BLADE_DROP -> m(NECK_TRAPS, UPPER_BACK, secondary = listOf(SHOULDERS, LATS))
         DeskExercise.UPPER_TRAP_RELEASE_LEFT -> sided(NEAR_OR_LEFT, listOf(NECK_TRAPS), secondary = listOf(SHOULDERS))
         DeskExercise.UPPER_TRAP_RELEASE_RIGHT -> sided(FAR_OR_RIGHT, listOf(NECK_TRAPS), secondary = listOf(SHOULDERS))

@@ -3,6 +3,7 @@ package com.activetrainer.game.figure
 import android.content.Context
 import android.graphics.Canvas
 import com.activetrainer.core.NoticeCenter
+import com.activetrainer.game.motion.HandDemo
 import com.activetrainer.game.motion.PoseGuide
 import com.activetrainer.settings.FigureAnatomyStyle
 
@@ -144,6 +145,17 @@ internal object DemoFigure {
             if (showMuscles) muscles else null, musclePulse, hasFormStatus, style,
         )
         return true
+    }
+
+    /**
+     * Draws one moment of a hand move, large, into the box, and returns where the hands are; null when there is no 3D
+     * figure to show.
+     */
+    fun drawHandDemo(canvas: Canvas, demo: HandDemo, guide: PoseGuide, left: Float, top: Float, right: Float, bottom: Float): HandAnchors? {
+        val r = renderer ?: return null
+        if (!enabled) return null
+        ensureGpu(r)
+        return r.drawHandDemo(canvas, demo, guide, left, top, right, bottom)
     }
 
     fun drawClip(

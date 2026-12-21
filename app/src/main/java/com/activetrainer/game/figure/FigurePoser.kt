@@ -532,6 +532,10 @@ internal object FigurePoser {
             // Turning about fingers x thumb side swings a finger toward the thumb.
             val spread = (if (finger == FigureSkeleton.THUMB) THUMB_SPREAD else FINGER_SPREAD[finger]) * hand.spread
             if (spread != 0f) rotation = (Quat.axisAngle(fingers.cross(thumbSide).normalized(), radians(spread)) * rotation).normalized()
+            if (finger == FigureSkeleton.THUMB && hand.thumbLift != 0f) {
+                val out = rotation.rotate(childOffset).normalized().cross(palm)
+                rotation = (Quat.axisAngle(out, radians(hand.thumbLift)) * rotation).normalized()
+            }
             val pointing = rotation.rotate(childOffset).normalized()
             // The thumb folds across the front of the bent fingers toward the little finger; the fingers fold into the palm.
             val toward = if (finger == FigureSkeleton.THUMB) (palm * THUMB_TO_PALM - thumbSide).normalized() else palm
@@ -539,8 +543,9 @@ internal object FigurePoser {
         }
         val bend = when {
             finger == FigureSkeleton.THUMB -> hand.thumbFold
-            segment == 0 -> hand.knuckles
-            else -> hand.joints
+            segment == 0 -> hand.knuckles + hand.each[finger]
+            // The middle and end joints straighten but do not bend back.
+            else -> (hand.joints + hand.each[finger]).coerceAtLeast(minOf(hand.joints, 0f))
         }
         val angle = (if (finger == FigureSkeleton.THUMB) THUMB_CURL[segment] else FINGER_CURL[segment]) * bend
         val axis = curlAxes[finger] ?: return rotation

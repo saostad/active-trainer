@@ -65,6 +65,8 @@ class SettingsRepository(context: Context, private val notices: NoticeCenter) {
             soundOn = readBool(KEY_SOUND, AppSettings().soundOn),
             musicOn = readBool(KEY_MUSIC, AppSettings().musicOn),
             musicStyle = readEnum(KEY_MUSIC_STYLE, AppSettings().musicStyle),
+            handCoachCaptions = readBool(KEY_HAND_COACH_CAPTIONS, AppSettings().handCoachCaptions),
+            handCoachExplains = readBool(KEY_HAND_COACH_EXPLAINS, AppSettings().handCoachExplains),
             voiceCoachOn = readBool(KEY_VOICE_COACH, AppSettings().voiceCoachOn),
             exitGestureEnabled = readBool(KEY_EXIT_GESTURE_ENABLED, AppSettings().exitGestureEnabled),
             trainerShowSafetySubstitutions = readBool(KEY_TRAINER_SAFETY_NOTES, AppSettings().trainerShowSafetySubstitutions),
@@ -134,6 +136,8 @@ class SettingsRepository(context: Context, private val notices: NoticeCenter) {
             .putBoolean(KEY_SOUND, s.soundOn)
             .putBoolean(KEY_MUSIC, s.musicOn)
             .putString(KEY_MUSIC_STYLE, s.musicStyle.name)
+            .putBoolean(KEY_HAND_COACH_CAPTIONS, s.handCoachCaptions)
+            .putBoolean(KEY_HAND_COACH_EXPLAINS, s.handCoachExplains)
             .putBoolean(KEY_VOICE_COACH, s.voiceCoachOn)
             .putBoolean(KEY_EXIT_GESTURE_ENABLED, s.exitGestureEnabled)
             .putBoolean(KEY_TRAINER_SAFETY_NOTES, s.trainerShowSafetySubstitutions)
@@ -215,6 +219,8 @@ class SettingsRepository(context: Context, private val notices: NoticeCenter) {
         const val KEY_SOUND = "soundOn"
         const val KEY_MUSIC = "musicOn"
         const val KEY_MUSIC_STYLE = "musicStyle"
+        const val KEY_HAND_COACH_CAPTIONS = "handCoachCaptions"
+        const val KEY_HAND_COACH_EXPLAINS = "handCoachExplains"
         const val KEY_VOICE_COACH = "voiceCoachOn"
         const val KEY_EXIT_GESTURE_ENABLED = "exitGestureEnabled"
         const val KEY_TRAINER_SAFETY_NOTES = "trainerShowSafetySubstitutions"

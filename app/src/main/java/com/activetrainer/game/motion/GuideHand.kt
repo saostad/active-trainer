@@ -4,6 +4,31 @@ import com.activetrainer.game.figure.Vec3
 import kotlin.math.cos
 import kotlin.math.sin
 
+/** What each finger's bend adds to its hand's, in the units of [GuideHand.knuckles]. */
+internal data class FingerCurls(val index: Float, val middle: Float, val ring: Float, val little: Float) {
+    fun lerp(to: FingerCurls, t: Float) = if (this === to) this else FingerCurls(
+        index + (to.index - index) * t,
+        middle + (to.middle - middle) * t,
+        ring + (to.ring - ring) * t,
+        little + (to.little - little) * t,
+    )
+
+    operator fun plus(o: FingerCurls) = FingerCurls(index + o.index, middle + o.middle, ring + o.ring, little + o.little)
+
+    operator fun times(s: Float) = FingerCurls(index * s, middle * s, ring * s, little * s)
+
+    operator fun get(finger: Int) = when (finger) {
+        0 -> index
+        1 -> middle
+        2 -> ring
+        else -> little
+    }
+
+    companion object {
+        val EVEN = FingerCurls(0f, 0f, 0f, 0f)
+    }
+}
+
 /**
  * How the demo figure holds one hand. Only the 3D figure shows it; the flat figure has no fingers.
  *
@@ -17,6 +42,10 @@ import kotlin.math.sin
  * plane: positive swings the fingers toward the thumb side, negative toward the little finger. [palm] is the way the
  * palm faces before the wrist bends, in the figure's space (x to the screen's right, y up, z toward the viewer); the
  * forearm turns to match it. Null keeps the arm's own turn.
+ *
+ * [each] bends single fingers a little more or less than the rest, so fingertips of different lengths can all meet the
+ * other hand or a table, and fingers need not close in step. [thumbLift] swings the thumb out of the palm's plane toward the way the palm faces, in
+ * degrees, so it can meet the other hand's thumb.
  */
 internal data class GuideHand(
     val knuckles: Float = 0f,
@@ -26,6 +55,8 @@ internal data class GuideHand(
     val palm: Vec3? = null,
     val tilt: Float = 0f,
     val thumb: Float? = null,
+    val each: FingerCurls = FingerCurls.EVEN,
+    val thumbLift: Float = 0f,
 ) {
     fun mirrored() = copy(palm = palm?.let { Vec3(-it.x, it.y, it.z) })
 
@@ -38,6 +69,8 @@ internal data class GuideHand(
         palm = if (palm != null && to.palm != null) palm + (to.palm - palm) * t else if (t < 0.5f) palm else to.palm,
         tilt = tilt + (to.tilt - tilt) * t,
         thumb = if (thumb == null && to.thumb == null) null else thumbFold + (to.thumbFold - thumbFold) * t,
+        each = each.lerp(to.each, t),
+        thumbLift = thumbLift + (to.thumbLift - thumbLift) * t,
     )
 
     /** How far the thumb folds: its own setting, or with the fingers. */
@@ -55,6 +88,9 @@ internal data class GuideHand(
 
     /** The bend at the knuckles in degrees, as the 3D figure shows it and the finger check measures it. */
     val knuckleDegrees: Float get() = knuckles * KNUCKLE_DEGREES
+
+    /** The whole finger's bend in degrees, knuckle to tip. */
+    val curlDegrees: Float get() = knuckleDegrees + joints * JOINT_DEGREES.sum()
 
     companion object {
         /** Degrees a finger folds at its knuckle when [knuckles] is 1. */

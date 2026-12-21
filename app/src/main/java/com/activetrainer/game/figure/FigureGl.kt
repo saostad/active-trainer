@@ -38,6 +38,12 @@ internal class FigureGl private constructor(
     private val indexCount = indices.size
     private var samples = 0
 
+    /** A second mesh drawn with the figure, such as a table, sent whole each time. */
+    private var propVao = 0
+    private var propVbo = 0
+    private var propIbo = 0
+    private var propData: FloatBuffer = ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder()).asFloatBuffer()
+
     private val vertexData: FloatBuffer = ByteBuffer.allocateDirect(vertexCount * FLOATS_PER_VERTEX * 4)
         .order(ByteOrder.nativeOrder()).asFloatBuffer()
     private val vertexArray = FloatArray(vertexCount * FLOATS_PER_VERTEX)
@@ -63,23 +69,19 @@ internal class FigureGl private constructor(
             program = link(VERTEX_SHADER, FRAGMENT_SHADER)
             uRect = GLES30.glGetUniformLocation(program, "uRect")
             uDepthRange = GLES30.glGetUniformLocation(program, "uDepthRange")
-            val ids = IntArray(2)
-            GLES30.glGenBuffers(2, ids, 0)
+            val ids = IntArray(4)
+            GLES30.glGenBuffers(4, ids, 0)
             vbo = ids[0]
             ibo = ids[1]
-            val va = IntArray(1)
-            GLES30.glGenVertexArrays(1, va, 0)
+            propVbo = ids[2]
+            propIbo = ids[3]
+            val va = IntArray(2)
+            GLES30.glGenVertexArrays(2, va, 0)
             vao = va[0]
-            GLES30.glBindVertexArray(vao)
-            GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, vbo)
+            propVao = va[1]
+            layOut(propVao, propVbo)
+            layOut(vao, vbo)
             GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, vertexCount * FLOATS_PER_VERTEX * 4, null, GLES30.GL_DYNAMIC_DRAW)
-            val stride = FLOATS_PER_VERTEX * 4
-            var offset = 0
-            for ((location, size) in listOf(0 to 3, 1 to 3, 2 to 3, 3 to 4)) {
-                GLES30.glEnableVertexAttribArray(location)
-                GLES30.glVertexAttribPointer(location, size, GLES30.GL_FLOAT, false, stride, offset)
-                offset += size * 4
-            }
             val indexBuffer = ByteBuffer.allocateDirect(indices.size * 2).order(ByteOrder.nativeOrder()).asShortBuffer()
             indexBuffer.put(indices).position(0)
             GLES30.glBindBuffer(GLES30.GL_ELEMENT_ARRAY_BUFFER, ibo)
@@ -90,6 +92,43 @@ internal class FigureGl private constructor(
             samples = min(MSAA_SAMPLES, maxSamples[0]).coerceAtLeast(0)
             checkError("set up")
         }
+    }
+
+    /** Binds [vertexArray] and describes the vertex layout of [buffer] to it; both stay bound. */
+    private fun layOut(vertexArray: Int, buffer: Int) {
+        GLES30.glBindVertexArray(vertexArray)
+        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, buffer)
+        val stride = FLOATS_PER_VERTEX * 4
+        var offset = 0
+        for ((location, size) in listOf(0 to 3, 1 to 3, 2 to 3, 3 to 4)) {
+            GLES30.glEnableVertexAttribArray(location)
+            GLES30.glVertexAttribPointer(location, size, GLES30.GL_FLOAT, false, stride, offset)
+            offset += size * 4
+        }
+    }
+
+    /**
+     * Something the figure uses, drawn with it so each hides the other where it should. [vertices] holds, for each
+     * vertex, its canvas position and depth, normal, colour and material, laid out as the figure's own are.
+     */
+    class Prop(val vertices: FloatArray, val indices: ShortArray)
+
+    private fun drawProp(prop: Prop) {
+        if (propData.capacity() < prop.vertices.size) {
+            propData = ByteBuffer.allocateDirect(prop.vertices.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
+        }
+        propData.position(0)
+        propData.put(prop.vertices).position(0)
+        val order = ByteBuffer.allocateDirect(prop.indices.size * 2).order(ByteOrder.nativeOrder()).asShortBuffer()
+        order.put(prop.indices).position(0)
+        GLES30.glDisable(GLES30.GL_CULL_FACE)
+        GLES30.glBindVertexArray(propVao)
+        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, propVbo)
+        GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, prop.vertices.size * 4, propData, GLES30.GL_STREAM_DRAW)
+        GLES30.glBindBuffer(GLES30.GL_ELEMENT_ARRAY_BUFFER, propIbo)
+        GLES30.glBufferData(GLES30.GL_ELEMENT_ARRAY_BUFFER, prop.indices.size * 2, order, GLES30.GL_STREAM_DRAW)
+        GLES30.glDrawElements(GLES30.GL_TRIANGLES, prop.indices.size, GLES30.GL_UNSIGNED_SHORT, 0)
+        GLES30.glBindVertexArray(0)
     }
 
     /**
@@ -110,6 +149,7 @@ internal class FigureGl private constructor(
         width: Float,
         height: Float,
         pixelsPerUnit: Float,
+        prop: Prop? = null,
     ): Rendered? {
         if (width <= 0f || height <= 0f) return null
         val scale = min(pixelsPerUnit, sqrt(MAX_PIXELS / (width * height)))
@@ -160,6 +200,7 @@ internal class FigureGl private constructor(
             GLES30.glBufferSubData(GLES30.GL_ARRAY_BUFFER, 0, vertexCount * FLOATS_PER_VERTEX * 4, vertexData)
             GLES30.glDrawElements(GLES30.GL_TRIANGLES, indexCount, GLES30.GL_UNSIGNED_SHORT, 0)
             GLES30.glBindVertexArray(0)
+            prop?.let(::drawProp)
 
             // The picture plus one cleared row and column: the bitmap is drawn filtered, so its edge samples them.
             val readW = min(pw + 1, bitmap.width)
@@ -290,7 +331,7 @@ internal class FigureGl private constructor(
 
     companion object {
         /** Screen x, y and depth; normal; albedo; specular, rim, glow and ambient occlusion. */
-        private const val FLOATS_PER_VERTEX = 13
+        const val FLOATS_PER_VERTEX = 13
         private const val MSAA_SAMPLES = 4
 
         /** The largest picture made, in pixels, and the longest side. */

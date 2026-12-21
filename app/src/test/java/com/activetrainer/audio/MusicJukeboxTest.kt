@@ -29,6 +29,7 @@ class MusicJukeboxTest {
     fun deskAndKneeSessionsPlayUpbeatMusicThroughEveryPhase() {
         assertEquals(MusicMood.ENERGY, GameKind.DESK_RELIEF.musicMood)
         assertEquals(MusicMood.ENERGY, GameKind.KNEE_CARE.musicMood)
+        assertEquals(MusicMood.CALM, GameKind.HAND_CARE.musicMood)
         assertEquals(MusicMood.POWER, GameKind.FULL_BODY_BURN.musicMood)
         assertEquals(MusicMood.POWER, GameKind.LOW_IMPACT_CARDIO.musicMood)
         assertEquals(MusicMood.ENERGY, GameKind.BACK_CORE.musicMood)

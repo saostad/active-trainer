@@ -9,6 +9,7 @@ enum class GoalSetting(private val enTitle: String, private val faTitle: String,
     YOGA_FLOW("Yoga Flow", "یوگا فلو", 4),
     MORNING_WORKOUT("Morning Workout", "ورزش صبحگاهی", 10),
     DESK_RELIEF("Desk & Mouse Relief", "رفع خستگی میز و ماوس", 8),
+    HAND_CARE("Finger & Hand Care", "مراقبت از دست و انگشت", 6),
     KNEE_CARE("Knee Care", "تقویت زانو", 6);
 
     val title: String get() = tr(enTitle, faTitle)

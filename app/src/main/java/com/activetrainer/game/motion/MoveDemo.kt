@@ -18,6 +18,9 @@ internal data class MoveDemo(
     val clipCycles: Float = 0f,
     val hands: HandCloseUp? = null,
     val yaw: Float? = null,
+    /** The close-up demonstration of a hand move, and its moment, in place of the guides. */
+    val handDemo: HandDemo? = null,
+    val handFrame: HandFrame? = null,
 ) {
     fun draw(
         canvas: Canvas, shapes: PartyCanvas, x: Float, y: Float, scale: Float, phase: Float,
@@ -35,7 +38,9 @@ internal data class MoveDemo(
         val right = cx + width / 2f
         val bottom = top + height
         canvas.withClip(left, top, right, bottom) {
-            if (hands != null && DemoFigure.showsHands) {
+            if (handDemo != null && handFrame != null && DemoFigure.showsHands) {
+                DemoFigure.drawHandDemo(this, handDemo, handFrame.guide, left, top, right, bottom)
+            } else if (hands != null && DemoFigure.showsHands) {
                 from.lerp(to, blend).drawHands(this, hands, blend, left, top, right, bottom, color, pulsePhase = phase, muscles = muscles)
             } else {
                 val standing = DemoFigure.standingHeight
@@ -93,7 +98,12 @@ internal fun MorningExercise.demoAt(ms: Long, holdMs: Long): MoveDemo {
     }
 }
 
-internal fun DeskExercise.demoAt(ms: Long): MoveDemo {
+/** [handHoldMs] is how long a hand move's pushes and pulls are held. */
+internal fun DeskExercise.demoAt(ms: Long, handHoldMs: Long): MoveDemo {
+    HandDemos.of(this, handHoldMs)?.let { demo ->
+        val frame = demo.loopAt(ms)
+        return MoveDemo(title, frame.guide, frame.guide, 0f, ExerciseMusclesLibrary.forDesk(this), hands = closeUp, handDemo = demo, handFrame = frame)
+    }
     val frame = if (guideA == guideB) DemoFrame(0f) else DemoCycle.at(ms, tempoMs)
     // Keep the original direction for the close-up's yaw and the solved finger contacts.
     val (from, to, t) = if (closeUp != null) Triple(guideA, guideB, frame.blend) else frame.along(guideA, guideB)

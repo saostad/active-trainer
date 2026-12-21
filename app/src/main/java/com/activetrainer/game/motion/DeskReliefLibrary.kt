@@ -11,8 +11,9 @@ import kotlin.math.atan2
 import kotlin.math.hypot
 import kotlin.math.roundToLong
 
-/** The guided sessions built on the relief engine: the desk break and the knee-care floor routine. */
-internal enum class ReliefProgram { DESK, KNEE }
+/** The guided sessions built on the relief engine: the desk break, the knee-care floor routine and the coached
+ * hand routine. */
+internal enum class ReliefProgram { DESK, KNEE, HAND }
 
 internal enum class DeskReliefPhase(
     private val enTitle: String,
@@ -63,6 +64,9 @@ internal enum class DeskTrackingKind {
     /** Fingers fold from the first pose's hand shape to the second's, read at the knuckles. */
     FINGER_FOLD,
 
+    /** Fingers curl from flat, as in the first pose, to a hook, as in the second, read over the whole finger. */
+    FINGER_CURL,
+
     /** Hands move from apart, as in the first pose, to together, as in the second. */
     HANDS_MEET,
 
@@ -81,6 +85,9 @@ internal enum class DeskTrackingKind {
 
     /** Timed as a hold rather than counted in reps. */
     val holds: Boolean get() = this == HOLD_RELEASE || this == LEGS_LONG
+
+    /** Counted from the finger joints, so it needs finger tracking. */
+    val readsFingers: Boolean get() = this == FINGER_FOLD || this == FINGER_CURL
 }
 
 internal enum class DeskExercise(
@@ -148,7 +155,7 @@ internal enum class DeskExercise(
     HOOK_FIST_GLIDE(
         "Hook-to-Fist Tendon Glide", "سُرِش تاندون: قلاب تا مشت",
         DeskReliefPhase.WRISTS_ARMS, DeskTrackingKind.FINGER_FOLD,
-        DeskReliefGuides.HOOK_HANDS, DeskReliefGuides.FIST_HANDS, 1500L,
+        HandGuides.HOOK_HANDS, HandGuides.FIST_HANDS, 1500L,
         "Finger Tendons & Knuckles", "تاندون‌ها و مفاصل انگشت",
         "Keeps finger tendons gliding freely after hours of typing",
         "تاندون‌های انگشت را بعد از ساعت‌ها تایپ روان و آزاد نگه می‌دارد",
@@ -161,7 +168,7 @@ internal enum class DeskExercise(
     SPREAD_AND_CLASP(
         "Finger Spread & Clasp", "باز کردن و قفل کردن انگشت‌ها",
         DeskReliefPhase.WRISTS_ARMS, DeskTrackingKind.HANDS_MEET,
-        DeskReliefGuides.SPREAD_HANDS, DeskReliefGuides.CLASPED, 1700L,
+        HandGuides.SPREAD_HANDS, HandGuides.CLASPED, 1700L,
         "Finger Web Spaces & Palm Muscles", "فاصله بین انگشت‌ها و عضلات کف دست",
         "Opens the web spaces that stay squeezed around a mouse",
         "فاصله بین انگشت‌ها را که دور ماوس جمع مانده باز می‌کند",
@@ -174,7 +181,7 @@ internal enum class DeskExercise(
     SPIDER_FINGER_PRESS(
         "Spider Finger Press", "فشار انگشت‌های عنکبوتی",
         DeskReliefPhase.WRISTS_ARMS, DeskTrackingKind.HOLD_RELEASE,
-        DeskReliefGuides.SPIDER_TENT, DeskReliefGuides.SPIDER_PRESS, 1400L,
+        HandGuides.SPIDER_WIDE, HandGuides.SPIDER_CLOSED, 1400L,
         "Finger Joints & Palms", "مفاصل انگشت و کف دست",
         "Warms stiff finger joints with gentle fingertip pressure",
         "مفاصل خشک انگشت را با فشار آرام سر انگشت‌ها گرم می‌کند",
@@ -188,7 +195,7 @@ internal enum class DeskExercise(
     HOOK_GRIP_PULL(
         "Hook Grip Pull-Apart", "کشش قلاب انگشت‌ها",
         DeskReliefPhase.WRISTS_ARMS, DeskTrackingKind.HOLD_RELEASE,
-        DeskReliefGuides.HOOK_GRIP, DeskReliefGuides.HOOK_GRIP_PULLED, 1600L,
+        HandGuides.GRIP_LINKED, HandGuides.GRIP_PULLED, 1600L,
         "Finger Flexors & Grip", "عضلات خم‌کننده انگشت و قدرت گرفتن",
         "Builds the grip strength that typing and clicking never train",
         "قدرت گرفتن دست را که تایپ و کلیک هیچ‌وقت تمرین نمی‌دهند می‌سازد",
@@ -198,6 +205,19 @@ internal enum class DeskExercise(
         workScale = 0.85f,
         closeUp = HandCloseUp.both(25f),
         steps = MoveSteps("Hook fingers, one palm up", "انگشت‌ها را قلاب کن، یک کف دست رو به بالا", "Pull apart gently", "آرام به دو طرف بکش"),
+    ),
+    TABLE_HOOK_PRESS(
+        "Hook Stretch on the Table", "کشش قلاب روی میز",
+        DeskReliefPhase.WRISTS_ARMS, DeskTrackingKind.FINGER_CURL,
+        HandGuides.TABLE_FLAT, HandGuides.TABLE_PRESS, 1600L,
+        "Small Hand Muscles", "عضلات کوچک دست",
+        "Stretches the small muscles between the knuckles",
+        "عضلات کوچک بین بندهای دست را می‌کشد",
+        "Lay your hands flat on the table, curl the fingers into a hook, and press down lightly",
+        "دست‌ها را صاف روی میز بگذار، انگشت‌ها را قلاب کن و آرام به پایین فشار بده",
+        "FLAT ↔ HOOK & PRESS", "صاف ↔ قلاب و فشار",
+        closeUp = HandCloseUp.both(14f),
+        steps = MoveSteps("Hands flat on the table", "دست‌ها صاف روی میز", "Hook and press down", "قلاب کن و فشار بده"),
     ),
     SHOULDER_BLADE_DROP(
         "Mouse-Shoulder Lift & Drop", "رهاسازی شانه ماوس",
@@ -675,32 +695,43 @@ internal class DeskExerciseDetector(private var exercise: DeskExercise) {
                 }
             }
 
-            DeskTrackingKind.FINGER_FOLD -> {
+            DeskTrackingKind.FINGER_FOLD, DeskTrackingKind.FINGER_CURL -> {
                 if (!fingersTracked) {
                     return TrackUpdate(false, false, tr("Turn on Track fingers in Settings to count this move", "برای شمردن این حرکت، «ردیابی انگشت‌ها» را در تنظیمات روشن کن"))
                 }
-                val bends = listOfNotNull(pose.left.fingers?.world, pose.right.fingers?.world).mapNotNull(BodyAngle::knuckleBend)
+                // A fist folds at the knuckles; a hook from flat leaves them straight, so the whole finger is read.
+                val fold = exercise.trackingKind == DeskTrackingKind.FINGER_FOLD
+                val measure = if (fold) BodyAngle::knuckleBend else BodyAngle::fingerCurl
+                val bends = listOfNotNull(pose.left.fingers?.world, pose.right.fingers?.world).mapNotNull { measure(it) }
                 if (bends.isEmpty()) {
-                    return TrackUpdate(false, false, tr("Raise your hands so the camera sees your fingers", "دست‌ها را بالا بیاور تا دوربین انگشت‌ها را ببیند"))
+                    return TrackUpdate(false, false, tr("Raise your hands so the camera sees your fingers", "دست‌ها را بالا بیاور تا دوربین انگشت‌ها را ببیند").takeIf { fold }
+                        ?: tr("Tilt the camera down so it sees your hands", "دوربین را کمی پایین بگیر تا دست‌ها دیده شوند"))
                 }
-                // Each pose's knuckle bend, and a band around each that counts as reaching it.
-                val from = exercise.guideA.leftHand?.knuckleDegrees ?: 0f
-                val to = exercise.guideB.leftHand?.knuckleDegrees ?: GuideHand.KNUCKLE_DEGREES
+                // Each pose's bend, and a band around each that counts as reaching it.
+                fun degrees(guide: PoseGuide) = guide.leftHand?.let { if (fold) it.knuckleDegrees else it.curlDegrees } ?: 0f
+                val from = degrees(exercise.guideA)
+                val to = degrees(exercise.guideB)
                 val bend = bends.average().toFloat()
                 val margin = abs(to - from) * repBand(tolerance)
                 val nearFrom = abs(bend - from) <= margin
                 val nearTo = abs(bend - to) <= margin
                 if (nearFrom) {
                     primed = true
-                    cue = tr("Good hook! Now roll into a full fist", "قلاب خوب! حالا کامل مشت کن")
+                    cue = if (fold) tr("Good hook! Now roll into a full fist", "قلاب خوب! حالا کامل مشت کن")
+                    else tr("Good, flat. Now curl into the hook", "خوب است، صاف شد. حالا قلاب کن")
                 } else if (primed && nearTo && cooldownMs == 0L) {
                     rep = true
                     primed = false
                     cooldownMs = REP_COOLDOWN_MS
-                    cue = tr("Nice fist! Open back into the hook", "مشت خوب! دوباره به قلاب برگرد")
+                    cue = if (fold) tr("Nice fist! Open back into the hook", "مشت خوب! دوباره به قلاب برگرد")
+                    else tr("Good hook! Press, then slide back to flat", "قلاب خوب! فشار بده، بعد دوباره صاف کن")
                 } else {
-                    cue = if (primed) tr("Fold your knuckles into a fist", "بند انگشت‌ها را خم کن و مشت کن")
-                    else tr("Straighten your knuckles, fingertips curled", "بند اول را صاف کن و سر انگشت‌ها را خم نگه دار")
+                    cue = when {
+                        fold && primed -> tr("Fold your knuckles into a fist", "بند انگشت‌ها را خم کن و مشت کن")
+                        fold -> tr("Straighten your knuckles, fingertips curled", "بند اول را صاف کن و سر انگشت‌ها را خم نگه دار")
+                        primed -> tr("Curl your fingers a little more", "انگشت‌ها را کمی بیشتر خم کن")
+                        else -> tr("Slide your fingers back to flat", "انگشت‌ها را دوباره صاف کن")
+                    }
                 }
             }
 
@@ -725,7 +756,7 @@ internal class DeskExerciseDetector(private var exercise: DeskExercise) {
                     cue = tr("Clasped! Open and spread them again", "قفل شد! دوباره باز کن و انگشت‌ها را از هم دور کن")
                 } else {
                     cue = if (primed) tr("Bring your hands together at your chest", "دست‌ها را جلوی سینه به هم برسان")
-                    else tr("Raise your hands beside your shoulders and spread your fingers", "دست‌ها را کنار شانه‌ها بالا ببر و انگشت‌ها را باز کن")
+                    else tr("Open your hands in front of your chest, fingers wide", "دست‌ها را جلوی سینه از هم باز کن، انگشت‌ها کاملاً باز")
                 }
             }
 
@@ -823,8 +854,9 @@ internal object DeskReliefPlanner {
         DeskExercise.POSTURE_BREATH_RESET,
     )
 
-    /** The complete ergonomic curriculum, every exercise, for 10+ minute relief sessions. */
-    private val fullCurriculum = DeskExercise.entries.filter { it.phase.program == ReliefProgram.DESK }
+    /** The complete ergonomic curriculum for 10+ minute relief sessions: every move that is done standing. */
+    private val fullCurriculum = DeskExercise.entries
+        .filter { it.phase.program == ReliefProgram.DESK && it != DeskExercise.TABLE_HOOK_PRESS }
 
     /** Extra activation & mobility loop for 15-20 minute deep rehab sessions. */
     private val deepLoop = listOf(
@@ -855,6 +887,19 @@ internal object DeskReliefPlanner {
     private val kneeFull = kneeSet.flatMap {
         if (it == DeskExercise.BRIDGE) listOf(it, DeskExercise.SINGLE_LEG_BRIDGE_RIGHT, DeskExercise.SINGLE_LEG_BRIDGE_LEFT) else listOf(it)
     }
+
+    /** The hand routine, easiest first: warm the joints, glide the tendons, stretch, strengthen, and let go. */
+    val handSet = listOf(
+        DeskExercise.SPIDER_FINGER_PRESS,
+        DeskExercise.HOOK_FIST_GLIDE,
+        DeskExercise.TABLE_HOOK_PRESS,
+        DeskExercise.HOOK_GRIP_PULL,
+        DeskExercise.SPREAD_AND_CLASP,
+    )
+
+    /** The hand routine: every move once for [workSeconds], after the [introMs] the coach takes to explain it. */
+    fun handSchedule(workSeconds: Int, introMs: (index: Int, DeskExercise) -> Long): List<ScheduledDeskStep> =
+        handSet.mapIndexed { i, ex -> ScheduledDeskStep(i, ex, workSeconds * SECOND_MS, introMs(i, ex)) }
 
     fun buildSchedule(duration: DeskReliefDuration, workSeconds: Int, readySeconds: Int, breakSeconds: Int): List<ScheduledDeskStep> =
         buildSchedule(duration.minutes * 60, workSeconds, readySeconds, breakSeconds = breakSeconds)
@@ -887,6 +932,7 @@ internal object DeskReliefPlanner {
         sequence += when (program) {
             ReliefProgram.DESK -> if (quick) quickBreakSequence else fullCurriculum
             ReliefProgram.KNEE -> if (totalSeconds <= 600) kneeSet else kneeFull
+            ReliefProgram.HAND -> error("handSchedule plans the hand routine")
         }.map { it to if (quick) 0 else it.phase.ordinal }
 
         fun steps(): List<ScheduledDeskStep> = sequence.mapIndexed { idx, (ex, section) ->
@@ -913,7 +959,7 @@ internal object DeskReliefPlanner {
                     (sequence.size - 1).coerceAtLeast(0),
                     deepLoop[loopIdx % deepLoop.size] to EXTRA_ROUND_SECTION + loopIdx / deepLoop.size,
                 )
-                ReliefProgram.KNEE -> kneeSet[loopIdx % kneeSet.size].let { sequence.add(it to it.phase.ordinal) }
+                else -> kneeSet[loopIdx % kneeSet.size].let { sequence.add(it to it.phase.ordinal) }
             }
             if (steps().sumOf { it.totalMs } > totalMs + FILL_SLACK_MS) {
                 sequence.removeAt(if (program == ReliefProgram.DESK) (sequence.size - 2).coerceAtLeast(0) else sequence.lastIndex)

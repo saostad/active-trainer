@@ -11,6 +11,7 @@ Tracks bodies locally on the device using MediaPipe BlazePose or YOLO26-Pose Lit
 - **Yoga Flow**: Complete 15, 20, or 30-minute yoga classes flowing smoothly from warm-up to deep stretch.
 - **Morning Workout**: 10, 15, 20, or 30-minute full-body morning workouts covering warm-up, cardio, strength, and cool-down stretches with automatic rep counting and per-rep form checks (squat depth, knee lift, overhead reach) scored as good-form reps.
 - **Desk & Mouse Relief**: Targeted 5, 10, 15, or 20-minute physiotherapy & mobility routine built specifically for prolonged desk sitting, mouse, and keyboard use — covering wrists & forearms (median nerve glide, wrist flexor release), tech-neck & mouse-shoulder tension, chest opening & scapular retraction (W-to-Y wall angels, scapular rows, thoracic open-book sweeps), and hip/glute reactivation, with joint-angle checks on every held stretch and rep, and finger tracking for the hand and wrist stretches (open palms, spread fingers, wrists bent back). Moves of one body area run back to back with a short get-ready (5 s by default) showing the next starting position, and a breathing break (15 s, can be turned off) comes after each area; the 5-minute break runs straight through.
+- **Finger & Hand Care**: Seated 8-minute routine for stiff fingers, coached entirely by voice in English or Persian: spider fingers, hook to fist, a hook stretch on the table, a hook grip pull, and spread and clasp. The coach shows and explains each move on large 3D hands, then keeps time, gives tips and answers what the camera sees, so nothing has to be read. Captions, the time per move and the hold length are in Settings.
 - **Knee Care**: 10, 15 or 20-minute floor routine that strengthens the thighs and hips around a painful knee: quad sets, straight leg raises, short-arc quads, bridges (single-leg bridges in longer sessions) and side-lying leg lifts, done on a mat lying side-on to the camera. Reps count from the leg lift, knee straightening and hip line; a leg raise only counts with the knee straight.
 - **Full-Body Burn**: 25-minute no-equipment interval workout: five rounds of five moves, 40 s on and 20 s rest, from jumping jacks, burpees and squat variations to plank walks, donkey kicks, bridges and back extensions. Standing and floor moves mix, and floor moves are shown side-on.
 - **Low-Impact Cardio**: 27-minute standing cardio class with no jumping: a warm-up, five short circuits of moves like hook and knee, shoulder raise lunges, punches and side-step squats with a march between moves and a water break halfway, a burnout of runs, punches and stars, and a stretching cool-down.
@@ -52,8 +53,9 @@ or with plain Canvas drawing and a notice where that is unavailable. Settings �
 
 Hands are posed in code too: each guide can set the knuckle bend, finger-joint bend, spread, wrist bend
 and tilt, thumb bend and palm direction (`GuideHand`). Desk Relief's hand moves (hook to fist, spread and
-clasp, spider press, hook grip, nerve glide, prayer, overhead reach) show a close-up of the figure's hands
-beside it, and a numbered step line under the demo names the pose being shown. Settings → "Hand close-up"
+clasp, spider press, hook grip) and the whole of Finger & Hand Care fill the demo with the figure's hands and have a
+spoken coach ([docs/voice-credits.md](docs/voice-credits.md)); nerve glide, prayer and overhead reach show a close-up
+beside the figure. A numbered step line under the demo names the pose being shown. Settings → "Hand close-up"
 turns the close-up off.
 
 Knee Care's floor moves are drawn side-on (`GuideView.FACING_RIGHT` / `FACING_LEFT`): the camera turns
@@ -65,7 +67,7 @@ is the best paid source (clean MP4s need a pack; its watermarked previews must n
 
 ## Music
 
-Desk & Mouse Relief, Knee Care, Back Pain Core and the workouts play upbeat house and EDM; yoga plays calm loops.
+Desk & Mouse Relief, Knee Care, Back Pain Core and the workouts play upbeat house and EDM; yoga and Finger & Hand Care play calm loops.
 Settings → "Display, sound & language" → "Music style" can override this for every session. The upbeat tracks are CC0 releases
 from OpenGameArt; [docs/music-credits.md](docs/music-credits.md) lists each track, artist and source.
 

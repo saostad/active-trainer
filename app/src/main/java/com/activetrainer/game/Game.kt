@@ -51,6 +51,8 @@ interface Game {
     val musicActive: Boolean get() = false
     /** The current exercise checks fingers or wrists, so hands should be tracked. */
     val wantsHands: Boolean get() = false
+    /** How far right of centre the session wants the camera picture, so a wide panel leaves the person in view. */
+    val cameraShift: Float get() = 0f
     /** The mood of music the session wants now, or null for silence. */
     val currentMusicMood: MusicMood? get() = if (musicActive) kind.musicMood else null
     fun update(dtMs: Long, players: List<TrackedPlayer>, transform: FrameTransform?, settings: AppSettings)
@@ -98,6 +100,12 @@ enum class GameKind(
         "تمرین تخصصی ۵، ۱۰، ۱۵ یا ۲۰ دقیقه‌ای برای رفع خستگی کار با ماوس، کیبورد و نشستن پشت میز: مچ و ساعد، گردن، شانه‌ها، بالای کمر و لگن.",
         "Mobility", "تحرک و اصلاح", 4, 0xFF14B8A6.toInt(), 0xFF38BDF8.toInt(),
     ),
+    HAND_CARE(
+        "Finger & Hand Care", "مراقبت از دست و انگشت",
+        "A coached routine that loosens stiff fingers, with both hands together: spider fingers, hook to fist, table stretch, hook pull, and spread and clasp.",
+        "تمرین با مربی برای نرم کردن انگشت‌های خشک، هر دو دست با هم: انگشت عنکبوتی، قلاب به مشت، کشش روی میز، کشش قلاب، و باز و قفل کردن.",
+        "Rehab", "توانبخشی", 4, 0xFF34D399.toInt(), 0xFF2DD4BF.toInt(),
+    ),
     KNEE_CARE(
         "Knee Care", "تقویت زانو",
         "A 10 to 20-minute floor routine that strengthens the thighs and hips around a painful knee: quad sets, leg raises, short-arc quads, bridges and side leg lifts.",
@@ -141,7 +149,7 @@ enum class GameKind(
 
     internal val musicMood: MusicMood
         get() = when (this) {
-            YOGA_TRAINER, YOGA_FLOW -> MusicMood.CALM
+            YOGA_TRAINER, YOGA_FLOW, HAND_CARE -> MusicMood.CALM
             MORNING_WORKOUT, DESK_RELIEF, KNEE_CARE, BACK_CORE -> MusicMood.ENERGY
             FULL_BODY_BURN, LOW_IMPACT_CARDIO -> MusicMood.POWER
         }
@@ -158,6 +166,7 @@ enum class GameKind(
             YOGA_FLOW -> YogaFlowGame(limited, sound, progress)
             MORNING_WORKOUT -> MorningWorkoutGame(limited, sound, progress)
             DESK_RELIEF -> DeskReliefGame(limited, sound, progress)
+            HAND_CARE -> DeskReliefGame(limited, sound, progress, ReliefProgram.HAND)
             KNEE_CARE -> DeskReliefGame(limited, sound, progress, ReliefProgram.KNEE)
             FULL_BODY_BURN -> CircuitGame(limited, sound, progress, CircuitProgram.FULL_BODY_BURN)
             LOW_IMPACT_CARDIO -> CircuitGame(limited, sound, progress, CircuitProgram.LOW_IMPACT_CARDIO)

@@ -125,7 +125,8 @@ class MenuGesturesTest {
         assertEquals(GameKind.YOGA_FLOW, GameKind.YOGA_TRAINER.next)
         assertEquals(GameKind.YOGA_TRAINER, GameKind.YOGA_FLOW.previous)
         assertEquals(GameKind.DESK_RELIEF, GameKind.MORNING_WORKOUT.next)
-        assertEquals(GameKind.KNEE_CARE, GameKind.DESK_RELIEF.next)
+        assertEquals(GameKind.HAND_CARE, GameKind.DESK_RELIEF.next)
+        assertEquals(GameKind.KNEE_CARE, GameKind.HAND_CARE.next)
         assertEquals(GameKind.FULL_BODY_BURN, GameKind.KNEE_CARE.next)
         assertEquals(GameKind.YOGA_TRAINER, GameKind.BACK_CORE.next)
         val total = GameKind.entries.size

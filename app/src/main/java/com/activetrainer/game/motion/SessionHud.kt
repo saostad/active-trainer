@@ -1,8 +1,10 @@
 package com.activetrainer.game.motion
 
 import android.graphics.Canvas
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Shader
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.withClip
 import com.activetrainer.game.GameSpace
@@ -49,6 +51,25 @@ internal data class CoachCard(
     val musclePulse: Float = 0.5f,
 )
 
+/** What the wide panel of the hand routine shows: the hands, large, with the coach's words under them. */
+internal data class HandCard(
+    val stage: String,
+    val stageColor: Int,
+    val ringValue: String,
+    val ringFraction: Float,
+    val title: String,
+    /** The names of the move's steps, and the one the hands are in. */
+    val steps: List<String>,
+    val step: Int,
+    /** What the coach is saying, or the move's cue between sentences; null leaves the words to the voice. */
+    val caption: String?,
+    val nextLabel: String,
+    val next: String?,
+    /** Live feedback on the person's own hands, shown beside their picture. */
+    val live: String?,
+    val liveColor: Int,
+)
+
 /** A participant's live line when more than one person is training. */
 internal data class PlayerLine(val label: String, val value: String, val color: Int)
 
@@ -64,6 +85,7 @@ internal class SessionHud {
     /** Measures the cue's three-line slot; kept apart from [cueText] so neither re-lays out every frame. */
     private val cueMeasure = Studio.Paragraph(31f, Studio.Weight.MEDIUM, CUE_SPACING, CUE_SPACING_FA)
     private val noteText = Studio.Paragraph(28f, Studio.Weight.REGULAR, 1.25f)
+    private val captionText = Studio.Paragraph(HAND_CAPTION_SIZE, Studio.Weight.MEDIUM, 1.14f, 0.92f)
     private val waitingNote = Studio.Paragraph(30f, Studio.Weight.MEDIUM, 1.2f)
 
     /** Where the header's first metric (usually reps) was last drawn, for a pulse when it changes. */
@@ -80,6 +102,23 @@ internal class SessionHud {
 
     private val previewShapes = PartyCanvas()
     private val closeUpClip = Path()
+
+    private val sidePaint = Paint()
+    private var sideShift = 0f
+
+    /** Fades the edge of a camera picture that has moved [shift] aside into the backdrop behind the panel. */
+    fun drawPictureEdge(canvas: Canvas, shift: Float) {
+        if (shift == 0f) return
+        if (shift != sideShift) {
+            sideShift = shift
+            val edge = if (shift > 0f) shift else GameSpace.WIDTH + shift
+            sidePaint.shader = LinearGradient(
+                edge, 0f, edge + if (shift > 0f) PICTURE_FADE else -PICTURE_FADE, 0f,
+                Studio.BACKDROP, ColorUtils.setAlphaComponent(Studio.BACKDROP, 0), Shader.TileMode.CLAMP,
+            )
+        }
+        canvas.drawRect(0f, 0f, GameSpace.WIDTH, GameSpace.HEIGHT, sidePaint)
+    }
 
     // ---- Header ---------------------------------------------------------------------------------------------------
 
@@ -160,11 +199,13 @@ internal class SessionHud {
     /**
      * Draws the coach panel. [drawFigure] draws the demonstration at a centre and scale; with [closeUp], the stage
      * splits and [closeUp] fills a box beside the figure (left, top, right, bottom) with a close view of the hands.
+     * [hands] takes the whole stage instead of the figure, for a move the fingers alone do.
      */
     fun drawCoach(
         canvas: Canvas,
         card: CoachCard,
         closeUp: ((Canvas, Float, Float, Float, Float) -> Unit)? = null,
+        hands: ((Canvas, Float, Float, Float, Float) -> Unit)? = null,
         drawFigure: (Canvas, Float, Float, Float) -> Unit,
     ) {
         val left = EDGE - 16f
@@ -218,7 +259,7 @@ internal class SessionHud {
         } else {
             stageHeight / 4.5f
         }
-        val showMiniMap = muscles != null && closeUp == null
+        val showMiniMap = muscles != null && closeUp == null && hands == null
         // With a close-up, the figure takes the start side; with the compact muscle map, nudge slightly to balance the stage.
         val figureFrac = when {
             closeUp != null -> CLOSE_UP_FIGURE_CENTRE
@@ -229,12 +270,14 @@ internal class SessionHud {
         val figureCy = if (floorDrop != null) floorY - floorDrop * figureScale else stageTop + stageHeight * 0.5f
         val floorHalf = inW * if (closeUp != null) 0.2f else if (showMiniMap) 0.26f else 0.3f
         // The 3D figure grounds itself with its shadow and mat; the flat one stands on a line.
-        if (floorDrop == null) {
+        if (floorDrop == null && hands == null) {
             val lineY = figureCy + 1.83f * figureScale
             Studio.roundRect(canvas, figureCx - floorHalf, lineY, figureCx + floorHalf, lineY + 3f, 1.5f, Studio.HAIRLINE)
         }
-        drawFigure(canvas, figureCx, figureCy, figureScale)
-        if (closeUp != null) {
+        if (hands == null) drawFigure(canvas, figureCx, figureCy, figureScale)
+        if (hands != null) {
+            hands(canvas, minOf(mx(inL), mx(inR)), stageTop, maxOf(mx(inL), mx(inR)), stageBottom)
+        } else if (closeUp != null) {
             val a = mx(inL + inW * CLOSE_UP_START)
             val b = mx(inR - CLOSE_UP_INSET)
             val boxL = minOf(a, b)
@@ -286,6 +329,78 @@ internal class SessionHud {
             canvas.withClip(closeUpClip) {
                 next.preview(this, previewShapes, cx, previewTop, PREVIEW_WIDTH, height, card.previewPhase)
             }
+        }
+    }
+
+    /**
+     * Draws the hand routine's wide panel; [drawHands] fills a box (left, top, right, bottom) with the demonstration.
+     * Every block has a fixed slot, so nothing moves as the words change. Without a caption the coach's voice carries
+     * everything, and the hands take the whole panel.
+     */
+    fun drawHandCoach(canvas: Canvas, card: HandCard, drawHands: (Canvas, Float, Float, Float, Float) -> Unit) {
+        val left = EDGE - 16f
+        val right = left + HAND_PANEL_WIDTH
+        val top = 222f
+        Studio.panel(canvas, mx(if (rtl) right else left), top, mx(if (rtl) left else right), PANEL_BOTTOM, color = Studio.SURFACE_SOLID)
+        val inL = left + 36f
+        val inR = right - 36f
+        val inW = inR - inL
+
+        val ringCx = mx(inR - 40f)
+        val ringCy = top + 64f
+        Studio.ring(canvas, ringCx, ringCy, 40f, 7f, card.ringFraction, card.stageColor)
+        Studio.text(canvas, card.ringValue, ringCx, ringCy + 11f, 32f, Studio.TEXT, Studio.Weight.DISPLAY, Paint.Align.CENTER, tabular = true)
+        val titleRoom = inW - 110f
+        Studio.eyebrow(canvas, card.stage, mx(inL), top + 46f, card.stageColor, 20f, start, maxWidth = titleRoom)
+        Studio.text(canvas, card.title, mx(inL), top + 94f, Studio.fit(card.title, titleRoom, 46f, 32f), Studio.TEXT, Studio.Weight.SEMIBOLD, start, maxWidth = titleRoom)
+
+        val stageTop = top + 122f
+        val stageBottom = PANEL_BOTTOM - if (card.caption != null) HAND_BELOW_STAGE else 36f
+        val a = mx(inL)
+        val b = mx(inR)
+        val boxL = minOf(a, b)
+        val boxR = maxOf(a, b)
+        Studio.roundRect(canvas, boxL, stageTop, boxR, stageBottom, 20f, 0x0FFFFFFF)
+        drawHands(canvas, boxL, stageTop, boxR, stageBottom)
+
+        if (card.caption != null) drawHandWords(canvas, card, card.caption, inL, inR, stageBottom)
+
+        card.live?.let { live ->
+            val room = GameSpace.WIDTH - EDGE - right - 40f
+            val size = Studio.fit(live, room - 80f, 28f, 20f)
+            val width = Studio.measure(live, size, Studio.Weight.SEMIBOLD) + 56f * 0.9f + size * 0.9f
+            val cx = mx((right + GameSpace.WIDTH) / 2f)
+            Studio.chip(canvas, live, cx - width / 2f, PANEL_BOTTOM - 76f, Studio.TEXT, 0xD9121418.toInt(), size, 56f, card.liveColor)
+        }
+    }
+
+    /** The move's steps, the caption and what comes next, under the hands. */
+    private fun drawHandWords(canvas: Canvas, card: HandCard, caption: String, inL: Float, inR: Float, stageBottom: Float) {
+        val inW = inR - inL
+        // The steps share the row evenly, the current one lit.
+        val gap = 12f
+        val pillW = (inW - gap * (card.steps.size - 1)) / card.steps.size
+        val pillTop = stageBottom + 14f
+        card.steps.forEachIndexed { i, name ->
+            val l = inL + i * (pillW + gap)
+            val pl = if (rtl) GameSpace.WIDTH - (l + pillW) else l
+            val current = i == card.step
+            Studio.roundRect(canvas, pl, pillTop, pl + pillW, pillTop + HAND_PILL_HEIGHT, HAND_PILL_HEIGHT / 2f, if (current) Studio.ACCENT else Studio.TRACK)
+            Studio.text(
+                canvas, name, pl + pillW / 2f, pillTop + HAND_PILL_HEIGHT / 2f + 10f, 28f,
+                if (current) Studio.ON_ACCENT else Studio.TEXT_MUTED, Studio.Weight.SEMIBOLD, Paint.Align.CENTER, maxWidth = pillW - 24f, shadow = false,
+            )
+        }
+        captionText.draw(
+            canvas, caption, if (rtl) mx(inR) else inL, pillTop + HAND_PILL_HEIGHT + 18f, inW.toInt(), Studio.TEXT,
+            maxLines = CUE_LINES, alignment = alignment(),
+        )
+
+        val nextY = PANEL_BOTTOM - 24f
+        Studio.eyebrow(canvas, card.nextLabel, mx(inL), nextY, Studio.TEXT_MUTED, 18f, start)
+        card.next?.let {
+            val x = inL + Studio.measure(if (rtl) card.nextLabel else card.nextLabel.uppercase(), 18f, Studio.Weight.SEMIBOLD, tracking = 0.12f) + 18f
+            Studio.text(canvas, it, mx(x), nextY, 24f, Studio.TEXT, Studio.Weight.SEMIBOLD, start, maxWidth = inR - x)
         }
     }
 
@@ -481,6 +596,14 @@ internal class SessionHud {
     companion object {
         const val EDGE = 64f
         const val PANEL_WIDTH = 600f
+        /** The hand routine's panel, and how far the camera picture moves aside to stay centred in what is left. */
+        const val HAND_PANEL_WIDTH = 1040f
+        const val HAND_CAMERA_SHIFT = (EDGE - 16f + HAND_PANEL_WIDTH) / 2f
+        private const val HAND_BELOW_STAGE = 280f
+        /** Ends before the panel does, so the picture beside the panel keeps its full brightness. */
+        private const val PICTURE_FADE = 480f
+        private const val HAND_PILL_HEIGHT = 52f
+        private const val HAND_CAPTION_SIZE = 34f
         const val PANEL_BOTTOM = GameSpace.HEIGHT - 20f
 
         /** Where the figure stands across the stage, and where the hand close-up starts, when there is one. */

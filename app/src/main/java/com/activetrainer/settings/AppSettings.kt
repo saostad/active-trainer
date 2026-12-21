@@ -161,6 +161,16 @@ data class AppSettings(
     val deskReliefReadySeconds: Int = 5,
     /** The breathing break after each body area of the desk break; 0 turns it off. */
     val deskReliefBreakSeconds: Int = 15,
+    /** How long each move of the hand routine is done for, after the coach has explained it. */
+    val handCareWorkSeconds: Int = 60,
+    /** Whether the hand coach explains each move before it, or only names it. */
+    val handCoachExplains: Boolean = true,
+    /** Whether the hand coach's words are also written on the screen; off, the hands get that space. */
+    val handCoachCaptions: Boolean = false,
+    /** How long the hand demonstration holds a press, a pull or a clasp. */
+    val handCoachHoldSeconds: Float = 2f,
+    /** The least time between two of the hand coach's tips. */
+    val handCoachTipGapSeconds: Int = 6,
     val kneeCareDuration: KneeCareDuration = KneeCareDuration.MIN_10,
     val kneeCareWorkSeconds: Int = 40,
     val kneeCareRestSeconds: Int = 15,
@@ -677,6 +687,35 @@ object SettingSpecs {
             read = { it.deskReliefBreakSeconds.toFloat() }, write = { s, v -> s.copy(deskReliefBreakSeconds = v.roundToInt()) },
         ),
     )
+    val handCare = listOf(
+        NumberSpec(
+            "handCareWorkSeconds",
+            "Hand exercise time",
+            "Seconds spent on each move in Finger & Hand Care, after the coach explains it.",
+            20f, 90f, 5f, enUnit = " s",
+            faLabel = "مدت هر حرکت دست",
+            faHelp = "مدت انجام هر حرکت در مراقبت از دست و انگشت، بعد از توضیح مربی.",
+            read = { it.handCareWorkSeconds.toFloat() }, write = { s, v -> s.copy(handCareWorkSeconds = v.roundToInt()) },
+        ),
+        NumberSpec(
+            "handCoachHoldSeconds",
+            "Press and pull hold",
+            "How long the coach holds each press, pull and clasp.",
+            1f, 5f, 0.5f, enUnit = " s", decimals = 1,
+            faLabel = "مکث در فشار و کشش",
+            faHelp = "مدتی که مربی هر فشار، کشش یا قفل دست را نگه می‌دارد.",
+            read = { it.handCoachHoldSeconds }, write = { s, v -> s.copy(handCoachHoldSeconds = v) },
+        ),
+        NumberSpec(
+            "handCoachTipGapSeconds",
+            "Time between tips",
+            "The shortest pause between two spoken tips while you do a hand move.",
+            2f, 20f, 1f, enUnit = " s",
+            faLabel = "فاصله بین نکته‌ها",
+            faHelp = "کمترین فاصله بین دو نکته‌ی مربی هنگام انجام حرکت دست.",
+            read = { it.handCoachTipGapSeconds.toFloat() }, write = { s, v -> s.copy(handCoachTipGapSeconds = v.roundToInt()) },
+        ),
+    )
     val kneeCare = listOf(
         NumberSpec(
             "kneeCareWorkSeconds",
@@ -826,7 +865,7 @@ object SettingSpecs {
         write = { s, v -> s.copy(idleAutoCloseMinutes = v.roundToInt()) },
     )
     val power = listOf(idleAutoCloseMinutes)
-    val all = playZone + playerLossToleranceList + tracking + fingers + round + yogaSessions + morningWorkout + deskRelief + kneeCare + fullBodyBurn + lowImpactCardio + backCore + trainer + gestureMenu + display + audio + power
+    val all = playZone + playerLossToleranceList + tracking + fingers + round + yogaSessions + morningWorkout + deskRelief + handCare + kneeCare + fullBodyBurn + lowImpactCardio + backCore + trainer + gestureMenu + display + audio + power
 }
 
 /** All validation problems, or an empty list when the settings are usable. */

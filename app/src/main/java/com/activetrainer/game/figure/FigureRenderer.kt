@@ -11,6 +11,7 @@ import androidx.core.graphics.withClip
 import androidx.core.graphics.withTranslation
 import com.activetrainer.game.Studio
 import com.activetrainer.game.motion.GuideView
+import com.activetrainer.game.motion.HandDemo
 import com.activetrainer.game.motion.PoseGuide
 import com.activetrainer.settings.FigureAnatomyStyle
 import kotlin.math.abs
@@ -122,6 +123,20 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
             bone == skeleton.hand[1] || skeleton.fingerRole[bone] >= 100 -> 1
             else -> -1
         }
+    }
+
+    /** How far each vertex is along the upper arm at rest: 0 on the body and at the shoulder, 1 from the elbow on. */
+    private val alongArm: FloatArray = FloatArray(vertexCount) { v ->
+        val side = when (group[v]) {
+            LEFT_ARM -> 0
+            RIGHT_ARM -> 1
+            else -> return@FloatArray 0f
+        }
+        val shoulder = skeleton.restPosition[skeleton.upperArm[side]]
+        val arm = skeleton.restPosition[skeleton.lowerArm[side]] - shoulder
+        val p = Vec3(asset.positions[v * 3], asset.positions[v * 3 + 1], asset.positions[v * 3 + 2]) - shoulder
+        val t = ((p.x * arm.x + p.y * arm.y + p.z * arm.z) / (arm.length * arm.length)).coerceIn(0f, 1f)
+        t * t * (3f - 2f * t)
     }
 
     /** The widest a hand reaches across in the rest pose: the close-up frames this much. */
@@ -296,6 +311,35 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
         }
         shade(tones, muscles, musclePulse, hasFormStatus, anatomyStyle)
         canvas.withClip(left, top, right, bottom) { drawMesh(this) }
+    }
+
+    private val handFraming = HandFraming(skeleton)
+    private val handTable = HandTable(skeleton)
+
+    /**
+     * Draws one moment of a hand move: both hands large in the box, the body behind them dimmed, and the table when
+     * the move uses one. The view is framed once for the whole of [demo], so the hands move in it, never it with them.
+     * Returns where the hands are on the canvas.
+     */
+    fun drawHandDemo(canvas: Canvas, demo: HandDemo, guide: PoseGuide, left: Float, top: Float, right: Float, bottom: Float): HandAnchors {
+        skinGuide(guide, 0f)
+        toView(demo.camera.yaw, demo.camera.pitch)
+        val lens = handFraming.of(demo).lens(left, top, right, bottom)
+        for (v in 0 until vertexCount) {
+            screen[v * 2] = lens.x(view[v * 3])
+            screen[v * 2 + 1] = lens.y(view[v * 3 + 1])
+        }
+        shade(HAND_TONES, null, 0f, hasFormStatus = false, FigureAnatomyStyle.OFF)
+        for (v in 0 until vertexCount) {
+            val light = BEHIND_HANDS + (1f - BEHIND_HANDS) * alongArm[v]
+            if (light >= 1f) continue
+            for (c in 0 until 3) albedo[v * 3 + c] *= light
+            material[v * 4 + 1] *= light
+            colors[v] = ColorUtils.blendARGB(Color.BLACK, colors[v], light)
+        }
+        val table = demo.table?.let { handTable.build(it, globals, demo.camera, lens) }
+        canvas.withClip(left, top, right, bottom) { drawMesh(this, table) }
+        return HandAnchors.of(skeleton, globals, demo.camera, lens)
     }
 
     private fun skinGuide(guide: PoseGuide, vitalityPhase: Float) {
@@ -593,23 +637,24 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
     }
 
     /** Draws the shaded figure: on the GPU when it can, else by dropping back faces and drawing back to front. */
-    private fun drawMesh(canvas: Canvas) {
+    private fun drawMesh(canvas: Canvas, table: HandTable.Top? = null) {
         val g = gpu
         if (g != null) {
             try {
-                if (drawOnGpu(canvas, g)) return
+                if (drawOnGpu(canvas, g, table)) return
             } catch (e: RuntimeException) {
                 gpu = null
                 onGpuFailure?.invoke(e)
                 g.release()
             }
         }
-        drawSorted(canvas)
+        table?.draw(canvas, meshPaint)
+        drawSorted(canvas, hiddenBelow = table?.height)
     }
 
     /** Renders into a bitmap the size of the figure's on-screen box, at the canvas's own pixel density. */
     @Suppress("DEPRECATION")
-    private fun drawOnGpu(canvas: Canvas, g: FigureGl): Boolean {
+    private fun drawOnGpu(canvas: Canvas, g: FigureGl, table: HandTable.Top?): Boolean {
         var x0 = Float.MAX_VALUE
         var y0 = Float.MAX_VALUE
         var x1 = -Float.MAX_VALUE
@@ -621,6 +666,13 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
             if (sx > x1) x1 = sx
             if (sy < y0) y0 = sy
             if (sy > y1) y1 = sy
+        }
+        // A table reaches past the figure on every side.
+        if (table != null) {
+            x0 = -Float.MAX_VALUE
+            y0 = -Float.MAX_VALUE
+            x1 = Float.MAX_VALUE
+            y1 = Float.MAX_VALUE
         }
         // Only the part that can be seen: a close-up clips the figure to its box.
         if (canvas.getClipBounds(clipRect)) {
@@ -637,15 +689,18 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
         canvas.getMatrix(canvasMatrix)
         canvasMatrix.getValues(matrixValues)
         val density = sqrt(matrixValues[0] * matrixValues[0] + matrixValues[3] * matrixValues[3]).coerceIn(0.5f, 4f)
-        val out = g.render(screen, view, viewNormal, albedo, material, x0, y0, x1 - x0, y1 - y0, density) ?: return true
+        val out = g.render(screen, view, viewNormal, albedo, material, x0, y0, x1 - x0, y1 - y0, density, table?.prop) ?: return true
         srcRect.set(0, 0, out.pixelWidth, out.pixelHeight)
         dstRect.set(out.left, out.top, out.left + out.width, out.top + out.height)
         canvas.drawBitmap(out.bitmap, srcRect, dstRect, bitmapPaint)
         return true
     }
 
-    /** Drops the triangles facing away and draws the rest back to front. */
-    private fun drawSorted(canvas: Canvas) {
+    /**
+     * Drops the triangles facing away and draws the rest back to front. With [hiddenBelow], a table already drawn at
+     * that height hides the body under it; the arms rest on top.
+     */
+    private fun drawSorted(canvas: Canvas, hiddenBelow: Float? = null) {
         var count = 0
         val indices = asset.indices
         for (t in 0 until triangleCount) {
@@ -657,6 +712,7 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
             // Screen Y points down, so front-facing CCW triangles have negative 2D cross product.
             val facing = (screen[b * 2] - ax) * (screen[c * 2 + 1] - ay) - (screen[b * 2 + 1] - ay) * (screen[c * 2] - ax)
             if (facing >= 0f) continue
+            if (hiddenBelow != null && group[a] != LEFT_ARM && group[a] != RIGHT_ARM && world[a * 3 + 1] < hiddenBelow) continue
             val depth = view[a * 3 + 2] + view[b * 3 + 2] + view[c * 3 + 2]
             val sortable = ((depth + DEPTH_OFFSET) * DEPTH_SCALE).toLong().coerceIn(0L, MAX_DEPTH_KEY)
             keys[count++] = (sortable shl TRIANGLE_BITS) or t.toLong()
@@ -739,6 +795,10 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
         /** A close-up fits one rest hand's width into this share of its box; two hands get [BOTH_HANDS_SPAN] times the room. */
         private const val HAND_FILL = 0.62f
         private const val BOTH_HANDS_SPAN = 1.35f
+
+        /** How brightly the body behind the hands is drawn in a hand demonstration, so the hands stand out. */
+        private const val BEHIND_HANDS = 0.36f
+        private val HAND_TONES = IntArray(GROUPS) { Studio.FIGURE }
 
         private const val SHORTS_COLOR = 0xFF1C1F24.toInt()
 
