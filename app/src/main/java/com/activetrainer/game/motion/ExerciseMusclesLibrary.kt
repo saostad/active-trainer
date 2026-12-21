@@ -210,5 +210,13 @@ internal object ExerciseMusclesLibrary {
         CircuitMove.REVERSE_CRUNCH -> m(ABS, HIP_FLEXORS)
         CircuitMove.TABLETOP_TOE_TAP -> m(ABS, HIP_FLEXORS, secondary = listOf(QUADS))
         CircuitMove.SWIMMER -> m(LOWER_BACK, GLUTES, secondary = listOf(SHOULDERS, UPPER_BACK, HAMSTRINGS))
+        // Personal Trainer Progressions
+        CircuitMove.WALL_PUSH_UP -> m(CHEST, SHOULDERS, TRICEPS, secondary = listOf(ABS))
+        CircuitMove.INCLINE_PUSH_UP -> m(CHEST, TRICEPS, SHOULDERS, secondary = listOf(ABS))
+        CircuitMove.KNEE_PUSH_UP -> m(CHEST, TRICEPS, SHOULDERS, secondary = listOf(ABS, LOWER_BACK))
+        CircuitMove.PUSH_UP -> m(CHEST, TRICEPS, SHOULDERS, secondary = listOf(ABS, LOWER_BACK))
+        CircuitMove.HALF_SQUAT -> m(QUADS, GLUTES, secondary = listOf(HAMSTRINGS, ABS))
+        CircuitMove.BODYWEIGHT_SQUAT -> m(QUADS, GLUTES, secondary = listOf(HAMSTRINGS, ABS, LOWER_BACK))
+        CircuitMove.KNEE_PLANK -> m(ABS, LOWER_BACK, secondary = listOf(SHOULDERS, GLUTES))
     }
 }

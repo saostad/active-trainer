@@ -42,6 +42,10 @@ internal interface EliminationAwareGame {
 
 interface Game {
     val kind: GameKind
+    /** True for adaptive personal-trainer / baseline sessions launched from a user profile. */
+    val isPersonalSession: Boolean get() = false
+    /** Display title for the phone control card and HUD. */
+    val sessionTitle: String get() = kind.title
     val roundFinished: Boolean get() = false
     val firstPersonRideActive: Boolean get() = false
     val musicActive: Boolean get() = false

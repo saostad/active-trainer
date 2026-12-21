@@ -35,6 +35,13 @@ import com.activetrainer.pose.HandTracker
 import com.activetrainer.pose.SyntheticHands
 import com.activetrainer.pose.PoseTracker
 import com.activetrainer.settings.YogaDuration
+import com.activetrainer.trainer.BiologicalSex
+import com.activetrainer.trainer.FitnessLevel
+import com.activetrainer.trainer.GoalTrack
+import com.activetrainer.trainer.PersonalGoal
+import com.activetrainer.trainer.PhysicalLimitation
+import com.activetrainer.trainer.SessionRpe
+import com.activetrainer.trainer.UserProfile
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -189,6 +196,7 @@ class MainActivity : ComponentActivity() {
 
         val autoGame = intent.getStringExtra("auto_game")
         if (autoGame != null) {
+            app.trainer.repository.enterGuestMode()
             if (autoGame.equals("MENU", ignoreCase = true)) {
                 app.engine.stopGame()
                 val selected = intent.getStringExtra("auto_select")?.let { sel ->
@@ -260,6 +268,91 @@ class MainActivity : ComponentActivity() {
             val page = if (intent.hasExtra("sim_pose_gallery")) intent.getIntExtra("sim_pose_gallery", 0).takeIf { it >= 0 } else 0
             val columns = intent.getIntExtra("sim_gallery_cols", 4)
             app.engine.debugPoseGallery(page, group, columns)
+        }
+        if (intent.hasExtra("sim_lang")) {
+            val langCode = intent.getStringExtra("sim_lang").orEmpty()
+            val lang = com.activetrainer.i18n.AppLanguage.entries.firstOrNull {
+                it.code.equals(langCode, ignoreCase = true) || it.name.equals(langCode, ignoreCase = true)
+            }
+            if (lang != null) app.settings.update { it.copy(language = lang) }
+        }
+        if (intent.getBooleanExtra("sim_seed_profiles", false)) {
+            if (app.trainer.repository.profiles.value.isEmpty()) {
+                app.trainer.saveProfile(
+                    UserProfile(
+                        name = "Saeid",
+                        avatarColor = com.activetrainer.trainer.AvatarPalette.COLORS[0],
+                        birthYear = 1990,
+                        sex = BiologicalSex.MALE,
+                        fitnessLevel = FitnessLevel.BEGINNER,
+                        limitations = setOf(PhysicalLimitation.KNEE_PAIN),
+                        goals = listOf(
+                            PersonalGoal(track = GoalTrack.PUSH_UPS, targetValue = 20),
+                            PersonalGoal(track = GoalTrack.PLANK, targetValue = 60),
+                        ),
+                        preferredMinutes = 15,
+                        daysPerWeek = 4,
+                    ),
+                    selectAfterSave = false,
+                )
+                app.trainer.saveProfile(
+                    UserProfile(
+                        name = "سارا",
+                        avatarColor = com.activetrainer.trainer.AvatarPalette.COLORS[1],
+                        birthYear = 1993,
+                        sex = BiologicalSex.FEMALE,
+                        fitnessLevel = FitnessLevel.INTERMEDIATE,
+                        limitations = setOf(PhysicalLimitation.LOWER_BACK_PAIN),
+                        goals = listOf(
+                            PersonalGoal(track = GoalTrack.SQUATS, targetValue = 50),
+                            PersonalGoal(track = GoalTrack.DESK_MOBILITY),
+                        ),
+                        preferredMinutes = 20,
+                        daysPerWeek = 3,
+                    ),
+                    selectAfterSave = false,
+                )
+            }
+            app.trainer.repository.showProfilePicker()
+        }
+        intent.getStringExtra("sim_select_profile")?.let { name ->
+            val target = app.trainer.repository.profiles.value.firstOrNull { it.name.equals(name, ignoreCase = true) }
+            if (target != null) {
+                app.engine.stopGame()
+                app.trainer.repository.selectProfile(target.id)
+            }
+        }
+        if (intent.getBooleanExtra("sim_picker", false)) {
+            app.engine.stopGame()
+            app.trainer.repository.showProfilePicker()
+        }
+        if (intent.getBooleanExtra("sim_start_personal", false)) {
+            val active = app.trainer.repository.activeProfile ?: app.trainer.repository.profiles.value.firstOrNull()
+            if (active != null) {
+                app.trainer.repository.selectProfile(active.id)
+                val countdown = if (intent.hasExtra("sim_countdown")) intent.getIntExtra("sim_countdown", 1) else 1
+                val plan = app.trainer.buildTodayPlan(active, app.settings.settings.value)
+                app.engine.startPersonalSession(plan, countdownOverride = countdown)
+            }
+        }
+        if (intent.getBooleanExtra("sim_start_baseline", false)) {
+            val active = app.trainer.repository.activeProfile ?: app.trainer.repository.profiles.value.firstOrNull()
+            if (active != null) {
+                app.trainer.repository.selectProfile(active.id)
+                val countdown = if (intent.hasExtra("sim_countdown")) intent.getIntExtra("sim_countdown", 1) else 1
+                val plan = app.trainer.buildBaselinePlan(active, app.settings.settings.value)
+                app.engine.startPersonalSession(plan, countdownOverride = countdown)
+            }
+        }
+        if (intent.getBooleanExtra("sim_finish_stage", false)) {
+            app.engine.finishPersonalStageEarly()
+        }
+        intent.getStringExtra("sim_submit_rpe")?.let { raw ->
+            val rpe = SessionRpe.entries.firstOrNull { it.name.equals(raw, ignoreCase = true) }
+            if (rpe != null) {
+                app.trainer.submitCheckIn(rpe, emptySet(), false, app.settings.settings.value)
+                app.engine.stopGame()
+            }
         }
     }
 

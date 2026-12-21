@@ -19,6 +19,7 @@ import com.activetrainer.game.motion.Point
 import com.activetrainer.game.motion.PoseGuide
 import com.activetrainer.game.motion.YogaFlowGame
 import com.activetrainer.game.motion.YogaTrainerGame
+import com.activetrainer.trainer.PersonalTrainerGame
 import com.activetrainer.pose.HandFrame
 import com.activetrainer.pose.Landmark
 import com.activetrainer.pose.PoseFrame
@@ -136,6 +137,7 @@ class VirtualPoseDriver(private val engine: GameEngine) {
             is MorningWorkoutGame -> buildPoseFromGuide(baseCx, baseHipY, torso, game.activeGuide, mirror)
             is DeskReliefGame -> buildPoseFromGuide(baseCx, baseHipY, torso, game.activeGuide, mirror)
             is CircuitGame -> buildPoseFromGuide(baseCx, baseHipY, torso, game.activeGuide, mirror)
+            is PersonalTrainerGame -> buildPoseFromGuide(baseCx, baseHipY, torso, game.activeGuide, mirror)
             else -> {
                 val breathe = sin(t * 2f) * 8f
                 val lh = Point(baseCx - torso * 0.56f, baseHipY - torso * 0.05f + breathe)

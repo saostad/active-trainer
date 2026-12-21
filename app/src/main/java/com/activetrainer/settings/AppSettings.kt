@@ -179,6 +179,18 @@ data class AppSettings(
     val backCoreRounds: Int = 1,
     val backCoreWorkSeconds: Int = 40,
     val backCoreRestSeconds: Int = 20,
+    /** Minimum good-form rep share required before the personal trainer raises reps or steps up a progression. */
+    val trainerGoodFormThresholdPercent: Int = 75,
+    /** Rest between sets of the same exercise in a personal trainer session. */
+    val trainerSetRestSeconds: Int = 45,
+    /** Rest when moving to a new exercise in a personal trainer session. */
+    val trainerExerciseRestSeconds: Int = 20,
+    /** Target progression step size when all sets are completed cleanly. */
+    val trainerProgressionStepPercent: Int = 15,
+    /** Days away before the personal trainer eases volume back gently on return. */
+    val trainerDeloadAfterDays: Int = 7,
+    /** Show a clear notice whenever an exercise is swapped for a joint limitation or reported pain. */
+    val trainerShowSafetySubstitutions: Boolean = true,
     val goalRates: Map<String, Int> = emptyMap(),
     val menuHoldSeconds: Float = 0.8f,
     val menuReachPercent: Float = 45f,
@@ -282,6 +294,7 @@ class NumberSpec(
             " s" -> " ثانیه"
             " ms" -> " میلی‌ثانیه"
             " min" -> " دقیقه"
+            " d" -> " روز"
             else -> en
         }
     }
@@ -750,6 +763,58 @@ object SettingSpecs {
             read = { it.backCoreRestSeconds.toFloat() }, write = { s, v -> s.copy(backCoreRestSeconds = v.roundToInt()) },
         ),
     )
+    val trainer = listOf(
+        NumberSpec(
+            "trainerGoodFormThresholdPercent",
+            "Form bar to progress",
+            "Minimum percentage of good-form reps needed before the personal trainer increases reps or advances to a harder move.",
+            50f, 95f, 5f, enUnit = " %",
+            faLabel = "حداقل فرم درست برای ارتقا",
+            faHelp = "حداقل درصد تکرارهای با فرم درست که پیش از افزایش تعداد تکرار یا رفتن به سطح بالاتر لازم است.",
+            read = { it.trainerGoodFormThresholdPercent.toFloat() },
+            write = { s, v -> s.copy(trainerGoodFormThresholdPercent = v.roundToInt()) },
+        ),
+        NumberSpec(
+            "trainerSetRestSeconds",
+            "Rest between sets",
+            "Recovery time between sets of the same exercise in Personal Trainer sessions.",
+            15f, 120f, 5f, enUnit = " s",
+            faLabel = "استراحت بین ست‌ها",
+            faHelp = "زمان استراحت بین ست‌های یک حرکت در جلسات مربی شخصی.",
+            read = { it.trainerSetRestSeconds.toFloat() },
+            write = { s, v -> s.copy(trainerSetRestSeconds = v.roundToInt()) },
+        ),
+        NumberSpec(
+            "trainerExerciseRestSeconds",
+            "Rest between exercises",
+            "Transition rest before starting the next exercise in Personal Trainer sessions.",
+            10f, 60f, 5f, enUnit = " s",
+            faLabel = "استراحت بین حرکات",
+            faHelp = "زمان استراحت هنگام رفتن به حرکت بعدی در جلسات مربی شخصی.",
+            read = { it.trainerExerciseRestSeconds.toFloat() },
+            write = { s, v -> s.copy(trainerExerciseRestSeconds = v.roundToInt()) },
+        ),
+        NumberSpec(
+            "trainerProgressionStepPercent",
+            "Progression pace",
+            "How much the personal trainer increases your working reps after a clean, comfortable session (always at least +1 rep).",
+            5f, 30f, 5f, enUnit = " %",
+            faLabel = "سرعت افزایش فشار تمرین",
+            faHelp = "درصد افزایش تکرارها پس از یک جلسهٔ موفق و با فرم درست (همیشه حداقل ۱ تکرار بیشتر).",
+            read = { it.trainerProgressionStepPercent.toFloat() },
+            write = { s, v -> s.copy(trainerProgressionStepPercent = v.roundToInt()) },
+        ),
+        NumberSpec(
+            "trainerDeloadAfterDays",
+            "Return-after-break ease",
+            "Days without training before the personal trainer gently reduces volume for your comeback session.",
+            3f, 21f, 1f, enUnit = " d",
+            faLabel = "تعدیل پس از وقفه",
+            faHelp = "تعداد روزهای دوری از تمرین که پس از آن مربی در جلسهٔ بازگشت فشار را کمی سبک‌تر می‌کند.",
+            read = { it.trainerDeloadAfterDays.toFloat() },
+            write = { s, v -> s.copy(trainerDeloadAfterDays = v.roundToInt()) },
+        ),
+    )
     val idleAutoCloseMinutes = NumberSpec(
         "idleAutoCloseMinutes",
         "Auto-close when idle",
@@ -761,7 +826,7 @@ object SettingSpecs {
         write = { s, v -> s.copy(idleAutoCloseMinutes = v.roundToInt()) },
     )
     val power = listOf(idleAutoCloseMinutes)
-    val all = playZone + playerLossToleranceList + tracking + fingers + round + yogaSessions + morningWorkout + deskRelief + kneeCare + fullBodyBurn + lowImpactCardio + backCore + gestureMenu + display + audio + power
+    val all = playZone + playerLossToleranceList + tracking + fingers + round + yogaSessions + morningWorkout + deskRelief + kneeCare + fullBodyBurn + lowImpactCardio + backCore + trainer + gestureMenu + display + audio + power
 }
 
 /** All validation problems, or an empty list when the settings are usable. */

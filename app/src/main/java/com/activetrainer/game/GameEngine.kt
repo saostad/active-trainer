@@ -29,6 +29,13 @@ import com.activetrainer.settings.PlayStatsRepository
 import com.activetrainer.settings.PoseBackend
 import com.activetrainer.settings.SettingsRepository
 import com.activetrainer.settings.YogaDuration
+import com.activetrainer.trainer.PersonalTrainerGame
+import com.activetrainer.trainer.PlannedStepMode
+import com.activetrainer.trainer.PlannedWorkout
+import com.activetrainer.trainer.ProfileSessionState
+import com.activetrainer.trainer.TrainerService
+import com.activetrainer.trainer.TrainerStage
+import com.activetrainer.trainer.UserProfile
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.util.concurrent.atomic.AtomicReference
@@ -41,6 +48,8 @@ data class EngineStatus(
     val latencyMs: Long = 0,
     val playersSeen: Int = 0,
     val game: GameKind? = null,
+    val personalSessionTitle: String? = null,
+    val personalStageActionLabel: String? = null,
     val summary: GameSummary? = null,
     val selectedGame: GameKind = GameKind.YOGA_TRAINER,
     val proximityPaused: Boolean = false,
@@ -60,6 +69,7 @@ class GameEngine(
     val progress: GameProgressRepository = GameProgressRepository(),
     private val appContext: Context? = null,
     val playStats: PlayStatsRepository? = null,
+    val trainer: TrainerService? = null,
 ) : Choreographer.FrameCallback {
     private val latest = AtomicReference<PoseFrame?>(null)
     private val latestHands = AtomicReference<HandFrame?>(null)
@@ -97,6 +107,8 @@ class GameEngine(
         activeSessionStartedAtMs = 0L
         activeSessionDurationMs = 0L
         playStats?.recordSession(kind, startedAt, duration)
+        val reps = game?.summary()?.scores?.sum() ?: 0
+        trainer?.recordFreeSession(kind.title, startedAt, duration, reps)
     }
 
     var currentFrame: PoseFrame? = null
@@ -126,6 +138,12 @@ class GameEngine(
     internal val gridPointer = MenuGridPointer()
     internal val gridActive get() =
         menuPage == ArcadePage.GAMES && game == null && menuView == MenuView.GRID
+    internal val tvProfilePickerActive: Boolean
+        get() = menuPage == ArcadePage.GAMES && game == null &&
+            trainer?.repository?.sessionState?.value == ProfileSessionState.Choosing &&
+            trainer.repository.profiles.value.isNotEmpty()
+    internal val tvProfiles: List<UserProfile>
+        get() = trainer?.repository?.profiles?.value?.take(MenuGrid.CELLS).orEmpty()
     internal var previewCapture = false
     internal val exitTracker = ExitGestureTracker()
     private val proximityGuard = ProximityGuard()
@@ -237,6 +255,61 @@ class GameEngine(
     fun startGame(kind: GameKind) {
         roundSettingsOverride = null
         requestStart(kind)
+    }
+
+    /** Starts an adaptive Personal Trainer or Baseline camera session for the active profile. */
+    internal fun startPersonalSession(
+        plan: PlannedWorkout,
+        countdownOverride: Int? = null,
+    ) {
+        val effectiveSettings = settingsRepo.settings.value.let { base ->
+            base.copy(
+                maxPlayers = 1,
+                countdownSeconds = countdownOverride ?: base.countdownSeconds,
+            )
+        }
+        roundSettingsOverride = effectiveSettings
+        game?.release()
+        val next = PersonalTrainerGame(
+            plan = plan,
+            settings = effectiveSettings,
+            sound = sound,
+            onSessionCompleted = { record ->
+                trainer?.onPersonalSessionCompleted(record, settingsRepo.settings.value)
+            },
+        )
+        if (simulatedInputActive) {
+            tracker.reset()
+            poseSmoother.reset()
+            roster.reset()
+        }
+        if (usesLiveRoster) {
+            roster.startRound(1, null, currentFrame?.timestampMs ?: 0L)
+        }
+        rosterToastMs = 0L
+        rosterToastText = null
+        menuGestures.reset()
+        exitTracker.reset()
+        proximityGuard.reset()
+        sound.stopRound()
+        sound.configure(effectiveSettings)
+        sound.play(SoundFx.Sfx.SELECT)
+        menuPage = ArcadePage.GAMES
+        menuView = MenuView.DETAIL
+        game = next
+        // Personal sessions record their own rich per-set history through TrainerService.
+        activeSessionKind = null
+        touchInteraction()
+        notices.clear("game-start")
+        publishStatus(_status.value.trackingFps)
+    }
+
+    /** Skips rest or ends the current set/baseline early during a Personal Trainer session. */
+    fun finishPersonalStageEarly() {
+        val pt = game as? PersonalTrainerGame ?: return
+        pt.finishCurrentStageEarly()
+        touchInteraction()
+        publishStatus(_status.value.trackingFps)
     }
 
     private fun requestStart(kind: GameKind, starterTrackId: Int? = null) {
@@ -693,8 +766,18 @@ class GameEngine(
             canScrollRight = MenuGrid.canScroll(),
         )
         when (val command = gridPointer.advance(candidates, frame.timestampMs, tuning)) {
-            is GridCommand.Pick -> MenuGrid.gameInCell(gridFirstColumn, command.cell)?.let(::pickGame)
-            is GridCommand.Scroll -> scrollGrid(command.columns)
+            is GridCommand.Pick -> {
+                if (tvProfilePickerActive) {
+                    val chosen = tvProfiles.getOrNull(command.cell)
+                    if (chosen != null) {
+                        trainer?.repository?.selectProfile(chosen.id)
+                        sound.play(SoundFx.Sfx.SELECT)
+                    }
+                } else {
+                    MenuGrid.gameInCell(gridFirstColumn, command.cell)?.let(::pickGame)
+                }
+            }
+            is GridCommand.Scroll -> if (!tvProfilePickerActive) scrollGrid(command.columns)
             null -> Unit
         }
     }
@@ -715,11 +798,24 @@ class GameEngine(
 
     private fun publishStatus(fps: Float) {
         val g = game
+        val pt = g as? PersonalTrainerGame
+        val stageAction = if (pt != null && !pt.roundFinished) {
+            when {
+                pt.currentStage == TrainerStage.REST -> tr("Skip rest ⏭", "رد استراحت ⏭")
+                pt.currentStepMode is PlannedStepMode.BaselineReps ||
+                    pt.currentStepMode is PlannedStepMode.BaselineHold -> tr("Done · Next →", "کافیست · بعدی ←")
+                pt.currentStepMode is PlannedStepMode.RepTarget ||
+                    pt.currentStepMode is PlannedStepMode.HoldTarget -> tr("End set ✓", "پایان ست ✓")
+                else -> tr("Next step ⏭", "گام بعدی ⏭")
+            }
+        } else null
         _status.value = EngineStatus(
             trackingFps = fps,
             latencyMs = currentFrame?.latencyMs ?: 0,
             playersSeen = players.size,
             game = g?.kind,
+            personalSessionTitle = if (g?.isPersonalSession == true) g.sessionTitle else null,
+            personalStageActionLabel = stageAction,
             summary = g?.summary(),
             selectedGame = selectedGame,
             proximityPaused = proximity.isGamePaused,

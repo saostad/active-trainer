@@ -66,6 +66,8 @@ import com.activetrainer.settings.DeskReliefDuration
 import com.activetrainer.settings.KneeCareDuration
 import com.activetrainer.settings.WorkoutDuration
 import com.activetrainer.settings.YogaDuration
+import com.activetrainer.trainer.ProfileSessionState
+import com.activetrainer.trainer.UserProfile
 import kotlinx.coroutines.flow.StateFlow
 import java.util.Locale
 
@@ -82,15 +84,154 @@ fun AppRoot(
 ) {
     val perm by permission.collectAsStateWithLifecycle()
     val menu by app.engine.status.collectAsStateWithLifecycle()
+    val currentSettings by app.settings.settings.collectAsStateWithLifecycle()
+    val sessionState by app.trainer.repository.sessionState.collectAsStateWithLifecycle()
+    val profiles by app.trainer.repository.profiles.collectAsStateWithLifecycle()
+    val lastProfileId by app.trainer.repository.lastProfileId.collectAsStateWithLifecycle()
+    val activeSessions by app.trainer.repository.activeSessions.collectAsStateWithLifecycle()
+    val pendingCheckIn by app.trainer.pendingCheckIn.collectAsStateWithLifecycle()
+    val lastAdaptation by app.trainer.lastAdaptation.collectAsStateWithLifecycle()
+
+    var editingProfile by remember { mutableStateOf<UserProfile?>(null) }
+    var creatingProfile by remember { mutableStateOf(false) }
+    var freeSessionsMode by rememberSaveable { mutableStateOf(false) }
+
+    val toggleLanguage: () -> Unit = {
+        val next = if (currentSettings.language == AppLanguage.PERSIAN) AppLanguage.ENGLISH else AppLanguage.PERSIAN
+        app.settings.update { it.copy(language = next) }
+    }
+
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         if (perm == CameraPermission.DENIED) {
             PermissionScreen(onRequestPermission)
         } else {
-            BackHandler(enabled = menu.menuPage == ArcadePage.GAMES && menu.canGoBackInMenu) {
+            val inActiveSession = menu.game != null
+            val activeProfile = (sessionState as? ProfileSessionState.Active)?.profile
+            BackHandler(enabled = !inActiveSession && menu.menuPage == ArcadePage.GAMES && freeSessionsMode && activeProfile != null) {
+                freeSessionsMode = false
+            }
+            BackHandler(enabled = menu.menuPage == ArcadePage.GAMES && menu.canGoBackInMenu && (freeSessionsMode || sessionState == ProfileSessionState.Guest)) {
                 app.engine.goBackInMenu()
             }
             Box(Modifier.fillMaxSize()) {
-                HomeScreen(app, cameraStatus, trackerStatus, tvState, onOpenSettings = app.engine::openSettings, simStatus = simStatus, onToggleSim = onToggleSim)
+                when {
+                    // Any running camera session (Personal Trainer, Baseline, or Free Session) runs full-screen in HomeScreen.
+                    inActiveSession || sessionState == ProfileSessionState.Guest || (activeProfile != null && freeSessionsMode) -> {
+                        HomeScreen(
+                            app = app,
+                            cameraStatus = cameraStatus,
+                            trackerStatus = trackerStatus,
+                            tvState = tvState,
+                            onOpenSettings = app.engine::openSettings,
+                            activeProfile = activeProfile,
+                            onReturnToTrainer = {
+                                app.engine.stopGame()
+                                freeSessionsMode = false
+                                if (activeProfile == null) app.trainer.repository.showProfilePicker()
+                            },
+                            simStatus = simStatus,
+                            onToggleSim = onToggleSim,
+                        )
+                    }
+
+                    activeProfile != null -> {
+                        val todayPlan = remember(activeProfile, activeSessions, currentSettings) {
+                            app.trainer.buildTodayPlan(activeProfile, currentSettings)
+                        }
+                        TrainerDashboardScreen(
+                            profile = activeProfile,
+                            todayPlan = todayPlan,
+                            history = activeSessions,
+                            lastAdaptation = lastAdaptation,
+                            settings = currentSettings,
+                            onStartToday = {
+                                app.trainer.clearLastAdaptation()
+                                app.engine.startPersonalSession(todayPlan)
+                            },
+                            onStartBaseline = {
+                                app.trainer.clearLastAdaptation()
+                                val baseline = app.trainer.buildBaselinePlan(activeProfile, currentSettings)
+                                app.engine.startPersonalSession(baseline)
+                            },
+                            onOpenFreeSessions = { freeSessionsMode = true },
+                            onSwitchProfile = {
+                                freeSessionsMode = false
+                                app.trainer.clearLastAdaptation()
+                                app.trainer.repository.showProfilePicker()
+                            },
+                            onEditProfile = { editingProfile = activeProfile },
+                            onOpenSettings = app.engine::openSettings,
+                            onToggleLanguage = toggleLanguage,
+                            onDismissAdaptation = app.trainer::clearLastAdaptation,
+                        )
+                    }
+
+                    else -> {
+                        ProfilePickerScreen(
+                            profiles = profiles,
+                            lastProfileId = lastProfileId,
+                            language = currentSettings.language,
+                            onToggleLanguage = toggleLanguage,
+                            onSelectProfile = { p ->
+                                freeSessionsMode = false
+                                app.trainer.clearLastAdaptation()
+                                app.trainer.repository.selectProfile(p.id)
+                            },
+                            onCreateProfile = { creatingProfile = true },
+                            onEditProfile = { p -> editingProfile = p },
+                            onContinueAsGuest = {
+                                freeSessionsMode = false
+                                app.trainer.repository.enterGuestMode()
+                            },
+                            onOpenSettings = app.engine::openSettings,
+                        )
+                    }
+                }
+
+                // Post-session 1-tap RPE / pain check-in overlay
+                pendingCheckIn?.let { pending ->
+                    TrainerCheckInOverlay(
+                        pending = pending,
+                        onSubmit = { rpe, pain, addLim ->
+                            app.trainer.submitCheckIn(rpe, pain, addLim, currentSettings)
+                            app.engine.stopGame()
+                            freeSessionsMode = false
+                        },
+                        onSkip = {
+                            app.trainer.dismissCheckIn()
+                            app.engine.stopGame()
+                            freeSessionsMode = false
+                        },
+                    )
+                }
+
+                // Full-screen profile creation / editor
+                if (creatingProfile || editingProfile != null) {
+                    ProfileEditorScreen(
+                        existing = editingProfile,
+                        onSave = { draft ->
+                            val err = app.trainer.saveProfile(draft, selectAfterSave = true)
+                            if (err == null) {
+                                creatingProfile = false
+                                editingProfile = null
+                                freeSessionsMode = false
+                            }
+                            err
+                        },
+                        onDelete = editingProfile?.let { existing ->
+                            { id ->
+                                app.trainer.repository.deleteProfile(id)
+                                editingProfile = null
+                                freeSessionsMode = false
+                            }
+                        },
+                        onCancel = {
+                            creatingProfile = false
+                            editingProfile = null
+                        },
+                    )
+                }
+
                 if (menu.menuPage == ArcadePage.SETTINGS) {
                     Surface(Modifier.fillMaxSize()) {
                         SettingsScreen(app.settings, app.playStats, onBack = app.engine::closeSettings)
@@ -132,6 +273,8 @@ private fun HomeScreen(
     trackerStatus: StateFlow<PoseTracker.Status>,
     tvState: StateFlow<TvState>,
     onOpenSettings: () -> Unit,
+    activeProfile: UserProfile?,
+    onReturnToTrainer: () -> Unit,
     simStatus: StateFlow<Boolean>? = null,
     onToggleSim: (() -> Unit)? = null,
 ) {
@@ -194,6 +337,18 @@ private fun HomeScreen(
                 NoticeList(notices, onDismiss = app.notices::clear)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
+                        onClick = onReturnToTrainer,
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                    ) {
+                        Text(
+                            if (activeProfile != null) tr("← ${activeProfile.name}", "→ ${activeProfile.name}")
+                            else tr("Profiles", "پروفایل‌ها"),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    OutlinedButton(
                         onClick = onOpenSettings,
                         modifier = Modifier.weight(1f),
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
@@ -236,6 +391,33 @@ private fun HomeScreen(
                         description = tr("Switch language", "تغییر زبان"),
                         onClick = toggleLanguage,
                     )
+                    if (engine.game == null) {
+                        CornerButton(
+                            label = if (activeProfile != null) activeProfile.initials else "👤",
+                            description = tr("Personal trainer", "مربی شخصی"),
+                            onClick = onReturnToTrainer,
+                        )
+                    }
+                }
+                // Place the stage-advance pill on the open far bottom corner so it never overlaps the Coach Card.
+                engine.personalStageActionLabel?.let { actionLabel ->
+                    Box(
+                        Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(end = 20.dp, bottom = 20.dp)
+                            .background(Color(0xE014171B), RoundedCornerShape(22.dp))
+                            .border(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.75f), RoundedCornerShape(22.dp))
+                            .clickable(onClick = app.engine::finishPersonalStageEarly)
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                    ) {
+                        Text(
+                            actionLabel,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
         }
@@ -329,7 +511,7 @@ private fun SessionCard(
         val summary = engine.summary
         Card {
             Column(Modifier.padding(12.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(running.title, style = MaterialTheme.typography.titleLarge)
+                Text(engine.personalSessionTitle ?: running.title, style = MaterialTheme.typography.titleLarge)
                 if (summary != null) {
                     val timeLabel = if (summary.secondsLeft > 0) AppLocale.timerText(summary.secondsLeft) else null
                     val phaseText = AppLocale.phaseLabel(summary.phase)
@@ -355,10 +537,14 @@ private fun SessionCard(
                     summary.goal?.let { Text(AppLocale.digits(it), style = MaterialTheme.typography.bodyMedium) }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { onStart(running) }) {
-                        Text(tr("Start again", "شروع مجدد"))
+                    if (engine.personalSessionTitle == null) {
+                        Button(onClick = { onStart(running) }) {
+                            Text(tr("Start again", "شروع مجدد"))
+                        }
                     }
-                    OutlinedButton(onClick = onStop) { Text(tr("Sessions", "تمرین‌ها")) }
+                    OutlinedButton(onClick = onStop) {
+                        Text(if (engine.personalSessionTitle != null) tr("End session", "پایان تمرین") else tr("Sessions", "تمرین‌ها"))
+                    }
                 }
             }
         }

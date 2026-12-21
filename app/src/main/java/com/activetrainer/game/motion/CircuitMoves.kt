@@ -521,6 +521,99 @@ internal enum class CircuitMove(
         "Lift from your back, keep your neck long", "با کمر بالا بیا و گردن را کشیده نگه دار",
         moveMs = 600L, repKeys = setOf(1, 3),
     ),
+
+    // ---- Personal Trainer Progressions ----
+
+    WALL_PUSH_UP(
+        "Wall Push-Ups", "پوش‌آپ دیواری", CircuitCount.REPS,
+        listOf(key(CircuitPoses.WALL_PUSH_UP_TOP, 0), key(CircuitPoses.WALL_PUSH_UP_BOTTOM, 1)),
+        listOf(say("Hands on wall, arms straight", "دست‌ها روی دیوار، آرنج صاف"), say("Bend elbows, lean chest in", "آرنج‌ها را خم کن و سینه را نزدیک کن")),
+        "Keep your body in one straight line as you press off the wall", "بدن را در یک خط صاف نگه دار و از دیوار فشار بده",
+        moveMs = 700L, holdMs = 260L,
+        form = ExerciseForm(
+            reps = peak(
+                listOf(
+                    AngleTarget(BodyAngle.LEFT_ELBOW, 110f, AngleRule.AT_MOST, toleranceScale = 1.1f),
+                    AngleTarget(BodyAngle.RIGHT_ELBOW, 110f, AngleRule.AT_MOST, toleranceScale = 1.1f),
+                ),
+            ),
+        ),
+    ),
+    INCLINE_PUSH_UP(
+        "Incline Push-Ups", "پوش‌آپ شیب‌دار", CircuitCount.REPS,
+        listOf(key(CircuitPoses.INCLINE_PUSH_UP_TOP, 0), key(CircuitPoses.INCLINE_PUSH_UP_BOTTOM, 1)),
+        listOf(say("Hands on bench or counter", "دست‌ها روی سطح محکم"), say("Lower chest with elbows tucked", "سینه را با آرنج جمع پایین بیاور")),
+        "Brace your core and keep hips in line with shoulders", "شکم را سفت کن و لگن را هم‌تراز شانه‌ها نگه دار",
+        moveMs = 750L, holdMs = 260L,
+        form = ExerciseForm(
+            reps = peak(
+                listOf(
+                    AngleTarget(BodyAngle.LEFT_ELBOW, 110f, AngleRule.AT_MOST, toleranceScale = 1.1f),
+                    AngleTarget(BodyAngle.RIGHT_ELBOW, 110f, AngleRule.AT_MOST, toleranceScale = 1.1f),
+                ),
+            ),
+        ),
+    ),
+    KNEE_PUSH_UP(
+        "Knee Push-Ups", "پوش‌آپ روی زانو", CircuitCount.REPS,
+        listOf(key(CircuitPoses.KNEE_PUSH_UP_TOP, 0), key(CircuitPoses.KNEE_PUSH_UP_BOTTOM, 1)),
+        listOf(say("Knees on mat, straight body line", "زانوها روی زیرانداز، بدن صاف"), say("Lower chest close to the floor", "سینه را نزدیک زمین پایین بیاور")),
+        "Keep a straight line from knees to head, don't sag hips", "از زانو تا سر یک خط صاف بساز و لگن را رها نکن",
+        moveMs = 800L, holdMs = 260L,
+        form = ExerciseForm(
+            reps = peak(
+                listOf(
+                    AngleTarget(BodyAngle.LEFT_ELBOW, 110f, AngleRule.AT_MOST, toleranceScale = 1.1f),
+                    AngleTarget(BodyAngle.RIGHT_ELBOW, 110f, AngleRule.AT_MOST, toleranceScale = 1.1f),
+                ),
+            ),
+        ),
+    ),
+    PUSH_UP(
+        "Push-Ups", "پوش‌آپ استاندارد", CircuitCount.REPS,
+        listOf(key(CircuitPoses.PLANK, 0), key(CircuitPoses.PUSH_UP_BOTTOM, 1)),
+        listOf(say("High plank, hands under shoulders", "پلانک بلند، دست‌ها زیر شانه"), say("Lower chest, elbows at 45°", "سینه پایین، آرنج‌ها نیمه‌جمع")),
+        "Lower under control and press straight back to plank", "با کنترل پایین برو و با قدرت به حالت پلانک برگرد",
+        moveMs = 800L, holdMs = 260L,
+        form = ExerciseForm(
+            reps = peak(
+                listOf(
+                    AngleTarget(BodyAngle.LEFT_ELBOW, 110f, AngleRule.AT_MOST, toleranceScale = 1.1f),
+                    AngleTarget(BodyAngle.RIGHT_ELBOW, 110f, AngleRule.AT_MOST, toleranceScale = 1.1f),
+                ),
+            ),
+        ),
+    ),
+    HALF_SQUAT(
+        "Half Squats", "نیمه‌اسکوات", CircuitCount.REPS,
+        listOf(key(CircuitPoses.STAND, 0), key(CircuitPoses.HALF_SQUAT_CHEST, 1)),
+        listOf(say("Stand tall, feet hip-width", "صاف بایست، پاها اندازه عرض لگن"), say("Gentle bend, chest proud", "خم ملایم زانو، سینه بالا")),
+        "Sit slightly back without straining your knees", "لگن را کمی عقب ببر و روی زانوها فشار نیاور",
+        moveMs = 650L, holdMs = 260L,
+        form = ExerciseForm(
+            reps = peak(
+                listOf(
+                    AngleTarget(BodyAngle.LEFT_KNEE_BEND, 135f, AngleRule.AT_MOST, toleranceScale = 1.2f),
+                    AngleTarget(BodyAngle.RIGHT_KNEE_BEND, 135f, AngleRule.AT_MOST, toleranceScale = 1.2f),
+                ),
+            ),
+        ),
+    ),
+    BODYWEIGHT_SQUAT(
+        "Bodyweight Squats", "اسکوات کامل", CircuitCount.REPS,
+        listOf(key(CircuitPoses.STAND, 0), key(CircuitPoses.SQUAT_CHEST, 1)),
+        listOf(say("Stand tall, hands ready", "صاف بایست، دست‌ها آماده"), say("Sit back into full squat", "باسن عقب، نشست کامل اسکوات")),
+        "Keep weight on heels and knees tracking over toes", "وزن روی پاشنه بماند و زانوها هم‌راستای پنجه باشند",
+        moveMs = 700L, holdMs = 280L,
+        form = ExerciseForm(reps = peak(CommonTargets.squatDepth)),
+    ),
+    KNEE_PLANK(
+        "Knee Plank", "پلانک روی زانو", CircuitCount.HOLD,
+        listOf(key(CircuitPoses.KNEE_PLANK, 0)),
+        listOf(say("Elbows under shoulders, knees grounded", "آرنج زیر شانه، زانوها روی زمین")),
+        "Brace your belly and hold a steady line from knees to head", "شکم را سفت کن و از زانو تا سر خط صاف نگه دار",
+        moveMs = 0L,
+    ),
     ;
 
     val title: String get() = tr(enTitle, faTitle)

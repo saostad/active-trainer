@@ -322,6 +322,77 @@ internal object CircuitPoses {
         .withFeet(FootPose.TUCKED_TOES)
         .copy(headPitch = -14f)
 
+    /** Standard push-up bottom: rigid plank line close to floor, elbows bent ~80° tucked behind shoulders. */
+    private val pushUpBotShoulder = trunk(96f)
+    private val pushUpBotArm = GuideLimb(pushUpBotShoulder, Point(0.505f, -0.180f), Point(0.525f, 0.300f))
+    private val pushUpBotLeg = legTo(Point(-0.855f, 0.090f), Point(-1.710f, 0.180f))
+    val PUSH_UP_BOTTOM = side(pushUpBotArm, pushUpBotArm, pushUpBotLeg, pushUpBotLeg)
+        .withSameHands(GuideHand.FLOOR_PALM)
+        .withFeet(FootPose.TUCKED_TOES)
+        .copy(headPitch = -14f)
+
+    /** Knee push-up top: knees on mat, ankles raised behind, straight line from knees to shoulders, arms locked. */
+    private val kneePushTopShoulder = trunk(118f)
+    private val kneePushTopArm = GuideLimb(kneePushTopShoulder, Point(0.883f, 0.031f), Point(0.883f, 0.511f))
+    private val kneePushTopLeg = legTo(Point(-0.759f, 0.404f), Point(-1.42f, -0.14f))
+    val KNEE_PUSH_UP_TOP = side(kneePushTopArm, kneePushTopArm, kneePushTopLeg, kneePushTopLeg)
+        .withSameHands(GuideHand.FLOOR_PALM)
+        .withFeet(FootPose.POINTED)
+        .copy(headPitch = -14f)
+
+    /** Knee push-up bottom: chest lowered toward mat with straight hips and elbows tucked back. */
+    private val kneePushBotShoulder = trunk(100f)
+    private val kneePushBotArm = GuideLimb(kneePushBotShoulder, Point(0.500f, -0.260f), Point(0.520f, 0.220f))
+    private val kneePushBotLeg = legTo(Point(-0.847f, 0.149f), Point(-1.46f, -0.46f))
+    val KNEE_PUSH_UP_BOTTOM = side(kneePushBotArm, kneePushBotArm, kneePushBotLeg, kneePushBotLeg)
+        .withSameHands(GuideHand.FLOOR_PALM)
+        .withFeet(FootPose.POINTED)
+        .copy(headPitch = -14f)
+
+    /** Incline push-up top: body straight at ~45°, hands pressing into a sturdy bench or counter. */
+    private val inclineTopShoulder = trunk(134f)
+    private val inclineTopArm = sideArm(inclineTopShoulder, 44f, 44f)
+    private val inclineTopLeg = sideLeg(-46f, -46f)
+    val INCLINE_PUSH_UP_TOP = side(inclineTopArm, inclineTopArm, inclineTopLeg, inclineTopLeg)
+        .withSameHands(GuideHand.FLOOR_PALM)
+        .withFeet(FootPose.TUCKED_TOES)
+        .copy(headPitch = -10f)
+
+    /** Incline push-up bottom: chest lowers toward bench, elbows bent back ~80°. */
+    private val inclineBotShoulder = trunk(118f)
+    private val inclineBotArm = sideArm(inclineBotShoulder, -58f, 36f)
+    private val inclineBotLeg = sideLeg(-62f, -62f)
+    val INCLINE_PUSH_UP_BOTTOM = side(inclineBotArm, inclineBotArm, inclineBotLeg, inclineBotLeg)
+        .withSameHands(GuideHand.FLOOR_PALM)
+        .withFeet(FootPose.TUCKED_TOES)
+        .copy(headPitch = -10f)
+
+    /** Wall push-up top: standing leaned gently toward a wall, arms straight at chest height. */
+    private val wallPushHand = GuideHand(knuckles = 0.04f, joints = 0.05f, spread = 0.18f, bend = 72f, palm = GuideHand.DOWN)
+    private val wallTopShoulder = trunk(162f)
+    private val wallTopArm = sideArm(wallTopShoulder, 88f, 88f)
+    private val wallTopLeg = sideLeg(-16f, -16f)
+    val WALL_PUSH_UP_TOP = side(wallTopArm, wallTopArm, wallTopLeg, wallTopLeg)
+        .withSameHands(wallPushHand)
+        .withFeet(FootPose.FLAT)
+
+    /** Wall push-up bottom: body leans closer to wall as elbows bend down and back ~76°. */
+    private val wallBotShoulder = trunk(144f)
+    private val wallBotArm = sideArm(wallBotShoulder, -18f, 86f)
+    private val wallBotLeg = sideLeg(-34f, -34f)
+    val WALL_PUSH_UP_BOTTOM = side(wallBotArm, wallBotArm, wallBotLeg, wallBotLeg)
+        .withSameHands(wallPushHand)
+        .withFeet(FootPose.FLAT)
+
+    /** Forearm plank on knees: gentler core hold before full forearm plank. */
+    private val kneePlankShoulder = Point(0.996f, -0.087f)
+    private val kneePlankArm = GuideLimb(kneePlankShoulder, Point(0.996f, 0.413f), Point(1.476f, 0.413f))
+    private val kneePlankLeg = legTo(Point(-0.82f, 0.26f), Point(-1.48f, -0.28f))
+    val KNEE_PLANK = side(kneePlankArm, kneePlankArm, kneePlankLeg, kneePlankLeg)
+        .withHands(GuideHand.FIST_IN)
+        .withFeet(FootPose.POINTED)
+        .copy(headPitch = -12f)
+
     /** Halfway into a slow burpee: the near leg stepped back, the far knee still bent under the body. */
     val CROUCH_STEP_BACK = side(crouchArm, crouchArm, legTo(Point(-0.80f, 0.30f), Point(-1.58f, 0.62f)), crouchLeg)
         .withSameHands(GuideHand.FLOOR_PALM)
@@ -607,7 +678,11 @@ internal object CircuitPoses {
             "HOOK" to HOOK, "HOOK_KNEE" to HOOK_KNEE, "PUNCH" to PUNCH, "RACK_STAND" to RACK_STAND, "LUNGE_PRESS" to LUNGE_PRESS,
             "LOW_TOUCH" to LOW_TOUCH, "TOUCH_KNEE" to TOUCH_KNEE, "STEP_SQUAT" to STEP_SQUAT, "HAMSTRING_PUNCH" to HAMSTRING_PUNCH,
             "STAR_STEP" to STAR_STEP, "STEP_TOUCH" to STEP_TOUCH, "QUAD_STRETCH" to QUAD_STRETCH, "FORWARD_HANG" to FORWARD_HANG,
-            "SIDE_STAND" to SIDE_STAND, "CROUCH" to CROUCH, "PLANK" to PLANK, "CROUCH_STEP_BACK" to CROUCH_STEP_BACK,
+            "SIDE_STAND" to SIDE_STAND, "CROUCH" to CROUCH, "PLANK" to PLANK,
+            "PUSH_UP_BOTTOM" to PUSH_UP_BOTTOM, "KNEE_PUSH_UP_TOP" to KNEE_PUSH_UP_TOP, "KNEE_PUSH_UP_BOTTOM" to KNEE_PUSH_UP_BOTTOM,
+            "INCLINE_PUSH_UP_TOP" to INCLINE_PUSH_UP_TOP, "INCLINE_PUSH_UP_BOTTOM" to INCLINE_PUSH_UP_BOTTOM,
+            "WALL_PUSH_UP_TOP" to WALL_PUSH_UP_TOP, "WALL_PUSH_UP_BOTTOM" to WALL_PUSH_UP_BOTTOM,
+            "KNEE_PLANK" to KNEE_PLANK, "CROUCH_STEP_BACK" to CROUCH_STEP_BACK,
             "PLANK_FEET_IN" to PLANK_FEET_IN, "PLANK_HAND_STEP" to PLANK_HAND_STEP, "FOREARM_PLANK" to FOREARM_PLANK,
             "FOLD" to FOLD, "TABLETOP" to TABLETOP, "DONKEY_KICK" to DONKEY_KICK, "BIRD_DOG" to BIRD_DOG,
             "PRONE_REACH" to PRONE_REACH, "SWIMMER" to SWIMMER, "PRONE_Y" to PRONE_Y, "PRONE_PULL" to PRONE_PULL,

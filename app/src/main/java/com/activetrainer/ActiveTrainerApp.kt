@@ -10,6 +10,9 @@ import com.activetrainer.game.GameEngine
 import com.activetrainer.game.GameProgressRepository
 import com.activetrainer.settings.PlayStatsRepository
 import com.activetrainer.settings.SettingsRepository
+import com.activetrainer.trainer.SqliteTrainerPersistence
+import com.activetrainer.trainer.TrainerRepository
+import com.activetrainer.trainer.TrainerService
 
 class ActiveTrainerApp : Application() {
     lateinit var notices: NoticeCenter
@@ -19,6 +22,8 @@ class ActiveTrainerApp : Application() {
     lateinit var progress: GameProgressRepository
         private set
     lateinit var playStats: PlayStatsRepository
+        private set
+    lateinit var trainer: TrainerService
         private set
     lateinit var sound: SoundFx
         private set
@@ -33,8 +38,9 @@ class ActiveTrainerApp : Application() {
         settings = SettingsRepository(this, notices)
         progress = GameProgressRepository(this)
         playStats = PlayStatsRepository(this)
+        trainer = TrainerService(TrainerRepository(SqliteTrainerPersistence(this, notices)))
         sound = SoundFx(this, notices)
-        engine = GameEngine(settings, sound, notices, progress, this, playStats)
+        engine = GameEngine(settings, sound, notices, progress, this, playStats, trainer)
     }
 }
 

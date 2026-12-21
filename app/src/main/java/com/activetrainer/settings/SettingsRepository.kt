@@ -67,6 +67,7 @@ class SettingsRepository(context: Context, private val notices: NoticeCenter) {
             musicStyle = readEnum(KEY_MUSIC_STYLE, AppSettings().musicStyle),
             voiceCoachOn = readBool(KEY_VOICE_COACH, AppSettings().voiceCoachOn),
             exitGestureEnabled = readBool(KEY_EXIT_GESTURE_ENABLED, AppSettings().exitGestureEnabled),
+            trainerShowSafetySubstitutions = readBool(KEY_TRAINER_SAFETY_NOTES, AppSettings().trainerShowSafetySubstitutions),
         )
         for (spec in SettingSpecs.all) {
             val stored = readNumber(spec, spec.key)
@@ -135,6 +136,7 @@ class SettingsRepository(context: Context, private val notices: NoticeCenter) {
             .putString(KEY_MUSIC_STYLE, s.musicStyle.name)
             .putBoolean(KEY_VOICE_COACH, s.voiceCoachOn)
             .putBoolean(KEY_EXIT_GESTURE_ENABLED, s.exitGestureEnabled)
+            .putBoolean(KEY_TRAINER_SAFETY_NOTES, s.trainerShowSafetySubstitutions)
         // Sessions no longer have a difficulty level; drop the old per-session picks.
         prefs.all.keys.filter { it.startsWith(LEGACY_DIFFICULTY_PREFIX) }.forEach(editor::remove)
         SettingSpecs.all.forEach { editor.putFloat(it.key, it.read(s)) }
@@ -215,5 +217,6 @@ class SettingsRepository(context: Context, private val notices: NoticeCenter) {
         const val KEY_MUSIC_STYLE = "musicStyle"
         const val KEY_VOICE_COACH = "voiceCoachOn"
         const val KEY_EXIT_GESTURE_ENABLED = "exitGestureEnabled"
+        const val KEY_TRAINER_SAFETY_NOTES = "trainerShowSafetySubstitutions"
     }
 }

@@ -85,6 +85,12 @@ private enum class SettingsCategory(
     private val enDescription: String,
     private val faDescription: String,
 ) {
+    TRAINER(
+        "Personal trainer",
+        "مربی شخصی",
+        "Progression pace, form threshold, rest times, and safety notices",
+        "سرعت پیشرفت، حداقل فرم درست، استراحت بین ست‌ها و هشدارهای ایمنی",
+    ),
     STATISTICS(
         "Play statistics",
         "آمار بازی‌ها",
@@ -190,6 +196,20 @@ fun SettingsScreen(repo: SettingsRepository, playStats: PlayStatsRepository, onB
                         OutlinedButton(onClick = { error = repo.resetToDefaults() }) {
                             Text(tr("Reset to defaults", "بازگردانی به پیش‌فرض"))
                         }
+                    }
+                }
+                if (category == SettingsCategory.TRAINER) {
+                    item { Section(tr("Adaptive progression", "پیشرفت هوشمند")) }
+                    SettingSpecs.trainer.forEach { spec -> item(spec.key) { NumberRow(spec, s, update) } }
+                    item("trainerShowSafetySubstitutions") {
+                        SwitchRow(
+                            label = tr("Show safety swap notices", "نمایش توضیح جایگزینی‌های ایمنی"),
+                            checked = s.trainerShowSafetySubstitutions,
+                            help = tr(
+                                "Explains whenever an exercise is replaced to protect a listed limitation or recent pain area.",
+                                "هرگاه حرکتی به‌دلیل محدودیت جسمی یا گزارش درد جایگزین شود، دلیل آن را نمایش می‌دهد.",
+                            ),
+                        ) { v -> update { it.copy(trainerShowSafetySubstitutions = v) } }
                     }
                 }
                 if (category == SettingsCategory.STATISTICS) {

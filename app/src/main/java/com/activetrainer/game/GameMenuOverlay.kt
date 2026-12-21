@@ -76,6 +76,10 @@ internal class GameMenuOverlay(private val context: Context? = null) {
             drawSettingsNotice(canvas)
             return
         }
+        if (engine.tvProfilePickerActive) {
+            drawProfileGrid(canvas, engine)
+            return
+        }
         if (engine.gridActive) {
             drawGrid(canvas, engine)
             return
@@ -191,6 +195,80 @@ internal class GameMenuOverlay(private val context: Context? = null) {
         val cue = gridStatusCue(engine.players.size, pointer.controller != null, pointer.armed, focused, activeScrollDir)
         // With more sessions than fit, the page dots take the space under the grid and the status line moves below them.
         drawStatusLine(canvas, cue, if (MenuGrid.canScroll()) 1044f else 1008f)
+    }
+
+    /** Hands-free TV profile selector using the same 2×2 pointing grid as sessions. */
+    private fun drawProfileGrid(canvas: Canvas, engine: GameEngine) {
+        canvas.drawRect(0f, 0f, GameSpace.WIDTH, GameSpace.HEIGHT, gridBackdrop)
+        drawHeader(canvas, engine, tr("Who is training today?", "امروز چه کسی تمرین می‌کند؟"))
+
+        val profiles = engine.tvProfiles
+        val pointer = engine.gridPointer
+        val focusCell = pointer.cell
+        val nowMs = SystemClock.uptimeMillis()
+
+        profiles.forEachIndexed { idx, profile ->
+            val col = idx % MenuGrid.VISIBLE_COLUMNS
+            val row = idx / MenuGrid.VISIBLE_COLUMNS
+            val focused = focusCell == idx
+            MenuGrid.cardRect(col.toFloat(), row, card)
+            canvas.withSave {
+                if (focused) {
+                    val grow = 1f + FOCUS_GROW * (0.6f + 0.4f * pointer.progress)
+                    scale(grow, grow, card.centerX(), card.centerY())
+                }
+                val accentCol = profile.avatarColor
+                Studio.panel(
+                    this, card.left, card.top, card.right, card.bottom, CARD_CORNER,
+                    color = if (focused) Studio.SURFACE_RAISED else Studio.SURFACE_SOLID,
+                    border = if (focused) accentCol else Studio.HAIRLINE,
+                    borderWidth = if (focused) 3.5f else 1.5f,
+                )
+                val cx = card.left + 120f
+                val cy = card.centerY()
+                paint.color = ColorUtils.setAlphaComponent(accentCol, 56)
+                drawCircle(cx, cy, 68f, paint)
+                stroke.color = accentCol
+                stroke.strokeWidth = 4f
+                drawCircle(cx, cy, 68f, stroke)
+                Studio.text(this, profile.initials, cx, cy + 16f, 44f, accentCol, Studio.Weight.DISPLAY, Paint.Align.CENTER)
+
+                val textX = card.left + 220f
+                val maxW = card.right - textX - 36f
+                Studio.text(this, profile.name, textX, card.top + 128f, Studio.fit(profile.name, maxW, 48f, 30f), Studio.TEXT, Studio.Weight.SEMIBOLD, Paint.Align.LEFT)
+                val goal = profile.primaryGoal
+                val sub = if (goal != null && goal.track.isNumeric) {
+                    tr("${goal.track.title} · ${goal.currentCapacity}/set → ${goal.targetValue}", "${goal.track.title} · ${AppLocale.num(goal.currentCapacity)} ← ${AppLocale.num(goal.targetValue)}")
+                } else {
+                    goal?.track?.title ?: profile.fitnessLevel.label
+                }
+                Studio.text(this, sub, textX, card.top + 186f, 26f, Studio.TEXT_MUTED, Studio.Weight.MEDIUM, Paint.Align.LEFT, maxWidth = maxW)
+                val meta = buildList {
+                    profile.age()?.let { add(tr("$it yrs", "${AppLocale.num(it)} سال")) }
+                    add(profile.fitnessLevel.label)
+                }.joinToString(" · ")
+                Studio.text(this, meta, textX, card.bottom - 42f, 22f, Studio.TEXT_FAINT, Studio.Weight.REGULAR, Paint.Align.LEFT, maxWidth = maxW)
+                if (focused && pointer.progress > 0f) drawRing(this, card, accentCol, pointer.progress)
+            }
+            if (focused) {
+                pointer.hand?.let { drawAimBeam(canvas, it, card, profile.avatarColor, engine.settings.mirrorView, nowMs) }
+            }
+        }
+
+        val hint = if (engine.players.isEmpty()) {
+            MainMenuCue(
+                text = tr("Stand in front of the camera or tap your name on the phone", "جلوی دوربین بایستید یا اسم خود را روی گوشی انتخاب کنید"),
+                textColor = 0xFFFDE68A.toInt(),
+                dotColor = 0xFFFBBF24.toInt(),
+            )
+        } else {
+            MainMenuCue(
+                text = tr("Point at your name to load your profile", "برای انتخاب پروفایل به نام خود اشاره کنید"),
+                textColor = Studio.TEXT,
+                dotColor = Studio.ACCENT,
+            )
+        }
+        drawStatusLine(canvas, hint, 1008f)
     }
 
     private fun drawGridCard(canvas: Canvas, engine: GameEngine, kind: GameKind, bounds: RectF, focus: Boolean, progress: Float) {

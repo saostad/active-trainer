@@ -1,0 +1,148 @@
+package com.activetrainer.trainer
+
+import com.activetrainer.settings.AppSettings
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import java.time.Year
+
+/** Pending post-session check-in awaiting the user's 1-tap RPE / pain response. */
+data class PendingCheckIn(
+    val profileId: String,
+    val record: WorkoutSessionRecord,
+    val preliminaryOutcome: AdaptationOutcome,
+)
+
+/**
+ * Unified Personal Trainer service shared by UI, offline coach, and any future external AI/MCP client.
+ *
+ * Owns profile calibration, daily plan generation, session persistence, and adaptive progression
+ * so screens and tools hold no business logic.
+ */
+class TrainerService(
+    val repository: TrainerRepository,
+    private val clock: () -> Long = System::currentTimeMillis,
+    private val currentYear: () -> Int = { Year.now().value },
+) {
+    private val _pendingCheckIn = MutableStateFlow<PendingCheckIn?>(null)
+    val pendingCheckIn: StateFlow<PendingCheckIn?> = _pendingCheckIn.asStateFlow()
+
+    private val _lastAdaptation = MutableStateFlow<AdaptationOutcome?>(null)
+    val lastAdaptation: StateFlow<AdaptationOutcome?> = _lastAdaptation.asStateFlow()
+
+    /** Creates or updates a profile, calibrating new numeric goals safely before saving. */
+    fun saveProfile(profile: UserProfile, selectAfterSave: Boolean = true): String? {
+        val calibrated = TrainerCoach.calibrateProfile(profile, currentYear())
+        return repository.saveProfile(calibrated, selectAfterSave = selectAfterSave)
+    }
+
+    internal fun buildTodayPlan(profile: UserProfile, settings: AppSettings): PlannedWorkout {
+        val history = repository.sessionsFor(profile.id)
+        return TrainerCoach.buildDailyPlan(profile, history, settings, nowMs = clock(), currentYear = currentYear())
+    }
+
+    internal fun buildBaselinePlan(profile: UserProfile, settings: AppSettings): PlannedWorkout =
+        TrainerCoach.buildBaselinePlan(profile, settings, nowMs = clock())
+
+    /**
+     * Records a completed personal workout immediately (so progress is never lost if the app closes),
+     * and opens the 1-tap check-in for RPE/pain refinement.
+     */
+    fun onPersonalSessionCompleted(
+        record: WorkoutSessionRecord,
+        settings: AppSettings,
+    ): PendingCheckIn? {
+        val profile = repository.profiles.value.firstOrNull { it.id == record.profileId } ?: return null
+        val preliminary = TrainerCoach.evaluateCompletedSession(
+            profile = profile,
+            record = record,
+            rpe = null,
+            painAreas = emptySet(),
+            settings = settings,
+            nowMs = clock(),
+        )
+        val initialSaved = record.copy(
+            adaptationNoteEn = preliminary.adaptationNoteEn,
+            adaptationNoteFa = preliminary.adaptationNoteFa,
+        )
+        repository.recordSession(initialSaved)
+        // Baseline sessions commit their calibrated profile immediately; daily sessions wait for RPE or commit on dismiss.
+        if (record.mode == TrainerSessionMode.BASELINE) {
+            repository.saveProfile(preliminary.updatedProfile, selectAfterSave = false)
+            _lastAdaptation.value = preliminary
+        }
+        val checkIn = PendingCheckIn(profile.id, initialSaved, preliminary)
+        _pendingCheckIn.value = checkIn
+        return checkIn
+    }
+
+    /** Applies the user's 1-tap RPE/pain feedback, updates goals & history, and clears the check-in modal. */
+    fun submitCheckIn(
+        rpe: SessionRpe,
+        painAreas: Set<PhysicalLimitation>,
+        addPainToProfileLimitations: Boolean,
+        settings: AppSettings,
+    ): AdaptationOutcome? {
+        val pending = _pendingCheckIn.value ?: return null
+        val baseProfile = repository.profiles.value.firstOrNull { it.id == pending.profileId } ?: return null
+        val outcome = TrainerCoach.evaluateCompletedSession(
+            profile = baseProfile,
+            record = pending.record,
+            rpe = rpe,
+            painAreas = painAreas,
+            settings = settings,
+            nowMs = clock(),
+        )
+        val finalProfile = if (addPainToProfileLimitations && painAreas.isNotEmpty()) {
+            outcome.updatedProfile.copy(limitations = outcome.updatedProfile.limitations + painAreas)
+        } else {
+            outcome.updatedProfile
+        }
+        repository.saveProfile(finalProfile, selectAfterSave = false)
+        repository.updateSessionFeedback(
+            profileId = pending.profileId,
+            sessionId = pending.record.id,
+            rpe = rpe,
+            painAreas = painAreas,
+            adaptationNoteEn = outcome.adaptationNoteEn,
+            adaptationNoteFa = outcome.adaptationNoteFa,
+        )
+        _lastAdaptation.value = outcome
+        _pendingCheckIn.value = null
+        return outcome
+    }
+
+    /** Commits the default objective adaptation when the user skips/closes the check-in without tapping an RPE. */
+    fun dismissCheckIn() {
+        val pending = _pendingCheckIn.value ?: return
+        if (pending.record.mode != TrainerSessionMode.BASELINE) {
+            repository.saveProfile(pending.preliminaryOutcome.updatedProfile, selectAfterSave = false)
+            _lastAdaptation.value = pending.preliminaryOutcome
+        }
+        _pendingCheckIn.value = null
+    }
+
+    /** Logs a classic free session (e.g. Yoga Flow, Morning Workout) under the active profile's history. */
+    fun recordFreeSession(sessionTitle: String, startedAtMs: Long, durationMs: Long, totalReps: Int = 0) {
+        val active = repository.activeProfile ?: return
+        if (durationMs < 5_000L) return
+        val now = clock()
+        repository.recordSession(
+            WorkoutSessionRecord(
+                profileId = active.id,
+                startedAtMs = startedAtMs,
+                completedAtMs = now,
+                sessionTitle = sessionTitle,
+                mode = TrainerSessionMode.FREE_SESSION,
+                totalReps = totalReps,
+                goodFormPercent = null,
+                durationMs = durationMs,
+                provenance = PlanProvenance(PlanSource.HUMAN, "free-session", now),
+            ),
+        )
+    }
+
+    fun clearLastAdaptation() {
+        _lastAdaptation.value = null
+    }
+}
