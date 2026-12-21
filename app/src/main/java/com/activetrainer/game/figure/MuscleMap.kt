@@ -290,8 +290,8 @@ internal class FigureMuscleWeights(asset: FigureAsset) {
             // Deltoid: the cap over the shoulder joint, tapering to its insertion part-way down the arm.
             Shape(
                 MuscleGroup.SHOULDERS, TORSO or UPPER_ARM,
-                Belly(0.235f, 1.462f, 0.012f, 0.085f, 0.085f, 0.090f),
-                Belly(0.300f, 1.462f, 0.012f, 0.050f, 0.060f, 0.065f),
+                Belly(0.222f, 1.462f, 0.012f, 0.085f, 0.085f, 0.090f),
+                Belly(0.283f, 1.462f, 0.012f, 0.050f, 0.060f, 0.065f),
             ),
             // Pectoralis major: a fan from the breastbone to the front of the armpit.
             Shape(
@@ -329,17 +329,17 @@ internal class FigureMuscleWeights(asset: FigureAsset) {
             // Biceps: the front of the upper arm (palms face down in the rest pose).
             Shape(
                 MuscleGroup.BICEPS, UPPER_ARM,
-                Belly(0.355f, 1.452f, 0.060f, 0.115f, 0.052f, 0.045f),
+                Belly(0.335f, 1.452f, 0.060f, 0.115f, 0.052f, 0.045f),
             ),
             // Triceps: the back of the upper arm.
             Shape(
                 MuscleGroup.TRICEPS, UPPER_ARM,
-                Belly(0.345f, 1.458f, -0.035f, 0.125f, 0.055f, 0.045f),
+                Belly(0.325f, 1.458f, -0.035f, 0.125f, 0.055f, 0.045f),
             ),
             // Forearm flexors and extensors: their bellies sit in the upper two thirds of the forearm.
             Shape(
                 MuscleGroup.FOREARMS, FOREARM or UPPER_ARM,
-                Belly(0.575f, 1.455f, 0.020f, 0.150f, 0.060f, 0.060f),
+                Belly(0.543f, 1.455f, 0.020f, 0.150f, 0.060f, 0.060f),
             ),
             Shape(MuscleGroup.HANDS_WRISTS, FOREARM or HAND),
             // Gluteus maximus.

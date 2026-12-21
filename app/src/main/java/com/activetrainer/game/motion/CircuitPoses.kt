@@ -118,7 +118,7 @@ internal object CircuitPoses {
     private val legLungeBack = GuideLimb(hip, Point(-0.30f, 0.66f), Point(-0.32f, 1.02f), upperBack = true, lowerBack = true)
 
     /** A straight leg kicked up in front toward hip height, pointing at the viewer. */
-    private val legKickForward = GuideLimb(hip, Point(-0.24f, 0.30f), Point(-0.25f, 0.60f))
+    private val legKickForward = GuideLimb(hip, Point(-0.24f, 0.30f), Point(-0.25f, 0.60f), lowerForward = true)
 
     /** A leg stepped out wide to the side, toe touching the floor. */
     private val legStepOut = GuideLimb(hip, Point(-0.62f, 0.78f), Point(-0.98f, 1.52f))
@@ -316,7 +316,7 @@ internal object CircuitPoses {
     /** High plank: palms flat under the shoulders, toes tucked under, body in one line. */
     private val plankShoulder = trunk(104f)
     private val plankArm = GuideLimb(plankShoulder, Point(0.97f, 0.25f), Point(0.97f, 0.74f))
-    private val plankLeg = legTo(Point(-0.80f, 0.33f), Point(-1.59f, 0.66f))
+    private val plankLeg = legTo(Point(-0.82f, 0.25f), Point(-1.64f, 0.50f))
     val PLANK = side(plankArm, plankArm, plankLeg, plankLeg)
         .withSameHands(GuideHand.FLOOR_PALM)
         .withFeet(FootPose.TUCKED_TOES)
@@ -331,7 +331,7 @@ internal object CircuitPoses {
     /** High plank with the feet walked in toward the hands, knees bent near the floor. */
     private val plankInShoulder = trunk(108f)
     private val plankInArm = GuideLimb(plankInShoulder, Point(0.96f, 0.17f), Point(0.97f, 0.66f))
-    private val plankInLeg = legTo(Point(-0.52f, 0.68f), Point(-1.38f, 0.64f))
+    private val plankInLeg = legTo(Point(-0.52f, 0.68f), Point(-1.34f, 0.43f))
     val PLANK_FEET_IN = side(plankInArm, plankInArm, plankInLeg, plankInLeg)
         .withSameHands(GuideHand.FLOOR_PALM)
         .withFeet(FootPose.TUCKED_TOES)
@@ -344,18 +344,18 @@ internal object CircuitPoses {
         .copy(headPitch = -14f)
 
     /** Forearm plank: elbows under the shoulders, forearms and fists on the floor, toes tucked under. */
-    private val forearmShoulder = Point(0.986f, -0.165f)
-    private val forearmArm = GuideLimb(forearmShoulder, Point(0.986f, 0.335f), Point(1.466f, 0.335f))
-    private val forearmLeg = legTo(Point(-0.85f, 0.14f), Point(-1.70f, 0.285f))
+    private val forearmShoulder = Point(0.996f, -0.087f)
+    private val forearmArm = GuideLimb(forearmShoulder, Point(0.996f, 0.413f), Point(1.476f, 0.413f))
+    private val forearmLeg = legTo(Point(-0.86f, 0.044f), Point(-1.72f, 0.088f))
     val FOREARM_PLANK = side(forearmArm, forearmArm, forearmLeg, forearmLeg)
         .withHands(GuideHand.FIST_IN)
         .withFeet(FootPose.TUCKED_TOES)
         .copy(headPitch = -12f)
 
     /** A standing forward fold, hinged cleanly at the hips over straight legs, palms reaching the floor. */
-    private val foldShoulder = trunk(48f)
-    private val foldArm = GuideLimb(foldShoulder, Point(0.76f, 1.15f), Point(0.78f, 1.63f))
-    private val foldLeg = legTo(Point(-0.04f, 0.86f), Point(-0.04f, 1.72f))
+    private val foldShoulder = trunk(32f)
+    private val foldArm = GuideLimb(foldShoulder, Point(0.54f, 1.34f), Point(0.55f, 1.82f))
+    private val foldLeg = sideLeg(20f, -22f)
     val FOLD = side(foldArm, foldArm, foldLeg, foldLeg)
         .withSameHands(GuideHand.FLOOR_PALM)
         .withFeet(FootPose.FLAT)
@@ -364,7 +364,7 @@ internal object CircuitPoses {
     /** On hands and knees: palms flat under the shoulders, knees under the hips, tops of feet on the mat. */
     private val tableShoulder = Point(0.998f, -0.06f)
     private val tableArm = GuideLimb(tableShoulder, Point(1.0f, 0.43f), Point(1.0f, 0.91f))
-    private val kneelLeg = legTo(Point(0f, 0.86f), Point(-0.84f, 0.92f))
+    private val kneelLeg = legTo(Point(0f, 0.86f), Point(-0.84f, 0.80f))
     val TABLETOP = side(tableArm, tableArm, kneelLeg, kneelLeg)
         .withSameHands(GuideHand.FLOOR_PALM)
         .withFeet(FootPose.POINTED)
@@ -549,13 +549,16 @@ internal object CircuitPoses {
         val bottomArm = GuideLimb(rShoulder, elbow, wrist, lowerBack = false)
         // Top hand resting cleanly on the top hip.
         val topArm = GuideLimb(shoulder, Point(-0.74f, -0.58f), Point(-0.28f, -0.14f))
-        val bottomLeg = GuideLimb(hip.mirrored(), Point(0.24f, 0.85f), Point(0.25f, 1.10f), lowerBack = true)
-        val topLeg = if (topKneeOpen) {
-            GuideLimb(hip, Point(-0.56f, 0.79f), Point(-0.62f, 1.04f), lowerBack = true)
-        } else {
-            GuideLimb(hip, Point(-0.20f, 0.85f), Point(-0.21f, 1.10f), lowerBack = true)
+        // The forearm fixes the shoulder height. Bend at the waist on the way down
+        // so the supporting knee stays on the mat while the pelvis moves.
+        val base = PoseGuide(topArm, bottomArm, legStand, legStand.m()).rotated(tilt)
+        fun bentLeg(start: Point, drop: Float, ankleDrop: Float): GuideLimb {
+            val knee = Point(start.x - kotlin.math.sqrt(THIGH * THIGH - drop * drop), start.y + drop)
+            return GuideLimb(start, knee, Point(knee.x - 0.25f, knee.y + ankleDrop), lowerBack = true)
         }
-        return PoseGuide(topArm, bottomArm, topLeg, bottomLeg).rotated(tilt).copy(
+        return base.copy(
+            leftLeg = bentLeg(base.leftLeg.start, if (topKneeOpen) -0.20f else 0.16f, if (topKneeOpen) 0.45f else -0.06f),
+            rightLeg = bentLeg(base.rightLeg.start, if (topKneeOpen) 0.31f else 0.14f, -0.02f),
             leftHand = GuideHand.RELAXED.copy(palm = GuideHand.DOWN),
             rightHand = GuideHand.FIST_IN,
             leftFoot = FootPose.POINTED,
@@ -564,10 +567,10 @@ internal object CircuitPoses {
     }
 
     /** Hips resting on the floor, propped on the bottom forearm. */
-    val SIDE_PLANK_DOWN = sidePlank(84f, topKneeOpen = false)
+    val SIDE_PLANK_DOWN = sidePlank(61f, topKneeOpen = false)
 
     /** Hips lifted into the side plank, the top knee opening away from the bottom one. */
-    val SIDE_PLANK_UP = sidePlank(62f, topKneeOpen = true)
+    val SIDE_PLANK_UP = sidePlank(75f, topKneeOpen = true)
 
     // ---- The other side of a side-on move: the near and far limbs trade places. ----
 

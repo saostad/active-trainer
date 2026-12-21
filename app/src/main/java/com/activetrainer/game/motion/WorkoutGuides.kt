@@ -4,9 +4,9 @@ internal object WorkoutGuides {
     private val shoulder = Point(-0.38f, -1f)
     private val hip = Point(-0.22f, 0f)
     private val stand = GuideLimb(hip, Point(-0.25f, 0.85f), Point(-0.28f, 1.70f))
-    private val seatedButterflyLeg = GuideLimb(hip, Point(-0.88f, 0.34f), Point(-0.18f, 0.60f))
-    private val seatedStraddleLeg = GuideLimb(hip, Point(-0.78f, 0.30f), Point(-1.34f, 0.58f))
-    private val seatedCrossLeg = GuideLimb(hip, Point(-0.82f, 0.34f), Point(-0.08f, 0.56f))
+    private val seatedButterflyLeg = GuideLimb(hip, Point(-0.92f, 0.02f), Point(-0.22f, 0.07f), lowerForward = true)
+    private val seatedStraddleLeg = GuideLimb(hip, Point(-0.88f, 0.06f), Point(-1.54f, 0.11f), lowerForward = true)
+    private val seatedCrossLeg = GuideLimb(hip, Point(-0.86f, 0.04f), Point(-0.05f, 0.07f), lowerForward = true)
     private val naturalOverheadArm = GuideLimb(shoulder, Point(-0.40f, -1.46f), Point(-0.36f, -1.92f))
 
     val OVERHEAD_LOW = PoseGuide.REST
@@ -22,7 +22,7 @@ internal object WorkoutGuides {
 
     val SIDE_REACH_LEFT = PoseGuide(
         GuideLimb(Point(-0.46f, -0.94f), Point(-0.58f, -0.50f), Point(-0.62f, -0.08f)),
-        GuideLimb(Point(0.28f, -1.04f), Point(0.06f, -1.48f), Point(-0.28f, -1.84f)),
+        GuideLimb(Point(0.28f, -1.04f), Point(0.19f, -1.52f), Point(-0.10f, -1.91f)),
         stand,
         stand.mirrored(),
         leftHand = GuideHand.RELAXED_IN,
@@ -152,8 +152,8 @@ internal object WorkoutGuides {
     ).withHands(GuideHand.OPEN.copy(palm = GuideHand.FRONT))
 
     val SEATED_BUTTERFLY = PoseGuide(
-        GuideLimb(shoulder, Point(-0.56f, -0.50f), Point(-0.32f, 0.14f)),
-        GuideLimb(shoulder.mirrored(), Point(0.56f, -0.50f), Point(0.32f, 0.14f)),
+        GuideLimb(shoulder, Point(-0.58f, -0.66f), Point(-0.34f, -0.46f)),
+        GuideLimb(shoulder.mirrored(), Point(0.58f, -0.66f), Point(0.34f, -0.46f)),
         seatedButterflyLeg,
         seatedButterflyLeg.mirrored(),
     ).withHands(GuideHand.RELAXED.copy(palm = GuideHand.DOWN))
@@ -166,8 +166,8 @@ internal object WorkoutGuides {
     ).withHands(GuideHand.RELAXED.copy(palm = GuideHand.DOWN))
 
     val SEATED_SIDE_LEFT = PoseGuide(
-        GuideLimb(Point(-0.44f, -0.94f), Point(-0.62f, -0.48f), Point(-0.76f, 0.04f)),
-        GuideLimb(Point(0.30f, -1.04f), Point(0.08f, -1.48f), Point(-0.24f, -1.84f)),
+        GuideLimb(Point(-0.44f, -0.94f), Point(-0.78f, -0.58f), Point(-1.14f, -0.34f)),
+        GuideLimb(Point(0.30f, -1.04f), Point(0.19f, -1.52f), Point(-0.10f, -1.91f)),
         seatedCrossLeg,
         seatedCrossLeg.mirrored(),
         leftHand = GuideHand.OPEN.copy(palm = GuideHand.DOWN),

@@ -38,12 +38,13 @@ internal data class GuideLimb(
     val end: Point,
     val upperBack: Boolean = false,
     val lowerBack: Boolean = false,
+    val lowerForward: Boolean = false,
 ) {
-    fun mirrored() = GuideLimb(start.mirrored(), joint.mirrored(), end.mirrored(), upperBack, lowerBack)
+    fun mirrored() = GuideLimb(start.mirrored(), joint.mirrored(), end.mirrored(), upperBack, lowerBack, lowerForward)
 
     fun lerp(to: GuideLimb, t: Float): GuideLimb {
         val near = if (t < 0.5f) this else to
-        return GuideLimb(start.lerp(to.start, t), joint.lerp(to.joint, t), end.lerp(to.end, t), near.upperBack, near.lowerBack)
+        return GuideLimb(start.lerp(to.start, t), joint.lerp(to.joint, t), end.lerp(to.end, t), near.upperBack, near.lowerBack, near.lowerForward)
     }
 
     fun matches(start: Point, joint: Point?, end: Point?, tolerance: Float): Boolean {
@@ -145,6 +146,7 @@ internal data class PoseGuide(
     val shoulderLift: Float = 0f,
     val leftFoot: FootPose = FootPose.AUTO,
     val rightFoot: FootPose = FootPose.AUTO,
+    val motion: BodyMotion? = null,
 ) {
     fun mirrored() = PoseGuide(
         rightArm.mirrored(), leftArm.mirrored(), rightLeg.mirrored(), leftLeg.mirrored(),
@@ -357,12 +359,12 @@ internal data class PoseGuide(
         )
     }
 
-    /** Seen side-on, or with the trunk lying closer to level than upright: a floor exercise. */
+    /** Seated stretches, side views and poses with the trunk closer to level than upright. */
     val onFloor: Boolean
         get() {
             val dx = (leftArm.start.x + rightArm.start.x - leftLeg.start.x - rightLeg.start.x) / 2f
             val dy = (leftArm.start.y + rightArm.start.y - leftLeg.start.y - rightLeg.start.y) / 2f
-            return view != GuideView.FRONT || abs(dx) > abs(dy)
+            return view != GuideView.FRONT || abs(dx) > abs(dy) || (leftLeg.lowerForward && rightLeg.lowerForward)
         }
 
     /**

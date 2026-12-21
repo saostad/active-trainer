@@ -535,7 +535,42 @@ def bake_ao_and_fibers(bm, materials, v_bone_name):
     return ao, fiber
 
 
-def retarget_clips(order, parents):
+def jack_support(phase, rotations, bind):
+    """Keep the captured upper body. Solve two symmetric push-offs on the new leg lengths."""
+    def turn(axis, degrees):
+        return Matrix.Rotation(math.radians(degrees), 3, axis).to_quaternion()
+
+    # One contact straddles each reversal. Feet change width only in flight.
+    step = (phase * 2) % 1
+    flight = clamp((step - 0.24) / 0.52, 0.0, 1.0)
+    spread = flight * flight * (3 - 2 * flight)
+    if phase >= 0.5:
+        spread = 1 - spread
+    load = max(0.0, 1 - min(step, 1 - step) / 0.24)
+    compression = math.sin(load * math.pi / 2)
+    bend = 6 + 15 * compression
+    point = 12 * (1 - compression)
+    arc = 4 * flight * (1 - flight)
+    rotations["pelvis"] = turn("X", 5 * compression)
+
+    for side, sign in (("l", 1), ("r", -1)):
+        s = "_" + side
+        outward = turn("Z", sign * (1 + 21 * spread))
+        rotations["thigh" + s] = outward @ turn("X", -bend)
+        rotations["calf" + s] = outward @ turn("X", bend)
+        rotations["foot" + s] = turn("Y", sign * 12 * spread) @ turn("X", point)
+        rotations["ball" + s] = turn("Y", sign * 12 * spread) @ turn("X", point * arc)
+        rotations["ball_leaf" + s] = rotations["ball" + s]
+
+    # Ground the ball of the foot through the entire compression. The hips follow a
+    # free-flight arc from the narrow support height to the wide one (and back).
+    chain = ["pelvis", "thigh_l", "calf_l", "foot_l", "ball_l"]
+    delta = sum(((bind[b] - bind[a]) - rotations[a] @ (bind[b] - bind[a])).y
+                for a, b in zip(chain, chain[1:]))
+    return Vector((0, delta + 0.075 * arc, 0))
+
+
+def retarget_clips(order, parents, bind):
     """Retarget existing CC0 Mesh2Motion clips from tools/figure/source/clips/ onto our identity-rest skeleton."""
     m2m_doc, m2m_blob = load_glb(SOURCE / "mannequin.glb")
     m2m_skin = m2m_doc["skins"][0]
@@ -589,7 +624,9 @@ def retarget_clips(order, parents):
         frame_count = max(2, round(end * CLIP_FPS) + 1)
         frames = []
         for f in range(frame_count):
-            t = f / CLIP_FPS
+            phase = (f / (frame_count - 1)) % 1.0
+            # Align hands down with the first (feet together) cue.
+            t = ((phase + 0.57) % 1.0) * end if path.stem == "jumping-jacks" else f / CLIP_FPS
             # Pelvis translation delta from old rest
             ptrack = tracks.get(("pelvis", "translation"))
             p_delta = (Vector(sample_track(*ptrack, t, False)) - old_pelvis_rest) if ptrack else Vector((0, 0, 0))
@@ -610,6 +647,8 @@ def retarget_clips(order, parents):
                         cur_global[i] = (cur_global[p] @ cur_local[i]).normalized()
             # World-space delta of each bone: D_b = cur_global[b] * old_rest_global[b]^-1
             world_delta = {name: (cur_global[i] @ old_rest_global[i].inverted()).normalized() for i, name in enumerate(m2m_names)}
+            if path.stem == "jumping-jacks":
+                p_delta = jack_support(phase, world_delta, bind)
             # Captured clips already carry the whole palm turn on the forearm.
             # The two new joints inherit it, preserving the captured wrist path.
             for side in ("r", "l"):
@@ -869,6 +908,19 @@ def main():
 
     t_verts = [norm_pt(v) for v in t_verts]
     bone_pos = {name: norm_pt(t_wpos[name]) for name in order}
+    # Scale the complete arm chains about the shoulder midline, including the
+    # finger offsets. Uniform scaling preserves both hands' solved contacts.
+    shoulder = bone_pos["upperarm_l"]
+    centre = Vector((0, shoulder.y, shoulder.z))
+    span_scale = (TARGET_HEIGHT * 1.015) / (max(v.x for v in t_verts) - min(v.x for v in t_verts))
+
+    def fit_span(v):
+        # Feather into the chest and leave the neck, trunk and lower body alone.
+        blend = clamp((abs(v.x) - 0.10) / (abs(shoulder.x) - 0.10), 0, 1) * clamp((v.y - 1.18) / 0.14, 0, 1)
+        return v + (v - centre) * ((span_scale - 1) * blend * blend * (3 - 2 * blend))
+
+    t_verts = [fit_span(v) for v in t_verts]
+    bone_pos = {name: fit_span(v) for name, v in bone_pos.items()}
     # Place root cleanly at floor origin (0, 0, 0)
     bone_pos["root"] = Vector((0.0, 0.0, 0.0))
 
@@ -969,7 +1021,7 @@ def main():
         render_preview(final_verts, final_normals, final_indices, materials, ao, fiber, PREVIEW_OUT)
 
     # Retarget CC0 clips
-    clips = retarget_clips(order, parents)
+    clips = retarget_clips(order, parents, bone_pos)
 
     # Write mannequin.bin v2
     out = io.BytesIO()

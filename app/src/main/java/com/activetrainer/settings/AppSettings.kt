@@ -138,6 +138,7 @@ data class AppSettings(
     val formAngleToleranceDegrees: Float = 15f,
     val showJointAngles: Boolean = true,
     val figure3d: Boolean = true,
+    val figurePulseMs: Int = 1200,
     /** Desk hand exercises show a close view of the 3D figure's hands beside it. */
     val handCloseUp: Boolean = true,
     /** Visual anatomy & active muscle display style on the 3D figure and body map. */
@@ -501,7 +502,13 @@ object SettingSpecs {
         read = { it.formAngleToleranceDegrees }, write = { s, v -> s.copy(formAngleToleranceDegrees = v) },
     )
     val round = listOf(countdownSeconds, formAngleToleranceDegrees)
-    val display = listOf(cameraBrightnessPercent, skeletonOpacityPercent, sceneryOpacityPercent)
+    val figurePulseMs = NumberSpec(
+        "figurePulseMs", "Coach pulse interval", "Time between muscle highlights in circuits and relief sessions.",
+        800f, 2400f, 100f, enUnit = " ms",
+        faLabel = "فاصلهٔ ضربان مربی", faHelp = "فاصلهٔ بین روشن شدن عضله‌ها در تمرین‌های دوره‌ای و رفع خستگی.",
+        read = { it.figurePulseMs.toFloat() }, write = { s, v -> s.copy(figurePulseMs = v.roundToInt()) },
+    )
+    val display = listOf(cameraBrightnessPercent, skeletonOpacityPercent, sceneryOpacityPercent, figurePulseMs)
     val audio = listOf(
         number("musicVolumePercent", "Music volume", "Background music during yoga and workouts.",
             "صدای موسیقی", "میزان صدای موسیقی پس‌زمینه در یوگا و ورزش.",

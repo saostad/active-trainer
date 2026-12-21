@@ -36,6 +36,31 @@ class DemoFigureTest {
     private val skeleton = FigureSkeleton(asset)
 
     @Test
+    fun `arm span stays close to standing height`() {
+        val x = (0 until asset.vertexCount).map { asset.positions[it * 3] }
+        val y = (0 until asset.vertexCount).map { asset.positions[it * 3 + 1] }
+        assertEquals(y.max() - y.min(), x.max() - x.min(), 0.05f)
+    }
+
+    @Test
+    fun `jumping jack takes off twice and lands with flexed knees`() {
+        val clip = asset.clips.getValue("jumping-jacks")
+        val pose = FigurePose(skeleton.boneCount)
+        val globals = FloatArray(skeleton.boneCount * 16)
+        fun at(cycle: Float): Pair<Float, Float> {
+            FigurePoser.fromClip(skeleton, clip, cycle * clip.durationMs, pose)
+            skeleton.globals(pose, globals)
+            val ankle = Mat4.translation(globals, skeleton.foot[0] * 16)
+            return pose.pelvis.y to ankle.x
+        }
+        for (landing in listOf(0f, 0.5f)) {
+            assertTrue(at(landing + 0.25f).first > at(landing).first + 0.08f)
+        }
+        assertTrue(at(0f).second > at(0.5f).second + 0.22f)
+        assertEquals(at(0f).first, at(1f).first, 1e-4f)
+    }
+
+    @Test
     fun `asset holds a skinned mannequin with weights that sum to one`() {
         assertEquals(70, asset.bones.size)
         assertTrue(asset.vertexCount > 5000)

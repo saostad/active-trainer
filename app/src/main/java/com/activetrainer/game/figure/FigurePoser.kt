@@ -18,6 +18,7 @@ import kotlin.math.sqrt
 internal class FigurePose(boneCount: Int) {
     val rotations: Array<Quat> = Array(boneCount) { Quat.IDENTITY }
     var pelvis: Vec3 = Vec3.ZERO
+    var clearance: Float = 0f
 }
 
 /** The figure's bone hierarchy with its rest pose, and the bones the poser drives. */
@@ -276,15 +277,17 @@ internal object FigurePoser {
         val arms = arrayOf(guide.leftArm, guide.rightArm)
         val legs = arrayOf(guide.leftLeg, guide.rightLeg)
         val footFlat = FloatArray(2)
+        val motion = guide.motion
+        fun legMotion(side: Int) = if (side == 0) motion?.left else motion?.right
         for (side in 0..1) {
             val arm = arms[side]
             targets[skeleton.upperArm[side]] = arm.upper(UPPER_ARM * ARM_FLAT, 1f)
             targets[skeleton.lowerArm[side]] = arm.lower(FOREARM * ARM_FLAT, 1f)
             val leg = legs[side]
-            val thigh = leg.upper(THIGH * LEG_FLAT, 1f)
+            val thigh = legMotion(side)?.thigh ?: leg.upper(THIGH * LEG_FLAT, 1f)
             targets[skeleton.thigh[side]] = thigh
             // The shin angles back toward the body when the knee has come forward, as in a squat.
-            val shin = leg.lower(SHIN * LEG_FLAT, if (thigh.z > 0.05f) -1f else 1f)
+            val shin = legMotion(side)?.shin ?: leg.lower(SHIN * LEG_FLAT, if (!leg.lowerForward && thigh.z > 0.05f) -1f else 1f)
             targets[skeleton.calf[side]] = shin
             footFlat[side] = ((-shin.y - 0.5f) / 0.3f).coerceIn(0f, 1f)
         }
@@ -332,8 +335,12 @@ internal object FigurePoser {
                     shapeFinger(base, bones[skeleton.childOf(b)].restTranslation, global[skeleton.hand[side]]!!, skeleton, side,
                         (role / 10) % 10, role % 10, hands[side]!!, curlAxes[side])
                 }
-                b == skeleton.foot[0] -> poseFoot(base, skeleton, 0, feet[0], footFlat[0])
-                b == skeleton.foot[1] -> poseFoot(base, skeleton, 1, feet[1], footFlat[1])
+                b == skeleton.foot[0] || b == skeleton.foot[1] -> {
+                    val side = skeleton.foot.indexOf(b)
+                    val leg = legMotion(side)
+                    if (leg == null) poseFoot(base, skeleton, side, feet[side], footFlat[side])
+                    else Quat.axisAngle(Vec3(1f, 0f, 0f), radians(leg.ankle)) * skeleton.restRotation[b]
+                }
                 b == skeleton.ball[0] -> poseBall(base, global[skeleton.foot[0]]!!, skeleton, 0, feet[0])
                 b == skeleton.ball[1] -> poseBall(base, global[skeleton.foot[1]]!!, skeleton, 1, feet[1])
                 else -> base
@@ -354,6 +361,8 @@ internal object FigurePoser {
             for (i in 1 until chain.size) out.rotations[chain[i]] = share
         }
         out.pelvis = bones[skeleton.pelvis].restTranslation
+        if (motion != null) out.pelvis += Vec3(motion.shift, 0f, motion.depth)
+        out.clearance = motion?.clearance ?: 0f
     }
 
     /**
@@ -363,6 +372,7 @@ internal object FigurePoser {
      */
     fun slerp(from: FigurePose, to: FigurePose, t: Float, out: FigurePose, lag: FloatArray? = null) {
         val f = t.coerceIn(0f, 1f)
+        out.clearance = from.clearance + (to.clearance - from.clearance) * f
         out.pelvis = Vec3(
             from.pelvis.x + (to.pelvis.x - from.pelvis.x) * f,
             from.pelvis.y + (to.pelvis.y - from.pelvis.y) * f,
@@ -552,6 +562,7 @@ internal object FigurePoser {
             val c = clip.rotation(f0 + 1, b, n)
             out.rotations[b] = Quat.slerp(a, c, t)
         }
+        out.clearance = 0f
         val p0 = f0 * 3
         val p1 = (f0 + 1) * 3
         out.pelvis = Vec3(

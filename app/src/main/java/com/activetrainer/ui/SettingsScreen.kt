@@ -475,6 +475,7 @@ fun SettingsScreen(repo: SettingsRepository, playStats: PlayStatsRepository, onB
                     if (s.showSkeleton) {
                         item(SettingSpecs.skeletonOpacityPercent.key) { NumberRow(SettingSpecs.skeletonOpacityPercent, s, update) }
                     }
+                    item(SettingSpecs.figurePulseMs.key) { NumberRow(SettingSpecs.figurePulseMs, s, update) }
                     item(SettingSpecs.sceneryOpacityPercent.key) { NumberRow(SettingSpecs.sceneryOpacityPercent, s, update) }
                     item { SwitchRow(tr("Mirror picture (like a mirror)", "تصویر آینه‌ای"), s.mirrorView) { v -> update { it.copy(mirrorView = v) } } }
                     item {

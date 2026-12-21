@@ -194,6 +194,7 @@ internal class CircuitGame(
     private val angles = AngleOverlay()
     private var lastPoses: Map<Int, MotionPose> = emptyMap()
     private var showJointAngles = settings.showJointAngles
+    private val figurePulseMs = settings.figurePulseMs.toFloat()
     private var ambientClockMs = 0L
 
     private val fx = GameEffects()
@@ -413,7 +414,7 @@ internal class CircuitGame(
             isRest && step.rest == CircuitRest.MARCH -> ExerciseMusclesLibrary.forCircuit(CircuitMove.MARCH)
             else -> ExerciseMusclesLibrary.forCircuit(move)
         }
-        val pulsePhase = (ambientClockMs % 1200L) / 1200f * (2f * PI.toFloat())
+        val pulsePhase = ambientClockMs / figurePulseMs * (2f * PI.toFloat())
         val card = CoachCard(
             stage = when {
                 !isRest && move.count == CircuitCount.HOLD -> tr("Hold", "نگه دار")

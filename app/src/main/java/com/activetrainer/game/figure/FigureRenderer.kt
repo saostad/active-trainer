@@ -140,7 +140,7 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
     private var skinnedVitality: Float = Float.NaN
 
     /**
-     * Draws [guide] standing on the floor, viewed through our 3/4 studio perspective camera.
+     * Draws [guide] standing on the floor, viewed through our 3/4 studio camera.
      */
     fun drawGuide(
         canvas: Canvas,
@@ -337,7 +337,7 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
             }
         }
         drawFull(
-            canvas, x, y, scale, tones, lift = restFloor - lowest, lowest = restFloor, onFloor = onFloor,
+            canvas, x, y, scale, tones, lift = restFloor - lowest + pose.clearance, lowest = restFloor, onFloor = onFloor,
             muscles = muscles, musclePulse = musclePulse, hasFormStatus = hasFormStatus, anatomyStyle = anatomyStyle,
         )
     }
@@ -366,10 +366,10 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
         for (v in 0 until vertexCount) {
             val vx = view[v * 3] - hip.x
             val vy = view[v * 3 + 1] + lift - hip.y
-            val vz = view[v * 3 + 2]
-            val persp = CAMERA_FOCAL / (CAMERA_FOCAL - vz).coerceAtLeast(1.8f)
-            val sx = x + vx * k * persp
-            val sy = y - vy * k * persp
+            // Orthographic projection keeps near and far limbs at the same scale.
+            // Retain view-space depth for occlusion and studio lighting.
+            val sx = x + vx * k
+            val sy = y - vy * k
             screen[v * 2] = sx
             screen[v * 2 + 1] = sy
             if (sy > screenBottom) screenBottom = sy
@@ -388,7 +388,7 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
 
         // Sleek 3D perspective studio exercise mat under floor poses (like ExerciseMotionLibrary)
         if (onFloor && scale >= 32f) {
-            drawFloorMat(canvas, shadowCx, floorY, shadowHalfW, skeleton.torsoLength * k)
+            drawFloorMat(canvas, x, floorY, skeleton.torsoLength * k)
         }
 
         // Dual-layer grounded contact shadow (soft wide studio bounce + tight dark contact core)
@@ -403,8 +403,8 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
         drawMesh(canvas)
     }
 
-    private fun drawFloorMat(canvas: Canvas, cx: Float, floorY: Float, halfW: Float, unitPx: Float) {
-        val matHalfFront = max(halfW * 1.28f, unitPx * 1.45f)
+    private fun drawFloorMat(canvas: Canvas, cx: Float, floorY: Float, unitPx: Float) {
+        val matHalfFront = unitPx * 2.5f
         val matHalfBack = matHalfFront * 0.86f
         val depthUp = unitPx * 0.24f
         val depthDown = unitPx * 0.14f
@@ -723,9 +723,6 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
 
         /** The mannequin's arms are longer than the guide's, so it is drawn a little smaller to stay in frame. */
         private const val FIT = 0.9f
-
-        /** Perspective studio camera distance (in metres; ~55mm portrait/studio lens). */
-        private const val CAMERA_FOCAL = 5.4f
 
         /** Natural studio 3/4 angles (degrees) so every standing & floor move shows crisp 3D depth. */
         private const val STUDIO_STANDING_YAW_DEG = 13f

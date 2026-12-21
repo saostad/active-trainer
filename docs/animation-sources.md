@@ -10,10 +10,12 @@ Licenses were checked on 2026-12-18; check them again before adding media.
   `src/mpfb/data`. The assets are CC0 1.0 (the MPFB2 code is GPL, but none of it ships). Copies are in
   `tools/figure/source/mpfb/`; `blender --background --python tools/figure/build_athlete.py` builds
   `mannequin.bin` from them: an athletic 1.83 m man in grey clay with black shorts, a 70-bone rig with
-  fingers, and baked ambient occlusion.
+  fingers, and baked ambient occlusion. The builder fits the mesh and arm joints together to a 1.86 m span.
 - **Clips:** `jumping-jacks` from [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app)'s
   `static/assets/human/animations/` at commit `342da14956893dab0d2a4687588c2ce09f423e01`. CC0. Its mannequin
-  (`tools/figure/source/mannequin.glb`) supplies the rig the clip is retargeted from.
+  (`tools/figure/source/mannequin.glb`) supplies the rig the clip is retargeted from. The builder
+  aligns the captured arm swing with the cue and solves the legs and pelvis on the target rig.
+  The feet change width during flight and the knees flex on each landing.
 - **Every other move:** posed at runtime from the exercise's `PoseGuide`. A limb drawn shorter
   than its full length is read as reaching toward the viewer.
 - **Hands:** posed at runtime from the guide's `GuideHand`: knuckle bend, finger-joint bend, spread,
@@ -67,7 +69,11 @@ nothing from the videos ships.
 - **Back Pain Core:** [Tone and Tighten's "10-Minute Core Workout For Lower Back Pain Relief"](https://www.youtube.com/watch?v=WO1a3pWJiz0),
   ten floor moves, 40 s each.
 
-Each circuit move (`CircuitMove`) lists two to four key poses, and the demo eases between them.
+Each circuit move (`CircuitMove`) supplies the poses used for tracking. Most demonstrations ease
+between keys. For continuous steps and jumps, [BodyMotion](../app/src/main/java/com/activetrainer/game/motion/BodyMotion.kt)
+samples weight transfer, ankle pitch and foot clearance through the cycle. Split squats and floor
+transitions use two-link inverse kinematics. The session, preview and portable export all sample
+[MoveDemo](../app/src/main/java/com/activetrainer/game/motion/MoveDemo.kt).
 Moves done on one side have a mirrored twin, and floor moves use `otherSide()` to swap the near and
 far limbs.
 

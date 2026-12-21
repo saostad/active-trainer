@@ -121,10 +121,10 @@ internal object KneeCareGuides {
         val topLeg = GuideLimb(topHip, Point(topHip.x + 0.86f * dx, 0.86f * dy), Point(topHip.x + 1.72f * dx, 1.72f * dy))
         return PoseGuide(
             GuideLimb(Point(-0.38f, -1f), Point(-0.20f, -0.75f), Point(0.25f, -0.70f)),
-            GuideLimb(Point(0.38f, -1f), Point(0.56f, -1.36f), Point(0.22f, -1.42f)),
+            GuideLimb(Point(0.38f, -1f), Point(0.39f, -1.47f), Point(0.23f, -1.79f)),
             topLeg,
             GuideLimb(Point(0.22f, 0f), Point(0.25f, 0.86f), Point(0.28f, 1.72f)),
-        ).rotated(90f).copy(
+        ).rotated(87.5f).copy(
             centreShift = -0.2f,
             // Top hand planted flat on the floor in front of the chest; bottom hand cradling under the head.
             leftHand = GuideHand.OPEN.copy(palm = GuideHand.SCREEN_LEFT, bend = 72f),

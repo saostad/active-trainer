@@ -62,7 +62,7 @@ fun main(args: Array<String>) {
                     FigurePoser.slerp(a, b, frame.blend, pose, skeleton.followLag)
                 }
                 if (held) FigurePoser.addBreath(skeleton, pose, kotlin.math.sin(2 * Math.PI * i / count).toFloat())
-                Triple(pose.pelvis, pose.rotations.copyOf(), lowestPoint())
+                Triple(pose.pelvis, pose.rotations.copyOf(), lowestPoint() - pose.clearance)
             }
             val floor = frames.minOf { it.third }
             stream.writeUTF(name)
@@ -89,7 +89,11 @@ fun main(args: Array<String>) {
         for (move in DeskExercise.entries) {
             record("relief.${move.name}", 2 * (move.tempoMs + DemoCycle.POSE_HOLD_MS), move.guideA == move.guideB, move::demoAt)
         }
-        for (move in CircuitMove.entries) record("circuit.${move.name}", move.cycleMs, move.keys.size == 1, move::demoAt)
+        for (move in CircuitMove.entries) {
+            val held = move.keys.size == 1
+            val duration = if (held) (AppSettings().yogaTrainerHoldSeconds * 1000).toLong() else move.cycleMs
+            record("circuit.${move.name}", duration, held, move::demoAt)
+        }
         for (move in YogaPose.entries) {
             record("yoga.${move.name}", (AppSettings().yogaTrainerHoldSeconds * 1000).toLong(), true) { move.demo() }
         }

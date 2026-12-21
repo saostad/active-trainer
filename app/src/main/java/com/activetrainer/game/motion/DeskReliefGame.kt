@@ -206,6 +206,7 @@ internal class DeskReliefGame(
     private val angles = AngleOverlay()
     private var lastPoses: Map<Int, MotionPose> = emptyMap()
     private var showJointAngles = settings.showJointAngles
+    private val figurePulseMs = settings.figurePulseMs.toFloat()
     private var ambientClockMs = 0L
 
     private val fx = GameEffects()
@@ -434,7 +435,7 @@ internal class DeskReliefGame(
         val aligned = !isRest && logic.lastUpdates.any { it?.stretchAligned == true }
         val breath = computeBreathState(logic.stageElapsedMs)
         val muscles = if (breathing) null else ExerciseMusclesLibrary.forDesk(ex)
-        val pulsePhase = (ambientClockMs % 1200L) / 1200f * (2f * PI.toFloat())
+        val pulsePhase = ambientClockMs / figurePulseMs * (2f * PI.toFloat())
         val musclePulse = 0.5f + 0.5f * kotlin.math.sin(pulsePhase)
         val card = CoachCard(
             stage = when {
@@ -491,8 +492,7 @@ internal class DeskReliefGame(
                 // Keep exact solved 2D->3D trajectory for hand-contact close-ups so fingers touch with millimeter precision.
                 guide.draw(c, shapes, cx, cy, scale, Studio.FIGURE, status = status, pulsePhase = pulsePhase, muscles = muscles)
             } else {
-                val (from, to, t) = demoFrame.along(ex.guideA, ex.guideB)
-                from.drawBlend(c, shapes, to, t, cx, cy, scale, Studio.FIGURE, status = status, pulsePhase = pulsePhase, muscles = muscles)
+                ex.demoAt(logic.stageElapsedMs).draw(c, shapes, cx, cy, scale, pulsePhase, status)
             }
         }
         fx.draw(canvas)

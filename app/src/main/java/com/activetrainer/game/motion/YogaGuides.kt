@@ -19,7 +19,7 @@ internal object YogaGuides {
 
     val SIDE_BEND_LEFT = PoseGuide(
         GuideLimb(Point(-0.46f, -0.94f), Point(-0.58f, -0.50f), Point(-0.62f, -0.08f)),
-        GuideLimb(Point(0.28f, -1.04f), Point(0.06f, -1.48f), Point(-0.28f, -1.84f)),
+        GuideLimb(Point(0.28f, -1.04f), Point(0.19f, -1.52f), Point(-0.10f, -1.91f)),
         stand,
         stand.mirrored(),
         leftHand = GuideHand.RELAXED_IN,
