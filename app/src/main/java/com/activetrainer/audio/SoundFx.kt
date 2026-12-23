@@ -332,10 +332,6 @@ class SoundFx(context: Context, private val notices: NoticeCenter) {
             "راهنمای صوتی پخش نشد. مربی صوتی را خاموش و روشن کنید."), "audio", detail, error)
     }
 
-    fun speakYogaPose(poseEnumName: String, interrupt: Boolean = true) {
-        VoiceCue.forYogaPoseName(poseEnumName)?.let { speak(it, interrupt = interrupt) }
-    }
-
     fun stopVoice() {
         val player = voicePlayer
         voicePlayer = null

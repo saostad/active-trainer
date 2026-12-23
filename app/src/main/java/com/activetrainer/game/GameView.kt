@@ -77,7 +77,8 @@ class GameView(
     override fun performClick(): Boolean = super.performClick()
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (!engine.menuVisible || engine.menuSuspended || width <= 0 || height <= 0) {
+        val asking = engine.painCheck
+        if ((!engine.menuVisible && asking == null) || engine.menuSuspended || width <= 0 || height <= 0) {
             return super.onTouchEvent(event)
         }
         val scale = min(width / GameSpace.WIDTH, height / GameSpace.HEIGHT)
@@ -104,6 +105,7 @@ class GameView(
                 val dx = gx - touchDownX
                 val dy = gy - touchDownY
                 when {
+                    asking != null -> if (hypot(dx, dy) < 60f && asking.tap(gx, gy)) performClick()
                     abs(dx) >= 90f && abs(dx) > abs(dy) * 1.2f -> {
                         engine.browseGames(if (dx < 0f) 1 else -1)
                         performClick()
@@ -261,6 +263,7 @@ class GameView(
                 drawRosterOverlays(canvas, engine)
             }
         }
+        if (!engine.menuSuspended) engine.painCheck?.draw(canvas)
         val idleSecs = engine.idleCloseSecondsLeft
         if (idleSecs != null && !engine.exitTracker.isOverlayVisible) {
             drawIdleCloseBanner(canvas, idleSecs)

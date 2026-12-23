@@ -110,7 +110,7 @@ enum class FigureAnatomyStyle(private val en: String, private val fa: String) {
 
 /** Every tunable that changes how Active Trainer behaves. Defaults live here; the Settings screen edits them. */
 data class AppSettings(
-    val language: AppLanguage = AppLanguage.ENGLISH,
+    val language: AppLanguage = AppLanguage.PERSIAN,
     val camera: CameraChoice = CameraChoice.REAR_WIDEST,
     val resolution: AnalysisResolution = AnalysisResolution.HD,
     val poseBackend: PoseBackend = PoseBackend.MEDIAPIPE,
@@ -151,6 +151,9 @@ data class AppSettings(
     val yogaFlowHoldSeconds: Int = 25,
     val yogaFlowRestSeconds: Int = 6,
     val yogaTrainerHoldSeconds: Float = 6f,
+    /** Yoga Trainer: time to get into a pose, and the longest it waits for the pose to be held well. */
+    val yogaTransitionSeconds: Int = 4,
+    val yogaAttemptSeconds: Int = 25,
     val workoutDuration: WorkoutDuration = WorkoutDuration.MIN_15,
     val workoutWorkSeconds: Int = 35,
     val workoutRestSeconds: Int = 15,
@@ -163,9 +166,7 @@ data class AppSettings(
     val deskReliefBreakSeconds: Int = 15,
     /** How long each move of the hand routine is done for, after the coach has explained it. */
     val handCareWorkSeconds: Int = 60,
-    /** Whether the hand coach explains each move before it, or only names it. */
-    val handCoachExplains: Boolean = true,
-    /** Whether the hand coach's words are also written on the screen; off, the hands get that space. */
+    /** Whether the coach's words are also written on the screen. */
     val handCoachCaptions: Boolean = false,
     /** How long the hand demonstration holds a press, a pull or a clasp. */
     val handCoachHoldSeconds: Float = 2f,
@@ -199,6 +200,10 @@ data class AppSettings(
     val trainerProgressionStepPercent: Int = 15,
     /** Days away before the personal trainer eases volume back gently on return. */
     val trainerDeloadAfterDays: Int = 7,
+    /** Weeks in the weekly chart. */
+    val progressWeeks: Int = 8,
+    /** Latest sessions in the pain chart and in each move's chart. */
+    val progressSessions: Int = 10,
     /** Show a clear notice whenever an exercise is swapped for a joint limitation or reported pain. */
     val trainerShowSafetySubstitutions: Boolean = true,
     val goalRates: Map<String, Int> = emptyMap(),
@@ -229,6 +234,33 @@ data class AppSettings(
     val musicOn: Boolean = true,
     val musicStyle: MusicStyle = MusicStyle.MATCH_SESSION,
     val voiceCoachOn: Boolean = true,
+    /** In how many sessions the coach explains a move in full before it only names it; 0 never explains. */
+    val coachFullExplanations: Int = 2,
+    /** The coach says the most important mistake aloud. */
+    val spokenCorrections: Boolean = true,
+    /** The least time between two spoken corrections. */
+    val correctionGapSeconds: Int = 12,
+    /** How often one mistake may be mentioned within a move. */
+    val correctionRepeats: Int = 2,
+    /** Wrong reps in a row, or seconds wrong in a held move, before the coach speaks up. */
+    val correctionReps: Int = 2,
+    val correctionHoldSeconds: Float = 3f,
+    /** Good reps in a row, or seconds of good form, that earn praise. */
+    val praiseReps: Int = 3,
+    val praiseHoldSeconds: Int = 6,
+    /** How often the coach repeats how to get into view. */
+    val coachWaitRepeatSeconds: Int = 20,
+    /** The breathing pace of rests and holds, and of yoga. */
+    val breathCycleSeconds: Float = 6f,
+    val yogaBreathCycleSeconds: Float = 8f,
+    /** The demonstration: arrows along the movement, a closer look at a small one, and the common mistake beside the right way. */
+    val demoArrows: Boolean = true,
+    val demoCloseUp: Boolean = true,
+    val demoRightWrong: Boolean = true,
+    /** Asks how much it hurts before and after the knee, back and hand sessions. */
+    val painCheck: Boolean = true,
+    /** How long the question waits for an answer before the session goes on without one. */
+    val painCheckSeconds: Int = 20,
     val musicVolumePercent: Float = 45f,
     val effectsVolumePercent: Float = 90f,
     val voiceVolumePercent: Float = 95f,
@@ -628,6 +660,15 @@ object SettingSpecs {
             faHelp = "مدت حفظ فرم درست برای تکمیل هر حرکت در مربی یوگا.",
             read = { it.yogaTrainerHoldSeconds }, write = { s, v -> s.copy(yogaTrainerHoldSeconds = v) },
         ),
+        number("yogaTransitionSeconds", "Time to get into a pose", "The pause before each pose in Yoga Trainer; it grows when the coach explains the pose.",
+            "زمان رفتن به هر حالت", "مکث قبل از هر حالت در مربی یوگا؛ وقتی مربی توضیح می‌دهد بیشتر می‌شود.",
+            3f..15f, 1f, " s", { it.yogaTransitionSeconds.toFloat() }, { s, v -> s.copy(yogaTransitionSeconds = v.roundToInt()) }),
+        number("yogaAttemptSeconds", "Longest try at a pose", "Yoga Trainer moves on after this long if the pose was not held.",
+            "بیشترین زمان هر حالت", "اگر حالت نگه داشته نشد، مربی یوگا بعد از این مدت سراغ حالت بعدی می‌رود.",
+            15f..60f, 5f, " s", { it.yogaAttemptSeconds.toFloat() }, { s, v -> s.copy(yogaAttemptSeconds = v.roundToInt()) }),
+        number("yogaBreathCycleSeconds", "Breath in yoga", "One breath in and out while holding a pose.",
+            "نفس در یوگا", "طول یک دم و بازدم در هر حالت.",
+            4f..12f, 0.5f, " s", { it.yogaBreathCycleSeconds }, { s, v -> s.copy(yogaBreathCycleSeconds = v) }),
     )
     val morningWorkout = listOf(
         NumberSpec(
@@ -686,6 +727,51 @@ object SettingSpecs {
             faHelp = "فرصت نفس کشیدن و رها کردن بدن بعد از هر بخش (دست، گردن، کمر، لگن) در جلسه‌های ۱۰ دقیقه و بیشتر.",
             read = { it.deskReliefBreakSeconds.toFloat() }, write = { s, v -> s.copy(deskReliefBreakSeconds = v.roundToInt()) },
         ),
+    )
+    val voiceCoach = listOf(
+        number("coachFullExplanations", "Sessions with full explanations",
+            "In how many sessions the coach explains a move in full. After that it only names the move. 0 never explains.",
+            "تعداد جلسه با توضیح کامل", "در چند جلسه‌ی اول هر حرکت کامل توضیح داده شود. بعد از آن فقط اسم حرکت گفته می‌شود. با صفر، هیچ‌وقت توضیح داده نمی‌شود.",
+            0f..10f, 1f, "", { it.coachFullExplanations.toFloat() }, { s, v -> s.copy(coachFullExplanations = v.roundToInt()) }),
+        number("coachWaitRepeatSeconds", "Repeat of “get into view”", "Time before the coach asks again when it cannot see you.",
+            "تکرارِ «بیا در کادر»", "وقتی دیده نمی‌شوی، مربی بعد از این مدت دوباره می‌گوید.",
+            10f..60f, 5f, " s", { it.coachWaitRepeatSeconds.toFloat() }, { s, v -> s.copy(coachWaitRepeatSeconds = v.roundToInt()) }),
+        number("breathCycleSeconds", "Breath in rests", "One breath in and out, in rests and holds.",
+            "نفس در استراحت", "طول یک دم و بازدم در استراحت و مکث.",
+            4f..12f, 0.5f, " s", { it.breathCycleSeconds }, { s, v -> s.copy(breathCycleSeconds = v) }),
+        number("praiseReps", "Praise after good reps", "Good reps in a row before the coach praises you.",
+            "تشویق بعد از تکرار خوب", "تعداد تکرارِ خوبِ پشت سر هم تا مربی تشویق کند.",
+            2f..10f, 1f, "", { it.praiseReps.toFloat() }, { s, v -> s.copy(praiseReps = v.roundToInt()) }),
+        number("praiseHoldSeconds", "Praise after a good hold", "Seconds of good form in a held move before the coach praises you.",
+            "تشویق بعد از مکث خوب", "چند ثانیه فرم درست در حرکت‌های ثابت تا مربی تشویق کند.",
+            3f..20f, 1f, " s", { it.praiseHoldSeconds.toFloat() }, { s, v -> s.copy(praiseHoldSeconds = v.roundToInt()) }),
+    )
+    val progress = listOf(
+        number("progressWeeks", "Weeks in the chart", "How many weeks the weekly training chart shows.",
+            "هفته‌های نمودار", "نمودار هفتگی چند هفته را نشان بدهد.",
+            4f..12f, 1f, "", { it.progressWeeks.toFloat() }, { s, v -> s.copy(progressWeeks = v.roundToInt()) }),
+        number("progressSessions", "Sessions in the chart", "How many of the latest sessions the pain and exercise charts show.",
+            "جلسه‌های نمودار", "نمودار درد و نمودار حرکت‌ها چند جلسهٔ آخر را نشان بدهند.",
+            5f..14f, 1f, "", { it.progressSessions.toFloat() }, { s, v -> s.copy(progressSessions = v.roundToInt()) }),
+    )
+    val painCheck = listOf(
+        number("painCheckSeconds", "Time to answer", "How long the pain question waits before going on without an answer.",
+            "زمان پاسخ", "پرسش درد تا چه مدت منتظر پاسخ می‌ماند.",
+            10f..60f, 5f, " s", { it.painCheckSeconds.toFloat() }, { s, v -> s.copy(painCheckSeconds = v.roundToInt()) }),
+    )
+    val corrections = listOf(
+        number("correctionGapSeconds", "Time between corrections", "The shortest pause between two spoken corrections.",
+            "فاصله بین تذکرها", "کمترین فاصله بین دو تذکر صوتی.",
+            5f..60f, 1f, " s", { it.correctionGapSeconds.toFloat() }, { s, v -> s.copy(correctionGapSeconds = v.roundToInt()) }),
+        number("correctionRepeats", "Repeats of one correction", "How often the same mistake may be mentioned within one move.",
+            "تکرار یک تذکر", "یک ایراد در هر حرکت حداکثر چند بار گفته شود.",
+            1f..5f, 1f, "", { it.correctionRepeats.toFloat() }, { s, v -> s.copy(correctionRepeats = v.roundToInt()) }),
+        number("correctionReps", "Wrong reps before a correction", "Wrong reps in a row before the coach speaks up.",
+            "تکرار غلط تا تذکر", "بعد از چند تکرارِ غلطِ پشت سر هم تذکر داده شود.",
+            1f..5f, 1f, "", { it.correctionReps.toFloat() }, { s, v -> s.copy(correctionReps = v.roundToInt()) }),
+        number("correctionHoldSeconds", "Wrong hold before a correction", "Seconds a held pose may be wrong before the coach speaks up.",
+            "مکث غلط تا تذکر", "بعد از چند ثانیه فرم غلط در حرکت‌های ثابت تذکر داده شود.",
+            1f..10f, 0.5f, " s", { it.correctionHoldSeconds }, { s, v -> s.copy(correctionHoldSeconds = v) }),
     )
     val handCare = listOf(
         NumberSpec(
@@ -865,7 +951,7 @@ object SettingSpecs {
         write = { s, v -> s.copy(idleAutoCloseMinutes = v.roundToInt()) },
     )
     val power = listOf(idleAutoCloseMinutes)
-    val all = playZone + playerLossToleranceList + tracking + fingers + round + yogaSessions + morningWorkout + deskRelief + handCare + kneeCare + fullBodyBurn + lowImpactCardio + backCore + trainer + gestureMenu + display + audio + power
+    val all = playZone + playerLossToleranceList + tracking + fingers + round + yogaSessions + morningWorkout + deskRelief + voiceCoach + painCheck + corrections + handCare + kneeCare + fullBodyBurn + lowImpactCardio + backCore + trainer + progress + gestureMenu + display + audio + power
 }
 
 /** All validation problems, or an empty list when the settings are usable. */

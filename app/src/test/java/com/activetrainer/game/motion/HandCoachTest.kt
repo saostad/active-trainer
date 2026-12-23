@@ -1,11 +1,10 @@
 package com.activetrainer.game.motion
 
 import com.activetrainer.audio.HandCoachLine
+import com.activetrainer.audio.oggMs
 import com.activetrainer.i18n.AppLanguage
 import com.activetrainer.settings.AppSettings
 import java.io.File
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -16,18 +15,20 @@ import kotlin.math.hypot
 
 /** The hand coach's words, recordings and demonstration stay together. */
 class HandCoachTest {
+    /** Someone who has not had any move explained yet. */
+    private val newcomer = CoachMemory.Session()
     private val settings = listOf(
         AppSettings(),
         AppSettings(handCareWorkSeconds = 20, handCoachHoldSeconds = 5f, handCoachTipGapSeconds = 20),
         AppSettings(handCareWorkSeconds = 90, handCoachHoldSeconds = 1f, handCoachTipGapSeconds = 2),
-        AppSettings(handCoachExplains = false),
+        AppSettings(coachFullExplanations = 0),
     )
 
     private fun everyPlan(check: (String, HandCoachPlan) -> Unit) {
         for (language in AppLanguage.entries) for (s in settings) {
-            HandCareSession.plans(s, language).forEachIndexed { i, plan -> check("$language ${DeskReliefPlanner.handSet[i]} $s", plan) }
+            HandCareSession.plans(s, newcomer, language).forEachIndexed { i, plan -> check("$language ${DeskReliefPlanner.handSet[i]} $s", plan) }
             for (exercise in DeskReliefPlanner.handSet) for (work in listOf(15_000L, 30_000L, 45_000L)) {
-                check("$language $exercise in a $work ms desk move", requireNotNull(HandCareSession.deskPlan(exercise, work, s, language)))
+                check("$language $exercise in a $work ms desk move", requireNotNull(HandCareSession.deskPlan(exercise, work, s, newcomer, language)))
             }
         }
     }
@@ -67,7 +68,7 @@ class HandCoachTest {
     @Test
     fun `the routine coaches from the first word to the last`() {
         for (language in AppLanguage.entries) {
-            val plans = HandCareSession.plans(AppSettings(), language)
+            val plans = HandCareSession.plans(AppSettings(), newcomer, language)
             assertEquals(5, plans.size)
             plans.forEachIndexed { i, plan ->
                 val script = requireNotNull(HandCoachScripts.of(DeskReliefPlanner.handSet[i]))
@@ -88,7 +89,7 @@ class HandCoachTest {
 
     @Test
     fun `someone who only listens is never left waiting for a word`() {
-        for (language in AppLanguage.entries) for ((i, plan) in HandCareSession.plans(AppSettings(), language).withIndex()) {
+        for (language in AppLanguage.entries) for ((i, plan) in HandCareSession.plans(AppSettings(), newcomer, language).withIndex()) {
             for ((a, b) in plan.lines.zipWithNext()) {
                 val quiet = b.atMs - a.endMs
                 // The tip gap from settings, and at most two rounds of the move to come back in on the beat.
@@ -100,8 +101,8 @@ class HandCoachTest {
 
     @Test
     fun `without explanations the coach only names the move`() {
-        val full = HandCareSession.plans(AppSettings(), AppLanguage.ENGLISH)
-        val short = HandCareSession.plans(AppSettings(handCoachExplains = false), AppLanguage.ENGLISH)
+        val full = HandCareSession.plans(AppSettings(), newcomer, AppLanguage.ENGLISH)
+        val short = HandCareSession.plans(AppSettings(coachFullExplanations = 0), newcomer, AppLanguage.ENGLISH)
         short.forEachIndexed { i, plan ->
             val script = requireNotNull(HandCoachScripts.of(DeskReliefPlanner.handSet[i]))
             assertEquals(listOf(script.explain.first()), plan.lines.map { it.line }.filter { it in script.explain })
@@ -124,7 +125,7 @@ class HandCoachTest {
 
     @Test
     fun `a word that starts a movement is heard as the hands start it`() {
-        val plan = HandCareSession.plans(AppSettings(), AppLanguage.ENGLISH)[1]
+        val plan = HandCareSession.plans(AppSettings(), newcomer, AppLanguage.ENGLISH)[1]
         val line = plan.lines.single { it.line == HandCoachLine.GLIDE_MOVE }
         val (stop, at) = line.line.spoken(AppLanguage.ENGLISH).cues.first()
         assertEquals(1, stop)
@@ -144,7 +145,7 @@ class HandCoachTest {
 
     @Test
     fun `a caption stays while its sentence is spoken and clears after`() {
-        val plan = HandCareSession.plans(AppSettings(), AppLanguage.PERSIAN).first()
+        val plan = HandCareSession.plans(AppSettings(), newcomer, AppLanguage.PERSIAN).first()
         val soon = plan.lines.single { it.line == HandCoachLine.HAND_SOON }
         assertEquals(HandCoachLine.HAND_SOON, plan.captionAt(soon.atMs))
         assertEquals(HandCoachLine.HAND_SOON, plan.captionAt(soon.endMs))
@@ -154,16 +155,16 @@ class HandCoachTest {
     @Test
     fun `a desk move leaves time to do it, and other moves have no hand coach`() {
         for (exercise in DeskReliefPlanner.handSet) for (language in AppLanguage.entries) {
-            val plan = requireNotNull(HandCareSession.deskPlan(exercise, 25_000L, AppSettings(), language))
+            val plan = requireNotNull(HandCareSession.deskPlan(exercise, 25_000L, AppSettings(), newcomer, language))
             assertTrue("$exercise explains for ${plan.introMs} ms", plan.introMs <= 25_000L * 0.55f + 1)
             assertNotNull("$exercise $language says how to do it", plan.lines.firstOrNull { !it.beat && it.line != HandCoachLine.HAND_SOON })
         }
-        assertNull(HandCareSession.deskPlan(DeskExercise.SCAPULAR_ROWS, 25_000L, AppSettings()))
+        assertNull(HandCareSession.deskPlan(DeskExercise.SCAPULAR_ROWS, 25_000L, AppSettings(), newcomer))
     }
 
     @Test
     fun `the session explains, then works, through all five moves, and can be laid out again midway`() {
-        fun schedule(language: AppLanguage) = HandCareSession.plans(AppSettings(), language)
+        fun schedule(language: AppLanguage) = HandCareSession.plans(AppSettings(), newcomer, language)
             .let { plans -> DeskReliefPlanner.handSchedule(60) { i, _ -> plans[i].introMs } }
         val english = schedule(AppLanguage.ENGLISH)
         val persian = schedule(AppLanguage.PERSIAN)
@@ -189,14 +190,6 @@ class HandCoachTest {
         fun hand(x: GuideHand?, y: GuideHand?) =
             if (x == null || y == null) 0f else abs(x.bend - y.bend) / 60f + abs(x.knuckles - y.knuckles) + abs(x.joints - y.joints)
         return arm(a.leftArm, b.leftArm) + arm(a.rightArm, b.rightArm) + hand(a.leftHand, b.leftHand) + hand(a.rightHand, b.rightHand)
-    }
-
-    /** An Ogg Opus file's length: its last page's sample count, less the encoder's lead-in. */
-    private fun oggMs(file: File): Long {
-        val bytes = file.readBytes()
-        val data = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
-        val text = String(bytes, Charsets.ISO_8859_1)
-        return (data.getLong(text.lastIndexOf("OggS") + 6) - data.getShort(text.indexOf("OpusHead") + 10)) / 48L
     }
 
     private companion object {

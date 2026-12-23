@@ -24,9 +24,9 @@ internal data class MoveDemo(
 ) {
     fun draw(
         canvas: Canvas, shapes: PartyCanvas, x: Float, y: Float, scale: Float, phase: Float,
-        status: LimbMatchStatus? = null, color: Int = Studio.FIGURE,
+        status: LimbMatchStatus? = null, color: Int = Studio.FIGURE, arrows: Boolean = true,
     ) {
-        from.drawBlend(canvas, shapes, to, blend, x, y, scale, color, status, phase, clip, clipCycles, muscles, yaw)
+        from.drawBlend(canvas, shapes, to, blend, x, y, scale, color, status, phase, clip, clipCycles, muscles, yaw, arrows)
     }
 
     /** A separate stage with its own bounds. Never tint the upcoming move with the current player's errors. */
@@ -50,7 +50,7 @@ internal data class MoveDemo(
                     (floor - top - height * SessionHud.STAGE_TOP_INSET) / (standing * SessionHud.OVERHEAD_REACH)
                 } else height / 4.5f
                 val cy = if (drop == null) top + height / 2f else floor - drop * scale
-                draw(this, shapes, cx, cy, scale, phase, color = color)
+                draw(this, shapes, cx, cy, scale, phase, color = color, arrows = false)
             }
         }
     }

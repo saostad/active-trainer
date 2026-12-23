@@ -10,8 +10,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /** Stores [AppSettings] in SharedPreferences. Bad stored values fall back to defaults, with a visible notice. */
-class SettingsRepository(context: Context, private val notices: NoticeCenter) {
-    private val prefs: SharedPreferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+class SettingsRepository internal constructor(private val prefs: SharedPreferences, private val notices: NoticeCenter) {
+    constructor(context: Context, notices: NoticeCenter) : this(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE), notices)
+
     private val _settings = MutableStateFlow(load())
     val settings: StateFlow<AppSettings> = _settings
 
@@ -27,11 +28,7 @@ class SettingsRepository(context: Context, private val notices: NoticeCenter) {
     fun resetToDefaults(): String? = update { AppSettings(language = _settings.value.language) }
 
     private fun load(): AppSettings {
-        val initialLanguage = if (prefs.contains(KEY_LANGUAGE)) {
-            readEnum(KEY_LANGUAGE, AppLanguage.systemDefault())
-        } else {
-            AppLanguage.systemDefault()
-        }
+        val initialLanguage = readEnum(KEY_LANGUAGE, AppSettings().language)
         AppLocale.set(initialLanguage)
         var s = AppSettings(
             language = initialLanguage,
@@ -66,7 +63,13 @@ class SettingsRepository(context: Context, private val notices: NoticeCenter) {
             musicOn = readBool(KEY_MUSIC, AppSettings().musicOn),
             musicStyle = readEnum(KEY_MUSIC_STYLE, AppSettings().musicStyle),
             handCoachCaptions = readBool(KEY_HAND_COACH_CAPTIONS, AppSettings().handCoachCaptions),
-            handCoachExplains = readBool(KEY_HAND_COACH_EXPLAINS, AppSettings().handCoachExplains),
+            // Replaces the hand coach's own on/off switch: off meant never explaining.
+            coachFullExplanations = if (readBool(KEY_HAND_COACH_EXPLAINS, true)) AppSettings().coachFullExplanations else 0,
+            spokenCorrections = readBool(KEY_SPOKEN_CORRECTIONS, AppSettings().spokenCorrections),
+            demoArrows = readBool(KEY_DEMO_ARROWS, AppSettings().demoArrows),
+            demoCloseUp = readBool(KEY_DEMO_CLOSE_UP, AppSettings().demoCloseUp),
+            demoRightWrong = readBool(KEY_DEMO_RIGHT_WRONG, AppSettings().demoRightWrong),
+            painCheck = readBool(KEY_PAIN_CHECK, AppSettings().painCheck),
             voiceCoachOn = readBool(KEY_VOICE_COACH, AppSettings().voiceCoachOn),
             exitGestureEnabled = readBool(KEY_EXIT_GESTURE_ENABLED, AppSettings().exitGestureEnabled),
             trainerShowSafetySubstitutions = readBool(KEY_TRAINER_SAFETY_NOTES, AppSettings().trainerShowSafetySubstitutions),
@@ -108,7 +111,8 @@ class SettingsRepository(context: Context, private val notices: NoticeCenter) {
 
     private fun save(s: AppSettings): Boolean {
         val editor = prefs.edit()
-            .putString(KEY_LANGUAGE, s.language.name)
+        if (prefs.contains(KEY_LANGUAGE) || s.language != _settings.value.language) editor.putString(KEY_LANGUAGE, s.language.name)
+        editor
             .putString(KEY_CAMERA, s.camera.name)
             .putString(KEY_RESOLUTION, s.resolution.name)
             .putString(KEY_POSE_BACKEND, s.poseBackend.name)
@@ -137,7 +141,11 @@ class SettingsRepository(context: Context, private val notices: NoticeCenter) {
             .putBoolean(KEY_MUSIC, s.musicOn)
             .putString(KEY_MUSIC_STYLE, s.musicStyle.name)
             .putBoolean(KEY_HAND_COACH_CAPTIONS, s.handCoachCaptions)
-            .putBoolean(KEY_HAND_COACH_EXPLAINS, s.handCoachExplains)
+            .putBoolean(KEY_SPOKEN_CORRECTIONS, s.spokenCorrections)
+            .putBoolean(KEY_DEMO_ARROWS, s.demoArrows)
+            .putBoolean(KEY_DEMO_CLOSE_UP, s.demoCloseUp)
+            .putBoolean(KEY_DEMO_RIGHT_WRONG, s.demoRightWrong)
+            .putBoolean(KEY_PAIN_CHECK, s.painCheck)
             .putBoolean(KEY_VOICE_COACH, s.voiceCoachOn)
             .putBoolean(KEY_EXIT_GESTURE_ENABLED, s.exitGestureEnabled)
             .putBoolean(KEY_TRAINER_SAFETY_NOTES, s.trainerShowSafetySubstitutions)
@@ -190,7 +198,11 @@ class SettingsRepository(context: Context, private val notices: NoticeCenter) {
 
     private companion object {
         const val PREFS = "active_trainer_settings"
-        const val KEY_LANGUAGE = "language"
+        /**
+         * Only there once someone picked a language. Older versions wrote the device's language under "language" with
+         * any change of settings, so that one says nothing about what they want.
+         */
+        const val KEY_LANGUAGE = "chosenLanguage"
         const val KEY_CAMERA = "camera"
         const val KEY_RESOLUTION = "resolution"
         const val KEY_POSE_BACKEND = "poseBackend"
@@ -221,6 +233,11 @@ class SettingsRepository(context: Context, private val notices: NoticeCenter) {
         const val KEY_MUSIC_STYLE = "musicStyle"
         const val KEY_HAND_COACH_CAPTIONS = "handCoachCaptions"
         const val KEY_HAND_COACH_EXPLAINS = "handCoachExplains"
+        const val KEY_SPOKEN_CORRECTIONS = "spokenCorrections"
+        const val KEY_DEMO_ARROWS = "demoArrows"
+        const val KEY_DEMO_CLOSE_UP = "demoCloseUp"
+        const val KEY_DEMO_RIGHT_WRONG = "demoRightWrong"
+        const val KEY_PAIN_CHECK = "painCheck"
         const val KEY_VOICE_COACH = "voiceCoachOn"
         const val KEY_EXIT_GESTURE_ENABLED = "exitGestureEnabled"
         const val KEY_TRAINER_SAFETY_NOTES = "trainerShowSafetySubstitutions"

@@ -3,7 +3,9 @@ package com.activetrainer.game.motion
 import android.graphics.Canvas
 import com.activetrainer.audio.MusicMood
 import com.activetrainer.audio.SoundFx
+import com.activetrainer.audio.VoiceClip
 import com.activetrainer.audio.VoiceCue
+import com.activetrainer.game.figure.DemoFigure
 import com.activetrainer.game.Game
 import com.activetrainer.game.GameKind
 import com.activetrainer.game.GameProgressRepository
@@ -13,6 +15,7 @@ import com.activetrainer.i18n.tr
 import com.activetrainer.pose.FrameTransform
 import com.activetrainer.pose.TrackedPlayer
 import com.activetrainer.settings.AppSettings
+import com.activetrainer.trainer.ExerciseLogEntry
 import kotlin.math.ceil
 
 internal enum class YogaFlowStage { TRANSITION, HOLD, COMPLETE }
@@ -28,13 +31,16 @@ internal class YogaFlowLogic(
         private set
     var stage = YogaFlowStage.TRANSITION
         private set
-    private var stageElapsedMs = 0L
+    var stageElapsedMs = 0L
+        private set
     private val totalDurationMs = schedule.sumOf { it.totalMs }
     var elapsedMs = 0L
         private set
 
     val alignedSeconds = IntArray(playerCount.coerceAtLeast(1))
     private val alignedMsAccum = LongArray(playerCount.coerceAtLeast(1))
+    private val alignedMsBefore = LongArray(playerCount.coerceAtLeast(1))
+    private val log = StepLog(playerCount)
     private val alignmentSums = FloatArray(playerCount.coerceAtLeast(1))
     private val alignmentSamples = IntArray(playerCount.coerceAtLeast(1))
     val participants = linkedSetOf<Int>()
@@ -51,11 +57,16 @@ internal class YogaFlowLogic(
     val remainingSessionSeconds: Int
         get() = ceil(((totalDurationMs - elapsedMs).coerceAtLeast(0L)) / 1000.0).toInt()
 
-    val stageSecondsLeft: Int
-        get() {
-            val dur = if (stage == YogaFlowStage.TRANSITION) currentStep.restMs else currentStep.holdMs
-            return ceil(((dur - stageElapsedMs).coerceAtLeast(0L)) / 1000.0).toInt()
-        }
+    val stageLeftMs: Long
+        get() = ((if (stage == YogaFlowStage.TRANSITION) currentStep.restMs else currentStep.holdMs) - stageElapsedMs).coerceAtLeast(0L)
+
+    val stageSecondsLeft: Int get() = ceil(stageLeftMs / 1000.0).toInt()
+
+    private fun result(slot: Int) = StepLog.Result(0, ((alignedMsAccum[slot] - alignedMsBefore[slot]) / 1000L).toInt(), 0, 0)
+
+    /** What [slot] did in each pose so far. */
+    fun entries(slot: Int): List<ExerciseLogEntry> =
+        log.entries(slot, currentStep.pose.moveKey, stageElapsedMs, if (stage == YogaFlowStage.HOLD) result(slot) else null)
 
     val stageProgress: Float
         get() {
@@ -105,6 +116,8 @@ internal class YogaFlowLogic(
                 stageElapsedMs = 0L
                 events += FlowEvent.ENTER_HOLD
             } else if (stage == YogaFlowStage.HOLD && stageElapsedMs >= currentStep.holdMs) {
+                log.finish(currentStep.pose.moveKey, currentStep.holdMs, ::result)
+                alignedMsAccum.copyInto(alignedMsBefore)
                 if (stepIndex + 1 >= schedule.size) {
                     stage = YogaFlowStage.COMPLETE
                     stageElapsedMs = 0L
@@ -125,15 +138,25 @@ internal class YogaFlowGame(
     settings: AppSettings,
     private val sound: SoundFx,
     private val progressRepo: GameProgressRepository? = null,
+    memory: CoachMemory = CoachMemory.Session(),
 ) : Game {
     override val kind = GameKind.YOGA_FLOW
 
-    private val durationMinutes = settings.yogaSessionDuration.minutes
-    private val schedule = YogaSessionPlanner.buildFlowSchedule(
+    private val planned = YogaSessionPlanner.buildFlowSchedule(
         duration = settings.yogaSessionDuration,
         holdSeconds = settings.yogaFlowHoldSeconds,
         restSeconds = settings.yogaFlowRestSeconds,
     )
+    private val voice = SessionVoice(
+        steps = planned.map { SpokenStep(it.pose.moveKey, it.restMs, it.holdMs) },
+        style = CoachStyle.YOGA,
+        config = SpokenCoachConfig.from(settings),
+        memory = memory,
+        out = SoundCoachOutput(sound),
+        countdownSeconds = settings.countdownSeconds,
+    )
+    private val schedule = planned.mapIndexed { i, step -> step.copy(restMs = voice.scripts[i].pauseMs) }
+    private val durationMinutes = wholeMinutes(schedule.sumOf { it.totalMs })
     private val logic = YogaFlowLogic(
         schedule = schedule,
         tolerance = settings.poseTolerancePercent / 100f,
@@ -141,15 +164,11 @@ internal class YogaFlowGame(
         form = FormCheckConfig.from(settings),
     )
 
-    private val countdownTotalMs = settings.countdownSeconds * 1000L
-    private var countdownRemainingMs = countdownTotalMs
-    private var hasStarted = false
-    private var lastTick = -1
+    private val hasStarted: Boolean get() = voice.started
+    private val breathMs = (settings.yogaBreathCycleSeconds * 1000f).toLong()
     private var previousGuide = schedule.first().pose.guide
     private var lastPoseShown = schedule.first().pose
     private var morphMs = MORPH_MS
-    private var holdBreathMs = 0L
-    private var lastBreathPhase = -1
     private val studio = YogaFlowStudio(durationMinutes, logic)
 
     internal val currentYogaPose: YogaPose get() = logic.currentStep.pose
@@ -169,38 +188,10 @@ internal class YogaFlowGame(
             }
         }
 
-        if (!hasStarted) {
-            if (poses.isEmpty()) return
-            if (countdownRemainingMs > 0L) {
-                countdownRemainingMs = (countdownRemainingMs - dtMs).coerceAtLeast(0L)
-                val sec = ceil(countdownRemainingMs / 1000.0).toInt()
-                if (sec > 0 && sec != lastTick) {
-                    if (settings.soundOn) sound.play(SoundFx.Sfx.TICK)
-                    VoiceCue.forCountdown(sec)?.let { sound.speak(it, interrupt = true) }
-                    lastTick = sec
-                }
-                if (countdownRemainingMs > 0L) return
-            }
-            hasStarted = true
-            if (settings.soundOn) sound.play(SoundFx.Sfx.GO)
-            sound.speakYogaPose(logic.currentStep.pose.name, interrupt = true)
-        }
-
+        voice.configure(settings)
+        if (!voice.countIn(dtMs, poses.isNotEmpty())) return
         logic.advance(dtMs, poses)
-        if (logic.stage == YogaFlowStage.HOLD) {
-            holdBreathMs += dtMs
-            // Calm 8-second breathing pacer (4s inhale, 4s exhale) after a brief settle pause.
-            if (holdBreathMs >= 1_200L) {
-                val breathPhase = (((holdBreathMs - 1_200L) / 4_000L) % 2L).toInt()
-                if (breathPhase != lastBreathPhase) {
-                    lastBreathPhase = breathPhase
-                    sound.speak(
-                        if (breathPhase == 0) VoiceCue.BREATHE_IN else VoiceCue.BREATHE_OUT,
-                        minGapMs = 2_800L,
-                    )
-                }
-            }
-        }
+        if (!logic.isComplete) voice.frame(dtMs, voiceFrame(poses))
         if (logic.currentStep.pose != lastPoseShown) {
             previousGuide = lastPoseShown.guide
             lastPoseShown = logic.currentStep.pose
@@ -211,31 +202,45 @@ internal class YogaFlowGame(
 
         for (ev in logic.consumeEvents()) {
             when (ev) {
-                FlowEvent.ENTER_HOLD -> {
-                    holdBreathMs = 0L
-                    lastBreathPhase = -1
-                    if (settings.soundOn) sound.play(SoundFx.Sfx.UNLOCK)
-                }
-                FlowEvent.ENTER_TRANSITION -> {
-                    holdBreathMs = 0L
-                    lastBreathPhase = -1
-                    if (settings.soundOn) sound.play(SoundFx.Sfx.COLLECT)
-                    sound.speakYogaPose(logic.currentStep.pose.name, interrupt = true)
-                }
+                FlowEvent.ENTER_HOLD -> if (settings.soundOn) sound.play(SoundFx.Sfx.UNLOCK)
+                FlowEvent.ENTER_TRANSITION -> if (settings.soundOn) sound.play(SoundFx.Sfx.COLLECT)
                 FlowEvent.SESSION_COMPLETE -> {
                     val bestSecs = logic.alignedSeconds.maxOrNull() ?: 0
                     val bestAlign = logic.alignedSeconds.indices.maxOfOrNull { logic.averageAlignmentPercent(it) } ?: 0
                     progressRepo?.recordRound(kind, bestAlign, target = 35, won = true, bestStreak = bestSecs)
                     if (settings.soundOn) sound.play(SoundFx.Sfx.FINISH)
-                    sound.speak(VoiceCue.YOGA_COMPLETE, interrupt = true)
+                    voice.finish(VoiceCue.YOGA_COMPLETE)
                 }
             }
         }
     }
 
+    override fun waitForPerson(dtMs: Long, settings: AppSettings) {
+        voice.configure(settings)
+        voice.waitForPerson(dtMs)
+    }
+
+    override fun resumed(clip: VoiceClip) = voice.resumed(clip)
+
+    override fun exerciseLogs(): List<ExerciseLogEntry> = logic.entries(logic.participants.minOrNull() ?: 0)
+
+    private fun voiceFrame(poses: Map<Int, MotionPose>): VoiceFrame {
+        val holding = logic.stage == YogaFlowStage.HOLD
+        return VoiceFrame(
+            step = logic.stepIndex,
+            working = holding,
+            stageMs = logic.stageElapsedMs,
+            leftMs = logic.stageLeftMs,
+            clocked = false,
+            inhaling = if (holding) computeBreathState(logic.stageElapsedMs, breathMs).inhaling else null,
+            people = logic.visibleSlots.map { PersonForm(it, logic.lastFeedback[it]?.form, held = true, good = logic.lastFeedback[it]?.aligned == true) },
+            seen = poses.isNotEmpty(),
+        )
+    }
+
     override fun summary(): GameSummary {
         val phaseLabel = when {
-            !hasStarted && countdownRemainingMs == countdownTotalMs -> "Waiting for player"
+            voice.waiting -> "Waiting for player"
             !hasStarted -> "Get ready"
             logic.isComplete -> tr("Class Complete", "کلاس کامل شد")
             else -> tr("$durationMinutes min Yoga Flow", "یوگا فلو ${AppLocale.num(durationMinutes)} دقیقه‌ای")
@@ -253,12 +258,13 @@ internal class YogaFlowGame(
             logic.isComplete -> studio.drawCompletion(canvas)
             !hasStarted -> studio.drawArrival(
                 canvas,
-                if (countdownRemainingMs == countdownTotalMs) null else ceil(countdownRemainingMs / 1000.0).toInt(),
+                if (voice.waiting) null else ceil(voice.countdownLeftMs / 1000.0).toInt(),
             )
             else -> {
                 val guide = lastPoseShown.guide
                 val progress = (morphMs.toFloat() / MORPH_MS).coerceIn(0f, 1f)
-                studio.drawPractice(canvas, previousGuide, guide, progress)
+                val mistake = if (voice.showing == Showing.COMPARE && DemoFigure.showsComparison) CoachDemos.of(lastPoseShown.moveKey)?.mistake else null
+                studio.drawPractice(canvas, previousGuide, guide, progress, mistake, voice.showingMs)
             }
         }
     }

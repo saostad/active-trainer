@@ -68,7 +68,8 @@ class YogaSessionsTest {
         val logic = YogaTrainerLogic(
             curriculum = curriculum,
             masteryHoldMs = 1000L,
-            transitionMs = 500L,
+            transitionsMs = listOf(500L, 800L),
+            celebrateMs = 1_500L,
             maxAttemptMs = 10_000L,
             tolerance = 0.30f,
             playerCount = 1,
@@ -82,7 +83,7 @@ class YogaSessionsTest {
         assertEquals(1, logic.masteredCounts[0])
         assertTrue(TrainerEvent.POSE_MASTERED in logic.consumeEvents())
 
-        logic.advance(YogaTrainerLogic.MASTERED_CELEBRATE_MS, emptyMap())
+        logic.advance(1_500L, emptyMap())
         assertEquals(1, logic.poseIndex)
         assertEquals(YogaTrainerStage.TRANSITION, logic.stage)
     }

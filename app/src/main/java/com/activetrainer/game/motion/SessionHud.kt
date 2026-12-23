@@ -274,7 +274,10 @@ internal class SessionHud {
             val lineY = figureCy + 1.83f * figureScale
             Studio.roundRect(canvas, figureCx - floorHalf, lineY, figureCx + floorHalf, lineY + 3f, 1.5f, Studio.HAIRLINE)
         }
-        if (hands == null) drawFigure(canvas, figureCx, figureCy, figureScale)
+        // A floor pose's mat is wider than the stage.
+        if (hands == null) canvas.withClip(minOf(mx(inL), mx(inR)), stageTop, maxOf(mx(inL), mx(inR)), stageBottom) {
+            drawFigure(this, figureCx, figureCy, figureScale)
+        }
         if (hands != null) {
             hands(canvas, minOf(mx(inL), mx(inR)), stageTop, maxOf(mx(inL), mx(inR)), stageBottom)
         } else if (closeUp != null) {

@@ -266,6 +266,8 @@ internal data class TrackUpdate(
     val stretchStatus: LimbMatchStatus? = null,
     /** For an alternating movement, which side the counted rep was on: -1 screen-left, +1 screen-right. */
     val repSide: Int = 0,
+    /** A mistake the exercise itself noticed, for the coach to mention. */
+    val fault: SpokenFault? = null,
 )
 
 /** Stateful rep and stretch-form detector for one player slot across all [MorningExercise] tracking types. */

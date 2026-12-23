@@ -2,7 +2,9 @@ package com.activetrainer.trainer
 
 import android.graphics.Canvas
 import com.activetrainer.audio.MusicMood
+import com.activetrainer.audio.CoachLines
 import com.activetrainer.audio.SoundFx
+import com.activetrainer.audio.VoiceClip
 import com.activetrainer.audio.VoiceCue
 import com.activetrainer.game.Game
 import com.activetrainer.game.GameEffects
@@ -15,7 +17,9 @@ import com.activetrainer.game.motion.CircuitCount
 import com.activetrainer.game.motion.CircuitDetector
 import com.activetrainer.game.motion.CircuitMove
 import com.activetrainer.game.motion.CoachCard
+import com.activetrainer.game.motion.CoachMemory
 import com.activetrainer.game.motion.CoachStep
+import com.activetrainer.game.motion.CoachStyle
 import com.activetrainer.game.motion.ExerciseMusclesLibrary
 import com.activetrainer.game.motion.FormCheckConfig
 import com.activetrainer.game.motion.HudMetric
@@ -26,9 +30,17 @@ import com.activetrainer.game.motion.PartyCanvas
 import com.activetrainer.game.motion.PoseGuide
 import com.activetrainer.game.motion.SessionFormCoach
 import com.activetrainer.game.motion.SessionHud
+import com.activetrainer.game.motion.SessionVoice
+import com.activetrainer.game.motion.SoundCoachOutput
+import com.activetrainer.game.motion.SpokenCoachConfig
+import com.activetrainer.game.motion.SpokenStep
 import com.activetrainer.game.motion.TrackUpdate
+import com.activetrainer.game.motion.VoiceFrame
 import com.activetrainer.game.motion.circuitPose
+import com.activetrainer.game.motion.computeBreathState
+import com.activetrainer.game.motion.CoachStage
 import com.activetrainer.game.motion.demoAt
+import com.activetrainer.game.motion.moveKey
 import com.activetrainer.game.motion.with
 import com.activetrainer.i18n.AppLocale
 import com.activetrainer.i18n.tr
@@ -39,6 +51,25 @@ import kotlin.math.PI
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
+/** The longest this step's work may last. */
+internal val PlannedStepMode.limitSeconds: Int
+    get() = when (this) {
+        is PlannedStepMode.RepTarget -> maxSeconds
+        is PlannedStepMode.HoldTarget -> maxSeconds
+        is PlannedStepMode.TimedWork -> workSeconds
+        is PlannedStepMode.BaselineReps -> maxSeconds
+        is PlannedStepMode.BaselineHold -> maxSeconds
+    }
+
+/** The set's goal, as the coach says it; numbers without a recording become "until I tell you to stop". */
+private val PlannedStepMode.spokenTarget: VoiceClip?
+    get() = when (this) {
+        is PlannedStepMode.RepTarget -> CoachLines.find("reps_$targetReps") ?: VoiceCue.TARGET_HIGH
+        is PlannedStepMode.HoldTarget -> CoachLines.find("hold_$targetSeconds") ?: VoiceCue.TARGET_HIGH
+        is PlannedStepMode.BaselineReps, is PlannedStepMode.BaselineHold -> VoiceCue.TARGET_HIGH
+        is PlannedStepMode.TimedWork -> null
+    }
+
 internal enum class TrainerStage { REST, WORK, COMPLETE }
 
 internal sealed interface TrainerEvent {
@@ -46,6 +77,7 @@ internal sealed interface TrainerEvent {
     data object ENTER_REST : TrainerEvent
     data class REP_SCORED(val stepReps: Int, val targetReps: Int) : TrainerEvent
     data object SET_GOAL_HIT : TrainerEvent
+    data object SET_TIME_UP : TrainerEvent
     data object SESSION_COMPLETE : TrainerEvent
 }
 
@@ -105,13 +137,7 @@ internal class PersonalTrainerLogic(
         get() = if (stage == TrainerStage.REST) {
             currentStep.restBeforeSeconds * 1000L
         } else {
-            when (val m = currentStep.mode) {
-                is PlannedStepMode.RepTarget -> m.maxSeconds * 1000L
-                is PlannedStepMode.HoldTarget -> m.maxSeconds * 1000L
-                is PlannedStepMode.TimedWork -> m.workSeconds * 1000L
-                is PlannedStepMode.BaselineReps -> m.maxSeconds * 1000L
-                is PlannedStepMode.BaselineHold -> m.maxSeconds * 1000L
-            }
+            currentStep.mode.limitSeconds * 1000L
         }
 
     val stageSecondsLeft: Int
@@ -211,6 +237,7 @@ internal class PersonalTrainerLogic(
                 is PlannedStepMode.HoldTarget -> stepHoldSeconds < m.targetSeconds
                 else -> false
             }
+            if (timedOutShort) events += TrainerEvent.SET_TIME_UP
             completeCurrentStep(stoppedEarly = timedOutShort)
         }
     }
@@ -294,14 +321,41 @@ internal class PersonalTrainerLogic(
 
 /** Live camera-tracked Personal Trainer session supporting sets, rep targets, holds, and baseline checks. */
 internal class PersonalTrainerGame(
-    val plan: PlannedWorkout,
+    planned: PlannedWorkout,
     settings: AppSettings,
     private val sound: SoundFx,
+    memory: CoachMemory = CoachMemory.Session(),
     private val onSessionCompleted: (WorkoutSessionRecord) -> Unit,
 ) : Game {
     override val kind: GameKind = GameKind.MORNING_WORKOUT
     override val isPersonalSession: Boolean = true
     override val sessionTitle: String get() = plan.title
+
+    private val voice = SessionVoice(
+        steps = planned.steps.mapIndexed { i, step ->
+            val move = step.exercise.move
+            SpokenStep(
+                move = move.moveKey,
+                restMs = step.restBeforeSeconds * 1000L,
+                workMs = step.mode.limitSeconds * 1000L,
+                opener = VoiceCue.REST_BREATHE,
+                target = step.mode.spokenTarget,
+                again = i > 0 && planned.steps[i - 1].exercise.move == move,
+                onFloor = move.onFloor || move.sideOn,
+                mayAnnounce = if (i > 0) VoiceCue.GOAL_REACHED else null,
+            )
+        },
+        style = CoachStyle.WORKOUT,
+        config = SpokenCoachConfig.from(settings),
+        memory = memory,
+        out = SoundCoachOutput(sound),
+        countdownSeconds = settings.countdownSeconds,
+    )
+
+    /** The plan, with pauses long enough for what the coach says in them. */
+    val plan: PlannedWorkout = planned.copy(
+        steps = planned.steps.mapIndexed { i, step -> step.copy(restBeforeSeconds = ceil(voice.scripts[i].pauseMs / 1000.0).toInt()) },
+    )
 
     private val logic = PersonalTrainerLogic(
         plan = plan,
@@ -310,12 +364,9 @@ internal class PersonalTrainerGame(
     )
 
     private val startedAtMs = System.currentTimeMillis()
-    private val countdownTotalMs = settings.countdownSeconds * 1000L
-    private var countdownRemainingMs = countdownTotalMs
-    private var hasStarted = false
+    private val hasStarted: Boolean get() = voice.started
+    private val breathMs = (settings.breathCycleSeconds * 1000f).toLong()
     private var completedNotified = false
-    private var lastCountdownTick = -1
-    private var lastStageTick = -1
     private var ambientClockMs = 0L
     private val figurePulseMs = settings.figurePulseMs.toFloat()
 
@@ -323,6 +374,7 @@ internal class PersonalTrainerGame(
     private val angles = AngleOverlay()
     private val fx = GameEffects()
     private val shapes = PartyCanvas()
+    private val coachStage = CoachStage(hud, shapes)
     private var lastPose: MotionPose? = null
     private var showJointAngles = settings.showJointAngles
 
@@ -341,8 +393,7 @@ internal class PersonalTrainerGame(
     /** Skips rest or finishes the active set / baseline step early, logging real reps completed. */
     fun finishCurrentStageEarly() {
         if (!hasStarted) {
-            hasStarted = true
-            countdownRemainingMs = 0L
+            voice.begin()
             return
         }
         logic.finishCurrentStageEarly()
@@ -367,40 +418,11 @@ internal class PersonalTrainerGame(
         lastPose = pose
         showJointAngles = settings.showJointAngles
 
-        if (!hasStarted) {
-            if (pose == null) return
-            if (countdownRemainingMs > 0L) {
-                countdownRemainingMs = (countdownRemainingMs - dtMs).coerceAtLeast(0L)
-                val sec = ceil(countdownRemainingMs / 1000.0).toInt()
-                if (sec > 0 && sec != lastCountdownTick) {
-                    if (settings.soundOn) sound.play(SoundFx.Sfx.TICK)
-                    VoiceCue.forCountdown(sec)?.let { sound.speak(it, interrupt = true) }
-                    lastCountdownTick = sec
-                }
-                if (countdownRemainingMs > 0L) return
-            }
-            hasStarted = true
-            if (settings.soundOn) sound.play(SoundFx.Sfx.GO)
-            sound.speak(VoiceCue.COUNT_GO, interrupt = true)
-        }
-
+        voice.configure(settings)
+        if (!voice.countIn(dtMs, pose != null)) return
         logic.advance(dtMs, pose)
-
-        // Countdown ticks in final 3 seconds of rest or timed steps.
-        val isTimedCountdown = logic.stage == TrainerStage.REST ||
-            logic.currentStep.mode is PlannedStepMode.TimedWork ||
-            logic.currentStep.mode is PlannedStepMode.BaselineReps ||
-            logic.currentStep.mode is PlannedStepMode.BaselineHold
-        val secLeft = logic.stageSecondsLeft
-        if (isTimedCountdown && secLeft in 1..3 && secLeft != lastStageTick) {
-            lastStageTick = secLeft
-            if (settings.soundOn) sound.play(SoundFx.Sfx.TICK)
-            VoiceCue.forCountdown(secLeft)?.let { sound.speak(it, interrupt = true) }
-        } else if (secLeft > 3) {
-            lastStageTick = -1
-        }
-
         drainEvents(playAudio = settings.soundOn)
+        if (!logic.isComplete) voice.frame(dtMs, voiceFrame(pose))
     }
 
     private fun drainEvents(playAudio: Boolean) {
@@ -412,21 +434,14 @@ internal class PersonalTrainerGame(
                 }
                 TrainerEvent.SET_GOAL_HIT -> {
                     if (playAudio) sound.play(SoundFx.Sfx.POWERUP)
-                    sound.speak(VoiceCue.GOAL_REACHED, interrupt = false)
+                    voice.announce(VoiceCue.GOAL_REACHED)
                 }
-                TrainerEvent.ENTER_WORK -> {
-                    lastStageTick = -1
-                    if (playAudio) sound.play(SoundFx.Sfx.GO)
-                    sound.speak(VoiceCue.COUNT_GO, interrupt = true)
-                }
-                TrainerEvent.ENTER_REST -> {
-                    lastStageTick = -1
-                    if (playAudio) sound.play(SoundFx.Sfx.UNLOCK)
-                    sound.speak(VoiceCue.REST_BREATHE, interrupt = true)
-                }
+                TrainerEvent.SET_TIME_UP -> voice.announce(VoiceCue.SET_DONE)
+                TrainerEvent.ENTER_WORK -> if (playAudio) sound.play(SoundFx.Sfx.GO)
+                TrainerEvent.ENTER_REST -> if (playAudio) sound.play(SoundFx.Sfx.UNLOCK)
                 TrainerEvent.SESSION_COMPLETE -> {
                     if (playAudio) sound.play(SoundFx.Sfx.STAR_AWARD)
-                    sound.speak(VoiceCue.WORKOUT_COMPLETE, interrupt = true)
+                    voice.finish(VoiceCue.WORKOUT_COMPLETE)
                     if (!completedNotified) {
                         completedNotified = true
                         onSessionCompleted(logic.buildRecord(startedAtMs, System.currentTimeMillis()))
@@ -436,9 +451,34 @@ internal class PersonalTrainerGame(
         }
     }
 
+    override fun waitForPerson(dtMs: Long, settings: AppSettings) {
+        voice.configure(settings)
+        voice.waitForPerson(dtMs)
+    }
+
+    override fun resumed(clip: VoiceClip) = voice.resumed(clip)
+
+    private fun voiceFrame(pose: MotionPose?): VoiceFrame {
+        val step = logic.currentStep
+        val working = logic.stage == TrainerStage.WORK
+        val holds = step.exercise.move.count == CircuitCount.HOLD
+        return VoiceFrame(
+            step = logic.stepIndex,
+            working = working,
+            stageMs = logic.stageElapsedMs,
+            leftMs = logic.currentStageLimitMs - logic.stageElapsedMs,
+            // A set ends when its target is reached, so there is nothing to count down to.
+            clocked = !working || (step.mode !is PlannedStepMode.RepTarget && step.mode !is PlannedStepMode.HoldTarget),
+            inhaling = if (working && holds) computeBreathState(logic.stageElapsedMs, breathMs).inhaling else null,
+            people = if (pose == null) emptyList()
+            else listOf(logic.formCoach.personForm(0, logic.lastUpdate, logic.stepReps, holds, ownMistake = holds && step.exercise.move.onFloor)),
+            seen = pose != null,
+        )
+    }
+
     override fun summary(): GameSummary {
         val phaseLabel = when {
-            !hasStarted && countdownRemainingMs == countdownTotalMs -> "Waiting for player"
+            voice.waiting -> "Waiting for player"
             !hasStarted -> "Get ready"
             logic.isComplete -> tr("Workout complete", "تمرین کامل شد")
             logic.stage == TrainerStage.REST -> tr("Rest", "استراحت")
@@ -473,7 +513,7 @@ internal class PersonalTrainerGame(
             return
         }
         if (!hasStarted) {
-            if (countdownRemainingMs == countdownTotalMs) drawWaiting(canvas) else drawCountdown(canvas)
+            if (voice.waiting) drawWaiting(canvas) else drawCountdown(canvas)
             return
         }
 
@@ -595,9 +635,10 @@ internal class PersonalTrainerGame(
         } else {
             null
         }
-        hud.drawCoach(canvas, card) { c, cx, cy, scale ->
-            if (!isRest) {
-                move.demoAt(logic.stageElapsedMs).draw(c, shapes, cx, cy, scale, pulsePhase, status)
+        val moving = if (isRest) null else move.demoAt(logic.stageElapsedMs)
+        coachStage.draw(canvas, card, voice, move.moveKey, pulsePhase, moving = moving) { c, cx, cy, scale ->
+            if (moving != null) {
+                moving.draw(c, shapes, cx, cy, scale, pulsePhase, status)
             } else {
                 move.keys.first().guide.draw(c, shapes, cx, cy, scale, Studio.FIGURE, pulsePhase = pulsePhase, muscles = muscles)
             }
@@ -636,8 +677,9 @@ internal class PersonalTrainerGame(
     }
 
     private fun drawCountdown(canvas: Canvas) {
-        val num = ceil(countdownRemainingMs / 1000.0).toInt().coerceAtLeast(1)
-        val frac = ((countdownRemainingMs % 1000L).let { if (it == 0L) 1000L else it }) / 1000f
+        val left = voice.countdownLeftMs
+        val num = ceil(left / 1000.0).toInt().coerceAtLeast(1)
+        val frac = ((left % 1000L).let { if (it == 0L) 1000L else it }) / 1000f
         hud.drawCountdown(canvas, num, frac, tr("Get ready", "آماده شوید"), logic.currentStep.exercise.title)
     }
 

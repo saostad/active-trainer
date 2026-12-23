@@ -318,7 +318,7 @@ internal class GameMenuOverlay(private val context: Context? = null) {
             GameKind.YOGA_FLOW -> tr("${s.yogaSessionDuration.minutes} min", "${AppLocale.num(s.yogaSessionDuration.minutes)} دقیقه")
             GameKind.MORNING_WORKOUT -> tr("${s.workoutDuration.minutes} min", "${AppLocale.num(s.workoutDuration.minutes)} دقیقه")
             GameKind.DESK_RELIEF -> tr("${s.deskReliefDuration.minutes} min", "${AppLocale.num(s.deskReliefDuration.minutes)} دقیقه")
-            GameKind.HAND_CARE -> HandCareSession.minutes(s).let { tr("$it min", "${AppLocale.num(it)} دقیقه") }
+            GameKind.HAND_CARE -> HandCareSession.minutes(s, engine.coachMemory).let { tr("$it min", "${AppLocale.num(it)} دقیقه") }
             GameKind.KNEE_CARE -> tr("${s.kneeCareDuration.minutes} min", "${AppLocale.num(s.kneeCareDuration.minutes)} دقیقه")
             GameKind.FULL_BODY_BURN -> circuitLength(CircuitProgram.FULL_BODY_BURN, s)
             GameKind.LOW_IMPACT_CARDIO -> circuitLength(CircuitProgram.LOW_IMPACT_CARDIO, s)

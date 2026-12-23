@@ -17,7 +17,24 @@ Tracks bodies locally on the device using MediaPipe BlazePose or YOLO26-Pose Lit
 - **Low-Impact Cardio**: 27-minute standing cardio class with no jumping: a warm-up, five short circuits of moves like hook and knee, shoulder raise lunges, punches and side-step squats with a march between moves and a water break halfway, a burnout of runs, punches and stars, and a stretching cool-down.
 - **Back Pain Core**: 10-minute floor routine for lower-back pain: single-leg bridges, side plank hip lifts, bird dog, plank, upper circle crunch, reverse crunch, tabletop toe taps and swimmer, on a mat side-on to the camera.
 
-Rounds, work, rest and break lengths for these three are under Settings. Reps count only when the body moves through a move's key poses, so holding still or doing a different move scores nothing; planks and stretches count held time.
+Rounds, work, rest and break lengths for the last three are under Settings. Reps count only when the body moves through a move's key poses, so holding still or doing a different move scores nothing; planks and stretches count held time.
+
+## The coach
+
+The app speaks Persian until someone picks English, in Settings or with the language button.
+
+Every session is coached aloud in English or Persian, so it can be followed from across the room without reading. In the
+first sessions the coach explains a move in full (its purpose, starting position, how to do it, the common mistake,
+and in the knee and back sessions what to do if it hurts) while the figure shows it: arrows for the direction, a close-up
+of small movements, and the mistake beside the right way. Later it only names the move. During the move it says the one
+correction that matters most, once it lasts, and says so when it is put right. How often, how soon and how much it says is
+in Settings → "Voice coach".
+
+Knee Care, Back Pain Core and Finger & Hand Care ask a signed-in person how much it hurts, 0 to 10, before and after; hold a
+raised hand over a number or tap it. The dashboard charts training per week, pain before and after each session, and the best
+set of every move. All of it stays on the device.
+
+The words are in `tools/voice/`; see [docs/voice-credits.md](docs/voice-credits.md).
 
 ## Build and test
 
@@ -53,8 +70,7 @@ or with plain Canvas drawing and a notice where that is unavailable. Settings �
 
 Hands are posed in code too: each guide can set the knuckle bend, finger-joint bend, spread, wrist bend
 and tilt, thumb bend and palm direction (`GuideHand`). Desk Relief's hand moves (hook to fist, spread and
-clasp, spider press, hook grip) and the whole of Finger & Hand Care fill the demo with the figure's hands and have a
-spoken coach ([docs/voice-credits.md](docs/voice-credits.md)); nerve glide, prayer and overhead reach show a close-up
+clasp, spider press, hook grip) and the whole of Finger & Hand Care fill the demo with the figure's hands; nerve glide, prayer and overhead reach show a close-up
 beside the figure. A numbered step line under the demo names the pose being shown. Settings → "Hand close-up"
 turns the close-up off.
 

@@ -87,6 +87,7 @@ class TrainerRepository(
 
     fun deleteProfile(profileId: String): Boolean = synchronized(lock) {
         if (!persistence.deleteProfile(profileId)) return false
+        explained.remove(profileId)
         _profiles.value = persistence.loadAllProfiles()
         if (_lastProfileId.value == profileId) _lastProfileId.value = null
         if (activeProfile?.id == profileId) {
@@ -100,12 +101,32 @@ class TrainerRepository(
         persistence.loadSessions(profileId)
     }
 
+    private val explained = HashMap<String, MutableMap<String, Int>>()
+
+    private fun explainedTo(profileId: String) = explained.getOrPut(profileId) { persistence.loadExplained(profileId).toMutableMap() }
+
+    /** How often the moves of [family] were explained in full to the active person, or to guests. */
+    fun timesExplained(family: String): Int = synchronized(lock) { explainedTo(activeProfile?.id ?: GUEST)[family] ?: 0 }
+
+    fun markExplained(family: String): Unit = synchronized(lock) {
+        val id = activeProfile?.id ?: GUEST
+        val times = (explainedTo(id)[family] ?: 0) + 1
+        explainedTo(id)[family] = times
+        persistence.saveExplained(id, family, times)
+    }
+
     fun recordSession(record: WorkoutSessionRecord): Boolean = synchronized(lock) {
         if (!persistence.insertSession(record)) return false
         if (activeProfile?.id == record.profileId) {
             _activeSessions.value = persistence.loadSessions(record.profileId)
         }
         true
+    }
+
+    fun updateSessionPain(profileId: String, sessionId: String, before: Int?, after: Int?): Boolean = synchronized(lock) {
+        val ok = persistence.updateSessionPain(sessionId, before, after)
+        if (ok && activeProfile?.id == profileId) _activeSessions.value = persistence.loadSessions(profileId)
+        ok
     }
 
     fun updateSessionFeedback(
@@ -121,5 +142,10 @@ class TrainerRepository(
             _activeSessions.value = persistence.loadSessions(profileId)
         }
         ok
+    }
+
+    private companion object {
+        /** People without a profile share one memory of what was explained. */
+        const val GUEST = ""
     }
 }

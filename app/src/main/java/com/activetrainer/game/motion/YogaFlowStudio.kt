@@ -29,6 +29,7 @@ internal class YogaFlowStudio(private val minutes: Int, private val flow: YogaFl
     private val sans = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     private val serif = Typeface.create("serif", Typeface.NORMAL)
     private val shapes = PartyCanvas()
+    private val compare = CompareStage()
     private var instructionsLang: AppLanguage? = null
     private var instructionsCache: Map<YogaPose, StaticLayout> = emptyMap()
 
@@ -54,7 +55,7 @@ internal class YogaFlowStudio(private val minutes: Int, private val flow: YogaFl
         YogaPhase.COOLDOWN -> tr("Cool down", "سرد کردن")
     }
 
-    fun drawPractice(canvas: Canvas, from: PoseGuide, to: PoseGuide = from, blend: Float = 1f) {
+    fun drawPractice(canvas: Canvas, from: PoseGuide, to: PoseGuide = from, blend: Float = 1f, mistake: MistakeDemo?, mistakeMs: Long) {
         background(canvas)
         val step = flow.currentStep
         val holding = flow.stage == YogaFlowStage.HOLD
@@ -92,8 +93,12 @@ internal class YogaFlowStudio(private val minutes: Int, private val flow: YogaFl
         canvas.drawCircle(478f, 566f, 223f, paint)
         fill(canvas, 275f, 817f, 681f, 840f, 11f, MAT)
         // Keep the guide itself steady and neutral. Personal feedback is shown below the stage.
-        from.drawBlend(canvas, shapes, to, blend, 478f, 575f, 135f, Studio.FIGURE, pulsePhase = pulsePhase, muscles = muscles)
-        if (showMuscles) {
+        if (mistake != null) {
+            compare.draw(canvas, mistake, mistakeMs, 110f, 350f, 846f, 852f)
+        } else {
+            from.drawBlend(canvas, shapes, to, blend, 478f, 575f, 135f, Studio.FIGURE, pulsePhase = pulsePhase, muscles = muscles)
+        }
+        if (showMuscles && mistake == null) {
             val mapL = if (rtl) 104f else 684f
             MuscleDiagram.draw(canvas, muscles, mapL, 276f, mapL + 168f, 434f, musclePulse)
         }

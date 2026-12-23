@@ -5,6 +5,7 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
 import android.database.sqlite.SQLiteOpenHelper
+import com.activetrainer.game.GameKind
 import com.activetrainer.core.NoticeCenter
 import com.activetrainer.i18n.tr
 
@@ -22,8 +23,13 @@ interface TrainerPersistence {
         adaptationNoteEn: String,
         adaptationNoteFa: String,
     ): Boolean
+    fun updateSessionPain(sessionId: String, before: Int?, after: Int?): Boolean
     fun loadActiveProfileId(): String?
     fun saveActiveProfileId(profileId: String?): Boolean
+
+    /** How often each family of moves was explained in full to a person; the guest's [profileId] is empty. */
+    fun loadExplained(profileId: String): Map<String, Int>
+    fun saveExplained(profileId: String, family: String, times: Int): Boolean
 }
 
 /** Fast, isolated in-memory persistence for unit tests. */
@@ -31,6 +37,21 @@ class InMemoryTrainerPersistence : TrainerPersistence {
     private val profiles = LinkedHashMap<String, UserProfile>()
     private val sessions = ArrayList<WorkoutSessionRecord>()
     private var activeId: String? = null
+    private val explained = HashMap<String, MutableMap<String, Int>>()
+
+    override fun loadExplained(profileId: String): Map<String, Int> = explained[profileId].orEmpty().toMap()
+
+    override fun saveExplained(profileId: String, family: String, times: Int): Boolean {
+        explained.getOrPut(profileId) { HashMap() }[family] = times
+        return true
+    }
+
+    override fun updateSessionPain(sessionId: String, before: Int?, after: Int?): Boolean {
+        val idx = sessions.indexOfFirst { it.id == sessionId }
+        if (idx < 0) return false
+        sessions[idx] = sessions[idx].copy(painBefore = before, painAfter = after)
+        return true
+    }
 
     override fun loadAllProfiles(): List<UserProfile> =
         profiles.values.sortedByDescending { it.lastActiveAtMs }
@@ -43,6 +64,7 @@ class InMemoryTrainerPersistence : TrainerPersistence {
     override fun deleteProfile(profileId: String): Boolean {
         profiles.remove(profileId)
         sessions.removeAll { it.profileId == profileId }
+        explained.remove(profileId)
         if (activeId == profileId) activeId = null
         return true
     }
@@ -100,6 +122,22 @@ internal object EnumSetCodec {
         }
         return out
     }
+}
+
+/** The changes to the database since its first version, each applied once, in place. */
+internal object TrainerSchema {
+    fun upgrade(from: Int, to: Int, execute: (String) -> Unit) {
+        for (version in from + 1..to) steps.getValue(version).forEach(execute)
+    }
+
+    private val steps = mapOf(
+        2 to listOf(
+            "ALTER TABLE sessions ADD COLUMN pain_before INTEGER",
+            "ALTER TABLE sessions ADD COLUMN pain_after INTEGER",
+            "ALTER TABLE sessions ADD COLUMN game_kind TEXT",
+            "CREATE TABLE coach_explained (profile_id TEXT NOT NULL, family TEXT NOT NULL, times INTEGER NOT NULL, PRIMARY KEY (profile_id, family))",
+        ),
+    )
 }
 
 /** Durable on-device SQLite persistence for profiles, goals, and per-set workout history. */
@@ -198,10 +236,64 @@ class SqliteTrainerPersistence(
         )
         db.execSQL("CREATE INDEX idx_exercise_logs_session ON exercise_logs(session_id)")
         db.execSQL("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT)")
+        TrainerSchema.upgrade(1, DB_VERSION, db::execSQL)
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Schema v1 is the initial release; future upgrades will migrate in place without dropping user data.
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) =
+        TrainerSchema.upgrade(oldVersion, newVersion, db::execSQL)
+
+    override fun loadExplained(profileId: String): Map<String, Int> = try {
+        readableDatabase.query("coach_explained", arrayOf("family", "times"), "profile_id = ?", arrayOf(profileId), null, null, null).use { c ->
+            buildMap { while (c.moveToNext()) put(c.getString(0), c.getInt(1)) }
+        }
+    } catch (e: SQLiteException) {
+        notices.error(
+            key = KEY_DB_ERROR,
+            userMessage = tr("Could not read which moves you already know, so the coach explains them again.",
+                "خواندن اینکه کدام حرکت‌ها را بلدی ممکن نشد؛ مربی دوباره توضیح می‌دهد."),
+            area = "trainer-db",
+            detail = "loadExplained failed",
+            throwable = e,
+        )
+        emptyMap()
+    }
+
+    override fun saveExplained(profileId: String, family: String, times: Int): Boolean = try {
+        val cv = ContentValues().apply {
+            put("profile_id", profileId)
+            put("family", family)
+            put("times", times)
+        }
+        writableDatabase.insertWithOnConflict("coach_explained", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+        true
+    } catch (e: SQLiteException) {
+        notices.error(
+            key = KEY_DB_ERROR,
+            userMessage = tr("Could not remember that this move was explained.", "ثبت توضیح این حرکت ممکن نشد."),
+            area = "trainer-db",
+            detail = "saveExplained failed",
+            throwable = e,
+            context = mapOf("family" to family),
+        )
+        false
+    }
+
+    override fun updateSessionPain(sessionId: String, before: Int?, after: Int?): Boolean = try {
+        val cv = ContentValues().apply {
+            put("pain_before", before)
+            put("pain_after", after)
+        }
+        writableDatabase.update("sessions", cv, "id = ?", arrayOf(sessionId)) > 0
+    } catch (e: SQLiteException) {
+        notices.error(
+            key = KEY_DB_ERROR,
+            userMessage = tr("Could not save your pain score.", "ذخیره امتیاز درد ممکن نشد."),
+            area = "trainer-db",
+            detail = "updateSessionPain failed",
+            throwable = e,
+            context = mapOf("sessionId" to sessionId),
+        )
+        false
     }
 
     override fun loadAllProfiles(): List<UserProfile> = try {
@@ -362,6 +454,7 @@ class SqliteTrainerPersistence(
         db.beginTransaction()
         try {
             db.delete("profiles", "id = ?", arrayOf(profileId))
+            db.delete("coach_explained", "profile_id = ?", arrayOf(profileId))
             if (loadActiveProfileIdInternal(db) == profileId) {
                 db.delete("meta", "key = ?", arrayOf(META_ACTIVE_PROFILE))
             }
@@ -444,6 +537,9 @@ class SqliteTrainerPersistence(
                         generatedAtMs = c.getLong(c.getColumnIndexOrThrow("provenance_generated_ms")),
                     ),
                     exercises = logsBySession[id].orEmpty(),
+                    painBefore = c.getColumnIndexOrThrow("pain_before").let { if (c.isNull(it)) null else c.getInt(it) },
+                    painAfter = c.getColumnIndexOrThrow("pain_after").let { if (c.isNull(it)) null else c.getInt(it) },
+                    gameKind = c.getString(c.getColumnIndexOrThrow("game_kind"))?.let { kind -> GameKind.entries.firstOrNull { it.name == kind } },
                 )
             }
         }
@@ -481,6 +577,9 @@ class SqliteTrainerPersistence(
                 put("provenance_source", record.provenance.source.name)
                 put("provenance_engine", record.provenance.engineId)
                 put("provenance_generated_ms", record.provenance.generatedAtMs)
+                put("pain_before", record.painBefore)
+                put("pain_after", record.painAfter)
+                put("game_kind", record.gameKind?.name)
             }
             val updated = db.update("sessions", sv, "id = ?", arrayOf(record.id))
             if (updated == 0) {
@@ -594,7 +693,7 @@ class SqliteTrainerPersistence(
 
     companion object {
         const val DB_NAME = "active_trainer_profiles.db"
-        const val DB_VERSION = 1
+        const val DB_VERSION = 2
         private const val META_ACTIVE_PROFILE = "active_profile_id"
         private const val KEY_DB_ERROR = "trainer-db"
     }

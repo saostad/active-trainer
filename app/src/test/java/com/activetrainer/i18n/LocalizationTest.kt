@@ -92,7 +92,7 @@ class LocalizationTest {
         StatsPeriod.entries.forEach { assertTrue(hasPersianScript(it.label)) }
         MusicStyle.entries.forEach { assertTrue(hasPersianScript(it.label)) }
         GoalSetting.entries.forEach { assertTrue(hasPersianScript(it.title)) }
-        assertEquals(AppLanguage.ENGLISH, AppSettings().language)
+        assertEquals(AppLanguage.PERSIAN, AppSettings().language)
     }
 
     @Test
@@ -129,7 +129,7 @@ class LocalizationTest {
     }
 
     @Test
-    fun allVoiceCuesExistInBothEnglishAndPersianAssetsAndCoverEveryYogaPose() {
+    fun allVoiceCuesExistInBothEnglishAndPersianAssets() {
         val assetsRoot = java.io.File("src/main/assets")
         assertTrue("Assets root missing: ${assetsRoot.absolutePath}", assetsRoot.isDirectory)
         for (cue in VoiceCue.entries) {
@@ -137,10 +137,6 @@ class LocalizationTest {
                 val clip = java.io.File(assetsRoot, cue.assetPath(lang))
                 assertTrue("Missing voice asset: ${clip.path}", clip.isFile && clip.length() > 500L)
             }
-        }
-        for (pose in YogaPose.entries) {
-            val cue = VoiceCue.forYogaPoseName(pose.name)
-            assertTrue("Missing VoiceCue for YogaPose.${pose.name}", cue != null)
         }
         assertEquals(VoiceCue.COUNT_3, VoiceCue.forCountdown(3))
         assertEquals(VoiceCue.COUNT_2, VoiceCue.forCountdown(2))

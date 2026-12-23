@@ -40,7 +40,7 @@ class ActiveTrainerApp : Application() {
         playStats = PlayStatsRepository(this)
         trainer = TrainerService(TrainerRepository(SqliteTrainerPersistence(this, notices)))
         sound = SoundFx(this, notices)
-        engine = GameEngine(settings, sound, notices, progress, this, playStats, trainer)
+        engine = GameEngine(settings, sound, notices, progress, playStats, trainer)
     }
 }
 

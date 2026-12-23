@@ -7,6 +7,7 @@ import androidx.core.graphics.ColorUtils
 import com.activetrainer.audio.HandCoachLine
 import com.activetrainer.audio.MusicMood
 import com.activetrainer.audio.SoundFx
+import com.activetrainer.audio.VoiceClip
 import com.activetrainer.audio.VoiceCue
 import com.activetrainer.game.Game
 import com.activetrainer.game.GameEffects
@@ -23,6 +24,7 @@ import com.activetrainer.i18n.tr
 import com.activetrainer.pose.FrameTransform
 import com.activetrainer.pose.TrackedPlayer
 import com.activetrainer.settings.AppSettings
+import com.activetrainer.trainer.ExerciseLogEntry
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.ceil
@@ -62,6 +64,8 @@ internal class DeskReliefLogic(
     val stepReps = IntArray(playerCount.coerceAtLeast(1))
     val holdSeconds = IntArray(playerCount.coerceAtLeast(1))
     private val holdMsAccum = LongArray(playerCount.coerceAtLeast(1))
+    private val holdMsBefore = LongArray(playerCount.coerceAtLeast(1))
+    private val log = StepLog(playerCount)
 
     private val detectors = Array(playerCount.coerceAtLeast(1)) { DeskExerciseDetector(schedule.first().exercise) }
     private val angleTolerance = form.angleToleranceDegrees
@@ -100,6 +104,14 @@ internal class DeskReliefLogic(
 
     fun consumeEvents(): List<DeskReliefEvent> = events.toList().also { events.clear() }
 
+    private fun result(slot: Int) = StepLog.Result(
+        stepReps[slot], ((holdMsAccum[slot] - holdMsBefore[slot]) / 1000L).toInt(), formCoach.stepGoodReps[slot], formCoach.stepJudgedReps[slot],
+    )
+
+    /** What [slot] did in each move so far. */
+    fun entries(slot: Int): List<ExerciseLogEntry> =
+        log.entries(slot, currentStep.exercise.moveKey, stageElapsedMs, if (stage == DeskReliefStage.WORK) result(slot) else null)
+
     /** Carries on with [plan], the same moves with other pause lengths, from the start of the current move's pause. */
     fun replan(plan: List<ScheduledDeskStep>) {
         if (stage == DeskReliefStage.COMPLETE) return
@@ -114,6 +126,7 @@ internal class DeskReliefLogic(
         stage = if (targetStage == DeskReliefStage.REST && currentStep.restMs <= 0L) DeskReliefStage.WORK else targetStage
         stageElapsedMs = 0L
         stepReps.fill(0)
+        holdMsAccum.copyInto(holdMsBefore)
         detectors.forEach { it.reset(currentStep.exercise) }
         formCoach.startExercise(currentStep.exercise)
         lastUpdates.fill(null)
@@ -156,6 +169,8 @@ internal class DeskReliefLogic(
                 formCoach.startExercise(currentStep.exercise)
                 events += DeskReliefEvent.ENTER_WORK
             } else if (stage == DeskReliefStage.WORK && stageElapsedMs >= currentStep.workMs) {
+                log.finish(currentStep.exercise.moveKey, currentStep.workMs, ::result)
+                holdMsAccum.copyInto(holdMsBefore)
                 if (stepIndex + 1 >= schedule.size) {
                     stage = DeskReliefStage.COMPLETE
                     stageElapsedMs = 0L
@@ -185,6 +200,7 @@ internal class DeskReliefGame(
     settings: AppSettings,
     private val sound: SoundFx,
     private val progressRepo: GameProgressRepository? = null,
+    private val memory: CoachMemory = CoachMemory.Session(),
     private val program: ReliefProgram = ReliefProgram.DESK,
 ) : Game {
     override val kind = when (program) {
@@ -197,13 +213,8 @@ internal class DeskReliefGame(
 
     private val handHoldMs = HandCareSession.holdMs(settings)
     private var language = AppLocale.current
-    private var routine = if (hand) HandCareSession.plans(settings) else emptyList()
-    private val durationMinutes = when (program) {
-        ReliefProgram.DESK -> settings.deskReliefDuration.minutes
-        ReliefProgram.KNEE -> settings.kneeCareDuration.minutes
-        ReliefProgram.HAND -> HandCareSession.minutes(routine)
-    }
-    private var schedule = when (program) {
+    private var routine = if (hand) HandCareSession.plans(settings, memory) else emptyList()
+    private val planned = when (program) {
         ReliefProgram.DESK -> DeskReliefPlanner.buildSchedule(
             settings.deskReliefDuration, settings.deskReliefWorkSeconds, settings.deskReliefReadySeconds, settings.deskReliefBreakSeconds,
         )
@@ -211,9 +222,37 @@ internal class DeskReliefGame(
         ReliefProgram.HAND -> DeskReliefPlanner.handSchedule(settings.handCareWorkSeconds) { i, _ -> routine[i].introMs }
     }
 
+    private val voice = SessionVoice(
+        steps = planned.map { step ->
+            SpokenStep(
+                // The hand moves have their own coaching.
+                move = step.exercise.moveKey.takeIf { HandDemos.of(step.exercise, 0L) == null },
+                restMs = step.restMs,
+                workMs = step.workMs,
+                opener = when {
+                    knee || step.breathingBreak -> VoiceCue.REST_BREATHE
+                    HandDemos.of(step.exercise, 0L) != null -> VoiceCue.MOVE_NEXT
+                    else -> null
+                },
+                onFloor = knee,
+            )
+        },
+        style = when (program) {
+            ReliefProgram.DESK -> CoachStyle.DESK
+            ReliefProgram.KNEE -> CoachStyle.KNEE
+            ReliefProgram.HAND -> CoachStyle.HAND
+        },
+        config = SpokenCoachConfig.from(settings),
+        memory = memory,
+        out = SoundCoachOutput(sound),
+        countdownSeconds = settings.countdownSeconds,
+    )
+    private var schedule = planned.mapIndexed { i, step -> step.copy(restMs = voice.scripts[i].pauseMs) }
+    private val durationMinutes = wholeMinutes(schedule.sumOf { it.totalMs })
+
     /** What the coach says and shows for each step; null for a move of the whole body. */
     private var coaching: List<HandCoachPlan?> =
-        if (hand) routine else schedule.map { HandCareSession.deskPlan(it.exercise, it.workMs, settings) }
+        if (hand) routine else schedule.map { HandCareSession.deskPlan(it.exercise, it.workMs, settings, memory) }
     private val plan: HandCoachPlan? get() = coaching[logic.currentStep.index]
 
     /** How far into its coaching the current hand move is; the hand routine explains during the pause before the move. */
@@ -223,9 +262,6 @@ internal class DeskReliefGame(
             logic.stage == DeskReliefStage.WORK -> logic.currentStep.restMs + logic.stageElapsedMs
             else -> logic.stageElapsedMs
         }
-    /** The coach is the only guide when the voice is on; without it, or by choice, the words are written out. */
-    private var captions = showsCaptions(settings)
-    private var waitedMs = 0L
     private var unseenMs = 0L
     private var alignedMs = 0L
     private var praised = false
@@ -244,12 +280,8 @@ internal class DeskReliefGame(
         fingersTracked = settings.fingerTracking,
     )
 
-    private val countdownTotalMs = settings.countdownSeconds * 1000L
-    private var countdownRemainingMs = countdownTotalMs
-    private var hasStarted = false
-    private var lastCountdownTick = -1
-    private var lastStageTick = -1
-    private var lastBreathInhaling: Boolean? = null
+    private val hasStarted: Boolean get() = voice.started
+    private val breathMs = (settings.breathCycleSeconds * 1000f).toLong()
     private val hud = SessionHud()
     private val participants = sortedSetOf<Int>()
     private val angles = AngleOverlay()
@@ -261,6 +293,7 @@ internal class DeskReliefGame(
 
     private val fx = GameEffects()
     private val shapes = PartyCanvas()
+    private val coachStage = CoachStage(hud, shapes)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
     /**
@@ -287,7 +320,7 @@ internal class DeskReliefGame(
             val ex = logic.currentStep.exercise
             if (logic.stage == DeskReliefStage.REST && !logic.currentStep.breathingBreak) return ex.guideA
             if (logic.stage == DeskReliefStage.REST) {
-                val breath = computeBreathState(logic.stageElapsedMs)
+                val breath = computeBreathState(logic.stageElapsedMs, breathMs)
                 return WorkoutGuides.BREATHE_EXHALE.lerp(WorkoutGuides.BREATHE_INHALE, breath.level)
             }
             if (ex.guideA == ex.guideB) return ex.guideA
@@ -295,8 +328,7 @@ internal class DeskReliefGame(
         }
 
     internal fun debugJumpTo(exerciseName: String?, restStage: Boolean) {
-        hasStarted = true
-        countdownRemainingMs = 0L
+        voice.begin()
         val targetIdx = if (exerciseName == null) {
             if (restStage && schedule.size > 1) 1 else 0
         } else {
@@ -342,60 +374,20 @@ internal class DeskReliefGame(
             }
         }
 
-        captions = showsCaptions(settings)
+        voice.configure(settings)
         if (AppLocale.current != language) changeLanguage(settings)
 
         lastPoses = poses
         showJointAngles = settings.showJointAngles
 
-        if (!hasStarted) {
-            if (poses.isEmpty()) {
-                if (hand) askToSitDown(dtMs)
-                return
-            }
-            if (countdownRemainingMs > 0L) {
-                countdownRemainingMs = (countdownRemainingMs - dtMs).coerceAtLeast(0L)
-                val sec = ceil(countdownRemainingMs / 1000.0).toInt()
-                if (sec > 0 && sec != lastCountdownTick) {
-                    if (settings.soundOn) sound.play(SoundFx.Sfx.TICK)
-                    // The hand coach has the only voice in the hand routine, and greets the person next.
-                    if (!hand) VoiceCue.forCountdown(sec)?.let { sound.speak(it, interrupt = true) }
-                    lastCountdownTick = sec
-                }
-                if (countdownRemainingMs > 0L) return
-            }
-            hasStarted = true
-            if (settings.soundOn) sound.play(SoundFx.Sfx.GO)
-            if (!hand) sound.speak(VoiceCue.COUNT_GO, interrupt = true)
-            lastBreathInhaling = null
-        }
-
-        aside = (aside + dtMs / ASIDE_MS).coerceAtMost(1f)
+        val running = hasStarted
+        if (!voice.countIn(dtMs, poses.isNotEmpty(), waitLine)) return
+        if (running) aside = (aside + dtMs / ASIDE_MS).coerceAtMost(1f)
         logic.advance(dtMs, poses)
         if (!logic.isComplete) {
             speakCoaching()
             respondToHands(dtMs, poses.values, settings)
-        }
-
-        val isBreathingStage = plan == null && (logic.stage == DeskReliefStage.REST && (knee || logic.currentStep.breathingBreak)) ||
-            (logic.stage == DeskReliefStage.WORK && logic.currentStep.exercise.trackingKind.holds)
-        if (isBreathingStage && logic.stageElapsedMs >= 2_500L && logic.stageSecondsLeft > 3) {
-            val inhaling = computeBreathState(logic.stageElapsedMs).inhaling
-            if (inhaling != lastBreathInhaling) {
-                lastBreathInhaling = inhaling
-                sound.speak(if (inhaling) VoiceCue.BREATHE_IN else VoiceCue.BREATHE_OUT, minGapMs = 3_000L)
-            }
-        }
-
-        val secLeft = logic.stageSecondsLeft
-        // The hand coach is still talking when an explanation ends, so only the end of the move itself counts down.
-        val countsDown = !hand || logic.stage == DeskReliefStage.WORK
-        if (countsDown && secLeft in 1..3 && secLeft != lastStageTick) {
-            lastStageTick = secLeft
-            if (settings.soundOn) sound.play(SoundFx.Sfx.TICK)
-            if (!hand) VoiceCue.forCountdown(secLeft)?.let { sound.speak(it, interrupt = true) }
-        } else if (secLeft > 3) {
-            lastStageTick = -1
+            voice.frame(dtMs, voiceFrame(poses))
         }
 
         for (ev in logic.consumeEvents()) {
@@ -406,19 +398,8 @@ internal class DeskReliefGame(
                     }
                     fx.burst(hud.primaryMetricX, hud.primaryMetricY, ParticleStyle.RING, 1, Studio.ACCENT, size = 18f, lifeMs = 520L)
                 }
-                DeskReliefEvent.ENTER_WORK -> {
-                    lastStageTick = -1
-                    lastBreathInhaling = null
-                    if (settings.soundOn) sound.play(SoundFx.Sfx.GO)
-                    if (!hand) sound.speak(VoiceCue.COUNT_GO, interrupt = true)
-                }
-                DeskReliefEvent.ENTER_REST -> {
-                    lastStageTick = -1
-                    lastBreathInhaling = null
-                    if (settings.soundOn) sound.play(SoundFx.Sfx.UNLOCK)
-                    // A short get-ready pause only chimes; its 3-2-1 count follows straight away.
-                    if (knee || logic.currentStep.breathingBreak) sound.speak(VoiceCue.REST_BREATHE, interrupt = true)
-                }
+                DeskReliefEvent.ENTER_WORK -> if (settings.soundOn) sound.play(SoundFx.Sfx.GO)
+                DeskReliefEvent.ENTER_REST -> if (settings.soundOn) sound.play(SoundFx.Sfx.UNLOCK)
                 DeskReliefEvent.SESSION_COMPLETE -> {
                     val bestReps = logic.totalReps.maxOrNull() ?: 0
                     val bestHold = logic.holdSeconds.maxOrNull() ?: 0
@@ -426,21 +407,45 @@ internal class DeskReliefGame(
                     val target = (schedule.size * 2).coerceAtLeast(8)
                     progressRepo?.recordRound(kind, score, target = target, won = true, bestStreak = bestReps)
                     if (settings.soundOn) sound.play(SoundFx.Sfx.STAR_AWARD)
-                    sound.speak(if (hand) HandCoachLine.HAND_OUTRO else VoiceCue.YOGA_COMPLETE, interrupt = true)
+                    voice.finish(closingLine)
                 }
             }
         }
     }
 
-    private fun showsCaptions(settings: AppSettings) =
-        settings.handCoachCaptions || !settings.voiceCoachOn || settings.voiceVolumePercent <= 0f
+    override val closingLine: VoiceClip = when (program) {
+        ReliefProgram.HAND -> HandCoachLine.HAND_OUTRO
+        ReliefProgram.KNEE -> VoiceCue.DONE_KNEE
+        ReliefProgram.DESK -> VoiceCue.DONE_DESK
+    }
 
-    /** With nobody in view yet, the coach says how to sit, and again now and then. */
-    private fun askToSitDown(dtMs: Long) {
-        val before = waitedMs - WAIT_LEAD_MS
-        waitedMs += dtMs
-        val now = waitedMs - WAIT_LEAD_MS
-        if (now >= 0L && (before < 0L || before / WAIT_REPEAT_MS != now / WAIT_REPEAT_MS)) sound.speak(HandCoachLine.HAND_WAIT)
+    private val waitLine: VoiceClip? get() = if (hand) HandCoachLine.HAND_WAIT else voice.waitLine
+
+    override fun waitForPerson(dtMs: Long, settings: AppSettings) {
+        voice.configure(settings)
+        waitLine?.let { voice.waitForPerson(dtMs, it) }
+    }
+
+    override fun resumed(clip: VoiceClip) = voice.resumed(clip)
+
+    override fun exerciseLogs(): List<ExerciseLogEntry> = logic.entries(participants.firstOrNull() ?: 0)
+
+    private fun voiceFrame(poses: Map<Int, MotionPose>): VoiceFrame {
+        val step = logic.currentStep
+        val working = logic.stage == DeskReliefStage.WORK
+        val holds = step.exercise.trackingKind.holds
+        val breathes = plan == null && if (working) holds else knee || step.breathingBreak
+        return VoiceFrame(
+            step = step.index,
+            working = working,
+            stageMs = logic.stageElapsedMs,
+            leftMs = (if (working) step.workMs else step.restMs) - logic.stageElapsedMs,
+            // The hand coach is still talking when an explanation ends, so only the end of the move itself counts down.
+            clocked = !hand || working,
+            inhaling = if (breathes) computeBreathState(logic.stageElapsedMs, breathMs).inhaling else null,
+            people = participants.filter { it in poses }.map { logic.formCoach.personForm(it, logic.lastUpdates[it], logic.stepReps[it], holds) },
+            seen = poses.isNotEmpty(),
+        )
     }
 
     /**
@@ -451,13 +456,13 @@ internal class DeskReliefGame(
         language = AppLocale.current
         sound.stopVoice()
         if (hand) {
-            routine = HandCareSession.plans(settings)
+            routine = HandCareSession.plans(settings, memory)
             coaching = routine
             schedule = DeskReliefPlanner.handSchedule(settings.handCareWorkSeconds) { i, _ -> routine[i].introMs }
             logic.replan(schedule)
             spokenStep = -1
         } else {
-            coaching = schedule.map { HandCareSession.deskPlan(it.exercise, it.workMs, settings) }
+            coaching = schedule.map { HandCareSession.deskPlan(it.exercise, it.workMs, settings, memory) }
         }
     }
 
@@ -483,7 +488,7 @@ internal class DeskReliefGame(
         if (logic.lastUpdates[primary]?.stretchAligned == true) alignedMs += dtMs
         val line = when {
             canLift && !askedForHands && unseenMs >= settings.playerLossToleranceMs -> HandCoachLine.HAND_UNSEEN
-            !praised && (logic.stepReps[primary] >= PRAISE_REPS || alignedMs >= PRAISE_HOLD_MS) -> HandCoachLine.HAND_GOOD
+            !praised && (logic.stepReps[primary] >= settings.praiseReps || alignedMs >= settings.praiseHoldSeconds * 1000L) -> HandCoachLine.HAND_GOOD
             else -> return
         }
         val room = line.spoken(language).durationMs + RESPONSE_GAP_MS
@@ -505,13 +510,14 @@ internal class DeskReliefGame(
         }
         plan.starting(spokenMs, now).lastOrNull()?.let {
             if (now - it.atMs < LATE_LINE_MS) sound.speak(it.line, interrupt = !it.beat)
+            if (it.line == plan.lastExplained) memory.markExplained(HandCareSession.family(logic.currentStep.exercise))
         }
         spokenMs = now
     }
 
     override fun summary(): GameSummary {
         val phaseLabel = when {
-            !hasStarted && countdownRemainingMs == countdownTotalMs -> "Waiting for player"
+            voice.waiting -> "Waiting for player"
             !hasStarted -> "Get ready"
             logic.isComplete && knee -> tr("Knee Care Complete", "تمرین زانو کامل شد")
             logic.isComplete && hand -> tr("Hand Care Complete", "تمرین دست کامل شد")
@@ -535,7 +541,7 @@ internal class DeskReliefGame(
             return
         }
         if (!hasStarted) {
-            if (countdownRemainingMs == countdownTotalMs) drawWaiting(canvas) else drawCountdown(canvas)
+            if (voice.waiting) drawWaiting(canvas) else drawCountdown(canvas)
             return
         }
 
@@ -587,7 +593,7 @@ internal class DeskReliefGame(
         val aligned = !isRest && logic.lastUpdates.any { it?.stretchAligned == true }
         val coached = plan
         val coachedFrame = coached?.frameAt(planMs)
-        val caption = coached?.takeIf { captions && (hand || !isRest) }?.captionAt(planMs)?.spoken(AppLocale.current)?.text
+        val caption = coached?.takeIf { voice.captions && (hand || !isRest) }?.captionAt(planMs)?.spoken(AppLocale.current)?.text
         val handPulse = ambientClockMs / figurePulseMs * (2f * PI.toFloat())
         if (hand && coached != null && coachedFrame != null) {
             hud.drawHandCoach(
@@ -600,18 +606,18 @@ internal class DeskReliefGame(
                     title = ex.title,
                     steps = coached.demo.steps.map { it.name },
                     step = coachedFrame.step,
-                    caption = if (captions) caption ?: ex.cue else null,
+                    caption = if (voice.captions) caption ?: ex.cue else null,
                     nextLabel = if (logic.nextStep != null) tr("Next", "بعدی") else tr("Final exercise", "حرکت آخر"),
                     next = logic.nextStep?.exercise?.title,
                     // The voice gives feedback; only a missing count needs its reason in writing.
-                    live = update?.cue?.takeIf { !isRest && it != ex.cue && (captions || !countsReps(ex)) },
+                    live = update?.cue?.takeIf { !isRest && it != ex.cue && (voice.captions || !countsReps(ex)) },
                     liveColor = if (aligned) Studio.GOOD else Studio.WARN,
                 ),
             ) { c, l, t, r, b -> handStage.draw(c, coached.demo, coachedFrame, l, t, r, b, handPulse) }
             fx.draw(canvas)
             return
         }
-        val breath = computeBreathState(logic.stageElapsedMs)
+        val breath = computeBreathState(logic.stageElapsedMs, breathMs)
         val muscles = if (breathing) null else ExerciseMusclesLibrary.forDesk(ex)
         val pulsePhase = handPulse
         val musclePulse = 0.5f + 0.5f * kotlin.math.sin(pulsePhase)
@@ -666,7 +672,8 @@ internal class DeskReliefGame(
         val hands: ((Canvas, Float, Float, Float, Float) -> Unit)? =
             if (coached == null || coachedFrame == null || focus == null) null
             else { c, l, t, r, b -> handStage.draw(c, coached.demo, coachedFrame, l, t, r, b, pulsePhase) }
-        hud.drawCoach(canvas, card, closeUp, hands) { c, cx, cy, scale ->
+        val moving = if (isRest || coached != null) null else ex.demoAt(logic.stageElapsedMs, handHoldMs)
+        val figure = { c: Canvas, cx: Float, cy: Float, scale: Float ->
             if (breathing) {
                 paint.color = ColorUtils.setAlphaComponent(Studio.CALM, (24 + breath.level * 40).toInt())
                 c.drawCircle(cx, cy - scale * 0.6f, scale * (0.9f + breath.level * 0.5f), paint)
@@ -675,9 +682,12 @@ internal class DeskReliefGame(
                 // Keep exact solved 2D->3D trajectory for hand-contact close-ups so fingers touch with millimeter precision.
                 guide.draw(c, shapes, cx, cy, scale, Studio.FIGURE, status = status, pulsePhase = pulsePhase, muscles = muscles)
             } else {
-                ex.demoAt(logic.stageElapsedMs, handHoldMs).draw(c, shapes, cx, cy, scale, pulsePhase, status)
+                (moving ?: ex.demoAt(logic.stageElapsedMs, handHoldMs)).draw(c, shapes, cx, cy, scale, pulsePhase, status)
             }
         }
+        // The hand coach shows its own words with its own hands.
+        if (coached != null) hud.drawCoach(canvas, card, closeUp, hands, figure)
+        else coachStage.draw(canvas, card, voice, ex.moveKey, pulsePhase, moving = moving, closeUp = closeUp, hands = hands, own = figure)
         fx.draw(canvas)
     }
 
@@ -748,8 +758,9 @@ internal class DeskReliefGame(
     }
 
     private fun drawCountdown(canvas: Canvas) {
-        val num = ceil(countdownRemainingMs / 1000.0).toInt().coerceAtLeast(1)
-        val frac = ((countdownRemainingMs % 1000L).let { if (it == 0L) 1000L else it }) / 1000f
+        val left = voice.countdownLeftMs
+        val num = ceil(left / 1000.0).toInt().coerceAtLeast(1)
+        val frac = ((left % 1000L).let { if (it == 0L) 1000L else it }) / 1000f
         hud.drawCountdown(canvas, num, frac, tr("Get ready", "آماده شوید"), logic.currentStep.exercise.title)
     }
 
@@ -800,13 +811,7 @@ internal class DeskReliefGame(
         /** A line this late no longer matches what the hands are doing. */
         const val LATE_LINE_MS = 600L
 
-        /** When the coach first asks an empty picture to sit down, and how often again. */
-        const val WAIT_LEAD_MS = 1_500L
-        const val WAIT_REPEAT_MS = 20_000L
-
-        /** The coach says "that's it" after this many repetitions, or this long in a held move, and leaves this much air before its next line. */
-        const val PRAISE_REPS = 3
-        const val PRAISE_HOLD_MS = 6_000L
+        /** The air left before the coach's next line. */
         const val RESPONSE_GAP_MS = 400L
     }
 }

@@ -74,6 +74,24 @@ internal class SessionFormCoach(playerCount: Int, private val config: FormCheckC
         return update
     }
 
+    /**
+     * What the spoken coach may mention about [slot]. [ownMistake] is for a held shape judged as a whole: being nearly
+     * in it but not quite is then the move's own common mistake.
+     */
+    fun personForm(slot: Int, update: TrackUpdate?, countedReps: Int, held: Boolean, ownMistake: Boolean = false): PersonForm {
+        val nearly = held && ownMistake && update?.stretchStatus != null && !update.stretchAligned && update.stretchStatus.matchedCount >= NEARLY_LIMBS
+        return PersonForm(
+            slot = slot,
+            report = if (form.hold.isNotEmpty()) holdReports[slot] else lastRep[slot],
+            judgedReps = stepJudgedReps[slot],
+            goodReps = stepGoodReps[slot],
+            countedReps = countedReps,
+            held = held,
+            good = update?.stretchAligned == true,
+            extra = update?.fault ?: if (nearly) SpokenFault(SpokenCorrections.MOVE_MISTAKE) else null,
+        )
+    }
+
     /** The angles to draw on [slot]'s body, or null when the exercise checks none. */
     fun readout(slot: Int): AngleReadout? {
         if (slot !in 0 until size) return null
@@ -98,5 +116,8 @@ internal class SessionFormCoach(playerCount: Int, private val config: FormCheckC
     private companion object {
         /** How long a counted rep keeps collecting, as a share of the exercise's tempo, so it can reach its peak. */
         const val SETTLE_SHARE_OF_TEMPO = 0.6f
+
+        /** With this many of the five body parts in place, someone is in the pose, if not well. */
+        const val NEARLY_LIMBS = 3
     }
 }

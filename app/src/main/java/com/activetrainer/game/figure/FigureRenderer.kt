@@ -10,6 +10,7 @@ import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.withClip
 import androidx.core.graphics.withTranslation
 import com.activetrainer.game.Studio
+import com.activetrainer.game.motion.BodyRegion
 import com.activetrainer.game.motion.GuideView
 import com.activetrainer.game.motion.HandDemo
 import com.activetrainer.game.motion.PoseGuide
@@ -207,12 +208,7 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
             drawGuide(canvas, guideB, x, y, scale, tones, muscles, musclePulse, hasFormStatus, yawOverrideDegrees, anatomyStyle, vitalityPhase)
             return
         }
-        FigurePoser.fromGuide(skeleton, guideA, poseA)
-        FigurePoser.fromGuide(skeleton, guideB, poseB)
-        FigurePoser.slerp(poseA, poseB, t, pose, skeleton.followLag)
-        if (vitalityPhase != 0f) FigurePoser.addVitality(skeleton, pose, vitalityPhase)
-        skinVertices()
-        skinnedGuide = null
+        skinBlend(guideA, guideB, t, vitalityPhase)
         val refView = if (t < 0.5f) guideA.view else guideB.view
         val onFloor = guideA.onFloor || guideB.onFloor
         renderSkinned(
@@ -342,6 +338,152 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
         return HandAnchors.of(skeleton, globals, demo.camera, lens)
     }
 
+    // ---- Closer looks and comparisons -----------------------------------------------------------------------------
+
+    /** What a pose fills of the screen, in body units from the hips' resting point: left, bottom, right, top. */
+    class Extent(val left: Float, val bottom: Float, val right: Float, val top: Float) {
+        fun with(o: Extent) = Extent(min(left, o.left), min(bottom, o.bottom), max(right, o.right), max(top, o.top))
+        val width: Float get() = right - left
+        val height: Float get() = top - bottom
+    }
+
+    private data class Seen(val guide: PoseGuide, val yaw: Float?)
+    private val extents = lru<Seen, Extent>(CACHED_POSES)
+
+    /** The space [guide] takes up, standing on its floor, turned [yaw] degrees or as its view asks. */
+    fun extentOf(guide: PoseGuide, yaw: Float?): Extent = extents.getOrPut(Seen(guide, yaw)) {
+        skinGuide(guide, 0f)
+        turnToView(guide.view, guide.onFloor, yaw)
+        val lift = liftToFloor()
+        val hip = skeleton.restHipCentre
+        var x0 = Float.MAX_VALUE
+        var x1 = -Float.MAX_VALUE
+        var y0 = Float.MAX_VALUE
+        var y1 = -Float.MAX_VALUE
+        for (v in 0 until vertexCount) {
+            x0 = min(x0, view[v * 3] - hip.x)
+            x1 = max(x1, view[v * 3] - hip.x)
+            y0 = min(y0, view[v * 3 + 1] + lift - hip.y)
+            y1 = max(y1, view[v * 3 + 1] + lift - hip.y)
+        }
+        val unit = skeleton.torsoLength
+        Extent(x0 / unit, y0 / unit, x1 / unit, y1 / unit)
+    }
+
+    /** The bones a close look at [region] keeps in the middle, and how much it shows around them, in trunk lengths. */
+    private fun framing(region: BodyRegion): Pair<IntArray, Float> = when (region) {
+        BodyRegion.NECK -> intArrayOf(skeleton.neck, skeleton.head) to 0.62f
+        BodyRegion.SHOULDERS -> intArrayOf(skeleton.neck, skeleton.spine[2]) to 0.68f
+        BodyRegion.UPPER_BODY -> intArrayOf(skeleton.neck, skeleton.spine[1]) to 0.95f
+        BodyRegion.HIPS -> intArrayOf(skeleton.pelvis) to 0.80f
+        BodyRegion.LEFT_KNEE -> intArrayOf(skeleton.calf[0]) to 0.72f
+        BodyRegion.RIGHT_KNEE -> intArrayOf(skeleton.calf[1]) to 0.72f
+        BodyRegion.FEET -> intArrayOf(skeleton.foot[0], skeleton.foot[1]) to 0.62f
+    }
+
+    private data class Framed(val from: PoseGuide, val to: PoseGuide, val region: BodyRegion, val yaw: Float?)
+    private val frames = lru<Framed, Vec3>(CACHED_POSES)
+
+    /** The middle of [region] over the whole move, so the body moves in the picture and the picture stays still. */
+    private fun middleOf(key: Framed): Vec3 = frames.getOrPut(key) {
+        val bones = framing(key.region).first
+        var sum = Vec3.ZERO
+        for (guide in listOf(key.from, key.to)) {
+            skinGuide(guide, 0f)
+            val at = bones.fold(Vec3.ZERO) { a, b -> a + Mat4.translation(globals, b * 16) } * (1f / bones.size)
+            val (yaw, pitch) = camera(guide.view, guide.onFloor, key.yaw)
+            sum += turned(at, yaw, pitch) + Vec3(0f, liftToFloor(), 0f)
+        }
+        sum * 0.5f
+    }
+
+    /** Draws [region] of a move [blend] of the way from [from] to [to], filling the box. */
+    fun drawRegion(
+        canvas: Canvas, from: PoseGuide, to: PoseGuide, blend: Float, region: BodyRegion, yaw: Float?,
+        left: Float, top: Float, right: Float, bottom: Float, tones: IntArray, muscles: ExerciseMuscles?, musclePulse: Float,
+        hasFormStatus: Boolean, anatomyStyle: FigureAnatomyStyle,
+    ) {
+        val middle = middleOf(Framed(from, to, region, yaw))
+        skinBlend(from, to, blend, 0f)
+        val near = if (blend < 0.5f) from else to
+        turnToView(near.view, from.onFloor || to.onFloor, yaw)
+        val lift = liftToFloor()
+        val k = min(right - left, bottom - top) / 2f / (framing(region).second * skeleton.torsoLength)
+        val cx = (left + right) / 2f
+        val cy = (top + bottom) / 2f
+        for (v in 0 until vertexCount) {
+            screen[v * 2] = cx + (view[v * 3] - middle.x) * k
+            screen[v * 2 + 1] = cy - (view[v * 3 + 1] + lift - middle.y) * k
+        }
+        shade(tones, muscles, musclePulse, hasFormStatus, anatomyStyle)
+        canvas.withClip(left, top, right, bottom) { drawMesh(this) }
+    }
+
+    // ---- Movement arrows ------------------------------------------------------------------------------------------
+
+    private data class Move(val from: PoseGuide, val to: PoseGuide, val yaw: Float?)
+    private val trails = lru<Move, List<JointTrail>>(CACHED_POSES)
+    private val arrows = ArrowPainter()
+
+    /** The paths of the joints that lead the move, on the screen. */
+    private fun trailsOf(move: Move): List<JointTrail> = trails.getOrPut(move) {
+        val left = skeleton.hand[0]
+        val right = skeleton.hand[1]
+        val bones = intArrayOf(skeleton.pelvis, left, right, skeleton.foot[0], skeleton.foot[1], skeleton.calf[0], skeleton.calf[1], skeleton.head)
+        val xs = Array(bones.size) { FloatArray(TRAIL_POINTS) }
+        val ys = Array(bones.size) { FloatArray(TRAIL_POINTS) }
+        val hip = skeleton.restHipCentre
+        for (i in 0 until TRAIL_POINTS) {
+            val t = i / (TRAIL_POINTS - 1f)
+            skinBlend(move.from, move.to, t, 0f)
+            val near = if (t < 0.5f) move.from else move.to
+            val (yaw, pitch) = camera(near.view, move.from.onFloor || move.to.onFloor, move.yaw)
+            val lift = liftToFloor()
+            bones.forEachIndexed { b, bone ->
+                val p = turned(Mat4.translation(globals, bone * 16), yaw, pitch)
+                xs[b][i] = (p.x - hip.x) / skeleton.torsoLength
+                ys[b][i] = (p.y + lift - hip.y) / skeleton.torsoLength
+            }
+        }
+        val all = bones.indices.map { JointTrail(xs[it], ys[it]) }
+        MoveTrails.pick(MoveTrails.Joints(all[0], all.subList(1, 3), all.subList(3, 5), all.subList(5, 7), all[7]))
+    }
+
+    /** Points out where the figure drawn at ([x], [y]) goes next, from [blend] of the way on. */
+    fun drawArrows(canvas: Canvas, from: PoseGuide, to: PoseGuide, blend: Float, x: Float, y: Float, scale: Float, yaw: Float?) {
+        for (trail in trailsOf(Move(from, to, yaw))) arrows.draw(canvas, trail, blend, x, y, scale * FIT)
+    }
+
+    private fun turned(p: Vec3, yawDeg: Float, pitchDeg: Float): Vec3 {
+        val yaw = Math.toRadians(yawDeg.toDouble())
+        val pitch = Math.toRadians(pitchDeg.toDouble())
+        val wy = p.y - skeleton.restHipCentre.y
+        val z = (-p.x * sin(yaw) + p.z * cos(yaw)).toFloat()
+        return Vec3(
+            (p.x * cos(yaw) + p.z * sin(yaw)).toFloat(),
+            (wy * cos(pitch) - z * sin(pitch)).toFloat() + skeleton.restHipCentre.y,
+            (wy * sin(pitch) + z * cos(pitch)).toFloat(),
+        )
+    }
+
+    /** How far the skinned figure has to rise for its lowest point to rest on the floor. */
+    private fun liftToFloor(): Float {
+        var lowest = Float.MAX_VALUE
+        for (v in 0 until vertexCount) lowest = min(lowest, world[v * 3 + 1])
+        return restFloor - lowest + pose.clearance
+    }
+
+    private fun skinBlend(from: PoseGuide, to: PoseGuide, t: Float, vitalityPhase: Float) {
+        if (t <= 0.001f || from === to) return skinGuide(from, vitalityPhase)
+        if (t >= 0.999f) return skinGuide(to, vitalityPhase)
+        FigurePoser.fromGuide(skeleton, from, poseA)
+        FigurePoser.fromGuide(skeleton, to, poseB)
+        FigurePoser.slerp(poseA, poseB, t, pose, skeleton.followLag)
+        if (vitalityPhase != 0f) FigurePoser.addVitality(skeleton, pose, vitalityPhase)
+        skinVertices()
+        skinnedGuide = null
+    }
+
     private fun skinGuide(guide: PoseGuide, vitalityPhase: Float) {
         if (guide == skinnedGuide && vitalityPhase == skinnedVitality) return
         FigurePoser.fromGuide(skeleton, guide, pose)
@@ -367,23 +509,26 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
     ) {
         var lowest = Float.MAX_VALUE
         for (v in 0 until vertexCount) lowest = min(lowest, world[v * 3 + 1])
-        if (yawOverrideDegrees != null) {
-            toView(yawOverrideDegrees, 3f)
-        } else {
-            when (guideView) {
-                GuideView.FRONT -> toView(
-                    if (onFloor) 6f else STUDIO_STANDING_YAW_DEG,
-                    if (onFloor) STUDIO_FLOOR_PITCH_DEG else STUDIO_STANDING_PITCH_DEG,
-                )
-                // Gentle 3/4 profile (14 deg off pure 90) so both limbs and exercise mat read with real 3D depth.
-                GuideView.FACING_RIGHT -> toView(STUDIO_SIDE_YAW_DEG, STUDIO_FLOOR_PITCH_DEG)
-                GuideView.FACING_LEFT -> toView(-STUDIO_SIDE_YAW_DEG, STUDIO_FLOOR_PITCH_DEG)
-            }
-        }
+        turnToView(guideView, onFloor, yawOverrideDegrees)
         drawFull(
             canvas, x, y, scale, tones, lift = restFloor - lowest + pose.clearance, lowest = restFloor, onFloor = onFloor,
             muscles = muscles, musclePulse = musclePulse, hasFormStatus = hasFormStatus, anatomyStyle = anatomyStyle,
         )
+    }
+
+    private fun turnToView(guideView: GuideView, onFloor: Boolean, yaw: Float?) {
+        val (y, p) = camera(guideView, onFloor, yaw)
+        toView(y, p)
+    }
+
+    /** The turn and tilt of the studio camera, in degrees. */
+    private fun camera(guideView: GuideView, onFloor: Boolean, yaw: Float?): Pair<Float, Float> = when {
+        yaw != null -> yaw to 3f
+        guideView == GuideView.FRONT ->
+            if (onFloor) 6f to STUDIO_FLOOR_PITCH_DEG else STUDIO_STANDING_YAW_DEG to STUDIO_STANDING_PITCH_DEG
+        // Gentle 3/4 profile (14 deg off pure 90) so both limbs and exercise mat read with real 3D depth.
+        guideView == GuideView.FACING_RIGHT -> STUDIO_SIDE_YAW_DEG to STUDIO_FLOOR_PITCH_DEG
+        else -> -STUDIO_SIDE_YAW_DEG to STUDIO_FLOOR_PITCH_DEG
     }
 
     /** Draws the figure already turned into [view], with the rest pose's hip centre at ([x], [y]). */
@@ -777,8 +922,17 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
         const val RIGHT_LEG = 4
         const val GROUPS = 5
 
+        /** Poses and moves measured once; a session comes back to the same few. */
+        private const val CACHED_POSES = 48
+        private const val TRAIL_POINTS = 9
+
+        private fun <K, V> lru(size: Int): MutableMap<K, V> = object : LinkedHashMap<K, V>(size, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<K, V>) = this.size > size
+        }
+
         /** The mannequin's arms are longer than the guide's, so it is drawn a little smaller to stay in frame. */
-        private const val FIT = 0.9f
+        /** The figure is drawn this much smaller than the flat one it replaces. */
+        const val FIT = 0.9f
 
         /** Natural studio 3/4 angles (degrees) so every standing & floor move shows crisp 3D depth. */
         private const val STUDIO_STANDING_YAW_DEG = 13f

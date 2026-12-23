@@ -526,6 +526,7 @@ internal class DeskExerciseDetector(private var exercise: DeskExercise) {
         val torso = pose.torsoHeight
         val scY = pose.shoulderCenter.y
         var rep = false
+        var fault: SpokenFault? = null
         val cue: String
 
         when (exercise.trackingKind) {
@@ -782,6 +783,7 @@ internal class DeskExerciseDetector(private var exercise: DeskExercise) {
                     cue = cues.start
                 } else if (primed && progress >= 1f - band && !kneeStraight) {
                     cue = tr("Keep the knee straight as you lift", "هنگام بالا بردن، زانو را صاف نگه دار")
+                    fault = SpokenFault("leg_straight")
                 } else if (primed && progress >= 1f - band && cooldownMs == 0L) {
                     rep = true
                     primed = false
@@ -796,7 +798,7 @@ internal class DeskExerciseDetector(private var exercise: DeskExercise) {
                 cue = tr("Hold steady", "ثابت نگه دار")
             }
         }
-        return TrackUpdate(rep, false, cue, repSide = if (rep) lastSide else 0)
+        return TrackUpdate(rep, false, cue, repSide = if (rep) lastSide else 0, fault = fault)
     }
 
     /** The quad set: held while both legs lie straight along the floor. */

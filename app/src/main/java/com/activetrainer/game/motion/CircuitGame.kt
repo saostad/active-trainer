@@ -5,6 +5,7 @@ import android.graphics.Paint
 import androidx.core.graphics.ColorUtils
 import com.activetrainer.audio.MusicMood
 import com.activetrainer.audio.SoundFx
+import com.activetrainer.audio.VoiceClip
 import com.activetrainer.audio.VoiceCue
 import com.activetrainer.game.Game
 import com.activetrainer.game.GameEffects
@@ -20,6 +21,7 @@ import com.activetrainer.i18n.tr
 import com.activetrainer.pose.FrameTransform
 import com.activetrainer.pose.TrackedPlayer
 import com.activetrainer.settings.AppSettings
+import com.activetrainer.trainer.ExerciseLogEntry
 import kotlin.math.PI
 import kotlin.math.ceil
 import kotlin.math.min
@@ -59,6 +61,8 @@ internal class CircuitLogic(
     /** Seconds held in position, or kept moving in a timed move. */
     val activeSeconds = IntArray(size)
     private val activeMs = LongArray(size)
+    private val activeMsBefore = LongArray(size)
+    private val log = StepLog(size)
 
     private val detectors = Array(size) { CircuitDetector(schedule.first().move) }
     val formCoach = SessionFormCoach(playerCount, form).apply { startMove(schedule.first().move) }
@@ -101,8 +105,17 @@ internal class CircuitLogic(
         events.clear()
     }
 
+    private fun result(slot: Int) = StepLog.Result(
+        stepReps[slot], ((activeMs[slot] - activeMsBefore[slot]) / 1000L).toInt(), formCoach.stepGoodReps[slot], formCoach.stepJudgedReps[slot],
+    )
+
+    /** What [slot] did in each move so far. */
+    fun entries(slot: Int): List<ExerciseLogEntry> =
+        log.entries(slot, currentStep.move.moveKey, stageElapsedMs, if (stage == CircuitStage.WORK) result(slot) else null)
+
     private fun startStep() {
         stepReps.fill(0)
+        activeMs.copyInto(activeMsBefore)
         detectors.forEach { it.reset(currentStep.move) }
         formCoach.startMove(currentStep.move)
         lastUpdates.fill(null)
@@ -136,6 +149,7 @@ internal class CircuitLogic(
             }
 
             if (stageElapsedMs < stageDurationMs) continue
+            if (working) log.finish(currentStep.move.moveKey, currentStep.workMs, ::result)
             if (stage == CircuitStage.REST) {
                 stage = CircuitStage.WORK
                 stageElapsedMs = 0L
@@ -166,6 +180,7 @@ internal class CircuitGame(
     settings: AppSettings,
     private val sound: SoundFx,
     private val progressRepo: GameProgressRepository? = null,
+    memory: CoachMemory = CoachMemory.Session(),
     private val program: CircuitProgram,
 ) : Game {
     override val kind = when (program) {
@@ -174,8 +189,34 @@ internal class CircuitGame(
         CircuitProgram.BACK_CORE -> GameKind.BACK_CORE
     }
 
-    private val schedule = CircuitPlanner.build(program, settings)
-    private val durationMinutes = CircuitPlanner.minutes(program, settings)
+    private val planned = CircuitPlanner.build(program, settings)
+    private val voice = SessionVoice(
+        steps = planned.map { step ->
+            SpokenStep(
+                move = step.move.moveKey,
+                restMs = step.restMs,
+                workMs = step.workMs,
+                opener = when (step.rest) {
+                    CircuitRest.MARCH -> VoiceCue.REST_MARCH
+                    CircuitRest.WATER_BREAK -> VoiceCue.REST_WATER
+                    CircuitRest.GET_READY -> if (program == CircuitProgram.BACK_CORE) VoiceCue.REST_BREATHE else VoiceCue.WORKOUT_REST
+                    CircuitRest.NONE -> null
+                },
+                openerNeeded = step.rest == CircuitRest.WATER_BREAK || step.rest == CircuitRest.MARCH,
+                onFloor = step.move.onFloor || step.move.sideOn,
+            )
+        },
+        style = if (program == CircuitProgram.BACK_CORE) CoachStyle.BACK else CoachStyle.WORKOUT,
+        config = SpokenCoachConfig.from(settings),
+        memory = memory,
+        out = SoundCoachOutput(sound),
+        countdownSeconds = settings.countdownSeconds,
+    )
+    private val schedule = planned.mapIndexed { i, step ->
+        val pauseMs = voice.scripts[i].pauseMs
+        step.copy(restMs = pauseMs, rest = if (step.rest == CircuitRest.NONE && pauseMs > 0L) CircuitRest.GET_READY else step.rest)
+    }
+    private val durationMinutes = wholeMinutes(schedule.sumOf { it.totalMs })
     private val logic = CircuitLogic(
         schedule = schedule,
         tolerance = settings.poseTolerancePercent / 100f,
@@ -183,12 +224,8 @@ internal class CircuitGame(
         form = FormCheckConfig.from(settings),
     )
 
-    private val countdownTotalMs = settings.countdownSeconds * 1000L
-    private var countdownRemainingMs = countdownTotalMs
-    private var hasStarted = false
-    private var lastCountdownTick = -1
-    private var lastStageTick = -1
-    private var lastBreathInhaling: Boolean? = null
+    private val hasStarted: Boolean get() = voice.started
+    private val breathMs = (settings.breathCycleSeconds * 1000f).toLong()
     private val hud = SessionHud()
     private val participants = sortedSetOf<Int>()
     private val angles = AngleOverlay()
@@ -199,6 +236,7 @@ internal class CircuitGame(
 
     private val fx = GameEffects()
     private val shapes = PartyCanvas()
+    private val coachStage = CoachStage(hud, shapes)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
     /** Debug only: draws every demo pose (or muscle map) on a page of a grid instead of the session, to check them by eye. */
@@ -221,7 +259,7 @@ internal class CircuitGame(
             return when (step.rest) {
                 CircuitRest.MARCH -> KeyCycle.guide(CircuitMove.MARCH, KeyCycle.at(CircuitMove.MARCH, logic.stageElapsedMs))
                 CircuitRest.WATER_BREAK -> {
-                    val breath = computeBreathState(logic.stageElapsedMs)
+                    val breath = computeBreathState(logic.stageElapsedMs, breathMs)
                     WorkoutGuides.BREATHE_EXHALE.lerp(WorkoutGuides.BREATHE_INHALE, breath.level)
                 }
                 CircuitRest.GET_READY, CircuitRest.NONE -> step.move.keys.first().guide
@@ -229,8 +267,7 @@ internal class CircuitGame(
         }
 
     internal fun debugJumpTo(moveName: String?, restStage: Boolean) {
-        hasStarted = true
-        countdownRemainingMs = 0L
+        voice.begin()
         val stepNumber = moveName?.toIntOrNull()
         val targetIdx = if (moveName == null) {
             if (restStage && schedule.size > 1) 1 else 0
@@ -267,44 +304,10 @@ internal class CircuitGame(
         lastPoses = poses
         showJointAngles = settings.showJointAngles
 
-        if (!hasStarted) {
-            if (poses.isEmpty()) return
-            if (countdownRemainingMs > 0L) {
-                countdownRemainingMs = (countdownRemainingMs - dtMs).coerceAtLeast(0L)
-                val sec = ceil(countdownRemainingMs / 1000.0).toInt()
-                if (sec > 0 && sec != lastCountdownTick) {
-                    if (settings.soundOn) sound.play(SoundFx.Sfx.TICK)
-                    VoiceCue.forCountdown(sec)?.let { sound.speak(it, interrupt = true) }
-                    lastCountdownTick = sec
-                }
-                if (countdownRemainingMs > 0L) return
-            }
-            hasStarted = true
-            if (settings.soundOn) sound.play(SoundFx.Sfx.GO)
-            sound.speak(VoiceCue.COUNT_GO, interrupt = true)
-        }
-
+        voice.configure(settings)
+        if (!voice.countIn(dtMs, poses.isNotEmpty())) return
         logic.advance(dtMs, poses)
-
-        val step = logic.currentStep
-        val breathing = (logic.stage == CircuitStage.REST && step.rest == CircuitRest.WATER_BREAK) ||
-            (logic.stage == CircuitStage.WORK && step.move.count == CircuitCount.HOLD)
-        if (breathing && logic.stageElapsedMs >= 2_500L && logic.stageSecondsLeft > 3) {
-            val inhaling = computeBreathState(logic.stageElapsedMs).inhaling
-            if (inhaling != lastBreathInhaling) {
-                lastBreathInhaling = inhaling
-                sound.speak(if (inhaling) VoiceCue.BREATHE_IN else VoiceCue.BREATHE_OUT, minGapMs = 3_000L)
-            }
-        }
-
-        val secLeft = logic.stageSecondsLeft
-        if (secLeft in 1..3 && secLeft != lastStageTick) {
-            lastStageTick = secLeft
-            if (settings.soundOn) sound.play(SoundFx.Sfx.TICK)
-            VoiceCue.forCountdown(secLeft)?.let { sound.speak(it, interrupt = true) }
-        } else if (secLeft > 3) {
-            lastStageTick = -1
-        }
+        if (!logic.isComplete) voice.frame(dtMs, voiceFrame(poses))
 
         for (ev in logic.consumeEvents()) {
             when (ev) {
@@ -312,33 +315,52 @@ internal class CircuitGame(
                     if (settings.soundOn) sound.play(if (ev.stepReps % 5 == 0) SoundFx.Sfx.COMBO_UP else SoundFx.Sfx.COLLECT)
                     fx.burst(hud.primaryMetricX, hud.primaryMetricY, ParticleStyle.RING, 1, Studio.ACCENT, size = 18f, lifeMs = 520L)
                 }
-                CircuitEvent.ENTER_WORK -> {
-                    lastStageTick = -1
-                    lastBreathInhaling = null
-                    if (settings.soundOn) sound.play(SoundFx.Sfx.GO)
-                    sound.speak(VoiceCue.COUNT_GO, interrupt = true)
-                }
-                is CircuitEvent.ENTER_REST -> {
-                    lastStageTick = -1
-                    lastBreathInhaling = null
-                    if (settings.soundOn) sound.play(SoundFx.Sfx.UNLOCK)
-                    if (ev.rest != CircuitRest.MARCH) sound.speak(VoiceCue.REST_BREATHE, interrupt = true)
-                }
+                CircuitEvent.ENTER_WORK -> if (settings.soundOn) sound.play(SoundFx.Sfx.GO)
+                is CircuitEvent.ENTER_REST -> if (settings.soundOn) sound.play(SoundFx.Sfx.UNLOCK)
                 CircuitEvent.SESSION_COMPLETE -> {
                     val bestReps = logic.totalReps.maxOrNull() ?: 0
                     val bestActive = logic.activeSeconds.maxOrNull() ?: 0
                     val target = (schedule.size * 2).coerceAtLeast(8)
                     progressRepo?.recordRound(kind, bestReps + bestActive / 2, target = target, won = true, bestStreak = bestReps)
                     if (settings.soundOn) sound.play(SoundFx.Sfx.STAR_AWARD)
-                    sound.speak(VoiceCue.YOGA_COMPLETE, interrupt = true)
+                    voice.finish(closingLine)
                 }
             }
         }
     }
 
+    override val closingLine: VoiceClip = if (program == CircuitProgram.BACK_CORE) VoiceCue.DONE_BACK else VoiceCue.WORKOUT_COMPLETE
+
+    override fun waitForPerson(dtMs: Long, settings: AppSettings) {
+        voice.configure(settings)
+        voice.waitForPerson(dtMs)
+    }
+
+    override fun resumed(clip: VoiceClip) = voice.resumed(clip)
+
+    override fun exerciseLogs(): List<ExerciseLogEntry> = logic.entries(participants.firstOrNull() ?: 0)
+
+    private fun voiceFrame(poses: Map<Int, MotionPose>): VoiceFrame {
+        val step = logic.currentStep
+        val working = logic.stage == CircuitStage.WORK
+        val holds = step.move.count == CircuitCount.HOLD
+        val breathes = if (working) holds else step.rest == CircuitRest.WATER_BREAK || program == CircuitProgram.BACK_CORE
+        return VoiceFrame(
+            step = step.index,
+            working = working,
+            stageMs = logic.stageElapsedMs,
+            leftMs = (if (working) step.workMs else step.restMs) - logic.stageElapsedMs,
+            inhaling = if (breathes) computeBreathState(logic.stageElapsedMs, breathMs).inhaling else null,
+            people = participants.filter { it in poses }.map {
+                logic.formCoach.personForm(it, logic.lastUpdates[it], logic.stepReps[it], holds, ownMistake = holds && step.move.onFloor)
+            },
+            seen = poses.isNotEmpty(),
+        )
+    }
+
     override fun summary(): GameSummary {
         val phaseLabel = when {
-            !hasStarted && countdownRemainingMs == countdownTotalMs -> "Waiting for player"
+            voice.waiting -> "Waiting for player"
             !hasStarted -> "Get ready"
             logic.isComplete -> tr("${kind.title} Complete", "${kind.title} کامل شد")
             else -> tr("$durationMinutes min ${kind.title}", "${kind.title} ${AppLocale.num(durationMinutes)} دقیقه‌ای")
@@ -362,7 +384,7 @@ internal class CircuitGame(
             return
         }
         if (!hasStarted) {
-            if (countdownRemainingMs == countdownTotalMs) drawWaiting(canvas) else drawCountdown(canvas)
+            if (voice.waiting) drawWaiting(canvas) else drawCountdown(canvas)
             return
         }
 
@@ -406,7 +428,7 @@ internal class CircuitGame(
 
         val update = logic.lastUpdates.firstOrNull { it != null }
         val aligned = !isRest && logic.lastUpdates.any { it?.stretchAligned == true }
-        val breath = computeBreathState(logic.stageElapsedMs)
+        val breath = computeBreathState(logic.stageElapsedMs, breathMs)
         val shown = frame.shownKey
         val waterBreak = isRest && step.rest == CircuitRest.WATER_BREAK
         val muscles = when {
@@ -460,9 +482,10 @@ internal class CircuitGame(
         } else {
             null
         }
-        hud.drawCoach(canvas, card) { c, cx, cy, scale ->
+        val moving = if (isRest) null else move.demoAt(logic.stageElapsedMs)
+        coachStage.draw(canvas, card, voice, move.moveKey, pulsePhase, moving = moving) { c, cx, cy, scale ->
             when {
-                !isRest -> move.demoAt(logic.stageElapsedMs).draw(c, shapes, cx, cy, scale, pulsePhase, status)
+                moving != null -> moving.draw(c, shapes, cx, cy, scale, pulsePhase, status)
                 waterBreak -> {
                     paint.color = ColorUtils.setAlphaComponent(Studio.CALM, (24 + breath.level * 40).toInt())
                     c.drawCircle(cx, cy - scale * 0.6f, scale * (0.9f + breath.level * 0.5f), paint)
@@ -558,8 +581,9 @@ internal class CircuitGame(
     }
 
     private fun drawCountdown(canvas: Canvas) {
-        val num = ceil(countdownRemainingMs / 1000.0).toInt().coerceAtLeast(1)
-        val frac = ((countdownRemainingMs % 1000L).let { if (it == 0L) 1000L else it }) / 1000f
+        val left = voice.countdownLeftMs
+        val num = ceil(left / 1000.0).toInt().coerceAtLeast(1)
+        val frac = ((left % 1000L).let { if (it == 0L) 1000L else it }) / 1000f
         hud.drawCountdown(canvas, num, frac, tr("Get ready", "آماده شوید"), logic.currentStep.move.title)
     }
 
@@ -597,6 +621,8 @@ internal class CircuitGame(
         )
     }
 
+    private val galleryCompare = CompareStage()
+
     private fun drawGallery(canvas: Canvas, page: Int) {
         val columns = galleryColumns
         val rows = if (columns <= 2) 1 else 3
@@ -617,6 +643,18 @@ internal class CircuitGame(
                 PoseGuide.REST.draw(canvas, shapes, cx - cellW * 0.20f, top + cellH * 0.50f, s, Studio.FIGURE, muscles = muscles, yawOverrideDegrees = 0f)
                 PoseGuide.REST.draw(canvas, shapes, cx + cellW * 0.20f, top + cellH * 0.50f, s, Studio.FIGURE, muscles = muscles, yawOverrideDegrees = 180f)
                 Studio.text(canvas, m.name, cx, top + cellH - 14f, 22f, Studio.TEXT, Studio.Weight.MEDIUM, Paint.Align.CENTER)
+            }
+            return
+        }
+
+        if (galleryGroup.equals("mistakes", ignoreCase = true)) {
+            // Every family's mistake beside the right way, as the coach shows it.
+            val demos = com.activetrainer.audio.CoachLines.moves.distinctBy { it.family }.mapNotNull { m -> CoachDemos.of(m.key)?.mistake?.let { m.family to it } }
+            demos.drop(page * perPage).take(perPage).forEachIndexed { i, (family, mistake) ->
+                val left = (i % columns) * cellW + 8f
+                val top = (i / columns) * cellH + 4f
+                galleryCompare.draw(canvas, mistake, 1_000L, left, top, left + cellW - 16f, top + cellH - 44f)
+                Studio.text(canvas, family, left + cellW / 2f, top + cellH - 14f, 24f, Studio.TEXT, Studio.Weight.MEDIUM, Paint.Align.CENTER)
             }
             return
         }

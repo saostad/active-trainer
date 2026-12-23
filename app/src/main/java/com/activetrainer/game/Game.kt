@@ -1,11 +1,12 @@
 package com.activetrainer.game
 
-import android.content.Context
 import android.graphics.Canvas
 import com.activetrainer.audio.MusicMood
 import com.activetrainer.audio.SoundFx
+import com.activetrainer.audio.VoiceClip
 import com.activetrainer.game.motion.CircuitGame
 import com.activetrainer.game.motion.CircuitProgram
+import com.activetrainer.game.motion.CoachMemory
 import com.activetrainer.game.motion.DeskReliefGame
 import com.activetrainer.game.motion.MorningWorkoutGame
 import com.activetrainer.game.motion.ReliefProgram
@@ -16,6 +17,7 @@ import com.activetrainer.i18n.tr
 import com.activetrainer.pose.FrameTransform
 import com.activetrainer.pose.TrackedPlayer
 import com.activetrainer.settings.AppSettings
+import com.activetrainer.trainer.ExerciseLogEntry
 
 /** Sessions draw into a fixed 16:9 space; each screen scales it to fit (letterboxed). */
 object GameSpace {
@@ -62,6 +64,18 @@ interface Game {
     /** Drawn after the body skeletons, for readouts that sit on the user's body. */
     fun drawForeground(canvas: Canvas) {}
     fun summary(): GameSummary
+
+    /** Runs instead of [update] while the session waits for its first person to come into view. */
+    fun waitForPerson(dtMs: Long, settings: AppSettings) {}
+
+    /** The session goes on after a pause in which [clip] was said. */
+    fun resumed(clip: VoiceClip) {}
+
+    /** The sentence the session ends with, said as it finishes. */
+    val closingLine: VoiceClip? get() = null
+
+    /** What the first person did, move by move, up to now. */
+    fun exerciseLogs(): List<ExerciseLogEntry> = emptyList()
     fun release() {}
 }
 
@@ -131,6 +145,9 @@ enum class GameKind(
         "Rehab", "توانبخشی", 4, 0xFF22D3EE.toInt(), 0xFF818CF8.toInt(),
     );
 
+    /** A therapy session, where it matters how much something hurts before and after. */
+    val therapy: Boolean get() = this == KNEE_CARE || this == BACK_CORE || this == HAND_CARE
+
     val title: String get() = tr(enTitle, faTitle)
     val description: String get() = tr(enDescription, faDescription)
     val category: String get() = tr(enCategory, faCategory)
@@ -158,19 +175,19 @@ enum class GameKind(
         settings: AppSettings,
         sound: SoundFx,
         progress: GameProgressRepository? = null,
-        @Suppress("UNUSED_PARAMETER") context: Context? = null,
+        memory: CoachMemory = CoachMemory.Session(),
     ): Game {
         val limited = settings.copy(maxPlayers = playerLimit(settings.maxPlayers))
         return when (this) {
-            YOGA_TRAINER -> YogaTrainerGame(limited, sound, progress)
-            YOGA_FLOW -> YogaFlowGame(limited, sound, progress)
-            MORNING_WORKOUT -> MorningWorkoutGame(limited, sound, progress)
-            DESK_RELIEF -> DeskReliefGame(limited, sound, progress)
-            HAND_CARE -> DeskReliefGame(limited, sound, progress, ReliefProgram.HAND)
-            KNEE_CARE -> DeskReliefGame(limited, sound, progress, ReliefProgram.KNEE)
-            FULL_BODY_BURN -> CircuitGame(limited, sound, progress, CircuitProgram.FULL_BODY_BURN)
-            LOW_IMPACT_CARDIO -> CircuitGame(limited, sound, progress, CircuitProgram.LOW_IMPACT_CARDIO)
-            BACK_CORE -> CircuitGame(limited, sound, progress, CircuitProgram.BACK_CORE)
+            YOGA_TRAINER -> YogaTrainerGame(limited, sound, progress, memory)
+            YOGA_FLOW -> YogaFlowGame(limited, sound, progress, memory)
+            MORNING_WORKOUT -> MorningWorkoutGame(limited, sound, progress, memory)
+            DESK_RELIEF -> DeskReliefGame(limited, sound, progress, memory)
+            HAND_CARE -> DeskReliefGame(limited, sound, progress, memory, ReliefProgram.HAND)
+            KNEE_CARE -> DeskReliefGame(limited, sound, progress, memory, ReliefProgram.KNEE)
+            FULL_BODY_BURN -> CircuitGame(limited, sound, progress, memory, CircuitProgram.FULL_BODY_BURN)
+            LOW_IMPACT_CARDIO -> CircuitGame(limited, sound, progress, memory, CircuitProgram.LOW_IMPACT_CARDIO)
+            BACK_CORE -> CircuitGame(limited, sound, progress, memory, CircuitProgram.BACK_CORE)
         }
     }
 }

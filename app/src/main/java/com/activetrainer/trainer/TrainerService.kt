@@ -1,10 +1,13 @@
 package com.activetrainer.trainer
 
+import com.activetrainer.game.GameKind
+import com.activetrainer.game.motion.CoachMemory
 import com.activetrainer.settings.AppSettings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.time.Year
+import kotlin.math.roundToInt
 
 /** Pending post-session check-in awaiting the user's 1-tap RPE / pain response. */
 data class PendingCheckIn(
@@ -24,6 +27,12 @@ class TrainerService(
     private val clock: () -> Long = System::currentTimeMillis,
     private val currentYear: () -> Int = { Year.now().value },
 ) {
+    /** Which moves the active person, or the guests together, already had explained in full. */
+    val coachMemory: CoachMemory = object : CoachMemory {
+        override fun timesExplained(family: String): Int = repository.timesExplained(family)
+        override fun markExplained(family: String) = repository.markExplained(family)
+    }
+
     private val _pendingCheckIn = MutableStateFlow<PendingCheckIn?>(null)
     val pendingCheckIn: StateFlow<PendingCheckIn?> = _pendingCheckIn.asStateFlow()
 
@@ -122,24 +131,44 @@ class TrainerService(
         _pendingCheckIn.value = null
     }
 
-    /** Logs a classic free session (e.g. Yoga Flow, Morning Workout) under the active profile's history. */
-    fun recordFreeSession(sessionTitle: String, startedAtMs: Long, durationMs: Long, totalReps: Int = 0) {
-        val active = repository.activeProfile ?: return
-        if (durationMs < 5_000L) return
+    /**
+     * Logs a classic free session (e.g. Yoga Flow, Knee Care) under the active profile's history, with what was done
+     * in each of its moves. Returns the record, or null when nobody is signed in or it was too short to keep.
+     */
+    fun recordFreeSession(
+        kind: GameKind,
+        startedAtMs: Long,
+        durationMs: Long,
+        totalReps: Int = 0,
+        exercises: List<ExerciseLogEntry> = emptyList(),
+        painBefore: Int? = null,
+    ): WorkoutSessionRecord? {
+        val active = repository.activeProfile ?: return null
+        if (durationMs < 5_000L) return null
+        require(painBefore == null || painBefore in PainScale.RANGE) { "Pain must be ${PainScale.RANGE}, was $painBefore" }
         val now = clock()
-        repository.recordSession(
-            WorkoutSessionRecord(
-                profileId = active.id,
-                startedAtMs = startedAtMs,
-                completedAtMs = now,
-                sessionTitle = sessionTitle,
-                mode = TrainerSessionMode.FREE_SESSION,
-                totalReps = totalReps,
-                goodFormPercent = null,
-                durationMs = durationMs,
-                provenance = PlanProvenance(PlanSource.HUMAN, "free-session", now),
-            ),
+        val judged = exercises.sumOf { it.judgedReps }
+        val record = WorkoutSessionRecord(
+            profileId = active.id,
+            startedAtMs = startedAtMs,
+            completedAtMs = now,
+            sessionTitle = kind.title,
+            mode = TrainerSessionMode.FREE_SESSION,
+            totalReps = totalReps,
+            goodFormPercent = if (judged > 0) (exercises.sumOf { it.goodFormReps } * 100f / judged).roundToInt().coerceIn(0, 100) else null,
+            durationMs = durationMs,
+            provenance = PlanProvenance(PlanSource.HUMAN, "free-session", now),
+            exercises = exercises,
+            painBefore = painBefore,
+            gameKind = kind,
         )
+        return record.takeIf { repository.recordSession(it) }
+    }
+
+    /** Stores how much it hurts after [session]. */
+    fun recordPainAfter(session: WorkoutSessionRecord, after: Int): Boolean {
+        require(after in PainScale.RANGE) { "Pain must be ${PainScale.RANGE}, was $after" }
+        return repository.updateSessionPain(session.profileId, session.id, session.painBefore, after)
     }
 
     fun clearLastAdaptation() {

@@ -61,6 +61,8 @@ internal class HandCoachPlan private constructor(
     private val hops: List<Hop>,
     val introMs: Long,
     val totalMs: Long,
+    /** The last line of a full explanation; null when the move is only named. */
+    val lastExplained: HandCoachLine?,
 ) {
     /** The way to running stop [stop], which begins [atMs] in. Stop 0 is the way in from the demonstration's entry pose. */
     internal data class Hop(val atMs: Long, val stop: Int, val moveMs: Long) {
@@ -203,7 +205,10 @@ internal class HandCoachPlan private constructor(
                 n++
             }
             if (soonAt >= introMs) say(HAND_SOON, soonAt)
-            return HandCoachPlan(demo, lines.sortedBy { it.atMs }, intro.hops, introMs, totalMs)
+            return HandCoachPlan(
+                demo, lines.sortedBy { it.atMs }, intro.hops, introMs, totalMs,
+                lastExplained = intro.lines.lastOrNull { it.line in script.explain.drop(1) }?.line,
+            )
         }
     }
 }

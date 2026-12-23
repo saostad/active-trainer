@@ -6,6 +6,7 @@ import android.graphics.Paint
 import androidx.core.graphics.ColorUtils
 import com.activetrainer.audio.MusicMood
 import com.activetrainer.audio.SoundFx
+import com.activetrainer.audio.VoiceClip
 import com.activetrainer.audio.VoiceCue
 import com.activetrainer.game.Game
 import com.activetrainer.game.GameEffects
@@ -21,6 +22,7 @@ import com.activetrainer.i18n.tr
 import com.activetrainer.pose.FrameTransform
 import com.activetrainer.pose.TrackedPlayer
 import com.activetrainer.settings.AppSettings
+import com.activetrainer.trainer.ExerciseLogEntry
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.abs
@@ -30,8 +32,7 @@ import kotlin.math.sin
 
 internal data class BreathState(val level: Float, val inhaling: Boolean)
 
-internal fun computeBreathState(restElapsedMs: Long): BreathState {
-    val cycleMs = 6000L
+internal fun computeBreathState(restElapsedMs: Long, cycleMs: Long): BreathState {
     val phase = (restElapsedMs.coerceAtLeast(0L) % cycleMs) / cycleMs.toFloat()
     val inhaling = phase < 0.5f
     val halfT = if (inhaling) phase * 2f else (1f - phase) * 2f
@@ -71,6 +72,8 @@ internal class MorningWorkoutLogic(
     val stepReps = IntArray(playerCount.coerceAtLeast(1))
     val stretchSeconds = IntArray(playerCount.coerceAtLeast(1))
     private val stretchMsAccum = LongArray(playerCount.coerceAtLeast(1))
+    private val stretchMsBefore = LongArray(playerCount.coerceAtLeast(1))
+    private val log = StepLog(playerCount)
     var caloriesBurned = 0f
         private set
 
@@ -110,7 +113,16 @@ internal class MorningWorkoutLogic(
 
     fun consumeEvents(): List<WorkoutEvent> = events.toList().also { events.clear() }
 
+    private fun result(slot: Int) = StepLog.Result(
+        stepReps[slot], ((stretchMsAccum[slot] - stretchMsBefore[slot]) / 1000L).toInt(), formCoach.stepGoodReps[slot], formCoach.stepJudgedReps[slot],
+    )
+
+    /** What [slot] did in each move so far. */
+    fun entries(slot: Int): List<ExerciseLogEntry> =
+        log.entries(slot, currentStep.exercise.moveKey, stageElapsedMs, if (stage == WorkoutStage.WORK) result(slot) else null)
+
     internal fun jumpTo(targetStepIndex: Int, targetStage: WorkoutStage) {
+        stretchMsAccum.copyInto(stretchMsBefore)
         stepIndex = targetStepIndex.coerceIn(0, schedule.lastIndex)
         stage = if (targetStage == WorkoutStage.REST && currentStep.restMs <= 0L) WorkoutStage.WORK else targetStage
         stageElapsedMs = 0L
@@ -161,6 +173,8 @@ internal class MorningWorkoutLogic(
                 formCoach.startExercise(currentStep.exercise)
                 events += WorkoutEvent.ENTER_WORK
             } else if (stage == WorkoutStage.WORK && stageElapsedMs >= currentStep.workMs) {
+                log.finish(currentStep.exercise.moveKey, currentStep.workMs, ::result)
+                stretchMsAccum.copyInto(stretchMsBefore)
                 if (stepIndex + 1 >= schedule.size) {
                     stage = WorkoutStage.COMPLETE
                     stageElapsedMs = 0L
@@ -189,16 +203,28 @@ internal class MorningWorkoutGame(
     settings: AppSettings,
     private val sound: SoundFx,
     private val progressRepo: GameProgressRepository? = null,
+    memory: CoachMemory = CoachMemory.Session(),
 ) : Game {
     override val kind = GameKind.MORNING_WORKOUT
 
     private val demoHoldMs = settings.workoutDemoHoldMs.toLong()
-    private val durationMinutes = settings.workoutDuration.minutes
-    private val schedule = WorkoutSessionPlanner.buildSchedule(
+    private val planned = WorkoutSessionPlanner.buildSchedule(
         duration = settings.workoutDuration,
         workSeconds = settings.workoutWorkSeconds,
         restSeconds = settings.workoutRestSeconds,
     )
+    private val voice = SessionVoice(
+        steps = planned.map {
+            SpokenStep(it.exercise.moveKey, it.restMs, it.workMs, opener = VoiceCue.WORKOUT_REST, seated = it.exercise.seated, onFloor = it.exercise.seated)
+        },
+        style = CoachStyle.WORKOUT,
+        config = SpokenCoachConfig.from(settings),
+        memory = memory,
+        out = SoundCoachOutput(sound),
+        countdownSeconds = settings.countdownSeconds,
+    )
+    private val schedule = planned.mapIndexed { i, step -> step.copy(restMs = voice.scripts[i].pauseMs) }
+    private val durationMinutes = wholeMinutes(schedule.sumOf { it.totalMs })
     private val logic = MorningWorkoutLogic(
         schedule = schedule,
         tolerance = settings.poseTolerancePercent / 100f,
@@ -206,13 +232,8 @@ internal class MorningWorkoutGame(
         form = FormCheckConfig.from(settings),
     )
 
-    private val countdownTotalMs = settings.countdownSeconds * 1000L
-    private var countdownRemainingMs = countdownTotalMs
-    private var hasStarted = false
-    private var lastCountdownTick = -1
-    private var lastStageTick = -1
-    private var lastBreathInhaling: Boolean? = null
-    private var announcedHalfway = false
+    private val hasStarted: Boolean get() = voice.started
+    private val breathMs = (settings.breathCycleSeconds * 1000f).toLong()
     private val hud = SessionHud()
     private val participants = sortedSetOf<Int>()
     private val angles = AngleOverlay()
@@ -221,6 +242,7 @@ internal class MorningWorkoutGame(
 
     private val fx = GameEffects()
     private val shapes = PartyCanvas()
+    private val coachStage = CoachStage(hud, shapes)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
     /** Smoothly animated pose guide between guideA and guideB, or breathing motion during REST. */
@@ -244,8 +266,7 @@ internal class MorningWorkoutGame(
         }
 
     internal fun debugJumpTo(exerciseName: String?, restStage: Boolean) {
-        hasStarted = true
-        countdownRemainingMs = 0L
+        voice.begin()
         val targetIdx = when {
             exerciseName == null -> if (restStage && schedule.size > 1) 1 else 0
             exerciseName.equals("COOLDOWN", ignoreCase = true) ->
@@ -259,7 +280,7 @@ internal class MorningWorkoutGame(
         logic.jumpTo(targetIdx, targetStage)
     }
 
-    private fun currentBreath(): BreathState = computeBreathState(logic.stageElapsedMs)
+    private fun currentBreath(): BreathState = computeBreathState(logic.stageElapsedMs, breathMs)
 
     override val roundFinished: Boolean get() = logic.isComplete
     override val musicActive: Boolean get() = hasStarted && !roundFinished
@@ -290,58 +311,10 @@ internal class MorningWorkoutGame(
         lastPoses = poses
         showJointAngles = settings.showJointAngles
 
-        if (!hasStarted) {
-            if (poses.isEmpty()) return
-            if (countdownRemainingMs > 0L) {
-                countdownRemainingMs = (countdownRemainingMs - dtMs).coerceAtLeast(0L)
-                val sec = ceil(countdownRemainingMs / 1000.0).toInt()
-                if (sec > 0 && sec != lastCountdownTick) {
-                    if (settings.soundOn) sound.play(SoundFx.Sfx.TICK)
-                    VoiceCue.forCountdown(sec)?.let { sound.speak(it, interrupt = true) }
-                    lastCountdownTick = sec
-                }
-                if (countdownRemainingMs > 0L) return
-            }
-            hasStarted = true
-            if (settings.soundOn) sound.play(SoundFx.Sfx.GO)
-            sound.speak(VoiceCue.WORKOUT_GO, interrupt = true)
-            lastBreathInhaling = null
-            announcedHalfway = false
-        }
-
+        voice.configure(settings)
+        if (!voice.countIn(dtMs, poses.isNotEmpty())) return
         logic.advance(dtMs, poses)
-
-        // Breathing voice cues during rest breaks and cool-down stretches
-        val isBreathingStage = logic.stage == WorkoutStage.REST ||
-            (logic.stage == WorkoutStage.WORK && logic.currentStep.exercise.phase == WorkoutPhase.COOLDOWN)
-        if (isBreathingStage && logic.stageElapsedMs >= 2_500L && logic.stageSecondsLeft > 3) {
-            val inhaling = currentBreath().inhaling
-            if (inhaling != lastBreathInhaling) {
-                lastBreathInhaling = inhaling
-                sound.speak(
-                    if (inhaling) VoiceCue.BREATHE_IN else VoiceCue.BREATHE_OUT,
-                    minGapMs = 2_800L,
-                )
-            }
-        }
-        if (logic.stage == WorkoutStage.WORK &&
-            logic.currentStep.exercise.phase != WorkoutPhase.COOLDOWN &&
-            !announcedHalfway &&
-            logic.currentStep.workMs >= 25_000L &&
-            logic.stageProgress >= 0.5f
-        ) {
-            announcedHalfway = true
-            sound.speak(VoiceCue.WORKOUT_HALFWAY, minGapMs = 3_000L)
-        }
-
-        val secLeft = logic.stageSecondsLeft
-        if (secLeft in 1..3 && secLeft != lastStageTick) {
-            lastStageTick = secLeft
-            if (settings.soundOn) sound.play(SoundFx.Sfx.TICK)
-            VoiceCue.forCountdown(secLeft)?.let { sound.speak(it, interrupt = true) }
-        } else if (secLeft > 3) {
-            lastStageTick = -1
-        }
+        if (!logic.isComplete) voice.frame(dtMs, voiceFrame(poses))
 
         for (ev in logic.consumeEvents()) {
             when (ev) {
@@ -351,20 +324,8 @@ internal class MorningWorkoutGame(
                     }
                     fx.burst(hud.primaryMetricX, hud.primaryMetricY, ParticleStyle.RING, 1, Studio.ACCENT, size = 18f, lifeMs = 520L)
                 }
-                WorkoutEvent.ENTER_WORK -> {
-                    lastStageTick = -1
-                    lastBreathInhaling = null
-                    announcedHalfway = false
-                    if (settings.soundOn) sound.play(SoundFx.Sfx.GO)
-                    sound.speak(VoiceCue.WORKOUT_GO, interrupt = true)
-                }
-                WorkoutEvent.ENTER_REST -> {
-                    lastStageTick = -1
-                    lastBreathInhaling = null
-                    announcedHalfway = false
-                    if (settings.soundOn) sound.play(SoundFx.Sfx.UNLOCK)
-                    sound.speak(VoiceCue.WORKOUT_REST, interrupt = true)
-                }
+                WorkoutEvent.ENTER_WORK -> if (settings.soundOn) sound.play(SoundFx.Sfx.GO)
+                WorkoutEvent.ENTER_REST -> if (settings.soundOn) sound.play(SoundFx.Sfx.UNLOCK)
                 WorkoutEvent.SESSION_COMPLETE -> {
                     val bestReps = logic.totalReps.maxOrNull() ?: 0
                     val bestStretch = logic.stretchSeconds.maxOrNull() ?: 0
@@ -372,15 +333,40 @@ internal class MorningWorkoutGame(
                     val target = (schedule.size * 3).coerceAtLeast(10)
                     progressRepo?.recordRound(kind, score, target = target, won = true, bestStreak = bestReps)
                     if (settings.soundOn) sound.play(SoundFx.Sfx.STAR_AWARD)
-                    sound.speak(VoiceCue.WORKOUT_COMPLETE, interrupt = true)
+                    voice.finish(VoiceCue.WORKOUT_COMPLETE)
                 }
             }
         }
     }
 
+    override fun waitForPerson(dtMs: Long, settings: AppSettings) {
+        voice.configure(settings)
+        voice.waitForPerson(dtMs)
+    }
+
+    override fun resumed(clip: VoiceClip) = voice.resumed(clip)
+
+    override fun exerciseLogs(): List<ExerciseLogEntry> = logic.entries(participants.firstOrNull() ?: 0)
+
+    private fun voiceFrame(poses: Map<Int, MotionPose>): VoiceFrame {
+        val step = logic.currentStep
+        val working = logic.stage == WorkoutStage.WORK
+        return VoiceFrame(
+            step = step.index,
+            working = working,
+            stageMs = logic.stageElapsedMs,
+            leftMs = (if (working) step.workMs else step.restMs) - logic.stageElapsedMs,
+            inhaling = if (!working || step.exercise.phase == WorkoutPhase.COOLDOWN) currentBreath().inhaling else null,
+            people = participants.filter { it in poses }.map {
+                logic.formCoach.personForm(it, logic.lastUpdates[it], logic.stepReps[it], held = step.exercise.trackingKind == ExerciseTrackingKind.HOLD_STRETCH)
+            },
+            seen = poses.isNotEmpty(),
+        )
+    }
+
     override fun summary(): GameSummary {
         val phaseLabel = when {
-            !hasStarted && countdownRemainingMs == countdownTotalMs -> "Waiting for player"
+            voice.waiting -> "Waiting for player"
             !hasStarted -> "Get ready"
             logic.isComplete -> tr("Workout Complete", "ورزش کامل شد")
             else -> tr("$durationMinutes min Morning Workout", "ورزش صبحگاهی ${AppLocale.num(durationMinutes)} دقیقه‌ای")
@@ -400,7 +386,7 @@ internal class MorningWorkoutGame(
             return
         }
         if (!hasStarted) {
-            if (countdownRemainingMs == countdownTotalMs) drawWaiting(canvas) else drawCountdown(canvas)
+            if (voice.waiting) drawWaiting(canvas) else drawCountdown(canvas)
             return
         }
 
@@ -479,15 +465,16 @@ internal class MorningWorkoutGame(
             musclePulse = musclePulse,
         )
         val status = if (!isRest && isStretch) update?.stretchStatus?.with(logic.formCoach.readout(primary)?.report) else null
-        hud.drawCoach(canvas, card) { c, cx, cy, scale ->
-            if (isRest) {
+        val moving = if (isRest) null else ex.demoAt(logic.elapsedMs, demoHoldMs)
+        coachStage.draw(canvas, card, voice, ex.moveKey, pulsePhase, demoHoldMs, moving) { c, cx, cy, scale ->
+            if (moving == null) {
                 paint.color = ColorUtils.setAlphaComponent(Studio.CALM, (24 + breath.level * 40).toInt())
                 c.drawCircle(cx, cy - scale * 0.6f, scale * (0.9f + breath.level * 0.5f), paint)
                 val exhale = if (ex.seated) WorkoutGuides.BREATHE_SEATED_EXHALE else WorkoutGuides.BREATHE_EXHALE
                 val inhale = if (ex.seated) WorkoutGuides.BREATHE_SEATED_INHALE else WorkoutGuides.BREATHE_INHALE
                 exhale.drawBlend(c, shapes, inhale, breath.level, cx, cy, scale, Studio.FIGURE, pulsePhase = pulsePhase)
             } else {
-                ex.demoAt(logic.elapsedMs, demoHoldMs).draw(c, shapes, cx, cy, scale, pulsePhase, status)
+                moving.draw(c, shapes, cx, cy, scale, pulsePhase, status)
             }
         }
         fx.draw(canvas)
@@ -540,8 +527,9 @@ internal class MorningWorkoutGame(
     }
 
     private fun drawCountdown(canvas: Canvas) {
-        val num = ceil(countdownRemainingMs / 1000.0).toInt().coerceAtLeast(1)
-        val frac = ((countdownRemainingMs % 1000L).let { if (it == 0L) 1000L else it }) / 1000f
+        val left = voice.countdownLeftMs
+        val num = ceil(left / 1000.0).toInt().coerceAtLeast(1)
+        val frac = ((left % 1000L).let { if (it == 0L) 1000L else it }) / 1000f
         hud.drawCountdown(canvas, num, frac, tr("Get ready", "آماده شوید"), logic.currentStep.exercise.title)
     }
 

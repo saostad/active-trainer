@@ -1,13 +1,14 @@
 package com.activetrainer.game
 
-import android.content.Context
 import android.graphics.Color
 import android.os.SystemClock
 import android.view.Choreographer
 import com.activetrainer.audio.SoundFx
+import com.activetrainer.audio.VoiceClip
 import com.activetrainer.audio.VoiceCue
 import com.activetrainer.core.NoticeCenter
 import com.activetrainer.game.figure.DemoFigure
+import com.activetrainer.game.motion.CoachMemory
 import com.activetrainer.game.motion.DeskReliefGame
 import com.activetrainer.game.motion.MorningWorkoutGame
 import com.activetrainer.game.motion.shoulderCenter
@@ -36,6 +37,7 @@ import com.activetrainer.trainer.ProfileSessionState
 import com.activetrainer.trainer.TrainerService
 import com.activetrainer.trainer.TrainerStage
 import com.activetrainer.trainer.UserProfile
+import com.activetrainer.trainer.WorkoutSessionRecord
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.util.concurrent.atomic.AtomicReference
@@ -56,6 +58,8 @@ data class EngineStatus(
     val playerPaused: Boolean = false,
     val menuPage: ArcadePage = ArcadePage.GAMES,
     val canGoBackInMenu: Boolean = false,
+    /** The question about pain is waiting for an answer, perhaps after the session is gone. */
+    val askingPain: Boolean = false,
 )
 
 /**
@@ -67,7 +71,6 @@ class GameEngine(
     private val sound: SoundFx,
     val notices: NoticeCenter,
     val progress: GameProgressRepository = GameProgressRepository(),
-    private val appContext: Context? = null,
     val playStats: PlayStatsRepository? = null,
     val trainer: TrainerService? = null,
 ) : Choreographer.FrameCallback {
@@ -99,17 +102,60 @@ class GameEngine(
         activeSessionDurationMs = 0L
     }
 
-    internal fun flushPlaySession() {
-        val kind = activeSessionKind ?: return
+    /** The question about pain on the screen now; the session, or the menu, waits behind it. */
+    internal var painCheck: PainCheck? = null
+        private set
+    private var painBefore: Int? = null
+
+    /** A therapy session of a signed-in person starts and ends with it; nobody else has a history to keep it in. */
+    private fun askBefore(kind: GameKind, s: AppSettings) {
+        painBefore = null
+        painCheck = if (kind.therapy && s.painCheck && trainer?.repository?.activeProfile != null) painCheck(s, null, 0L) else null
+    }
+
+    private fun askAfter(session: WorkoutSessionRecord, closing: VoiceClip?) {
+        val s = settings
+        painCheck = painCheck(s, session, closing?.let { it.durationMs(AppLocale.current) + PAIN_AFTER_GAP_MS } ?: 0L)
+    }
+
+    private fun painCheck(s: AppSettings, after: WorkoutSessionRecord?, leadMs: Long) = PainCheck(
+        after, holdMs = (s.menuHoldSeconds * 1000).toLong(), answerMs = s.painCheckSeconds * 1000L, leadMs = leadMs,
+        speak = { sound.speak(it, interrupt = true) },
+    )
+
+    private fun advancePainCheck(check: PainCheck, dtMs: Long, s: AppSettings) {
+        val frame = currentFrame
+        val pose = frame?.let {
+            val transform = FrameTransform(GameSpace.WIDTH, GameSpace.HEIGHT, it.width.toFloat(), it.height.toFloat(), mirror = true)
+            roomPlayers.filterNot { p -> p.isCoasting }.mapNotNull { p -> p.menuMotionPose(transform, s.landmarkVisibility) }
+                .minByOrNull { p -> abs(p.shoulderCenter.x - GameSpace.WIDTH / 2f) }
+        }
+        check.advance(dtMs, pose)
+        if (!check.done) return
+        touchInteraction()
+        painCheck = null
+        publishStatus(_status.value.trackingFps)
+        val score = check.score ?: return
+        sound.play(SoundFx.Sfx.SELECT)
+        if (check.after == null) painBefore = score else trainer?.recordPainAfter(check.after, score)
+    }
+
+    internal fun flushPlaySession(): WorkoutSessionRecord? {
+        val kind = activeSessionKind ?: return null
         val duration = activeSessionDurationMs
         val startedAt = activeSessionStartedAtMs
         activeSessionKind = null
         activeSessionStartedAtMs = 0L
         activeSessionDurationMs = 0L
         playStats?.recordSession(kind, startedAt, duration)
-        val reps = game?.summary()?.scores?.sum() ?: 0
-        trainer?.recordFreeSession(kind.title, startedAt, duration, reps)
+        val played = game ?: return null
+        return trainer?.recordFreeSession(kind, startedAt, duration, played.summary().scores.sum(), played.exerciseLogs(), painBefore)
     }
+
+    private val guestMemory = CoachMemory.Session()
+
+    /** Which moves the person training now already had explained. */
+    val coachMemory: CoachMemory get() = trainer?.coachMemory ?: guestMemory
 
     var currentFrame: PoseFrame? = null
         private set
@@ -233,7 +279,7 @@ class GameEngine(
                         "دست‌ها دیده نمی‌شوند؛ بررسی انگشت‌ها متوقف است. کف دست‌ها را رو به دوربین بگیرید.",
                     ),
                     "hands", "finger checks", "no hand near the wrists for ${now - since} ms", "body angle checks only",
-                    mapOf("session" to g?.kind?.name, "frameAgeMs" to latestHands.get()?.let { now - it.timestampMs }),
+                    mapOf("session" to g.kind.name, "frameAgeMs" to latestHands.get()?.let { now - it.timestampMs }),
                 )
             }
         }
@@ -268,12 +314,14 @@ class GameEngine(
                 countdownSeconds = countdownOverride ?: base.countdownSeconds,
             )
         }
+        flushPlaySession()
         roundSettingsOverride = effectiveSettings
         game?.release()
         val next = PersonalTrainerGame(
-            plan = plan,
+            planned = plan,
             settings = effectiveSettings,
             sound = sound,
+            memory = coachMemory,
             onSessionCompleted = { record ->
                 trainer?.onPersonalSessionCompleted(record, settingsRepo.settings.value)
             },
@@ -297,6 +345,8 @@ class GameEngine(
         menuPage = ArcadePage.GAMES
         menuView = MenuView.DETAIL
         game = next
+        painCheck = null
+        painBefore = null
         // Personal sessions record their own rich per-set history through TrainerService.
         activeSessionKind = null
         touchInteraction()
@@ -363,9 +413,10 @@ class GameEngine(
         effectiveSettings: AppSettings,
         starterTrackId: Int? = null,
     ) {
+        flushPlaySession()
         game?.release()
         val next = try {
-            kind.create(effectiveSettings, sound, progress, appContext)
+            kind.create(effectiveSettings, sound, progress, coachMemory)
         } catch (e: RuntimeException) {
             notices.error(
                 "game-start",
@@ -399,13 +450,15 @@ class GameEngine(
         gridFirstColumn = MenuGrid.firstColumnShowing(kind, gridFirstColumn)
         game = next
         beginPlaySession(kind)
+        askBefore(kind, effectiveSettings)
         touchInteraction()
         notices.clear("game-start")
         publishStatus(_status.value.trackingFps)
     }
 
     fun stopGame() {
-        flushPlaySession()
+        val stopped = flushPlaySession()
+        painCheck = null
         menuView = MenuView.GRID
         gridPointer.reset()
         game?.release()
@@ -419,6 +472,8 @@ class GameEngine(
         sound.stopRound()
         menuGestures.reset()
         exitTracker.reset()
+        // Someone who stops early may well be stopping because it hurts.
+        if (stopped != null && painBefore != null) askAfter(stopped, null)
         publishStatus(_status.value.trackingFps)
     }
 
@@ -531,6 +586,9 @@ class GameEngine(
         sound.configure(s)
         DemoFigure.enabled = s.figure3d
         DemoFigure.handCloseUp = s.handCloseUp
+        DemoFigure.arrows = s.demoArrows
+        DemoFigure.closeUps = s.demoCloseUp
+        DemoFigure.comparison = s.demoRightWrong
         DemoFigure.anatomyStyle = s.anatomyStyle
         DemoFigure.showMuscles = s.showMuscles
         val now = SystemClock.uptimeMillis()
@@ -649,12 +707,17 @@ class GameEngine(
             sound.speak(VoiceCue.STEP_BACK, interrupt = true, allowDuringPause = true)
         } else if (prox.playResumeCue) {
             sound.speak(VoiceCue.SAFE_DISTANCE, interrupt = true, allowDuringPause = true)
+            g?.resumed(VoiceCue.SAFE_DISTANCE)
         }
         val waitingForFirstJoin = usesLiveRoster && !menuVisible && roster.waitingForFirstPlayer
         val holdingForMissingPlayers = usesLiveRoster && !menuVisible && s.pauseWhenPlayerLeaves &&
             !roster.waitingForFirstPlayer && !roster.hasActivePlayers
         val pausedByAbsence = playerPaused || holdingForMissingPlayers
-        if (g != null && !prox.isGamePaused && !waitingForFirstJoin && !pausedByAbsence && !menuSuspended) {
+        val asking = painCheck
+        if (asking != null) {
+            if (!prox.isGamePaused && !menuSuspended) advancePainCheck(asking, dtMs, s)
+            if (finishedBeforeUpdate) g.animateResults(dtMs)
+        } else if (g != null && !prox.isGamePaused && !waitingForFirstJoin && !pausedByAbsence && !menuSuspended) {
             try {
                 if (finishedBeforeUpdate) g.animateResults(dtMs)
                 else {
@@ -670,18 +733,19 @@ class GameEngine(
                 stopGame()
             }
             if (!finishedBeforeUpdate && g.roundFinished) {
-                flushPlaySession()
+                flushPlaySession()?.takeIf { g.kind.therapy && s.painCheck }?.let { askAfter(it, g.closingLine) }
                 roster.reset()
                 menuGestures.reset()
                 exitTracker.reset()
                 publishStatus(_status.value.trackingFps)
             }
         }
+        if (asking == null && g != null && waitingForFirstJoin && !finishedBeforeUpdate && !prox.isGamePaused && !menuSuspended) g.waitForPerson(dtMs, s)
         if (wasPaused != prox.isGamePaused || wasPlayerPaused != playerPaused) {
             publishStatus(_status.value.trackingFps)
         }
         if (menuVisible) {
-            if (!menuSuspended) {
+            if (!menuSuspended && asking == null) {
                 if (game?.roundFinished == true || menuView == MenuView.DETAIL) {
                     updateExitGesture(frame, freshFrame, now, s, fromMenu = true)
                 } else exitTracker.reset()
@@ -829,6 +893,7 @@ class GameEngine(
             playerPaused = playerPaused,
             menuPage = menuPage,
             canGoBackInMenu = menuVisible && menuView == MenuView.DETAIL,
+            askingPain = painCheck != null,
         )
     }
 
@@ -869,6 +934,7 @@ class GameEngine(
         const val MAX_STEP_MS = 100L
         const val STATS_WINDOW_MS = 500L
         const val KEY_HANDS_UNSEEN = "hands-unseen"
+        const val PAIN_AFTER_GAP_MS = 700L
     }
 }
 

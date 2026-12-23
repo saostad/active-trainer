@@ -24,6 +24,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.activetrainer.ActiveTrainerApp
+import com.activetrainer.trainer.WorkoutSessionRecord
+import com.activetrainer.trainer.TrainerSessionMode
+import com.activetrainer.trainer.ExerciseLogEntry
 import com.activetrainer.BuildConfig
 import com.activetrainer.app
 import com.activetrainer.debug.VirtualPoseDriver
@@ -196,7 +200,7 @@ class MainActivity : ComponentActivity() {
 
         val autoGame = intent.getStringExtra("auto_game")
         if (autoGame != null) {
-            app.trainer.repository.enterGuestMode()
+            if (!intent.getBooleanExtra("sim_keep_profile", false)) app.trainer.repository.enterGuestMode()
             if (autoGame.equals("MENU", ignoreCase = true)) {
                 app.engine.stopGame()
                 val selected = intent.getStringExtra("auto_select")?.let { sel ->
@@ -315,6 +319,7 @@ class MainActivity : ComponentActivity() {
             }
             app.trainer.repository.showProfilePicker()
         }
+        if (intent.getBooleanExtra("sim_seed_history", false)) seedHistory(app)
         intent.getStringExtra("sim_select_profile")?.let { name ->
             val target = app.trainer.repository.profiles.value.firstOrNull { it.name.equals(name, ignoreCase = true) }
             if (target != null) {
@@ -428,5 +433,27 @@ class MainActivity : ComponentActivity() {
     private companion object {
         /** About 15 frames a second from a debug still photo. */
         const val STILL_PHOTO_FRAME_MS = 66L
+    }
+
+    /** Six weeks of made-up sessions for every profile, to look at the charts with. */
+    private fun seedHistory(app: ActiveTrainerApp) {
+        val now = System.currentTimeMillis()
+        val kinds = listOf(GameKind.KNEE_CARE, GameKind.DESK_RELIEF, GameKind.HAND_CARE)
+        for (profile in app.trainer.repository.profiles.value) for (n in 0 until 14) {
+            val kind = kinds[n % kinds.size]
+            val at = now - (n * 3L + n % 2) * 24 * 3_600_000L
+            val moves = if (kind == GameKind.KNEE_CARE) listOf("desk:QUAD_SET", "desk:STRAIGHT_LEG_RAISE_RIGHT", "desk:BRIDGE")
+            else listOf("desk:WRIST_PRAYER_PRESS", "desk:WALL_ANGELS", "desk:OVERHEAD_FINGER_DECOMPRESS")
+            app.trainer.repository.recordSession(
+                WorkoutSessionRecord(
+                    id = "sim-${profile.id}-$n", profileId = profile.id, startedAtMs = at, completedAtMs = at, sessionTitle = kind.title,
+                    mode = TrainerSessionMode.FREE_SESSION, totalReps = 40 + n, goodFormPercent = 90 - n, durationMs = (6 + n * 5 % 14) * 60_000L,
+                    exercises = moves.mapIndexed { i, key ->
+                        ExerciseLogEntry(key, completedReps = 18 - n + i, goodFormReps = 12 - n / 2, judgedReps = 14, durationMs = 40_000L)
+                    },
+                    painBefore = (3 + n / 3).takeIf { kind.therapy }, painAfter = (1 + n / 4).takeIf { kind.therapy && n != 6 }, gameKind = kind,
+                ),
+            )
+        }
     }
 }

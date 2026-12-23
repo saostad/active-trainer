@@ -152,11 +152,11 @@ class MorningWorkoutTest {
 
     @Test
     fun breathStateCyclesSmoothlyBetweenInhaleAndExhale() {
-        val start = computeBreathState(0L)
-        val midIn = computeBreathState(1500L)
-        val peak = computeBreathState(2999L)
-        val midOut = computeBreathState(4500L)
-        val end = computeBreathState(6000L)
+        val start = computeBreathState(0L, 6_000L)
+        val midIn = computeBreathState(1500L, 6_000L)
+        val peak = computeBreathState(2999L, 6_000L)
+        val midOut = computeBreathState(4500L, 6_000L)
+        val end = computeBreathState(6000L, 6_000L)
 
         assertTrue(start.inhaling)
         assertEquals(0f, start.level, 0.01f)

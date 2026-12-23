@@ -257,4 +257,8 @@ enum class HandCoachLine(private val en: Spoken, private val fa: Spoken) : Voice
     override val clipId: String get() = name.lowercase()
 
     fun spoken(language: AppLanguage): Spoken = if (language == AppLanguage.PERSIAN) fa else en
+
+    override fun durationMs(language: AppLanguage): Long = spoken(language).durationMs
+
+    override fun text(language: AppLanguage): String = spoken(language).text
 }

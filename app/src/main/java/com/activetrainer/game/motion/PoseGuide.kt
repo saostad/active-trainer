@@ -347,6 +347,8 @@ internal data class PoseGuide(
         clipCycles: Float = 0f,
         muscles: ExerciseMuscles? = null,
         yawOverrideDegrees: Float? = null,
+        /** Points out where the move goes next. */
+        arrows: Boolean = false,
     ) {
         val t = blend.coerceIn(0f, 1f)
         val floor = onFloor || to.onFloor
@@ -357,6 +359,9 @@ internal data class PoseGuide(
             canvas, this, to, t, x - shift * size, y + FLOOR * (scale - size), size, color,
             status, pulsePhase, clip, clipCycles, muscles, musclePulse, yawOverrideDegrees,
         )
+        if (arrows && clip == null && this !== to) {
+            DemoFigure.drawArrows(canvas, this, to, t, x - shift * size, y + FLOOR * (scale - size), size, yawOverrideDegrees)
+        }
     }
 
     /** Seated stretches, side views and poses with the trunk closer to level than upright. */

@@ -1,0 +1,656 @@
+# What the coach says for each move. Written for this app; run build_coach_voice.py after a change.
+#
+# [family] library:MOVE=variant ...    the moves these lines belong to; left and right share what they can
+# line.variant | English | Persian     a line only for that variant
+#
+# why    what the move is and what it is for        start  how to get into position
+# do     how to do it                               wrong  the common mistake, shown next to the right way
+# pain   what to do if it hurts                     brief  all of it in a few words, once the move is known
+#
+# Numbers are written as words: the text normaliser is not licensed for commercial use and stays off.
+
+# ---------------------------------------------------------------- Knee care
+
+[quad_set] desk:QUAD_SET
+why | Quad set. It wakes up the thigh muscle that keeps your kneecap steady. | سفت کردن ران. این حرکت عضله‌ی جلوی ران را بیدار می‌کند تا کشکک زانو ثابت بماند.
+start | Sit on the mat with both legs straight, and lean back on your hands. | روی زیرانداز بنشین، هر دو پا را صاف دراز کن و به دست‌هایت تکیه بده.
+do | Tighten your thigh and press the back of your knee into the floor. Hold for five seconds, then let go. | ران را سفت کن و پشت زانو را به زمین فشار بده. پنج ثانیه نگه دار، بعد رها کن.
+wrong | Don't lift the leg. Your heel can float a little, but the knee presses down. | پا را از زمین بلند نکن. پاشنه کمی بالا بیاید اشکالی ندارد، ولی زانو باید به پایین فشار بدهد.
+pain | If your kneecap hurts, press more gently. This one should feel like work, not pain. | اگر کشکک زانو درد گرفت، آرام‌تر فشار بده. باید حس کار کردن عضله باشد، نه درد.
+brief | Quad set. Tighten your thigh, press the knee down, and let go. | سفت کردن ران. ران را سفت کن، زانو را پایین فشار بده، و رها کن.
+
+[leg_raise] desk:STRAIGHT_LEG_RAISE_RIGHT=right desk:STRAIGHT_LEG_RAISE_LEFT=left
+why | Straight leg raise. It makes your thigh stronger without bending a sore knee. | بالا بردن پای صاف. ران را قوی می‌کند، بدون اینکه زانوی دردناک خم شود.
+start.right | Lean back on your hands. Bend your left knee, and keep your right leg long on the floor. | به دست‌هایت تکیه بده. زانوی چپ را خم کن و پای راست را صاف روی زمین بگذار.
+start.left | Lean back on your hands. Bend your right knee, and keep your left leg long on the floor. | به دست‌هایت تکیه بده. زانوی راست را خم کن و پای چپ را صاف روی زمین بگذار.
+do | First tighten the thigh. Then lift the straight leg as high as your other knee, and lower it slowly. | اول ران را سفت کن. بعد پای صاف را تا نزدیک زانوی دیگر بالا ببر و آهسته پایین بیاور.
+wrong | Don't let the knee bend on the way up. If it bends, lift a little lower. | موقع بالا بردن، زانو نباید خم شود. اگر خم می‌شود، کمتر بالا ببر.
+pain | If your knee or back hurts, make the lift smaller. If it still hurts, rest and skip this one. | اگر زانو یا کمر درد گرفت، پا را کمتر بالا ببر. اگر باز هم درد داشت، استراحت کن و این حرکت را رد کن.
+brief.right | Right leg raise. Knee straight, lift, and lower slowly. | بالا بردن پای راست. زانو صاف، بالا ببر، و آهسته پایین بیاور.
+brief.left | Left leg raise. Knee straight, lift, and lower slowly. | بالا بردن پای چپ. زانو صاف، بالا ببر، و آهسته پایین بیاور.
+
+[short_arc] desk:SHORT_ARC_QUAD_RIGHT=right desk:SHORT_ARC_QUAD_LEFT=left
+why | Short arc quad. It trains the last bit of straightening your knee needs for walking. | صاف کردن کوتاه زانو. آن چند درجه‌ی آخرِ صاف شدن زانو را تمرین می‌دهد که برای راه رفتن لازم است.
+start.right | Put a rolled towel under your right knee, and rest your heel on the floor. | یک حوله‌ی لوله‌شده زیر زانوی راست بگذار و پاشنه را روی زمین نگه دار.
+start.left | Put a rolled towel under your left knee, and rest your heel on the floor. | یک حوله‌ی لوله‌شده زیر زانوی چپ بگذار و پاشنه را روی زمین نگه دار.
+do | Slowly straighten the knee until your heel lifts. Pause, then lower it with control. | زانو را آهسته صاف کن تا پاشنه از زمین بلند شود. کمی مکث کن، بعد آرام پایین بیاور.
+wrong | Don't lift the whole thigh. The back of your knee stays on the towel. | کل ران را بلند نکن. پشت زانو باید روی حوله بماند.
+pain | If it hurts under the kneecap, stop just before the painful point. | اگر زیر کشکک درد گرفت، کمی قبل از نقطه‌ی درد نگه دار.
+brief.right | Right knee, short arc. Straighten slowly, pause, and lower. | زانوی راست را آهسته صاف کن، مکث کن، و پایین بیاور.
+brief.left | Left knee, short arc. Straighten slowly, pause, and lower. | زانوی چپ را آهسته صاف کن، مکث کن، و پایین بیاور.
+
+[bridge] desk:BRIDGE circuit:HIP_BRIDGE
+why | Hip bridge. Strong hips and hamstrings take load off your knees and your back. | پل باسن. باسن و پشت ران قوی، فشار را از روی زانو و کمر کم می‌کند.
+start | Lie on your back, bend your knees, and put your feet flat on the floor. | به پشت دراز بکش، زانوها را خم کن و کف پاها را روی زمین بگذار.
+do | Squeeze your glutes and lift your hips. Hold for a moment, then lower slowly. | باسن را سفت کن و لگن را بالا ببر. کمی نگه دار، بعد آهسته پایین بیاور.
+wrong | Don't stop halfway. Lift until your shoulders, hips and knees make one line. | نصفه بالا نرو. آن‌قدر بالا ببر که شانه، لگن و زانو در یک خط باشند.
+pain | If your back pinches, lift lower and squeeze your glutes first. If it goes on, stop. | اگر کمرت تیر کشید، کمتر بالا برو و اول باسن را سفت کن. اگر ادامه داشت، متوقف شو.
+brief | Hip bridge. Squeeze, lift to one line, and lower slowly. | پل باسن. سفت کن، تا یک خط صاف بالا ببر، و آهسته پایین بیاور.
+
+[single_bridge] desk:SINGLE_LEG_BRIDGE_RIGHT=right desk:SINGLE_LEG_BRIDGE_LEFT=left circuit:SINGLE_LEG_BRIDGE_RIGHT=right circuit:SINGLE_LEG_BRIDGE_LEFT=left
+why | Single leg bridge. It builds the one-legged control you use on stairs, and it steadies your lower back. | پل یک‌پا. کنترلی را می‌سازد که روی پله لازم داری، و کمر را هم ثابت نگه می‌دارد.
+start.right | Lie on your back with your right foot flat. Hold your left leg out straight. | به پشت دراز بکش و کف پای راست را روی زمین بگذار. پای چپ را صاف نگه دار.
+start.left | Lie on your back with your left foot flat. Hold your right leg out straight. | به پشت دراز بکش و کف پای چپ را روی زمین بگذار. پای راست را صاف نگه دار.
+do | Press through your heel and lift your hips. Hold for a moment, then lower slowly. | پاشنه را به زمین فشار بده و لگن را بالا ببر. کمی نگه دار، بعد آهسته پایین بیاور.
+wrong | Don't let the straight leg drop. Keep it in line with your body. | پای صاف نباید پایین بیفتد. آن را در امتداد بدن نگه دار.
+pain | If your knee or back hurts, put both feet down and do the bridge with two legs. | اگر زانو یا کمر درد گرفت، هر دو پا را زمین بگذار و پل را با دو پا انجام بده.
+brief.right | Single leg bridge on the right leg. Lift, hold, and lower slowly. | پل با پای راست. بالا ببر، نگه دار، و آهسته پایین بیاور.
+brief.left | Single leg bridge on the left leg. Lift, hold, and lower slowly. | پل با پای چپ. بالا ببر، نگه دار، و آهسته پایین بیاور.
+
+[side_leg] desk:SIDE_LYING_ABDUCTION_RIGHT=right desk:SIDE_LYING_ABDUCTION_LEFT=left
+why | Side leg lift. The outer hip muscles stop your knee from falling inward. | بالا بردن پا به پهلو. عضله‌های کناری لگن نمی‌گذارند زانو به داخل بیفتد.
+start.right | Lie on your left side with your right leg on top, and rest your head on your arm. | به پهلوی چپ دراز بکش تا پای راست رو باشد. سرت را روی بازو بگذار.
+start.left | Lie on your right side with your left leg on top, and rest your head on your arm. | به پهلوی راست دراز بکش تا پای چپ رو باشد. سرت را روی بازو بگذار.
+do | Keep the top leg straight. Lift it slowly, heel first, and lower it just as slowly. | پای بالایی را صاف نگه دار. از پاشنه، آهسته بالا ببر و همان‌قدر آهسته پایین بیاور.
+wrong | Don't swing the leg up high. A small, slow lift is enough. | پا را با پرتاب خیلی بالا نبر. یک حرکت کوچک و آهسته کافی است.
+pain | If your hip or knee hurts, bend the bottom knee and lift lower. | اگر لگن یا زانو درد گرفت، زانوی پایینی را خم کن و کمتر بالا ببر.
+brief.right | Right leg, side lift. Heel first, small and slow. | پای راست، بالا به پهلو. از پاشنه، کوچک و آهسته.
+brief.left | Left leg, side lift. Heel first, small and slow. | پای چپ، بالا به پهلو. از پاشنه، کوچک و آهسته.
+
+# ---------------------------------------------------------------- Back pain core
+
+[side_plank] circuit:SIDE_PLANK_HIP_LIFT_LEFT=left circuit:SIDE_PLANK_HIP_LIFT_RIGHT=right
+why | Side plank with a hip lift. It strengthens the side muscles that hold your lower back steady. | پلانک پهلو با بالا بردن لگن. عضله‌های پهلو را قوی می‌کند تا کمر ثابت بماند.
+start.left | Rest on your left elbow and your knees, with your elbow right under your shoulder. | روی آرنج چپ و زانوها تکیه کن. آرنج دقیقاً زیر شانه باشد.
+start.right | Rest on your right elbow and your knees, with your elbow right under your shoulder. | روی آرنج راست و زانوها تکیه کن. آرنج دقیقاً زیر شانه باشد.
+do | Lift your hips and your top knee. Hold for a moment, then lower with control. | لگن و زانوی بالایی را بلند کن. کمی نگه دار، بعد آرام پایین بیاور.
+wrong | Don't let your hips hang. Lift them until your body is one straight line. | نگذار لگن آویزان شود. آن‌قدر بالا ببر که بدن یک خط صاف شود.
+pain | If your shoulder or back hurts, keep the top knee down and hold for less time. | اگر شانه یا کمر درد گرفت، زانوی بالایی را پایین نگه دار و کوتاه‌تر بمان.
+brief.left | Side plank, left side. Hips up, hold, and lower. | پلانک پهلوی چپ. لگن بالا، نگه دار، و پایین.
+brief.right | Side plank, right side. Hips up, hold, and lower. | پلانک پهلوی راست. لگن بالا، نگه دار، و پایین.
+
+[bird_dog] circuit:BIRD_DOG
+why | Bird dog. It teaches your back to stay still while your arms and legs move. | حرکت پرنده. به کمرت یاد می‌دهد که موقع حرکت دست و پا ثابت بماند.
+start | Get on your hands and knees. Hands under your shoulders, knees under your hips. | روی دست‌ها و زانوها قرار بگیر. دست‌ها زیر شانه و زانوها زیر لگن باشند.
+do | Reach one arm forward and the opposite leg back. Hold, then change sides. | یک دست را به جلو و پای مخالف را به عقب بکش. نگه دار، بعد طرف را عوض کن.
+wrong | Don't kick the leg up high. That bends your lower back. Stop at hip height. | پا را خیلی بالا نبر، چون کمر گود می‌شود. تا هم‌سطح لگن کافی است.
+pain | If your back hurts, move only the leg and keep both hands on the floor. | اگر کمر درد گرفت، فقط پا را حرکت بده و هر دو دست را روی زمین نگه دار.
+brief | Bird dog. Opposite arm and leg, long and level. | حرکت پرنده. دست و پای مخالف، کشیده و هم‌سطح.
+
+[plank] circuit:CORE_PLANK circuit:PLANK
+why | Plank. It braces your whole middle, so your lower back gets support. | پلانک. تمام مرکز بدن را محکم می‌کند تا کمر حمایت شود.
+start | Put your elbows under your shoulders, and step your feet back. | آرنج‌ها را زیر شانه‌ها بگذار و پاها را عقب ببر.
+do | Tighten your belly and your glutes, make one straight line, and keep breathing. | شکم و باسن را سفت کن، بدن را یک خط صاف کن و نفس کشیدن را ادامه بده.
+wrong | Don't let your hips sag. That hangs your weight on your lower back. | نگذار لگن پایین بیفتد. وزنت روی کمر آویزان می‌شود.
+pain | If your back hurts, put your knees down. If it still hurts, stop and rest. | اگر کمر درد گرفت، زانوها را زمین بگذار. اگر باز هم درد داشت، متوقف شو و استراحت کن.
+brief | Plank. One straight line, belly tight, keep breathing. | پلانک. یک خط صاف، شکم سفت، نفس بکش.
+
+[circle_crunch] circuit:UPPER_CIRCLE_CRUNCH
+why | Upper circle crunch. It works your upper belly without bending your lower back. | کرانچ دایره‌ای. بالای شکم را کار می‌اندازد، بدون اینکه کمر خم شود.
+start | Lie on your back with your knees bent, and put your hands lightly behind your head. | به پشت دراز بکش، زانوها را خم کن و دست‌ها را آرام پشت سر بگذار.
+do | Lift your shoulder blades and draw a small circle with your chest. | کتف‌ها را از زمین بلند کن و با سینه یک دایره‌ی کوچک بکش.
+wrong | Don't pull on your neck. Your hands only hold the weight of your head. | گردن را با دست نکش. دست‌ها فقط وزن سر را نگه می‌دارند.
+pain | If your neck or back hurts, lift lower, or keep your head down and only tighten your belly. | اگر گردن یا کمر درد گرفت، کمتر بالا بیا، یا سر را روی زمین بگذار و فقط شکم را سفت کن.
+brief | Circle crunch. Small circles, neck relaxed. | کرانچ دایره‌ای. دایره‌های کوچک، گردن رها.
+
+[reverse_crunch] circuit:REVERSE_CRUNCH
+why | Reverse crunch. It strengthens your lower belly, which supports your back. | کرانچ معکوس. پایین شکم را قوی می‌کند که تکیه‌گاه کمر است.
+start | Lie on your back and lift your legs, knees bent, shins level with the floor. | به پشت دراز بکش و پاها را بالا بیاور، زانوها خم و ساق‌ها موازی زمین.
+do | Curl your tailbone off the floor, slowly, and roll it back down. | انتهای ستون فقرات را آهسته از زمین جمع کن و دوباره پایین بیاور.
+wrong | Don't throw your legs over your head. Your belly does the lifting, not the swing. | پاها را به سمت سر پرتاب نکن. شکم باید بلند کند، نه تاب دادن پا.
+pain | If your back hurts, make it smaller, or put one foot down. | اگر کمر درد گرفت، حرکت را کوچک‌تر کن یا یک پا را زمین بگذار.
+brief | Reverse crunch. Curl up small and slow, no swinging. | کرانچ معکوس. کوچک و آهسته جمع شو، بدون تاب دادن.
+
+[toe_tap] circuit:TABLETOP_TOE_TAP
+why | Tabletop toe tap. It trains your deep belly muscles to protect your back. | ضربه‌ی پنجه به زمین. عضله‌های عمقی شکم را تمرین می‌دهد تا از کمر محافظت کنند.
+start | Lie on your back, legs lifted, knees bent, and press your lower back into the floor. | به پشت دراز بکش، پاها بالا و زانوها خم. گودی کمر را به زمین بچسبان.
+do | Lower one foot to tap the floor, bring it back, and change legs. | یک پا را پایین بیاور تا پنجه به زمین بخورد، برگردان، و پا را عوض کن.
+wrong | Don't straighten the leg as it goes down. It pulls your back off the floor. | موقع پایین آوردن، پا را صاف نکن. کمر از زمین جدا می‌شود.
+pain | If your back hurts, only go halfway down. | اگر کمر درد گرفت، فقط تا نصف راه پایین بیا.
+brief | Toe taps. One foot at a time, back flat on the floor. | ضربه‌ی پنجه. یکی‌یکی، کمر چسبیده به زمین.
+
+[swimmer] circuit:SWIMMER
+why | Swimmer. It strengthens the long muscles along your spine. | حرکت شناگر. عضله‌های بلند کنار ستون فقرات را قوی می‌کند.
+start | Lie face down with your arms long in front of you. | روی شکم دراز بکش و دست‌ها را جلوی خودت بکش.
+do | Lift one arm and the opposite leg, a little, then change sides. | یک دست و پای مخالف را کمی بلند کن، بعد طرف را عوض کن.
+wrong | Don't throw your head back. Look at the floor and keep your neck long. | سر را به عقب پرت نکن. به زمین نگاه کن و گردن را کشیده نگه دار.
+pain | If your back hurts, lift only the arms, or rest with your forehead on your hands. | اگر کمر درد گرفت، فقط دست‌ها را بلند کن، یا پیشانی را روی دست‌ها بگذار و استراحت کن.
+brief | Swimmer. Opposite arm and leg, low and long. | شناگر. دست و پای مخالف، کوتاه و کشیده.
+
+# ---------------------------------------------------------------- Desk and mouse relief
+
+[nerve_glide] desk:MEDIAN_NERVE_GLIDE
+why | Nerve glide. It eases tight forearms and tingling from the mouse. | سُر دادن عصب دست. سفتی ساعد و گزگز ناشی از موس را کم می‌کند.
+start | Stand tall and open your arms to the sides, at shoulder height. | صاف بایست و دست‌ها را هم‌سطح شانه از دو طرف باز کن.
+do | Push your palms away. Then bend your elbows and bring your fingertips to your shoulders. | کف دست‌ها را به بیرون فشار بده. بعد آرنج‌ها را خم کن و نوک انگشت‌ها را به شانه برسان.
+wrong | Don't lift your shoulders toward your ears. Keep them low and loose. | شانه‌ها را به سمت گوش بالا نبر. پایین و رها نگهشان دار.
+brief | Nerve glide. Palms wide, then fingertips to your shoulders. | سُر دادن عصب. کف دست‌ها به بیرون، بعد نوک انگشت‌ها به شانه.
+
+[prayer_press] desk:WRIST_PRAYER_PRESS
+why | Prayer stretch. It lengthens the forearm muscles that type and click all day. | کشش دعا. عضله‌های ساعد را که تمام روز تایپ و کلیک می‌کنند، می‌کشد.
+start | Bring your palms together in front of your chest, elbows wide. | کف دست‌ها را جلوی سینه به هم بچسبان و آرنج‌ها را باز کن.
+do | Press gently, and lower your hands a little until you feel a stretch. Hold it there. | آرام فشار بده و دست‌ها را کمی پایین بیاور تا کشش را حس کنی. همان‌جا نگه دار.
+wrong | Don't shrug. Let your shoulders sink while your hands press. | شانه‌ها را بالا نبر. وقتی دست‌ها فشار می‌دهند، شانه‌ها پایین بمانند.
+brief | Prayer stretch. Palms together, elbows wide, and hold. | کشش دعا. کف دست‌ها به هم، آرنج‌ها باز، و نگه دار.
+
+[overhead_unwind] desk:OVERHEAD_FINGER_DECOMPRESS
+why | Overhead unwind. It opens elbows and fingers that stay bent at the desk. | کشش بالای سر. آرنج و انگشت‌هایی را که پشت میز خم مانده‌اند، باز می‌کند.
+start | Stand tall with your arms loose at your sides. | صاف بایست و دست‌ها را رها کنار بدن بگذار.
+do | Reach both hands up with your fingers wide, then sweep them slowly down. | هر دو دست را با انگشت‌های باز بالا ببر، بعد آهسته پایین بیاور.
+wrong | Don't leave your elbows bent at the top. Reach until your arms are long. | بالا که رسیدی آرنج‌ها خم نماند. آن‌قدر بکش تا دست‌ها صاف شوند.
+brief | Overhead unwind. Reach long, then sweep down slowly. | کشش بالای سر. بلند بکش، بعد آهسته پایین بیاور.
+
+[shoulder_drop] desk:SHOULDER_BLADE_DROP
+why | Shoulder drop. It breaks the habit of hunching over the mouse. | رها کردن شانه. عادت جمع کردن شانه پشت موس را از بین می‌برد.
+start | Stand tall and lift your arms lightly. | صاف بایست و دست‌ها را سبک بالا بیاور.
+do | Breathe out, and press your shoulders and hands long toward the floor. | بازدم کن و شانه‌ها و دست‌ها را به سمت زمین بکش.
+wrong | Don't keep your shoulders up by your ears. Make space under your ears. | شانه‌ها را نزدیک گوش نگه ندار. بین گوش و شانه فاصله بینداز.
+brief | Shoulder drop. Lift lightly, breathe out, and drop. | رها کردن شانه. سبک بالا ببر، بازدم کن، و رها کن.
+
+[neck_release] desk:UPPER_TRAP_RELEASE_LEFT=left desk:UPPER_TRAP_RELEASE_RIGHT=right
+why | Neck release. It lengthens the stiff muscle between your neck and shoulder. | رها کردن گردن. عضله‌ی سفت بین گردن و شانه را باز می‌کند.
+start.left | Let your left arm hang heavy, and lift your right arm a little to the side. | دست چپ را سنگین رها کن و دست راست را کمی به پهلو بالا بیاور.
+start.right | Let your right arm hang heavy, and lift your left arm a little to the side. | دست راست را سنگین رها کن و دست چپ را کمی به پهلو بالا بیاور.
+do | Press the heavy hand toward the floor, and breathe into the stretch. | دست سنگین را به سمت زمین بکش و در کشش نفس بکش.
+wrong | Don't let the shoulder creep up. It has to stay low for the neck to open. | نگذار شانه بالا بیاید. تا پایین نماند، گردن باز نمی‌شود.
+brief.left | Left neck release. Left hand heavy, shoulder low. | رها کردن سمت چپ گردن. دست چپ سنگین، شانه پایین.
+brief.right | Right neck release. Right hand heavy, shoulder low. | رها کردن سمت راست گردن. دست راست سنگین، شانه پایین.
+
+[goalpost] desk:DOORWAY_CHEST_OPENER morning:SHOULDER_GOALPOST
+why | Goalpost stretch. It opens the chest and shoulders that round forward over a keyboard. | کشش دروازه. سینه و شانه‌هایی را که پشت کیبورد جمع شده‌اند، باز می‌کند.
+start | Lift your elbows to shoulder height, with your hands pointing up. | آرنج‌ها را هم‌سطح شانه بالا بیاور و دست‌ها رو به بالا باشند.
+do | Draw your elbows gently back, lift your chest, and hold. | آرنج‌ها را آرام عقب ببر، سینه را بالا بیاور و نگه دار.
+wrong | Don't let your elbows drop. Keep them level with your shoulders. | نگذار آرنج‌ها پایین بیفتند. هم‌سطح شانه نگهشان دار.
+brief | Goalpost stretch. Elbows high and back, chest open. | کشش دروازه. آرنج‌ها بالا و عقب، سینه باز.
+
+[rows] desk:SCAPULAR_ROWS
+why | Desk rows. They strengthen the upper back that slouching makes weak. | کشیدن کتف. بالای پشت را که با قوز کردن ضعیف شده، قوی می‌کند.
+start | Stand tall and reach both hands forward. | صاف بایست و هر دو دست را به جلو بکش.
+do | Pull your elbows wide and back, and squeeze your shoulder blades together. | آرنج‌ها را به کنار و عقب بکش و کتف‌ها را به هم نزدیک کن.
+wrong | Don't lean forward as you pull. Only your arms and shoulder blades move. | موقع کشیدن، بدنت را به جلو خم نکن. فقط دست‌ها و کتف‌ها حرکت می‌کنند.
+brief | Desk rows. Reach, pull back, and squeeze. | کشیدن کتف. به جلو بکش، عقب ببر، و فشار بده.
+
+[wall_angels] desk:WALL_ANGELS
+why | Wall angels. They fix rounded shoulders and bring your head back over them. | فرشته‌ی دیوار. شانه‌های گرد شده را اصلاح می‌کند و سر را به جای خودش برمی‌گرداند.
+start | Tuck your elbows low beside you, like the letter W. | آرنج‌ها را پایین و کنار بدن جمع کن، شبیه حرف دبلیو.
+do | Slide both arms up into a wide Y, then pull your elbows back down. | هر دو دست را بالا و باز سُر بده، بعد آرنج‌ها را دوباره پایین بکش.
+wrong | Don't poke your head forward. Keep your chin gently in. | سر را جلو نده. چانه را آرام به داخل نگه دار.
+brief | Wall angels. Up to a wide Y, and down to a W. | فرشته‌ی دیوار. دست‌ها بالا و باز، بعد آرنج‌ها پایین.
+
+[open_book] desk:THORACIC_OPEN_BOOK
+why | Open book. It brings back the turning your upper back loses at a screen. | کتاب باز. چرخش بالای پشت را که جلوی مانیتور از دست رفته، برمی‌گرداند.
+start | Stand tall with both hands in front of your chest. | صاف بایست و هر دو دست را جلوی سینه بگیر.
+do | Sweep one arm wide out to the side and open your chest. Then the other arm. | یک دست را کامل به کنار باز کن و سینه را باز کن. بعد دست دیگر.
+wrong | Don't let the arm drop. Sweep it at shoulder height. | نگذار دست پایین بیفتد. هم‌سطح شانه بازش کن.
+brief | Open book. One arm wide, then the other. | کتاب باز. یک دست باز، بعد دست دیگر.
+
+[squat] desk:DESK_CHAIR_SQUATS=chair morning:SQUATS circuit:BODYWEIGHT_SQUAT circuit:HALF_SQUAT=half
+why | Squats. They wake up your thighs and glutes, and get your blood moving. | اسکات. ران و باسن را بیدار می‌کند و خون را به جریان می‌اندازد.
+why.half | Half squats. A smaller bend makes your legs stronger and is easy on your knees. | نیم‌اسکات. خم شدن کمتر، پا را قوی می‌کند و به زانو فشار نمی‌آورد.
+start | Stand with your feet as wide as your hips, and lift your chest. | پاها را به عرض لگن باز کن و سینه را بالا بگیر.
+do | Sit your hips back, like onto a chair, then stand up strong. | لگن را عقب ببر، انگار روی صندلی می‌نشینی، بعد محکم بایست.
+do.half | Sit back just a little, then stand up tall. | فقط کمی به عقب بنشین، بعد صاف بایست.
+wrong | Don't let your knees fall inward. Push them out, over your toes. | نگذار زانوها به داخل بیفتند. آن‌ها را به سمت بیرون، بالای پنجه‌ها نگه دار.
+brief | Squats. Hips back, chest up, and stand strong. | اسکات. لگن عقب، سینه بالا، و محکم بایست.
+brief.chair | Chair squats. Sit back slowly, and stand up strong. | اسکات صندلی. آهسته به عقب بنشین و محکم بایست.
+brief.half | Half squats. A small bend, then stand tall. | نیم‌اسکات. کمی خم شو، بعد صاف بایست.
+
+[hip_march] desk:HIP_FLEXOR_MARCH
+why | Slow hip march. It loosens the front of your hips after long sitting. | رژه‌ی آهسته. جلوی لگن را که از نشستن سفت شده، نرم می‌کند.
+start | Stand tall with your weight even on both feet. | صاف بایست و وزنت را روی هر دو پا پخش کن.
+do | Lift one knee slowly, lower it, and lift the other. | یک زانو را آهسته بالا بیاور، پایین ببر، و بعد زانوی دیگر.
+wrong | Don't fold forward to meet your knee. Stay tall and let the knee come up. | بدنت را به سمت زانو خم نکن. صاف بمان و زانو را بالا بکش.
+brief | Slow hip march. Tall spine, one knee at a time. | رژه‌ی آهسته. کمر صاف، زانوها یکی‌یکی.
+
+[side_stretch] desk:SIDE_RIB_DECOMPRESS_LEFT=left desk:SIDE_RIB_DECOMPRESS_RIGHT=right morning:STRETCH_LEFT=left morning:STRETCH_RIGHT=right
+why | Side stretch. It makes room between your ribs and hips, and eases a stiff lower back. | کشش پهلو. بین دنده‌ها و لگن فضا باز می‌کند و سفتی کمر را کم می‌کند.
+start.left | Reach your right arm up, all the way overhead. | دست راست را کامل بالای سر ببر.
+start.right | Reach your left arm up, all the way overhead. | دست چپ را کامل بالای سر ببر.
+do.left | Lean gently to the left, and breathe into your right side. | آرام به چپ خم شو و در پهلوی راست نفس بکش.
+do.right | Lean gently to the right, and breathe into your left side. | آرام به راست خم شو و در پهلوی چپ نفس بکش.
+wrong | Don't fold forward. Lean straight to the side, as if between two walls. | به جلو خم نشو. درست به پهلو خم شو، انگار بین دو دیوار هستی.
+brief.left | Side stretch to the left. Right arm long, and breathe. | کشش پهلو به چپ. دست راست کشیده، و نفس بکش.
+brief.right | Side stretch to the right. Left arm long, and breathe. | کشش پهلو به راست. دست چپ کشیده، و نفس بکش.
+
+[posture_reset] desk:POSTURE_BREATH_RESET
+why | Posture reset. It sets your neck, shoulders and wrists before you go back to work. | تنظیم دوباره‌ی قامت. گردن، شانه و مچ را قبل از برگشتن به کار تنظیم می‌کند.
+start | Stand tall and turn your palms gently open. | صاف بایست و کف دست‌ها را آرام رو به بیرون باز کن.
+do | Grow tall through the top of your head, and take slow, deep breaths. | از بالای سر قد بکش و آهسته و عمیق نفس بکش.
+wrong | Don't let your head drift forward. Your ears sit over your shoulders. | نگذار سر به جلو برود. گوش‌ها باید بالای شانه‌ها باشند.
+brief | Posture reset. Stand tall, and breathe slowly. | تنظیم قامت. صاف بایست و آهسته نفس بکش.
+
+# ---------------------------------------------------------------- Yoga
+
+[mountain] yoga:MOUNTAIN
+why | Mountain pose. Every other pose grows from this one. | حالت کوه. همه‌ی حالت‌های دیگر از این حالت شروع می‌شوند.
+do | Stand with your feet together, arms by your sides, and lift the top of your head. | پاها را کنار هم بگذار، دست‌ها کنار بدن، و از بالای سر قد بکش.
+wrong | Don't slump. Lift your chest and stack your shoulders over your hips. | کمرت را گرد نکن. سینه را بالا بیاور و شانه‌ها را بالای لگن نگه دار.
+brief | Mountain pose. Stand tall and breathe. | حالت کوه. صاف بایست و نفس بکش.
+
+[upward_salute] yoga:UPWARD_SALUTE
+why | Upward salute. It lengthens your whole front and helps you breathe deeper. | سلام رو به بالا. تمام جلوی بدن را می‌کشد و نفس را عمیق‌تر می‌کند.
+do | Sweep both arms up toward the ceiling, and lift as you breathe in. | هر دو دست را به سمت سقف بالا ببر و با هر دم بیشتر قد بکش.
+wrong | Don't leave your elbows bent. Reach until your arms are straight. | آرنج‌ها خم نماند. آن‌قدر بکش تا دست‌ها صاف شوند.
+brief | Upward salute. Arms high, and lift. | سلام رو به بالا. دست‌ها بالا، بدن کشیده.
+
+[star] yoga:STAR_STRETCH yoga:VICTORY_STAR=sun
+why | Star stretch. It opens your chest, shoulders and hips together. | کشش ستاره. سینه، شانه و لگن را با هم باز می‌کند.
+why.sun | Sun star. A calm, open shape to bring your breath down. | ستاره‌ی خورشید. حالتی باز و آرام برای پایین آوردن نفس.
+do | Step your feet wide, and reach your arms up and out. | پاها را از هم باز کن و دست‌ها را بالا و به بیرون بکش.
+wrong | Don't let your arms sink. Reach them up, longer than feels natural. | نگذار دست‌ها پایین بیایند. بیشتر از حد معمول بالا بکش.
+brief | Star stretch. Feet wide, arms high and open. | کشش ستاره. پاها باز، دست‌ها بالا و باز.
+brief.sun | Sun star. Open wide, and breathe out slowly. | ستاره‌ی خورشید. باز شو و آهسته بازدم کن.
+
+[crescent] yoga:SIDE_BEND_LEFT=left yoga:SIDE_BEND_RIGHT=right
+why | Crescent moon. It stretches the whole side of your body. | هلال ماه. تمام پهلوی بدن را می‌کشد.
+do.left | Reach your right arm overhead and lean gently to the left. | دست راست را بالای سر ببر و آرام به چپ خم شو.
+do.right | Reach your left arm overhead and lean gently to the right. | دست چپ را بالای سر ببر و آرام به راست خم شو.
+wrong | Don't fold forward. Keep your chest open and lean straight to the side. | به جلو خم نشو. سینه را باز نگه دار و درست به پهلو خم شو.
+brief.left | Crescent moon to the left. Right arm long. | هلال ماه به چپ. دست راست کشیده.
+brief.right | Crescent moon to the right. Left arm long. | هلال ماه به راست. دست چپ کشیده.
+
+[chair] yoga:CHAIR
+why | Chair pose. It builds strong thighs and a strong back. | حالت صندلی. ران و پشت را قوی می‌کند.
+do | Bend your knees, sit back as if onto a chair, and lift your arms. | زانوها را خم کن، انگار روی صندلی می‌نشینی، و دست‌ها را بالا ببر.
+wrong | Don't let your knees fall inward. Keep them in line with your toes. | نگذار زانوها به داخل بیفتند. در راستای پنجه‌ها نگهشان دار.
+brief | Chair pose. Sit back, arms high. | حالت صندلی. به عقب بنشین، دست‌ها بالا.
+
+[warrior_one] yoga:WARRIOR_ONE_LEFT=left yoga:WARRIOR_ONE_RIGHT=right
+why | Warrior one. It strengthens your legs and opens the front of your hips. | جنگجوی یک. پاها را قوی و جلوی لگن را باز می‌کند.
+do.left | Take a wide step, bend your left knee, and lift both arms. | یک قدم بلند باز کن، زانوی چپ را خم کن و هر دو دست را بالا ببر.
+do.right | Take a wide step, bend your right knee, and lift both arms. | یک قدم بلند باز کن، زانوی راست را خم کن و هر دو دست را بالا ببر.
+wrong | Don't stay half up. Sink until your front knee is well bent. | نصفه بالا نمان. پایین برو تا زانوی جلو خوب خم شود.
+brief.left | Warrior one, left knee bent. Arms high. | جنگجوی یک، زانوی چپ خم. دست‌ها بالا.
+brief.right | Warrior one, right knee bent. Arms high. | جنگجوی یک، زانوی راست خم. دست‌ها بالا.
+
+[warrior_two] yoga:WARRIOR_TWO_LEFT=left yoga:WARRIOR_TWO_RIGHT=right
+why | Warrior two. It builds steady legs and strong shoulders. | جنگجوی دو. پاهای ثابت و شانه‌های قوی می‌سازد.
+do.left | Bend your left knee, and stretch your arms wide, level with your shoulders. | زانوی چپ را خم کن و دست‌ها را هم‌سطح شانه از دو طرف بکش.
+do.right | Bend your right knee, and stretch your arms wide, level with your shoulders. | زانوی راست را خم کن و دست‌ها را هم‌سطح شانه از دو طرف بکش.
+wrong | Don't let your arms drop. Reach both ways, as if someone pulls your hands. | نگذار دست‌ها پایین بیفتند. از دو طرف بکش، انگار کسی دست‌هایت را می‌کشد.
+brief.left | Warrior two, left knee bent. Arms wide and level. | جنگجوی دو، زانوی چپ خم. دست‌ها باز و هم‌سطح.
+brief.right | Warrior two, right knee bent. Arms wide and level. | جنگجوی دو، زانوی راست خم. دست‌ها باز و هم‌سطح.
+
+[peaceful_warrior] yoga:PEACEFUL_WARRIOR_LEFT=left yoga:PEACEFUL_WARRIOR_RIGHT=right
+why | Peaceful warrior. It stretches your side while your legs stay strong. | جنگجوی آرام. پهلو را می‌کشد و پاها قوی می‌مانند.
+do.left | Keep your left knee bent. Reach your left arm up, and rest your right hand down your back leg. | زانوی چپ را خم نگه دار. دست چپ را بالا ببر و دست راست را روی پای عقب بگذار.
+do.right | Keep your right knee bent. Reach your right arm up, and rest your left hand down your back leg. | زانوی راست را خم نگه دار. دست راست را بالا ببر و دست چپ را روی پای عقب بگذار.
+wrong | Don't straighten your front knee as you lean back. Keep it bent. | وقتی به عقب می‌کشی، زانوی جلو را صاف نکن. خم نگهش دار.
+brief.left | Peaceful warrior. Left knee bent, left arm high. | جنگجوی آرام. زانوی چپ خم، دست چپ بالا.
+brief.right | Peaceful warrior. Right knee bent, right arm high. | جنگجوی آرام. زانوی راست خم، دست راست بالا.
+
+[goddess] yoga:GODDESS
+why | Goddess squat. It opens your hips and strengthens your inner thighs. | اسکات الهه. لگن را باز و داخل ران را قوی می‌کند.
+do | Feet wide, toes out. Bend your knees, and bend your elbows up. | پاها باز، پنجه‌ها رو به بیرون. زانوها را خم کن و آرنج‌ها را خم و بالا بیاور.
+wrong | Don't let your knees roll in. Press them back over your toes. | نگذار زانوها به داخل بچرخند. به سمت پنجه‌ها عقبشان بده.
+brief | Goddess squat. Knees wide, elbows up. | اسکات الهه. زانوها باز، آرنج‌ها بالا.
+
+[triangle] yoga:TRIANGLE_LEFT=left yoga:TRIANGLE_RIGHT=right
+why | Triangle pose. It lengthens your legs and your sides, and trains balance. | حالت مثلث. پاها و پهلوها را می‌کشد و تعادل را تمرین می‌دهد.
+do.left | Keep both legs straight and wide. Reach your left hand down and your right arm up. | هر دو پا را صاف و باز نگه دار. دست چپ را پایین و دست راست را بالا ببر.
+do.right | Keep both legs straight and wide. Reach your right hand down and your left arm up. | هر دو پا را صاف و باز نگه دار. دست راست را پایین و دست چپ را بالا ببر.
+wrong | Don't bend your front knee to get lower. Keep the leg long and reach less. | برای پایین‌تر رفتن زانو را خم نکن. پا را صاف نگه دار و کمتر پایین برو.
+brief.left | Triangle to the left. Legs long, right arm high. | مثلث به چپ. پاها صاف، دست راست بالا.
+brief.right | Triangle to the right. Legs long, left arm high. | مثلث به راست. پاها صاف، دست چپ بالا.
+
+[tree] yoga:TREE_LEFT=left yoga:TREE_RIGHT=right
+why | Tree pose. It trains your balance and steadies your ankles. | حالت درخت. تعادل را تمرین می‌دهد و مچ پا را ثابت می‌کند.
+do.left | Stand on your right leg. Put your left foot on your calf, and bring your palms together. | روی پای راست بایست. کف پای چپ را روی ساق بگذار و کف دست‌ها را به هم برسان.
+do.right | Stand on your left leg. Put your right foot on your calf, and bring your palms together. | روی پای چپ بایست. کف پای راست را روی ساق بگذار و کف دست‌ها را به هم برسان.
+wrong | Don't press your foot against your knee. Go below the knee, or above it. | کف پا را روی زانو فشار نده. پایین‌تر یا بالاتر از زانو بگذار.
+brief.left | Tree pose. Left foot up, palms together. | حالت درخت. پای چپ بالا، کف دست‌ها به هم.
+brief.right | Tree pose. Right foot up, palms together. | حالت درخت. پای راست بالا، کف دست‌ها به هم.
+
+[crane] yoga:STORK_LEFT=left yoga:STORK_RIGHT=right
+why | Crane balance. It strengthens your standing leg and your focus. | تعادل درنا. پای تکیه‌گاه و تمرکز را قوی می‌کند.
+do.left | Lift your left knee high, and stretch your arms out for balance. | زانوی چپ را بالا بیاور و برای تعادل دست‌ها را باز کن.
+do.right | Lift your right knee high, and stretch your arms out for balance. | زانوی راست را بالا بیاور و برای تعادل دست‌ها را باز کن.
+wrong | Don't lean over to one side. Stand tall on the leg that holds you. | بدنت را به یک طرف کج نکن. روی پای تکیه‌گاه صاف بایست.
+brief.left | Crane balance. Left knee high, arms wide. | تعادل درنا. زانوی چپ بالا، دست‌ها باز.
+brief.right | Crane balance. Right knee high, arms wide. | تعادل درنا. زانوی راست بالا، دست‌ها باز.
+
+[heart_center] yoga:PRAYER_MOUNTAIN
+why | Heart center. We end here, calm and quiet. | مرکز قلب. اینجا آرام و ساکت تمام می‌کنیم.
+do | Bring your feet together and your palms together at your chest. | پاها را کنار هم بیاور و کف دست‌ها را جلوی سینه به هم برسان.
+wrong | Don't hold your shoulders up. Let them drop with your breath. | شانه‌ها را بالا نگه ندار. با بازدم رهایشان کن.
+brief | Heart center. Palms together, and rest. | مرکز قلب. کف دست‌ها به هم، و آرام باش.
+
+# ---------------------------------------------------------------- Intense sessions
+
+[jumping_jack] circuit:JUMPING_JACK morning:JUMPING_JACKS
+why | Jumping jacks. They raise your heart rate and warm your whole body. | پروانه. ضربان قلب را بالا می‌برد و تمام بدن را گرم می‌کند.
+do | Jump your feet out as your arms go overhead, then jump back in. | بپر و پاها را باز کن، دست‌ها هم‌زمان بالای سر، بعد جمع شو.
+wrong | Don't stop your arms at your shoulders. Bring them all the way up. | دست‌ها را هم‌سطح شانه نگه ندار. کامل بالا ببر.
+brief | Jumping jacks. Land softly, arms all the way up. | پروانه. نرم فرود بیا، دست‌ها کامل بالا.
+
+[squat_knee_elbow] circuit:SQUAT_KNEE_TO_ELBOW
+why | Squat, knee to elbow. It works your legs and your waist together. | اسکات با زانو به آرنج. پاها و پهلوها را با هم کار می‌اندازد.
+do | Squat with your hands behind your head. Stand up, and bring one knee to the elbow. | با دست‌های پشت سر اسکات بزن. بلند شو و یک زانو را به آرنج برسان.
+wrong | Don't pull your head down. Lift the knee and crunch your side. | سر را پایین نکش. زانو را بالا بیاور و پهلو را جمع کن.
+brief | Squat, knee to elbow. Down, then crunch to the side. | اسکات، زانو به آرنج. پایین، بعد پهلو را جمع کن.
+
+[burpee] circuit:BURPEE circuit:SLOW_BURPEE=slow
+why | Burpees. One move for your whole body and your heart. | برپی. یک حرکت برای تمام بدن و قلب.
+why.slow | Slow burpees. The whole body works, without the jump. | برپی آهسته. تمام بدن کار می‌کند، بدون پرش.
+do | Hands to the floor, jump back to a plank, jump in, and stand up. | دست‌ها روی زمین، بپر عقب به پلانک، بپر جلو و بایست.
+do.slow | Hands to the floor, step back to a plank, step in, and stand up. | دست‌ها روی زمین، قدم‌به‌قدم عقب به پلانک، بیا جلو و بایست.
+wrong | Don't let your hips sag in the plank. Keep your belly tight. | در پلانک نگذار لگن پایین بیفتد. شکم را سفت نگه دار.
+brief | Burpees. Down, back, in, and up. | برپی. پایین، عقب، جلو، و بالا.
+brief.slow | Slow burpees. Step back, step in, and stand. | برپی آهسته. قدم به عقب، قدم به جلو، و بایست.
+
+[cross_crunch] circuit:CROSS_KNEE_TO_ELBOW morning:CROSS_CRUNCH
+why | Standing cross crunch. It works your waist and your balance. | کرانچ ضربدری ایستاده. پهلوها و تعادل را کار می‌اندازد.
+do | Lift one knee, and turn to bring the opposite elbow to it. Then change sides. | یک زانو را بالا بیاور و با چرخش، آرنج مخالف را به آن برسان. بعد طرف را عوض کن.
+wrong | Don't pull on your neck. Turn from your ribs. | گردن را نکش. از دنده‌ها بچرخ.
+brief | Cross crunch. Opposite elbow to knee. | کرانچ ضربدری. آرنج مخالف به زانو.
+
+[back_extension] circuit:BACK_EXTENSION circuit:BACK_EXTENSION_PULL=pull
+why | Back extension. It strengthens the muscles that keep you upright. | بالا آوردن پشت. عضله‌هایی را قوی می‌کند که تو را صاف نگه می‌دارند.
+why.pull | Back extension with a pull. It works your back and your shoulder blades. | بالا آوردن پشت با کشش. پشت و کتف‌ها را کار می‌اندازد.
+do | Lie face down, hands by your temples. Lift your chest a little, then lower. | روی شکم دراز بکش، دست‌ها کنار سر. سینه را کمی بلند کن، بعد پایین بیاور.
+do.pull | Lie face down with your chest lifted. Reach forward, then pull your elbows to your ribs. | روی شکم، سینه کمی بالا. دست‌ها را جلو بکش، بعد آرنج‌ها را به پهلو برسان.
+wrong | Don't throw your head back. Keep looking at the floor. | سر را به عقب پرت نکن. نگاهت به زمین باشد.
+brief | Back extension. Lift low, neck long. | بالا آوردن پشت. کم بلند شو، گردن کشیده.
+brief.pull | Extension and pull. Reach, then elbows to your ribs. | کشش پشت. دست‌ها جلو، بعد آرنج به پهلو.
+
+[high_knees] circuit:A_SKIP=skip morning:HIGH_KNEES
+why | High knees. They wake up your legs and lift your heart rate fast. | زانو بلند. پاها را بیدار می‌کند و ضربان قلب را زود بالا می‌برد.
+why.skip | A-skip. It trains a springy step and strong hips. | اسکیپ. قدم فنری و لگن قوی می‌سازد.
+do | Drive one knee up to hip height, then switch, quick and light. | یک زانو را تا هم‌سطح لگن بالا بیاور، بعد عوض کن، سریع و سبک.
+wrong | Don't fold forward. Stay tall and bring the knee to you. | بدنت را به جلو خم نکن. صاف بمان و زانو را بالا بکش.
+brief | High knees. Tall body, quick feet. | زانو بلند. بدن صاف، پاهای سریع.
+brief.skip | A-skip. Skip tall, one knee high. | اسکیپ. صاف و فنری، یک زانو بالا.
+
+[squat_calf] circuit:SQUAT_CALF_RAISE
+why | Squat and calf raise. It strengthens your legs from hip to ankle. | اسکات و بالا رفتن روی پنجه. پا را از لگن تا مچ قوی می‌کند.
+do | Squat down, stand up, and rise onto your toes. | پایین برو، بلند شو، و روی پنجه‌ها بالا برو.
+wrong | Don't let your knees fall inward in the squat. | در اسکات نگذار زانوها به داخل بیفتند.
+brief | Squat, then up on your toes. | اسکات، بعد روی پنجه‌ها.
+
+[front_kick] circuit:FRONT_KICK_TOE_TOUCH
+why | Front kick, toe touch. It stretches your hamstrings while you move. | لگد جلو با لمس پنجه. پشت ران را در حال حرکت می‌کشد.
+do | Kick one straight leg up, reach for it with the opposite hand, and switch. | یک پا را صاف بالا بیاور، با دست مخالف به آن برس، و عوض کن.
+wrong | Don't round your back to reach. Bring the leg up to your hand. | برای رسیدن قوز نکن. پا را به سمت دست بالا بیاور.
+brief | Front kicks. Straight leg, opposite hand. | لگد جلو. پای صاف، دست مخالف.
+
+[heel_touch] circuit:HEEL_TOUCH_CRUNCH
+why | Heel touches. They work the sides of your belly. | لمس پاشنه. دو طرف شکم را کار می‌اندازد.
+do | Lie on your back, lift your shoulders, and reach for one heel, then the other. | به پشت دراز بکش، شانه‌ها را بلند کن و دست را به یک پاشنه برسان، بعد آن یکی.
+wrong | Don't push your chin into your chest. Keep a little space there. | چانه را به سینه فشار نده. کمی فاصله بگذار.
+brief | Heel touches. Shoulders up, side to side. | لمس پاشنه. شانه‌ها بالا، چپ و راست.
+
+[jump_rope] circuit:JUMP_ROPE
+why | Jump rope. It trains light feet and your heart. | طناب زدن. پاهای سبک و قلب قوی می‌سازد.
+do | Make small hops on the balls of your feet, and turn the rope with your wrists. | روی پنجه‌ها پرش‌های کوچک بزن و طناب را با مچ بچرخان.
+wrong | Don't swing your whole arms. Keep your elbows by your sides. | کل دست را نچرخان. آرنج‌ها کنار بدن بمانند.
+brief | Jump rope. Small hops, quick wrists. | طناب زدن. پرش کوچک، مچ سریع.
+
+[reverse_lunge] circuit:REVERSE_LUNGE_TOE_TOUCH
+why | Reverse lunge with a toe touch. It works your legs, one at a time. | لانج عقب با لمس پنجه. پاها را یکی‌یکی کار می‌اندازد.
+do | Step back, bend both knees, and reach for your front toes. Stand, and switch. | یک قدم عقب برو، زانوها را خم کن و به پنجه‌ی جلو برس. بایست و عوض کن.
+wrong | Don't let your front knee fall inward. Keep it over your foot. | نگذار زانوی جلو به داخل بیفتد. بالای پا نگهش دار.
+brief | Reverse lunge. Step back, touch, and stand. | لانج عقب. قدم به عقب، لمس کن، و بایست.
+
+[arm_walk] circuit:ARM_WALK
+why | Arm walk. It stretches the back of your legs and strengthens your middle. | راه رفتن با دست. پشت پاها را می‌کشد و مرکز بدن را قوی می‌کند.
+do | Fold down, walk your hands out to a plank, walk back, and stand up. | خم شو، با دست‌ها تا پلانک جلو برو، برگرد و بایست.
+wrong | Don't let your hips sag when your hands are far out. | وقتی دست‌ها دور شدند، نگذار لگن پایین بیفتد.
+brief | Arm walk. Out to a plank, back, and up. | راه رفتن با دست. تا پلانک، برگرد، و بالا.
+
+[side_crunch] circuit:STANDING_KNEE_TO_ELBOW circuit:OBLIQUE_CRUNCH=double
+why | Standing side crunch. It works your waist without going to the floor. | کرانچ پهلوی ایستاده. پهلو را کار می‌اندازد، بدون رفتن روی زمین.
+do | Hands behind your head. Bring your knee up to the elbow on the same side. | دست‌ها پشت سر. زانو را به آرنج همان طرف برسان.
+do.double | Hands behind your head. Two crunches on one side, then two on the other. | دست‌ها پشت سر. دو بار یک طرف، بعد دو بار طرف دیگر.
+wrong | Don't lean forward. Crunch straight down to the side. | به جلو خم نشو. درست به پهلو جمع شو.
+brief | Side crunch. Knee to elbow, same side. | کرانچ پهلو. زانو به آرنج همان طرف.
+brief.double | Side crunch. Two and two. | کرانچ پهلو. دو تا، دو تا.
+
+[donkey_kick] circuit:DONKEY_KICK
+why | Donkey kicks. They strengthen your glutes and spare your back. | لگد به عقب. باسن را قوی می‌کند و به کمر فشار نمی‌آورد.
+do | On your hands and knees, press one bent leg up toward the ceiling. | روی دست‌ها و زانوها، یک پای خم را به سمت سقف فشار بده.
+wrong | Don't lift so high that your back bends. Stop when your thigh is level. | آن‌قدر بالا نبر که کمر گود شود. وقتی ران موازی زمین شد، بس است.
+brief | Donkey kicks. Knee bent, back flat. | لگد به عقب. زانو خم، کمر صاف.
+
+[plank_toe] circuit:PLANK_TOE_IN_OUT
+why | Plank toe walk. It trains your belly and shoulders to stay firm. | پلانک با قدم پنجه. شکم و شانه را محکم نگه می‌دارد.
+do | From a high plank, walk your feet in toward your hands, and out again. | از پلانک بلند، پاها را به سمت دست‌ها بیاور و دوباره عقب ببر.
+wrong | Don't let your hips sag when your feet go back. | وقتی پاها عقب می‌روند، نگذار لگن پایین بیفتد.
+brief | Plank toe walk. Feet in, feet out. | پلانک با قدم. پاها جلو، پاها عقب.
+
+[run] circuit:JOG=jog circuit:RUN
+why | Run on the spot. Now we push your heart. | درجا بدو. حالا قلب را به کار می‌گیریم.
+why.jog | Jog on the spot. An easy rhythm to keep your heart going. | دو آرام درجا. ریتمی راحت برای فعال نگه داشتن قلب.
+do | Quick, light steps, and swing your arms from the shoulders. | قدم‌های سریع و سبک، و دست‌ها را از شانه حرکت بده.
+wrong | Don't fold at the waist. Run tall. | از کمر خم نشو. صاف بدو.
+brief | Run. Fast feet, tall body. | دویدن. پاها سریع، بدن صاف.
+brief.jog | Jog. Light steps, easy arms. | دو آرام. قدم سبک، دست‌ها راحت.
+
+[bounce_squat] circuit:BOUNCE_SQUAT
+why | Bounce squat. It keeps your thighs working without a break. | اسکات فنری. ران‌ها را بی‌وقفه کار می‌اندازد.
+do | Stay low in your squat, and make small bounces. | در اسکات پایین بمان و فنرهای کوچک بزن.
+wrong | Don't drop your chest forward. Keep it lifted. | سینه را به جلو نینداز. بالا نگهش دار.
+brief | Bounce squat. Stay low, chest up. | اسکات فنری. پایین بمان، سینه بالا.
+
+[plank_walk] circuit:PLANK_ARM_WALK
+why | Plank side walk. It works your shoulders and your middle. | راه رفتن پهلو در پلانک. شانه و مرکز بدن را کار می‌اندازد.
+do | In a high plank, walk your hands and feet to one side, and back. | در پلانک بلند، با دست‌ها و پاها به یک طرف برو و برگرد.
+wrong | Don't let your hips drop as you walk. Keep them level. | موقع راه رفتن نگذار لگن پایین بیفتد. هم‌سطح نگهش دار.
+brief | Plank walk. Side to side, hips level. | راه رفتن در پلانک. چپ و راست، لگن ثابت.
+
+[side_squat] circuit:SIDE_TO_SIDE_SQUAT
+why | Side to side squat. It strengthens your inner thighs and hips. | اسکات پهلو به پهلو. داخل ران و لگن را قوی می‌کند.
+do | Sink over one knee, stay low, and shift to the other side. | روی یک زانو پایین برو، پایین بمان و به طرف دیگر برو.
+wrong | Don't drop your chest forward. Lift it as you shift. | سینه را به جلو نینداز. موقع جابه‌جایی بالا نگهش دار.
+brief | Side to side squat. Stay low as you shift. | اسکات پهلو به پهلو. موقع جابه‌جایی پایین بمان.
+
+[heel_bridge] circuit:HEEL_BRIDGE
+why | Heel bridge. It works the whole back of your legs. | پل با پاشنه. تمام پشت پا را کار می‌اندازد.
+do | Lie on your back with your legs long. Press your heels down and lift your hips. | به پشت دراز بکش، پاها کشیده. پاشنه‌ها را فشار بده و لگن را بالا ببر.
+wrong | Don't let your hips hang. Lift them into one line with your legs. | نگذار لگن آویزان شود. در یک خط با پاها بالا ببر.
+brief | Heel bridge. Heels down, hips up. | پل با پاشنه. پاشنه پایین، لگن بالا.
+
+[pull_knee] circuit:KNEES_TO_HANDS
+why | Knees to hands. It warms up your hips and shoulders. | زانو به دست. لگن و شانه را گرم می‌کند.
+do | Reach up, then pull your hands down to meet the rising knee. | دست‌ها را بالا ببر، بعد پایین بکش تا به زانو برسند.
+wrong | Don't bend forward to the knee. Bring the knee up to your hands. | بدنت را به سمت زانو خم نکن. زانو را به دست‌ها برسان.
+brief | Knees to hands. Reach up, pull down. | زانو به دست. بالا بکش، پایین بیاور.
+
+[hamstring_curl] circuit:HAMSTRING_CURLS circuit:HAMSTRING_PUNCHES=punch
+why | Hamstring curls. They warm up the back of your thighs. | پاشنه به پشت. پشت ران را گرم می‌کند.
+why.punch | Hamstring curls with a punch. Legs and arms work together. | پاشنه به پشت با مشت. پا و دست با هم کار می‌کنند.
+do | Bring one heel up behind you, pull your elbows back, and switch. | یک پاشنه را پشت سرت بالا بیاور، آرنج‌ها را عقب بکش و عوض کن.
+do.punch | Bring one heel up behind you, punch with the opposite arm, and switch. | یک پاشنه را پشت سرت بالا بیاور، با دست مخالف مشت بزن و عوض کن.
+wrong | Don't tip forward. Stay tall as the heel comes up. | به جلو خم نشو. وقتی پاشنه بالا می‌آید، صاف بمان.
+brief | Hamstring curls. Heel up, elbows back. | پاشنه به پشت. پاشنه بالا، آرنج عقب.
+brief.punch | Curl and punch. Opposite arm and heel. | پاشنه و مشت. دست و پای مخالف.
+
+[arms_open] circuit:ARMS_OPEN circuit:OPEN_ARMS=calm morning:CHEST_OPENER=hold
+why | Open your arms. It wakes up your upper back. | باز کردن دست‌ها. بالای پشت را بیدار می‌کند.
+why.calm | Open arms. We slow down and let the chest open. | باز کردن آرام دست‌ها. سرعت را کم می‌کنیم تا سینه باز شود.
+why.hold | Chest stretch. It opens the front of your shoulders. | کشش سینه. جلوی شانه‌ها را باز می‌کند.
+do | Hands in front, then open them wide and squeeze your shoulder blades. | دست‌ها جلو، بعد کامل باز کن و کتف‌ها را به هم نزدیک کن.
+do.hold | Open both arms wide, a little behind you. Lift your chest, and hold. | هر دو دست را کامل باز کن، کمی عقب‌تر از بدن. سینه را بالا بیاور و نگه دار.
+wrong | Don't shrug as you open. Keep your shoulders low. | موقع باز کردن شانه را بالا نبر. پایین نگهش دار.
+brief | Open your arms wide, and squeeze. | دست‌ها را کامل باز کن و کتف را فشار بده.
+brief.calm | Open arms, slow and wide. | دست‌ها را آهسته و کامل باز کن.
+brief.hold | Chest stretch. Arms wide, chest up. | کشش سینه. دست‌ها باز، سینه بالا.
+
+[dip_reach] circuit:DIP_AND_REACH
+why | Dip and reach. It warms your legs and lengthens your body. | خم شو و بکش. پاها را گرم و بدن را کشیده می‌کند.
+do | Make a little dip, then reach up as tall as you can. | کمی زانو را خم کن، بعد تا جایی که می‌توانی بالا بکش.
+wrong | Don't keep your elbows bent at the top. Reach long. | بالا که رفتی آرنج‌ها خم نماند. کامل بکش.
+brief | Dip, and reach tall. | کمی خم شو، و بالا بکش.
+
+[march] circuit:MARCH morning:WARMUP_MARCH
+why | March. It gets your hips and your heart ready. | رژه. لگن و قلب را آماده می‌کند.
+do | Lift your knees one after the other, and swing your arms. | زانوها را یکی‌یکی بالا بیاور و دست‌ها را حرکت بده.
+wrong | Don't slump over your knees. March tall. | بدنت را روی زانو خم نکن. صاف رژه برو.
+brief | March. Knees up, arms swinging. | رژه. زانوها بالا، دست‌ها در حرکت.
+
+[hook_knee] circuit:HOOK_KNEE_RIGHT=right circuit:HOOK_KNEE_LEFT=left
+why | Hook and knee. A boxing combination for your waist and hips. | هوک و زانو. ترکیب بوکس برای پهلو و لگن.
+do | Hook across your body, then drive the knee up and bring your fist down to it. | یک هوک جلوی بدن بزن، بعد زانو را بالا بیاور و مشت را به آن برسان.
+wrong | Don't let your fists drop. Keep them up near your chin. | نگذار مشت‌ها پایین بیفتند. نزدیک چانه نگهشان دار.
+brief.right | Hook and knee, right side. | ضربه‌ی هوک و زانو، سمت راست.
+brief.left | Hook and knee, left side. | ضربه‌ی هوک و زانو، سمت چپ.
+
+[lunge_press] circuit:SHOULDER_RAISE_LUNGE morning:LUNGES=split
+why | Lunge and press. Your legs and shoulders work together. | لانج با فشار دست. پا و شانه با هم کار می‌کنند.
+why.split | Split squats. They strengthen each leg on its own. | اسکات با پای باز. هر پا را جداگانه قوی می‌کند.
+do | Step back, drop the back knee straight down, and press your hands up. | یک قدم عقب برو، زانوی عقب را صاف پایین ببر و دست‌ها را بالا فشار بده.
+do.split | Stand with one foot in front. Bend both knees straight down, then press up tall. | یک پا جلو، یک پا عقب. هر دو زانو را مستقیم پایین ببر، بعد صاف بالا بیا.
+wrong | Don't lean forward over your knee. Go straight down. | بدنت را روی زانو خم نکن. مستقیم پایین برو.
+brief | Lunge and press. Straight down, hands up. | لانج و فشار دست. مستقیم پایین، دست‌ها بالا.
+brief.split | Split squats. Straight down, and up tall. | اسکات با پای باز. مستقیم پایین، و صاف بالا.
+
+[touch_knee] circuit:TOUCH_KNEE_RAISE_RIGHT=right circuit:TOUCH_KNEE_RAISE_LEFT=left
+why | Touch and knee raise. It works your glutes and your balance. | لمس زمین و بالا آوردن زانو. باسن و تعادل را کار می‌اندازد.
+do | Push your hips back and touch low, then drive your knee up. | لگن را عقب ببر و پایین را لمس کن، بعد زانو را محکم بالا بیاور.
+wrong | Don't stop with the knee low. Drive it up to hip height. | زانو را پایین نگه ندار. تا هم‌سطح لگن بالا بیاور.
+brief.right | Touch and knee raise, right leg. | لمس و زانو، پای راست.
+brief.left | Touch and knee raise, left leg. | لمس و زانو، پای چپ.
+
+[punches] circuit:STRAIGHT_PUNCHES circuit:POWER_PUNCHES=power morning:SHADOW_BOXING
+why | Straight punches. They work your shoulders, your waist and your heart. | مشت مستقیم. شانه، پهلو و قلب را کار می‌اندازد.
+why.power | Power punches. Short, fast and strong. | مشت قدرتی. کوتاه، سریع و محکم.
+do | Punch one arm out straight and turn your shoulder. The other fist stays at your chin. | یک دست را صاف مشت بزن و شانه را بچرخان. مشت دیگر کنار چانه بماند.
+wrong | Don't lift your shoulders to your ears. Stay loose, and punch from the hips. | شانه را تا گوش بالا نبر. رها باش و از لگن مشت بزن.
+brief | Punches. Turn your shoulder, guard your chin. | مشت‌ها. شانه را بچرخان، چانه را بپوشان.
+brief.power | Power punches. Belly tight, go fast. | مشت قدرتی. شکم سفت، سریع برو.
+
+[side_step_squat] circuit:SIDE_STEP_SQUAT_RIGHT=right circuit:SIDE_STEP_SQUAT_LEFT=left
+why | Side step squat. It strengthens your hips and outer thighs. | اسکات با قدم پهلو. لگن و کنار ران را قوی می‌کند.
+do | Step out to the side, sit back into a squat, and come back together. | یک قدم به پهلو برو، به عقب بنشین و دوباره جمع شو.
+wrong | Don't let your knees fall inward. Push them out over your toes. | نگذار زانوها به داخل بیفتند. به سمت پنجه‌ها بیرونشان بده.
+brief.right | Side step squat to the right. | اسکات با قدم به راست.
+brief.left | Side step squat to the left. | اسکات با قدم به چپ.
+
+[stars] circuit:STARS
+why | Stars. They lift your heart rate without a jump. | ستاره. بدون پرش ضربان قلب را بالا می‌برد.
+do | Step out, and throw your arms up into a V. Then come back in. | یک قدم به کنار برو و دست‌ها را باز و بالا ببر. بعد جمع شو.
+wrong | Don't stop your arms halfway. Reach through your fingertips. | دست‌ها را نصفه نگه ندار. تا نوک انگشت‌ها بکش.
+brief | Stars. Step out, reach high. | ستاره. قدم به کنار، دست‌ها بالا.
+
+[side_steps] circuit:SIDE_STEPS
+why | Side steps. They bring your heart rate down gently. | قدم به پهلو. ضربان قلب را آرام پایین می‌آورد.
+do | Step out, tap your other foot in, and go back the other way. | یک قدم به کنار، پای دیگر را بیاور، و به طرف دیگر برگرد.
+wrong | Don't slump because you're tired. Lift your chest and breathe. | چون خسته‌ای قوز نکن. سینه را بالا بیاور و نفس بکش.
+brief | Side steps. Easy pace, slow breath. | قدم به پهلو. آرام، نفس آهسته.
+
+[quad_stretch] circuit:QUAD_STRETCH_RIGHT=right circuit:QUAD_STRETCH_LEFT=left
+why | Thigh stretch. It loosens the front of your leg after hard work. | کشش جلوی ران. جلوی پا را بعد از تمرین نرم می‌کند.
+do.right | Stand on your left leg, and hold your right foot behind you. Knees together. | روی پای چپ بایست و پای راست را پشت سرت بگیر. زانوها کنار هم.
+do.left | Stand on your right leg, and hold your left foot behind you. Knees together. | روی پای راست بایست و پای چپ را پشت سرت بگیر. زانوها کنار هم.
+wrong | Don't tip forward. Stand tall and push your hips gently forward. | به جلو خم نشو. صاف بایست و لگن را آرام جلو بده.
+brief.right | Right thigh stretch. Knees together, stand tall. | کشش ران راست. زانوها کنار هم، صاف بایست.
+brief.left | Left thigh stretch. Knees together, stand tall. | کشش ران چپ. زانوها کنار هم، صاف بایست.
+
+[reach_up] circuit:LIFT_UP morning:OVERHEAD_REACH=rep morning:ARM_OPENER=sweep
+why | Reach up. It lengthens your spine and opens your ribs. | به بالا بکش. ستون فقرات را بلند و دنده‌ها را باز می‌کند.
+do | Reach both arms above your head, breathe in, and grow taller. | هر دو دست را بالای سر ببر، نفس بکش و قد بکش.
+do.rep | Sweep your arms down by your sides, then reach tall to the ceiling. | دست‌ها را کنار بدن پایین بیاور، بعد تا سقف بالا بکش.
+do.sweep | Circle your arms wide and up overhead, then slowly down again. | دست‌ها را باز و دایره‌ای تا بالای سر ببر، بعد آهسته پایین بیاور.
+wrong | Don't leave your elbows bent. Stretch your arms until they are long. | آرنج‌ها خم نماند. دست‌ها را بکش تا کاملاً صاف شوند.
+brief | Reach up, long and tall. | به بالا بکش، بلند و صاف.
+brief.sweep | Wide arm sweeps, up and down. | دایره‌ی بزرگ با دست‌ها، بالا و پایین.
+
+[forward_fold] circuit:FORWARD_FOLD
+why | Forward fold. It lets your back and hamstrings hang loose. | خم شدن به جلو. پشت و همسترینگ را رها می‌کند.
+do | Soften your knees, fold forward, and let your arms hang. | زانوها را کمی شل کن، به جلو خم شو و دست‌ها را رها کن.
+wrong | Don't hold your head up. Let it hang heavy. | سر را بالا نگه ندار. بگذار سنگین آویزان شود.
+brief | Forward fold. Soft knees, heavy head. | خم شدن به جلو. زانو نرم، سر رها.
+
+[push_up] circuit:WALL_PUSH_UP=wall circuit:INCLINE_PUSH_UP=incline circuit:KNEE_PUSH_UP=knee circuit:PUSH_UP
+why | Push-ups. They build your chest, your arms and your middle. | شنا. سینه، دست‌ها و مرکز بدن را قوی می‌کند.
+why.wall | Wall push-ups. The easiest way to start building push-up strength. | شنای دیواری. راحت‌ترین شروع برای قوی شدن در شنا.
+why.incline | Incline push-ups. Hands up high make the move lighter. | شنای شیب‌دار. وقتی دست‌ها بالاترند، حرکت سبک‌تر است.
+why.knee | Knee push-ups. One step before the full push-up. | شنا روی زانو. یک قدم مانده به شنای کامل.
+do | Hands under your shoulders, body straight. Lower your chest, then press up. | دست‌ها زیر شانه، بدن صاف. سینه را پایین ببر، بعد بالا فشار بده.
+do.wall | Hands on the wall, arms straight. Bend your elbows, bring your chest in, and press away. | دست‌ها روی دیوار و صاف. آرنج‌ها را خم کن، سینه را نزدیک ببر و دوباره دور شو.
+do.incline | Hands on a bench or a counter. Lower your chest, then press away. | دست‌ها روی نیمکت یا میز محکم. سینه را پایین ببر، بعد فشار بده و دور شو.
+do.knee | Knees on the mat, body straight. Lower your chest, then press up. | زانوها روی زیرانداز، بدن صاف. سینه را پایین ببر، بعد بالا فشار بده.
+wrong | Don't let your hips sag. Keep one line from head to heels. | نگذار لگن پایین بیفتد. از سر تا پاشنه یک خط باشد.
+brief | Push-ups. Body straight, chest down, press up. | شنا. بدن صاف، سینه پایین، و بالا.
+brief.wall | Wall push-ups. In slowly, and press away. | شنای دیواری. آهسته نزدیک، و فشار به عقب.
+brief.incline | Incline push-ups. Chest down, press away. | شنای شیب‌دار. سینه پایین، و فشار.
+brief.knee | Knee push-ups. Straight body, chest down. | شنا روی زانو. بدن صاف، سینه پایین.
+
+[knee_plank] circuit:KNEE_PLANK
+why | Knee plank. It teaches your middle to hold steady. | پلانک روی زانو. به مرکز بدن یاد می‌دهد ثابت بماند.
+do | Elbows under your shoulders, knees down. Tighten your belly, and keep breathing. | آرنج‌ها زیر شانه، زانوها روی زمین. شکم را سفت کن و نفس بکش.
+wrong | Don't let your hips sag. Make one line from your knees to your head. | نگذار لگن پایین بیفتد. از زانو تا سر یک خط بساز.
+brief | Knee plank. Belly tight, one line. | پلانک روی زانو. شکم سفت، یک خط صاف.
+
+# ---------------------------------------------------------------- Morning workout
+
+[side_reach] morning:SIDE_REACH
+why | Side reaches. They wake up your waist and your shoulders. | کشش به پهلوها. پهلو و شانه را بیدار می‌کند.
+do | Reach one arm up and over to the side, then the other. | یک دست را بالا و به پهلو بکش، بعد دست دیگر.
+wrong | Don't fold forward. Reach straight over to the side. | به جلو خم نشو. درست به پهلو بکش.
+brief | Side reaches. Left, and right. | کشش به پهلوها. چپ، و راست.
+
+[sky_press] morning:SKY_PRESS
+why | Overhead press. It strengthens your shoulders. | فشار دست به بالا. شانه‌ها را قوی می‌کند.
+do | Fists by your shoulders. Press them straight up, then bring them back down. | مشت‌ها کنار شانه. صاف به بالا فشار بده، بعد پایین بیاور.
+wrong | Don't stop with bent elbows. Press all the way up. | با آرنج خم تمامش نکن. کامل بالا فشار بده.
+brief | Overhead press. All the way up. | فشار به بالا. کامل تا بالا.
+
+[squat_reach] morning:SQUAT_REACH
+why | Squat and reach. Your legs and shoulders work in one move. | اسکات و کشش. پا و شانه در یک حرکت کار می‌کنند.
+do | Drop into a squat, then stand up and reach both hands high. | در اسکات پایین برو، بعد بایست و هر دو دست را بالا ببر.
+wrong | Don't let your knees fall inward on the way up. | موقع بالا آمدن نگذار زانوها به داخل بیفتند.
+brief | Squat and reach. Low, then high. | اسکات و کشش. پایین، بعد بالا.
+
+[side_kick] morning:SIDE_KICKS
+why | Side kicks. They strengthen your outer hips and your balance. | لگد به پهلو. کنار لگن و تعادل را قوی می‌کند.
+do | Balance on one leg, and lift the other straight out to the side. Then switch. | روی یک پا بایست و پای دیگر را صاف به پهلو بالا بیاور. بعد عوض کن.
+wrong | Don't lean away to kick higher. Stay upright and kick lower. | برای لگد بلندتر، بدنت را کج نکن. صاف بمان و پایین‌تر بزن.
+brief | Side kicks. Tall body, straight leg. | لگد به پهلو. بدن صاف، پای صاف.
+
+[sumo_squat] morning:SUMO_SQUATS
+why | Sumo squats. The wide stance works your inner thighs. | اسکات سومو. پای باز، داخل ران را کار می‌اندازد.
+do | Feet wide, toes out. Sink down, then press back up. | پاها باز، پنجه‌ها به بیرون. پایین برو، بعد بالا فشار بده.
+wrong | Don't let your knees roll inward. Keep them over your toes. | نگذار زانوها به داخل بچرخند. بالای پنجه‌ها نگهشان دار.
+brief | Sumo squats. Wide feet, knees out. | اسکات سومو. پاها باز، زانوها به بیرون.
+
+[woodchop] morning:CORE_WOODCHOPS
+why | Woodchops. They train your waist to turn with strength. | هیزم‌شکنی. پهلوها را برای چرخش قوی می‌کند.
+do | Swing both hands across your body, from one side to the other. | هر دو دست را جلوی بدن از یک طرف به طرف دیگر ببر.
+wrong | Don't round your back. Turn from your ribs, with your chest up. | کمرت را گرد نکن. با سینه‌ی بالا، از دنده‌ها بچرخ.
+brief | Woodchops. Turn from side to side. | هیزم‌شکنی. از یک طرف به طرف دیگر بچرخ.
+
+[butterfly] morning:SEATED_BUTTERFLY
+why | Butterfly stretch. It opens your inner thighs and hips. | کشش پروانه‌ای. داخل ران و لگن را باز می‌کند.
+do | Sit on the floor, put the soles of your feet together, and let your knees fall open. | روی زمین بنشین، کف پاها را به هم بچسبان و زانوها را رها کن تا باز شوند.
+wrong | Don't slump. Sit tall on your sitting bones. | کمرت را گرد نکن. صاف روی باسن بنشین.
+brief | Butterfly stretch. Soles together, sit tall. | کشش پروانه‌ای. کف پاها به هم، صاف بنشین.
+
+[straddle] morning:SEATED_STRADDLE
+why | Straddle stretch. It lengthens the inside of your legs. | کشش با پای باز. داخل پاها را می‌کشد.
+do | Sit with your legs wide, and reach gently toward your ankles. | با پاهای باز بنشین و آرام به سمت مچ پاها بکش.
+wrong | Don't drop your head to reach further. Keep your back long. | برای بیشتر رسیدن سر را پایین نینداز. پشت را کشیده نگه دار.
+brief | Straddle stretch. Legs wide, back long. | کشش با پای باز. پاها باز، پشت کشیده.
+
+[seated_side] morning:SEATED_SIDE_LEFT=left morning:SEATED_SIDE_RIGHT=right
+why | Seated side bend. It stretches your ribs and your lower back. | خم شدن به پهلو نشسته. دنده‌ها و کمر را می‌کشد.
+do.left | Sit cross-legged, and reach your right arm over to the left. | چهارزانو بنشین و دست راست را از بالای سر به چپ بکش.
+do.right | Sit cross-legged, and reach your left arm over to the right. | چهارزانو بنشین و دست چپ را از بالای سر به راست بکش.
+wrong | Don't fold forward. Open your chest and lean to the side. | به جلو خم نشو. سینه را باز کن و به پهلو خم شو.
+brief.left | Seated side bend to the left. | نشسته، خم شو به چپ.
+brief.right | Seated side bend to the right. | نشسته، خم شو به راست.
+
+[sunrise] morning:SUNRISE_STRETCH
+why | Sunrise stretch. The last one. We finish long and calm. | کشش طلوع. آخرین حرکت. بلند و آرام تمام می‌کنیم.
+do | Sit tall, reach both hands overhead, and breathe deeply. | صاف بنشین، هر دو دست را بالای سر ببر و عمیق نفس بکش.
+wrong | Don't lift your shoulders to your ears. Reach, and keep them low. | شانه‌ها را تا گوش بالا نبر. بکش، ولی پایین نگهشان دار.
+brief | Sunrise stretch. Sit tall, reach high. | کشش طلوع. صاف بنشین، بالا بکش.

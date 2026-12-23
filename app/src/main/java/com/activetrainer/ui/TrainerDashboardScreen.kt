@@ -1,7 +1,6 @@
 package com.activetrainer.ui
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -40,9 +39,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -58,12 +54,12 @@ import com.activetrainer.trainer.ExerciseCatalog
 import com.activetrainer.trainer.PersonalGoal
 import com.activetrainer.trainer.PlannedStepMode
 import com.activetrainer.trainer.PlannedWorkout
+import com.activetrainer.trainer.TrainingProgress
 import com.activetrainer.trainer.UserProfile
 import com.activetrainer.trainer.WorkoutSessionRecord
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 /** Personal Trainer home dashboard for the currently loaded profile. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -368,9 +364,20 @@ internal fun TrainerDashboardScreen(
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    profile.goals.forEach { goal ->
-                        GoalProgressCard(profile = profile, goal = goal, history = history)
+                    val today = remember(history) { LocalDate.now() }
+                    if (history.isNotEmpty()) {
+                        WeeklyChartCard(
+                            remember(history, today, settings.progressWeeks, AppLocale.isPersian) {
+                                TrainingProgress.weeks(history, settings.progressWeeks, today, firstDayOfWeek())
+                            },
+                            targetDays = profile.daysPerWeek,
+                        )
                     }
+                    PainChartCard(remember(history, settings.progressSessions) { TrainingProgress.pain(history, settings.progressSessions) })
+                    profile.goals.forEach { goal ->
+                        GoalProgressCard(profile = profile, goal = goal, history = history, sessions = settings.progressSessions)
+                    }
+                    MoveHistoryCard(remember(history, settings.progressSessions) { TrainingProgress.moves(history, settings.progressSessions) })
 
                     if (profile.limitations.isNotEmpty()) {
                         Card(
@@ -419,19 +426,20 @@ private fun GoalProgressCard(
     profile: UserProfile,
     goal: PersonalGoal,
     history: List<WorkoutSessionRecord>,
+    sessions: Int,
 ) {
     val ladder = ExerciseCatalog.ladder(goal.track)
     val resolved = ExerciseCatalog.resolveLadderExercise(goal.track, goal.currentLadderStep, profile.limitations)?.first
     val progress = goal.progressFraction(ladder.size)
 
-    // Extract up to 8 recent chronological best-set values on this goal for the mini progress chart.
-    val recentPoints = remember(history, goal.track) {
+    // The best set of each of the latest sessions that worked on this goal, oldest first.
+    val recentPoints = remember(history, goal.track, sessions) {
         history.asReversed().mapNotNull { rec ->
             val matching = rec.exercises.filter { it.goalTrack == goal.track }
             if (matching.isEmpty()) null
             else if (goal.track.isHoldSeconds) matching.maxOf { it.completedHoldSeconds }
             else matching.maxOf { it.completedReps }
-        }.takeLast(8)
+        }.takeLast(sessions)
     }
 
     Card(
@@ -475,9 +483,7 @@ private fun GoalProgressCard(
                     trackColor = MaterialTheme.colorScheme.surfaceVariant,
                 )
 
-                if (recentPoints.isNotEmpty()) {
-                    MiniProgressBars(values = recentPoints, accent = MaterialTheme.colorScheme.primary)
-                }
+                if (recentPoints.size > 1) Sparkline(recentPoints, Modifier.fillMaxWidth().height(40.dp))
             } else {
                 Text(
                     tr("Included automatically in your balanced daily plans.", "به‌صورت خودکار در برنامه‌های روزانهٔ شما لحاظ می‌شود."),
@@ -490,34 +496,9 @@ private fun GoalProgressCard(
 }
 
 @Composable
-private fun MiniProgressBars(values: List<Int>, accent: Color) {
-    val maxVal = (values.maxOrNull() ?: 1).coerceAtLeast(1)
-    val track = MaterialTheme.colorScheme.surfaceVariant
-    Canvas(Modifier.fillMaxWidth().height(34.dp).padding(top = 4.dp)) {
-        val count = values.size.coerceAtLeast(1)
-        val gap = 6.dp.toPx()
-        val barW = ((size.width - gap * (count - 1)) / count).coerceIn(8.dp.toPx(), 28.dp.toPx())
-        values.forEachIndexed { i, v ->
-            val left = i * (barW + gap)
-            val frac = (v.toFloat() / maxVal.toFloat()).coerceIn(0.15f, 1f)
-            val h = size.height * frac
-            drawRoundRect(
-                color = if (i == values.lastIndex) accent else accent.copy(alpha = 0.45f),
-                topLeft = Offset(left, size.height - h),
-                size = Size(barW, h),
-                cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()),
-            )
-        }
-        drawLine(track, Offset(0f, size.height), Offset(size.width, size.height), strokeWidth = 1.dp.toPx())
-    }
-}
-
-@Composable
 private fun SessionHistoryRow(rec: WorkoutSessionRecord) {
     val dateLabel = remember(rec.completedAtMs, AppLocale.isPersian) {
-        val d = Instant.ofEpochMilli(rec.completedAtMs).atZone(ZoneId.systemDefault()).toLocalDate()
-        val fmt = DateTimeFormatter.ofPattern(if (AppLocale.isPersian) "MM/dd" else "MMM d", Locale.US)
-        AppLocale.digits(d.format(fmt))
+        shortDate(Instant.ofEpochMilli(rec.completedAtMs).atZone(ZoneId.systemDefault()).toLocalDate())
     }
     Row(
         Modifier
@@ -529,7 +510,7 @@ private fun SessionHistoryRow(rec: WorkoutSessionRecord) {
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Column(Modifier.weight(1f)) {
-            Text(rec.sessionTitle, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(rec.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (rec.adaptationNote.isNotBlank()) {
                 Text(
                     rec.adaptationNote,
@@ -550,6 +531,10 @@ private fun SessionHistoryRow(rec: WorkoutSessionRecord) {
                 if (rec.totalReps > 0) add(tr("${rec.totalReps} reps", "${AppLocale.num(rec.totalReps)} تکرار"))
                 rec.goodFormPercent?.let { add(tr("$it% form", "${AppLocale.num(it)}٪ فرم")) }
                 rec.rpe?.let { add(it.label) }
+                if (rec.painBefore != null || rec.painAfter != null) {
+                    val (before, after) = listOf(rec.painBefore, rec.painAfter).map { v -> v?.let { AppLocale.num(it) } ?: "–" }
+                    add(tr("pain $before to $after", "درد از $before به $after"))
+                }
             }.joinToString(" · ")
             if (metrics.isNotEmpty()) {
                 Text(metrics, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

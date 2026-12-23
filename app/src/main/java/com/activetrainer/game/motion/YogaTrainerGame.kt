@@ -7,6 +7,7 @@ import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.withSave
 import com.activetrainer.audio.MusicMood
 import com.activetrainer.audio.SoundFx
+import com.activetrainer.audio.VoiceClip
 import com.activetrainer.audio.VoiceCue
 import com.activetrainer.game.Game
 import com.activetrainer.game.GameEffects
@@ -22,6 +23,7 @@ import com.activetrainer.i18n.tr
 import com.activetrainer.pose.FrameTransform
 import com.activetrainer.pose.TrackedPlayer
 import com.activetrainer.settings.AppSettings
+import com.activetrainer.trainer.ExerciseLogEntry
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.ceil
@@ -36,8 +38,11 @@ internal enum class TrainerEvent { POSE_MASTERED, POSE_SKIPPED, SESSION_COMPLETE
 internal class YogaTrainerLogic(
     private val curriculum: List<YogaPose>,
     private val masteryHoldMs: Long,
-    private val transitionMs: Long,
+    /** The pause before each pose of the curriculum. */
+    private val transitionsMs: List<Long>,
     private val maxAttemptMs: Long,
+    /** How long a mastered pose is celebrated before the next one. */
+    private val celebrateMs: Long,
     private val tolerance: Float,
     playerCount: Int,
     private val form: FormCheckConfig = FormCheckConfig.from(AppSettings()),
@@ -46,9 +51,21 @@ internal class YogaTrainerLogic(
         private set
     var stage = YogaTrainerStage.TRANSITION
         private set
-    private var stageElapsedMs = 0L
+    var stageElapsedMs = 0L
+        private set
+    val stageLeftMs: Long
+        get() = when (stage) {
+            YogaTrainerStage.TRANSITION -> transitionMs - stageElapsedMs
+            YogaTrainerStage.PRACTICE -> maxAttemptMs - stageElapsedMs
+            else -> 0L
+        }
+    val transitionProgress: Float get() = (stageElapsedMs.toFloat() / transitionMs.coerceAtLeast(1L)).coerceIn(0f, 1f)
     var sessionElapsedMs = 0L
         private set
+
+    private val transitionMs: Long get() = transitionsMs[poseIndex]
+    private val log = StepLog(playerCount)
+    private val alignedMs = LongArray(playerCount.coerceAtLeast(1))
 
     private val holdProgressMs = FloatArray(playerCount.coerceAtLeast(1))
     val masteredCounts = IntArray(playerCount.coerceAtLeast(1))
@@ -92,6 +109,7 @@ internal class YogaTrainerLogic(
             if (stage == YogaTrainerStage.PRACTICE && poses[slot] != null) {
                 alignmentSums[slot] += fb.alignment
                 alignmentSamples[slot]++
+                if (fb.aligned) alignedMs[slot] += dtMs
             }
         }
 
@@ -101,6 +119,7 @@ internal class YogaTrainerLogic(
                     stage = YogaTrainerStage.PRACTICE
                     stageElapsedMs = 0L
                     holdProgressMs.fill(0f)
+                    alignedMs.fill(0L)
                 }
             }
             YogaTrainerStage.PRACTICE -> {
@@ -124,22 +143,32 @@ internal class YogaTrainerLogic(
                             masteredCounts[slot]++
                         }
                     }
+                    logPose()
                     stage = YogaTrainerStage.MASTERED
                     stageElapsedMs = 0L
                     events += TrainerEvent.POSE_MASTERED
                 } else if (stageElapsedMs >= maxAttemptMs) {
+                    logPose()
                     events += TrainerEvent.POSE_SKIPPED
                     advanceToNextPose()
                 }
             }
             YogaTrainerStage.MASTERED -> {
-                if (stageElapsedMs >= MASTERED_CELEBRATE_MS) {
+                if (stageElapsedMs >= celebrateMs) {
                     advanceToNextPose()
                 }
             }
             else -> Unit
         }
     }
+
+    private fun result(slot: Int) = StepLog.Result(0, (alignedMs[slot] / 1000L).toInt(), 0, 0)
+
+    private fun logPose() = log.finish(currentPose.moveKey, stageElapsedMs, ::result)
+
+    /** What [slot] did in each pose so far. */
+    fun entries(slot: Int): List<ExerciseLogEntry> =
+        log.entries(slot, currentPose.moveKey, stageElapsedMs, if (stage == YogaTrainerStage.PRACTICE) result(slot) else null)
 
     /** Debug builds only: start practising [index] straight away. */
     internal fun jumpTo(index: Int) {
@@ -160,46 +189,49 @@ internal class YogaTrainerLogic(
             stage = YogaTrainerStage.TRANSITION
         }
     }
-
-    companion object {
-        const val MASTERED_CELEBRATE_MS = 2000L
-    }
 }
 
 internal class YogaTrainerGame(
     settings: AppSettings,
     private val sound: SoundFx,
     private val progressRepo: GameProgressRepository? = null,
+    memory: CoachMemory = CoachMemory.Session(),
 ) : Game {
     override val kind = GameKind.YOGA_TRAINER
 
     private val curriculum = YogaSessionPlanner.buildTrainingCurriculum()
+    private val voice = SessionVoice(
+        steps = curriculum.map { SpokenStep(it.moveKey, settings.yogaTransitionSeconds * 1000L, settings.yogaAttemptSeconds * 1000L) },
+        style = CoachStyle.YOGA,
+        config = SpokenCoachConfig.from(settings),
+        memory = memory,
+        out = SoundCoachOutput(sound),
+        countdownSeconds = settings.countdownSeconds,
+    )
     private val logic = YogaTrainerLogic(
         curriculum = curriculum,
         masteryHoldMs = (settings.yogaTrainerHoldSeconds * 1000f).toLong().coerceAtLeast(2000L),
-        transitionMs = 4000L,
-        maxAttemptMs = 25_000L,
+        transitionsMs = voice.scripts.map { it.pauseMs },
+        maxAttemptMs = settings.yogaAttemptSeconds * 1000L,
+        celebrateMs = maxOf(MASTERED_MS, VoiceCue.POSE_MASTERED.durationMs(AppLocale.current) + SessionVoice.GAP_MS),
         tolerance = settings.poseTolerancePercent / 100f,
         playerCount = settings.maxPlayers,
         form = FormCheckConfig.from(settings),
     )
 
-    private val countdownTotalMs = settings.countdownSeconds * 1000L
-    private var countdownRemainingMs = countdownTotalMs
-    private var hasStarted = false
-    private var lastTick = -1
+    private val hasStarted: Boolean get() = voice.started
+    private val breathMs = (settings.yogaBreathCycleSeconds * 1000f).toLong()
     private var previousGuide = curriculum.first().guide
     private var lastPoseShown = curriculum.first()
     private var morphMs = MORPH_MS
     private val participants = sortedSetOf<Int>()
-    private var lastBreathHalf = -1
-    private var practiceVoiceDelayMs = 0L
 
     private val fx = GameEffects()
     private val shapes = PartyCanvas()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
     private val hud = SessionHud()
+    private val coachStage = CoachStage(hud, shapes)
     private val angles = AngleOverlay()
     private var lastPoses: Map<Int, MotionPose> = emptyMap()
     private var showJointAngles = settings.showJointAngles
@@ -207,8 +239,7 @@ internal class YogaTrainerGame(
     internal val currentYogaPose: YogaPose get() = logic.currentPose
 
     internal fun debugJumpTo(poseName: String) {
-        hasStarted = true
-        countdownRemainingMs = 0L
+        voice.begin()
         val index = curriculum.indexOfFirst { it.name.equals(poseName, ignoreCase = true) }.takeIf { it >= 0 } ?: 0
         logic.jumpTo(index)
         lastPoseShown = logic.currentPose
@@ -244,79 +275,63 @@ internal class YogaTrainerGame(
         lastPoses = poses
         showJointAngles = settings.showJointAngles
 
-        if (!hasStarted) {
-            if (poses.isEmpty()) return
-            if (countdownRemainingMs > 0L) {
-                countdownRemainingMs = (countdownRemainingMs - dtMs).coerceAtLeast(0L)
-                val sec = ceil(countdownRemainingMs / 1000.0).toInt()
-                if (sec > 0 && sec != lastTick) {
-                    if (settings.soundOn) sound.play(SoundFx.Sfx.TICK)
-                    VoiceCue.forCountdown(sec)?.let { sound.speak(it, interrupt = true) }
-                    lastTick = sec
-                }
-                if (countdownRemainingMs > 0L) return
-            }
-            hasStarted = true
-            if (settings.soundOn) sound.play(SoundFx.Sfx.GO)
-            sound.speakYogaPose(logic.currentPose.name, interrupt = true)
-            lastBreathHalf = -1
-            practiceVoiceDelayMs = 0L
-        }
-
+        voice.configure(settings)
+        if (!voice.countIn(dtMs, poses.isNotEmpty())) return
+        logic.advance(dtMs, poses)
         if (logic.currentPose != lastPoseShown) {
             previousGuide = lastPoseShown.guide
             lastPoseShown = logic.currentPose
             morphMs = 0L
-            lastBreathHalf = -1
-            practiceVoiceDelayMs = 0L
-            sound.speakYogaPose(logic.currentPose.name, interrupt = true)
         } else if (morphMs < MORPH_MS) {
             morphMs = (morphMs + dtMs).coerceAtMost(MORPH_MS)
         }
-
-        logic.advance(dtMs, poses)
-
-        if (logic.stage == YogaTrainerStage.PRACTICE) {
-            practiceVoiceDelayMs += dtMs
-            if (practiceVoiceDelayMs >= 1_200L) {
-                val breathHalf = if ((logic.sessionElapsedMs % 8000L) < 4000L) 0 else 1
-                if (breathHalf != lastBreathHalf) {
-                    lastBreathHalf = breathHalf
-                    sound.speak(
-                        if (breathHalf == 0) VoiceCue.BREATHE_IN else VoiceCue.BREATHE_OUT,
-                        minGapMs = 2_800L,
-                    )
-                }
-            }
-        } else {
-            practiceVoiceDelayMs = 0L
-            lastBreathHalf = -1
-        }
+        if (!logic.isComplete && logic.stage != YogaTrainerStage.MASTERED) voice.frame(dtMs, voiceFrame(poses))
 
         for (ev in logic.consumeEvents()) {
             when (ev) {
                 TrainerEvent.POSE_MASTERED -> {
                     if (settings.soundOn) sound.play(SoundFx.Sfx.MATCH)
-                    sound.speak(VoiceCue.POSE_MASTERED, interrupt = true)
+                    voice.finish(VoiceCue.POSE_MASTERED)
                     fx.burst(hud.primaryMetricX, hud.primaryMetricY, ParticleStyle.RING, 1, Studio.GOOD, size = 18f, lifeMs = 600L)
                 }
-                TrainerEvent.POSE_SKIPPED -> {
-                    sound.speak(VoiceCue.NEXT_POSE, interrupt = true)
-                }
+                TrainerEvent.POSE_SKIPPED -> Unit
                 TrainerEvent.SESSION_COMPLETE -> {
                     val best = logic.masteredCounts.maxOrNull() ?: 0
                     val target = maxOf(1, (curriculum.size * 0.55f).toInt())
                     progressRepo?.recordRound(kind, best, target, won = true, bestStreak = best)
                     if (settings.soundOn) sound.play(SoundFx.Sfx.STAR_AWARD)
-                    sound.speak(VoiceCue.YOGA_COMPLETE, interrupt = true)
+                    voice.finish(VoiceCue.YOGA_COMPLETE)
                 }
             }
         }
     }
 
+    override fun waitForPerson(dtMs: Long, settings: AppSettings) {
+        voice.configure(settings)
+        voice.waitForPerson(dtMs)
+    }
+
+    override fun resumed(clip: VoiceClip) = voice.resumed(clip)
+
+    override fun exerciseLogs(): List<ExerciseLogEntry> = logic.entries(participants.firstOrNull() ?: 0)
+
+    private fun voiceFrame(poses: Map<Int, MotionPose>): VoiceFrame {
+        val working = logic.stage == YogaTrainerStage.PRACTICE
+        return VoiceFrame(
+            step = logic.poseIndex,
+            working = working,
+            stageMs = logic.stageElapsedMs,
+            leftMs = logic.stageLeftMs,
+            clocked = false,
+            inhaling = if (working) computeBreathState(logic.stageElapsedMs, breathMs).inhaling else null,
+            people = participants.filter { it in poses }.map { PersonForm(it, logic.lastFeedback[it]?.form, held = true, good = logic.lastFeedback[it]?.aligned == true) },
+            seen = poses.isNotEmpty(),
+        )
+    }
+
     override fun summary(): GameSummary {
         val phaseLabel = when {
-            !hasStarted && countdownRemainingMs == countdownTotalMs -> "Waiting for player"
+            voice.waiting -> "Waiting for player"
             !hasStarted -> "Get ready"
             logic.isComplete -> tr("Training Complete", "تمرین کامل شد")
             else -> tr("Yoga Training", "تمرین یوگا")
@@ -336,14 +351,14 @@ internal class YogaTrainerGame(
             return
         }
         if (!hasStarted) {
-            if (countdownRemainingMs == countdownTotalMs) drawWaiting(canvas) else drawCountdown(canvas)
+            if (voice.waiting) drawWaiting(canvas) else drawCountdown(canvas)
             return
         }
 
         val pose = logic.currentPose
         val fb = logic.lastFeedback.firstOrNull()
         val primary = participants.firstOrNull() ?: 0
-        val breathCycle = (logic.sessionElapsedMs % 8000L) / 8000f
+        val breathCycle = (logic.stageElapsedMs % breathMs) / breathMs.toFloat()
         hud.drawHeader(
             canvas,
             session = kind.title,
@@ -373,7 +388,7 @@ internal class YogaTrainerGame(
 
         val stage = logic.stage
         val ringValue = when (stage) {
-            YogaTrainerStage.TRANSITION -> 1f - (logic.stageSecondsLeft / 4f).coerceIn(0f, 1f)
+            YogaTrainerStage.TRANSITION -> logic.transitionProgress
             YogaTrainerStage.MASTERED -> 1f
             else -> logic.bestMasteryRatio()
         }
@@ -404,7 +419,7 @@ internal class YogaTrainerGame(
                 YogaTrainerStage.MASTERED -> tr("Good form. Take a calm breath before the next pose.", "فرم خوبی بود. پیش از حرکت بعدی یک نفس آرام بکشید.")
                 else -> fb?.coachingCue ?: pose.cue
             },
-            cueColor = if (stage == YogaTrainerStage.MASTERED || fb?.aligned == true) Studio.GOOD else Studio.TEXT,
+            cueColor = if (stage == YogaTrainerStage.MASTERED || stage == YogaTrainerStage.PRACTICE && fb?.aligned == true) Studio.GOOD else Studio.TEXT,
             nextLabel = if (logic.nextPose != null) tr("Next", "بعدی") else tr("Final pose", "حرکت آخر"),
             next = logic.nextPose?.demo(),
             previewPhase = pulsePhase,
@@ -412,7 +427,7 @@ internal class YogaTrainerGame(
             musclePulse = 0.5f + 0.5f * sin(pulsePhase),
         )
         val morphT = (morphMs.toFloat() / MORPH_MS).coerceIn(0f, 1f)
-        hud.drawCoach(canvas, card) { c, cx, cy, scale ->
+        coachStage.draw(canvas, card, voice, pose.moveKey, pulsePhase) { c, cx, cy, scale ->
             previousGuide.drawBlend(c, shapes, pose.guide, morphT, cx, cy, scale, Studio.FIGURE, fb?.status?.with(fb.form), pulsePhase, muscles = muscles)
         }
         fx.draw(canvas)
@@ -447,8 +462,9 @@ internal class YogaTrainerGame(
     }
 
     private fun drawCountdown(canvas: Canvas) {
-        val num = ceil(countdownRemainingMs / 1000.0).toInt().coerceAtLeast(1)
-        val frac = ((countdownRemainingMs % 1000L).let { if (it == 0L) 1000L else it }) / 1000f
+        val left = voice.countdownLeftMs
+        val num = ceil(left / 1000.0).toInt().coerceAtLeast(1)
+        val frac = ((left % 1000L).let { if (it == 0L) 1000L else it }) / 1000f
         hud.drawCountdown(canvas, num, frac, tr("Get ready", "آماده شوید"), logic.currentPose.title)
     }
 
@@ -480,5 +496,8 @@ internal class YogaTrainerGame(
 
     private companion object {
         const val MORPH_MS = 380L
+
+        /** The least a mastered pose is celebrated. */
+        const val MASTERED_MS = 2_000L
     }
 }

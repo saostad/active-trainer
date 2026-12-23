@@ -1,5 +1,6 @@
 package com.activetrainer.trainer
 
+import com.activetrainer.game.GameKind
 import com.activetrainer.i18n.AppLocale
 import com.activetrainer.i18n.tr
 import java.time.Year
@@ -231,7 +232,14 @@ data class WorkoutSessionRecord(
     val adaptationNoteFa: String = "",
     val provenance: PlanProvenance = PlanProvenance(),
     val exercises: List<ExerciseLogEntry> = emptyList(),
+    /** How much it hurt before and after a therapy session, 0 (none) to 10 (worst); null when not asked or not answered. */
+    val painBefore: Int? = null,
+    val painAfter: Int? = null,
+    /** The free session's [GameKind]; null for the personal trainer's own workouts. */
+    val gameKind: GameKind? = null,
 ) {
+    /** The session's name in the language of the app now, not of the day it was trained. */
+    val title: String get() = gameKind?.title ?: sessionTitle
     val adaptationNote: String get() = tr(adaptationNoteEn, adaptationNoteFa)
 }
 
@@ -253,6 +261,10 @@ object AvatarPalette {
         val idx = ((hash % COLORS.size) + COLORS.size) % COLORS.size
         return COLORS[idx]
     }
+}
+
+object PainScale {
+    val RANGE = 0..10
 }
 
 /** Validation shared by UI and service layers so invalid profiles cannot be persisted. */

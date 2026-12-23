@@ -1,0 +1,201 @@
+# Everything the coach says that does not belong to one move: id | English | Persian
+# Written for this app; run build_coach_voice.py after a change. Write numbers as words.
+
+# Breathing
+breathe_in | Breathe in. | آرام نفس بکش.
+breathe_out | Breathe out. | آرام نفس را بیرون بده.
+rest_breathe | Rest now, and breathe slowly. | حالا استراحت کن و آهسته نفس بکش.
+
+# Countdown and pace
+count_3 | Three. | سه.
+count_2 | Two. | دو.
+count_1 | One. | یک.
+count_go | Go! | شروع!
+workout_go | Let's go! | بزن بریم!
+workout_rest | Good. Take a rest. | خوب بود. کمی استراحت کن.
+workout_halfway | Halfway there. Keep going. | نصف راه را رفتی. ادامه بده.
+move_first | Here is the first move. | این اولین حرکت است.
+move_next | Next move. | حرکت بعدی.
+move_last | This is the last move. | این آخرین حرکت است.
+set_same | Rest. Then we do the same move again. | استراحت کن. بعد همین حرکت را دوباره انجام می‌دهیم.
+rest_march | Keep marching. | به رژه ادامه بده.
+rest_water | Water break. Drink a little, and breathe. | وقت آب است. کمی آب بنوش و نفس بکش.
+do_with_me | Now do it with me. | حالا همراه من انجام بده.
+
+# Praise
+fixed | That's it. Much better. | همین است. خیلی بهتر شد.
+nice_form | Great form. Keep it like that. | فرمت عالی است. همین‌طور ادامه بده.
+pose_mastered | Beautiful. You've got this pose. | عالی بود. این حالت را یاد گرفتی.
+goal_reached | You reached your target. Well done. | به هدفت رسیدی. آفرین.
+
+# Safety
+step_back | Please take a step back. | لطفاً یک قدم عقب برو.
+safe_distance | Good distance. Let's continue. | فاصله خوب است. ادامه می‌دهیم.
+paused_raise_hand | We're paused. Raise one hand when you're ready. | تمرین متوقف است. وقتی آماده بودی، یک دستت را بالا ببر.
+
+# When the camera cannot see enough
+see_stand | I can't see all of you. Step back until your whole body is in the picture. | همه‌ی بدنت را نمی‌بینم. عقب برو تا تمام بدنت در تصویر باشد.
+see_side | I can't see you well. Turn your side to the camera, with your whole body in the picture. | خوب نمی‌بینمت. پهلو به دوربین قرار بگیر تا تمام بدنت در تصویر باشد.
+see_floor | I can't see you well. Move until your whole body is in the picture. | خوب نمی‌بینمت. جابه‌جا شو تا تمام بدنت در تصویر باشد.
+
+# Getting ready, before anyone is in view
+wait_stand | Stand facing the camera, a few steps back, so I can see your whole body. | رو به دوربین بایست و چند قدم عقب برو تا تمام بدنت را ببینم.
+wait_knee | Put a mat on the floor. Sit with your side to the camera and your legs straight, so I can see your whole body. | یک زیرانداز روی زمین بگذار. پهلو به دوربین بنشین و پاها را صاف کن تا تمام بدنت را ببینم.
+wait_back | Put a mat on the floor, with its long side to the camera, so I can see your whole body. | یک زیرانداز را از پهلو رو به دوربین روی زمین بگذار تا تمام بدنت را ببینم.
+
+# Welcome
+welcome_knee | Welcome to knee care. We go slowly. You should feel your muscles work, but no sharp pain. | به تمرین زانو خوش آمدی. آهسته پیش می‌رویم. باید کار کردن عضله را حس کنی، نه درد تیز.
+welcome_back | Welcome to the back routine. Move slowly, keep breathing, and stay out of sharp pain. | به تمرین کمر خوش آمدی. آهسته حرکت کن، نفس بکش و سراغ درد تیز نرو.
+welcome_desk | Time for a desk break. Let's loosen your wrists, shoulders and back. | وقت استراحت از میز است. مچ، شانه و کمر را نرم می‌کنیم.
+welcome_yoga | Welcome to yoga. Follow my shape, and let your breath lead. | به یوگا خوش آمدی. مثل من حرکت کن و بگذار نفس راهنما باشد.
+welcome_workout | Welcome. I'll show you each move first, then we do it together. | خوش آمدی. اول هر حرکت را نشان می‌دهم، بعد با هم انجام می‌دهیم.
+
+# The end
+done_knee | Well done. That's your knee care for today. If a move hurt, make it smaller next time. | آفرین. تمرین امروزِ زانو تمام شد. اگر حرکتی درد داشت، دفعه‌ی بعد کوچک‌ترش کن.
+done_back | Well done. Your back routine is finished. If the pain gets sharper or stays, see a physical therapist. | آفرین. تمرین کمر تمام شد. اگر درد تیزتر شد یا ماند، به فیزیوتراپ مراجعه کن.
+done_desk | Done. Come back for a short break every couple of hours. | تمام شد. هر دو سه ساعت یک بار برای یک استراحت کوتاه برگرد.
+yoga_complete | Beautiful practice. Take one more slow breath. | تمرین زیبایی بود. یک نفس آهسته‌ی دیگر بکش.
+workout_complete | Workout complete. You did it. Well done. | تمرین تمام شد. از پسش برآمدی. آفرین.
+
+# Pain check
+pain_before | Before we start, how much does it hurt right now? Zero is no pain. Ten is the worst. | قبل از شروع، الان چقدر درد داری؟ صفر یعنی بدون درد. ده یعنی بدترین درد.
+pain_after | And now, how much does it hurt? Zero is no pain. Ten is the worst. | حالا چقدر درد داری؟ صفر یعنی بدون درد. ده یعنی بدترین درد.
+pain_answer | Raise one hand, and move it over your number. | یک دستت را بالا ببر و روی عدد خودت نگه دار.
+
+# Corrections, spoken one at a time: left, right, or both sides
+fix_knee_bend_left | Bend your left knee a little more. | زانوی چپ را کمی بیشتر خم کن.
+fix_knee_bend_right | Bend your right knee a little more. | زانوی راست را کمی بیشتر خم کن.
+fix_knee_bend_both | Bend your knees a little more. | زانوها را کمی بیشتر خم کن.
+fix_knee_straighten_left | Straighten your left knee. | زانوی چپ را صاف کن.
+fix_knee_straighten_right | Straighten your right knee. | زانوی راست را صاف کن.
+fix_knee_straighten_both | Straighten both knees. | هر دو زانو را صاف کن.
+fix_elbow_bend_left | Bend your left elbow more. | آرنج چپ را بیشتر خم کن.
+fix_elbow_bend_right | Bend your right elbow more. | آرنج راست را بیشتر خم کن.
+fix_elbow_bend_both | Bend your elbows more. | آرنج‌ها را بیشتر خم کن.
+fix_elbow_straighten_left | Straighten your left arm. | دست چپ را صاف کن.
+fix_elbow_straighten_right | Straighten your right arm. | دست راست را صاف کن.
+fix_elbow_straighten_both | Straighten both arms. | هر دو دست را صاف کن.
+fix_arm_lower_left | Lower your left arm a little. | دست چپ را کمی پایین بکش.
+fix_arm_lower_right | Lower your right arm a little. | دست راست را کمی پایین بکش.
+fix_arm_lower_both | Lower both arms a little. | هر دو دست را کمی پایین بکش.
+fix_arm_raise_left | Raise your left arm higher. | دست چپ را بالاتر بکش.
+fix_arm_raise_right | Raise your right arm higher. | دست راست را بالاتر بکش.
+fix_arm_raise_both | Raise both arms higher. | هر دو دست را بالاتر بکش.
+fix_thigh_lower_left | Lower your left knee a little. | زانوی چپ را کمی پایین بکش.
+fix_thigh_lower_right | Lower your right knee a little. | زانوی راست را کمی پایین بکش.
+fix_thigh_lower_both | Lower your knees a little. | زانوها را کمی پایین بکش.
+fix_thigh_raise_left | Lift your left knee higher. | زانوی چپ را بالاتر بکش.
+fix_thigh_raise_right | Lift your right knee higher. | زانوی راست را بالاتر بکش.
+fix_thigh_raise_both | Lift your knees higher. | زانوها را بالاتر بکش.
+fix_fingers_straighten_left | Straighten your left fingers. | انگشت‌های دست چپ را صاف کن.
+fix_fingers_straighten_right | Straighten your right fingers. | انگشت‌های دست راست را صاف کن.
+fix_fingers_straighten_both | Straighten your fingers. | انگشت‌های هر دو دست را صاف کن.
+fix_fingers_fist_left | Close your left hand into a fist. | دست چپ را کامل مشت کن.
+fix_fingers_fist_right | Close your right hand into a fist. | دست راست را کامل مشت کن.
+fix_fingers_fist_both | Close both hands into fists. | هر دو دست را کامل مشت کن.
+fix_spread_close_left | Bring your left fingers together. | انگشت‌های دست چپ را به هم بچسبان.
+fix_spread_close_right | Bring your right fingers together. | انگشت‌های دست راست را به هم بچسبان.
+fix_spread_close_both | Bring your fingers together. | انگشت‌های هر دو دست را به هم بچسبان.
+fix_spread_open_left | Spread your left fingers wider. | انگشت‌های دست چپ را بیشتر باز کن.
+fix_spread_open_right | Spread your right fingers wider. | انگشت‌های دست راست را بیشتر باز کن.
+fix_spread_open_both | Spread your fingers wider. | انگشت‌های هر دو دست را بیشتر باز کن.
+fix_wrist_ease_left | Bend your left wrist a little less. | مچ چپ را کمتر خم کن.
+fix_wrist_ease_right | Bend your right wrist a little less. | مچ راست را کمتر خم کن.
+fix_wrist_ease_both | Bend your wrists a little less. | مچ هر دو دست را کمتر خم کن.
+fix_wrist_bend_left | Bend your left wrist back more. | مچ چپ را بیشتر به عقب خم کن.
+fix_wrist_bend_right | Bend your right wrist back more. | مچ راست را بیشتر به عقب خم کن.
+fix_wrist_bend_both | Bend your wrists back more. | مچ هر دو دست را بیشتر به عقب خم کن.
+fix_trunk_upright | Stand tall. Chest over your hips. | صاف بایست. سینه بالای لگن باشد.
+fix_trunk_sit_tall | Sit tall. Chest over your hips. | صاف بنشین. سینه بالای لگن باشد.
+fix_trunk_ease | Lean a little less. | بدنت را کمتر خم کن.
+fix_trunk_lean_left | Lean a little further to the left. | بدنت را کمی بیشتر به چپ خم کن.
+fix_trunk_lean_right | Lean a little further to the right. | بدنت را کمی بیشتر به راست خم کن.
+fix_shoulders_level | Level your shoulders. | شانه‌ها را هم‌سطح کن.
+fix_leg_straight | Keep the lifted leg straight. | پایی را که بالا می‌بری، صاف نگه دار.
+
+# The set's target in the personal trainer
+reps_1 | One repetition. | یک تکرار.
+reps_2 | Two repetitions. | دو تکرار.
+reps_3 | Three repetitions. | سه تکرار.
+reps_4 | Four repetitions. | چهار تکرار.
+reps_5 | Five repetitions. | پنج تکرار.
+reps_6 | Six repetitions. | شش تکرار.
+reps_7 | Seven repetitions. | هفت تکرار.
+reps_8 | Eight repetitions. | هشت تکرار.
+reps_9 | Nine repetitions. | نه تکرار.
+reps_10 | Ten repetitions. | ده تکرار.
+reps_11 | Eleven repetitions. | یازده تکرار.
+reps_12 | Twelve repetitions. | دوازده تکرار.
+reps_13 | Thirteen repetitions. | سیزده تکرار.
+reps_14 | Fourteen repetitions. | چهارده تکرار.
+reps_15 | Fifteen repetitions. | پانزده تکرار.
+reps_16 | Sixteen repetitions. | شانزده تکرار.
+reps_17 | Seventeen repetitions. | هفده تکرار.
+reps_18 | Eighteen repetitions. | هجده تکرار.
+reps_19 | Nineteen repetitions. | نوزده تکرار.
+reps_20 | Twenty repetitions. | بیست تکرار.
+reps_21 | Twenty-one repetitions. | بیست و یک تکرار.
+reps_22 | Twenty-two repetitions. | بیست و دو تکرار.
+reps_23 | Twenty-three repetitions. | بیست و سه تکرار.
+reps_24 | Twenty-four repetitions. | بیست و چهار تکرار.
+reps_25 | Twenty-five repetitions. | بیست و پنج تکرار.
+reps_26 | Twenty-six repetitions. | بیست و شش تکرار.
+reps_27 | Twenty-seven repetitions. | بیست و هفت تکرار.
+reps_28 | Twenty-eight repetitions. | بیست و هشت تکرار.
+reps_29 | Twenty-nine repetitions. | بیست و نه تکرار.
+reps_30 | Thirty repetitions. | سی تکرار.
+reps_31 | Thirty-one repetitions. | سی و یک تکرار.
+reps_32 | Thirty-two repetitions. | سی و دو تکرار.
+reps_33 | Thirty-three repetitions. | سی و سه تکرار.
+reps_34 | Thirty-four repetitions. | سی و چهار تکرار.
+reps_35 | Thirty-five repetitions. | سی و پنج تکرار.
+reps_36 | Thirty-six repetitions. | سی و شش تکرار.
+reps_37 | Thirty-seven repetitions. | سی و هفت تکرار.
+reps_38 | Thirty-eight repetitions. | سی و هشت تکرار.
+reps_39 | Thirty-nine repetitions. | سی و نه تکرار.
+reps_40 | Forty repetitions. | چهل تکرار.
+reps_41 | Forty-one repetitions. | چهل و یک تکرار.
+reps_42 | Forty-two repetitions. | چهل و دو تکرار.
+reps_43 | Forty-three repetitions. | چهل و سه تکرار.
+reps_44 | Forty-four repetitions. | چهل و چهار تکرار.
+reps_45 | Forty-five repetitions. | چهل و پنج تکرار.
+reps_46 | Forty-six repetitions. | چهل و شش تکرار.
+reps_47 | Forty-seven repetitions. | چهل و هفت تکرار.
+reps_48 | Forty-eight repetitions. | چهل و هشت تکرار.
+reps_49 | Forty-nine repetitions. | چهل و نه تکرار.
+reps_50 | Fifty repetitions. | پنجاه تکرار.
+reps_51 | Fifty-one repetitions. | پنجاه و یک تکرار.
+reps_52 | Fifty-two repetitions. | پنجاه و دو تکرار.
+reps_53 | Fifty-three repetitions. | پنجاه و سه تکرار.
+reps_54 | Fifty-four repetitions. | پنجاه و چهار تکرار.
+reps_55 | Fifty-five repetitions. | پنجاه و پنج تکرار.
+reps_56 | Fifty-six repetitions. | پنجاه و شش تکرار.
+reps_57 | Fifty-seven repetitions. | پنجاه و هفت تکرار.
+reps_58 | Fifty-eight repetitions. | پنجاه و هشت تکرار.
+reps_59 | Fifty-nine repetitions. | پنجاه و نه تکرار.
+reps_60 | Sixty repetitions. | شصت تکرار.
+target_high | A long set today. Keep going until I tell you to stop. | این نوبت طولانی است. تا وقتی که بگویم تمام، ادامه بده.
+hold_10 | Hold for ten seconds. | ده ثانیه نگه دار.
+hold_15 | Hold for fifteen seconds. | پانزده ثانیه نگه دار.
+hold_20 | Hold for twenty seconds. | بیست ثانیه نگه دار.
+hold_25 | Hold for twenty-five seconds. | بیست و پنج ثانیه نگه دار.
+hold_30 | Hold for thirty seconds. | سی ثانیه نگه دار.
+hold_35 | Hold for thirty-five seconds. | سی و پنج ثانیه نگه دار.
+hold_40 | Hold for forty seconds. | چهل ثانیه نگه دار.
+hold_45 | Hold for forty-five seconds. | چهل و پنج ثانیه نگه دار.
+hold_50 | Hold for fifty seconds. | پنجاه ثانیه نگه دار.
+hold_55 | Hold for fifty-five seconds. | پنجاه و پنج ثانیه نگه دار.
+hold_60 | Hold for sixty seconds. | شصت ثانیه نگه دار.
+hold_65 | Hold for sixty-five seconds. | شصت و پنج ثانیه نگه دار.
+hold_70 | Hold for seventy seconds. | هفتاد ثانیه نگه دار.
+hold_75 | Hold for seventy-five seconds. | هفتاد و پنج ثانیه نگه دار.
+hold_80 | Hold for eighty seconds. | هشتاد ثانیه نگه دار.
+hold_85 | Hold for eighty-five seconds. | هشتاد و پنج ثانیه نگه دار.
+hold_90 | Hold for ninety seconds. | نود ثانیه نگه دار.
+hold_95 | Hold for ninety-five seconds. | نود و پنج ثانیه نگه دار.
+hold_100 | Hold for one hundred seconds. | صد ثانیه نگه دار.
+hold_105 | Hold for one hundred and five seconds. | صد و پنج ثانیه نگه دار.
+hold_110 | Hold for one hundred and ten seconds. | صد و ده ثانیه نگه دار.
+hold_115 | Hold for one hundred and fifteen seconds. | صد و پانزده ثانیه نگه دار.
+hold_120 | Hold for one hundred and twenty seconds. | صد و بیست ثانیه نگه دار.
+set_done | And stop. | و تمام.

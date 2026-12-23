@@ -3,6 +3,7 @@ package com.activetrainer.game.figure
 import android.content.Context
 import android.graphics.Canvas
 import com.activetrainer.core.NoticeCenter
+import com.activetrainer.game.motion.BodyRegion
 import com.activetrainer.game.motion.HandDemo
 import com.activetrainer.game.motion.PoseGuide
 import com.activetrainer.settings.FigureAnatomyStyle
@@ -22,6 +23,19 @@ internal object DemoFigure {
     /** Follows the "Hand close-up" setting. */
     @Volatile
     var handCloseUp: Boolean = true
+
+    /** Follow the settings for movement arrows, close-ups of small moves, and the right and wrong demonstration. */
+    @Volatile
+    var arrows: Boolean = true
+
+    @Volatile
+    var closeUps: Boolean = true
+
+    @Volatile
+    var comparison: Boolean = true
+
+    val showsCloseUps: Boolean get() = renderer != null && enabled && closeUps
+    val showsComparison: Boolean get() = renderer != null && enabled && comparison
 
     /** Follows the "Muscle & anatomy view" setting. */
     @Volatile
@@ -119,6 +133,33 @@ internal object DemoFigure {
             if (showMuscles) muscles else null, musclePulse, hasFormStatus, yawOverrideDegrees, style, vitalityPhase,
         )
         return true
+    }
+
+    /** Points out where the figure of [drawBlend] goes next. */
+    fun drawArrows(canvas: Canvas, from: PoseGuide, to: PoseGuide, blend: Float, x: Float, y: Float, scale: Float, yaw: Float?) {
+        if (enabled && arrows) renderer?.drawArrows(canvas, from, to, blend, x, y, scale, yaw)
+    }
+
+    fun extentOf(guide: PoseGuide, yaw: Float?): FigureRenderer.Extent? = renderer?.takeIf { enabled }?.extentOf(guide, yaw)
+
+    /** Draws a pose [blend] of the way between two, at [unit] pixels per trunk length with the hips' resting point at ([x], [y]). */
+    fun drawFitted(canvas: Canvas, from: PoseGuide, to: PoseGuide, blend: Float, x: Float, y: Float, unit: Float, tones: IntArray, yaw: Float?) {
+        val r = renderer?.takeIf { enabled } ?: return
+        ensureGpu(r)
+        r.drawBlend(canvas, from, to, blend, x, y, unit / FigureRenderer.FIT, tones, hasFormStatus = true, yawOverrideDegrees = yaw, anatomyStyle = effectiveStyle())
+    }
+
+    /** Draws a close view of one [region] of the body into the box. */
+    fun drawRegion(
+        canvas: Canvas, from: PoseGuide, to: PoseGuide, blend: Float, region: BodyRegion, yaw: Float?,
+        left: Float, top: Float, right: Float, bottom: Float, tones: IntArray, muscles: ExerciseMuscles? = null, musclePulse: Float = 0.5f,
+    ) {
+        val r = renderer?.takeIf { enabled } ?: return
+        ensureGpu(r)
+        r.drawRegion(
+            canvas, from, to, blend, region, yaw, left, top, right, bottom, tones, if (showMuscles) muscles else null, musclePulse,
+            hasFormStatus = muscles == null, anatomyStyle = effectiveStyle(),
+        )
     }
 
     /** Draws a close view of [guide]'s hands into the box. Returns false when there is no 3D figure to show. */

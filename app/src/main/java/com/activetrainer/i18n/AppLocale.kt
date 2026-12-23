@@ -12,11 +12,6 @@ enum class AppLanguage(val code: String, val nativeName: String) {
 
     val locale: Locale
         get() = if (this == PERSIAN) Locale.forLanguageTag("fa") else Locale.ENGLISH
-
-    companion object {
-        fun systemDefault(): AppLanguage =
-            if (Locale.getDefault().language.equals("fa", ignoreCase = true)) PERSIAN else ENGLISH
-    }
 }
 
 /**

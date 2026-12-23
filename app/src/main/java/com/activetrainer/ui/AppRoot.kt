@@ -105,7 +105,7 @@ fun AppRoot(
         if (perm == CameraPermission.DENIED) {
             PermissionScreen(onRequestPermission)
         } else {
-            val inActiveSession = menu.game != null
+            val inActiveSession = menu.game != null || menu.askingPain
             val activeProfile = (sessionState as? ProfileSessionState.Active)?.profile
             BackHandler(enabled = !inActiveSession && menu.menuPage == ArcadePage.GAMES && freeSessionsMode && activeProfile != null) {
                 freeSessionsMode = false

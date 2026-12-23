@@ -211,6 +211,8 @@ fun SettingsScreen(repo: SettingsRepository, playStats: PlayStatsRepository, onB
                             ),
                         ) { v -> update { it.copy(trainerShowSafetySubstitutions = v) } }
                     }
+                    item { Section(tr("Progress charts", "نمودارهای پیشرفت")) }
+                    SettingSpecs.progress.forEach { spec -> item(spec.key) { NumberRow(spec, s, update) } }
                 }
                 if (category == SettingsCategory.STATISTICS) {
                     val zone = ZoneId.systemDefault()
@@ -443,6 +445,30 @@ fun SettingsScreen(repo: SettingsRepository, playStats: PlayStatsRepository, onB
                     }
 
 
+                    item { Section(tr("Coach", "مربی")) }
+                    item { SwitchRow(tr("Spoken corrections", "تذکر صوتی فرم"), s.spokenCorrections) { v -> update { it.copy(spokenCorrections = v) } } }
+                    if (s.spokenCorrections) SettingSpecs.corrections.forEach { spec -> item(spec.key) { NumberRow(spec, s, update) } }
+                    SettingSpecs.voiceCoach.forEach { spec -> item(spec.key) { NumberRow(spec, s, update) } }
+                    item {
+                        SwitchRow(
+                            tr("Captions", "زیرنویس"),
+                            s.handCoachCaptions,
+                            tr("Also writes the coach's words on the screen. With the voice coach off, they always show.",
+                                "حرف‌های مربی را روی صفحه هم می‌نویسد. وقتی صدای مربی خاموش است، همیشه نشان داده می‌شود."),
+                        ) { v -> update { it.copy(handCoachCaptions = v) } }
+                    }
+                    item { SwitchRow(tr("Right and wrong demo", "نمایش درست و غلط"), s.demoRightWrong) { v -> update { it.copy(demoRightWrong = v) } } }
+                    item { SwitchRow(tr("Movement arrows", "فلش جهت حرکت"), s.demoArrows) { v -> update { it.copy(demoArrows = v) } } }
+                    item { SwitchRow(tr("Close-up of small moves", "نمای نزدیک حرکت‌های کوچک"), s.demoCloseUp) { v -> update { it.copy(demoCloseUp = v) } } }
+                    item {
+                        SwitchRow(
+                            tr("Pain check", "پرسش درد"),
+                            s.painCheck,
+                            tr("Asks how much it hurts before and after knee, back and hand sessions.", "قبل و بعد از تمرین زانو، کمر و دست، میزان درد را می‌پرسد."),
+                        ) { v -> update { it.copy(painCheck = v) } }
+                    }
+                    if (s.painCheck) SettingSpecs.painCheck.forEach { spec -> item(spec.key) { NumberRow(spec, s, update) } }
+
                     item { Section(tr("Yoga sessions", "جلسات یوگا")) }
                     item { ChoiceRow(tr("Yoga Flow duration", "مدت یوگا فلو"), YogaDuration.entries, s.yogaSessionDuration, { it.label }) { v -> update { it.copy(yogaSessionDuration = v) } } }
                     SettingSpecs.yogaSessions.forEach { spec -> item(spec.key) { NumberRow(spec, s, update) } }
@@ -455,22 +481,6 @@ fun SettingsScreen(repo: SettingsRepository, playStats: PlayStatsRepository, onB
                     SettingSpecs.deskRelief.forEach { spec -> item(spec.key) { NumberRow(spec, s, update) } }
 
                     item { Section(tr("Finger & Hand Care", "مراقبت از دست و انگشت")) }
-                    item {
-                        SwitchRow(
-                            tr("Explain each move", "توضیح هر حرکت"),
-                            s.handCoachExplains,
-                            tr("The coach shows and explains a hand move before you do it. Also applies to hand moves in Desk & Mouse Relief.",
-                                "مربی هر حرکت دست را قبل از انجام نشان می‌دهد و توضیح می‌دهد؛ در حرکت‌های دستِ رفع خستگی میز هم همین‌طور است."),
-                        ) { v -> update { it.copy(handCoachExplains = v) } }
-                    }
-                    item {
-                        SwitchRow(
-                            tr("Captions", "زیرنویس"),
-                            s.handCoachCaptions,
-                            tr("Also writes the coach's words on the screen. With the voice coach off, they always show.",
-                                "حرف‌های مربی را روی صفحه هم می‌نویسد. وقتی صدای مربی خاموش است، همیشه نشان داده می‌شود."),
-                        ) { v -> update { it.copy(handCoachCaptions = v) } }
-                    }
                     SettingSpecs.handCare.forEach { spec -> item(spec.key) { NumberRow(spec, s, update) } }
 
                     item { Section(tr("Knee Care", "تقویت زانو")) }
@@ -534,8 +544,8 @@ fun SettingsScreen(repo: SettingsRepository, playStats: PlayStatsRepository, onB
                             tr("Voice coach (English & Persian)", "صدای مربی (فارسی و انگلیسی)"),
                             s.voiceCoachOn,
                             tr(
-                                "Spoken breathing guidance in Yoga, hand coaching, workout cues, countdowns, and step-back safety reminders. Persian hand coach: tiny-ava by Mehdi Allahyari (OncillaAI), CC BY 4.0.",
-                                "راهنمای صوتی تنفس در یوگا، مربی دست، ورزش، شمارش معکوس و هشدارهای ایمنی چشم. صدای فارسی مربی دست: tiny-ava از مهدی اللهیاری (OncillaAI)، مجوز CC BY 4.0.",
+                                "Persian voice: tiny-ava by Mehdi Allahyari (OncillaAI), CC BY 4.0.",
+                                "صدای فارسی: tiny-ava از مهدی اللهیاری (OncillaAI)، مجوز CC BY 4.0.",
                             ),
                         ) { v -> update { it.copy(voiceCoachOn = v) } }
                     }
