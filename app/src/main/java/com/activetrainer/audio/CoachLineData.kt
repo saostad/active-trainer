@@ -119,7 +119,7 @@ internal object CoachLineData {
         CoachLine("reps_14", "Fourteen repetitions.", 1236L, "چهارده تکرار.", 1240L),
         CoachLine("reps_15", "Fifteen repetitions.", 1202L, "پانزده تکرار.", 1157L),
         CoachLine("reps_16", "Sixteen repetitions.", 1266L, "شانزده تکرار.", 1234L),
-        CoachLine("reps_17", "Seventeen repetitions.", 1342L, "هفده تکرار.", 1071L),
+        CoachLine("reps_17", "Seventeen repetitions.", 1342L, "هفده تکرار.", 887L),
         CoachLine("reps_18", "Eighteen repetitions.", 1334L, "هجده تکرار.", 1094L),
         CoachLine("reps_19", "Nineteen repetitions.", 1240L, "نوزده تکرار.", 1107L),
         CoachLine("reps_20", "Twenty repetitions.", 1230L, "بیست تکرار.", 990L),
