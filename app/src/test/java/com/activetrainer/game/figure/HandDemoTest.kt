@@ -1,11 +1,11 @@
 package com.activetrainer.game.figure
 
 import com.activetrainer.game.motion.DeskExercise
-import com.activetrainer.game.motion.DeskReliefPlanner
 import com.activetrainer.game.motion.HandDemo
 import com.activetrainer.game.motion.HandDemos
 import com.activetrainer.game.motion.HandFrame
 import com.activetrainer.game.motion.HandGuides
+import com.activetrainer.game.motion.HandRoutine
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -37,7 +37,7 @@ class HandDemoTest {
 
     @Test
     fun `no hand passes through the other anywhere in a demonstration`() {
-        for (exercise in DeskReliefPlanner.handSet) demo(exercise).moments().forEachIndexed { i, frame ->
+        for (exercise in HandRoutine.entries.flatMap { it.moves }) demo(exercise).moments().forEachIndexed { i, frame ->
             pose(frame)
             val overlap = capsules.deepest(globals) ?: return@forEachIndexed
             assertTrue("$exercise moment $i: ${overlap.a} into ${overlap.b} by ${overlap.share}", overlap.share <= 0.2f)
@@ -72,7 +72,7 @@ class HandDemoTest {
     @Test
     fun `the view holds every joint of the hands for the whole demonstration`() {
         val framing = HandFraming(skeleton)
-        for (exercise in DeskReliefPlanner.handSet) {
+        for (exercise in HandRoutine.entries.flatMap { it.moves }) {
             val demo = demo(exercise)
             val box = framing.of(demo)
             val lens = box.lens(100f, 200f, 1068f, 660f)

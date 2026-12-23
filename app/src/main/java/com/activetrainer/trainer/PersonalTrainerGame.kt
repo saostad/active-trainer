@@ -110,7 +110,7 @@ internal class PersonalTrainerLogic(
     var totalActiveSeconds = 0
         private set
 
-    private var detector = CircuitDetector(plan.steps.first().exercise.move)
+    private var detector = CircuitDetector(plan.steps.first().exercise.move, formConfig.squatDepth)
     val formCoach = SessionFormCoach(1, formConfig).apply {
         val m = plan.steps.first().exercise.move
         startExercise(m.form, m.moveMs + m.holdMs)

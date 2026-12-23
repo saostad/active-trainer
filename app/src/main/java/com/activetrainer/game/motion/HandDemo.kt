@@ -146,7 +146,7 @@ internal class HandDemo(
         const val EFFORT_FROM = 0.6f
         val RIPPLE = FingerCurls(-1f, -0.35f, 0.35f, 1f)
 
-        /** Degrees of wrist bend that count as much as a full palm turn or finger curl. */
+        /** Degrees of wrist bend or tilt that count as much as a full palm turn or finger curl. */
         const val BEND_UNIT = 60f
 
         /** Roughly how much the hands move from [a] to [b]. */
@@ -155,7 +155,7 @@ internal class HandDemo(
             fun hand(x: GuideHand?, y: GuideHand?): Float {
                 if (x == null || y == null) return 0f
                 val palm = if (x.palm != null && y.palm != null) (y.palm - x.palm).length else 0f
-                return HAND_WEIGHT * (palm + abs(y.bend - x.bend) / BEND_UNIT + abs(y.knuckles - x.knuckles) + abs(y.joints - x.joints))
+                return HAND_WEIGHT * (palm + (abs(y.bend - x.bend) + abs(y.tilt - x.tilt)) / BEND_UNIT + abs(y.knuckles - x.knuckles) + abs(y.joints - x.joints))
             }
             return arm(a.leftArm, b.leftArm) + arm(a.rightArm, b.rightArm) + hand(a.leftHand, b.leftHand) + hand(a.rightHand, b.rightHand)
         }
@@ -171,6 +171,12 @@ internal object HandDemos {
     private val onTable = HandCamera(yaw = 14f, pitch = 26f)
     private val grip = HandCamera(yaw = 0f, pitch = 12f)
     private val clasp = HandCamera(yaw = -14f, pitch = 10f)
+
+    // Arms reaching at the viewer would hide behind their own hands, so these look from the side.
+    private val armsOut = HandCamera(yaw = 44f, pitch = 18f)
+    private val palmsIn = HandCamera(yaw = 32f, pitch = 18f)
+    private val inAndOut = HandCamera(yaw = 0f, pitch = 26f)
+    private val wholeArm = HandCamera(yaw = -58f, pitch = 12f)
 
     private val built = HashMap<Pair<DeskExercise, Long>, HandDemo?>()
 
@@ -232,6 +238,52 @@ internal object HandDemos {
             ),
             clasp,
             listOf(HandStep("Spread", "باز"), HandStep("Clasp", "قفل")),
+        )
+        DeskExercise.WRIST_CIRCLES -> HandDemo(
+            listOf(
+                HandStop(HandGuides.SWING_UP, 1300L, 120L, 0, HandGuides.SWING_INSIDE),
+                HandStop(HandGuides.SWING_DOWN, 1300L, 120L, 1, HandGuides.SWING_OUTSIDE, load = 0.5f),
+            ),
+            armsOut,
+            listOf(HandStep("Up", "بالا"), HandStep("Around and down", "چرخش به پایین")),
+        )
+        DeskExercise.HAND_ROCK -> HandDemo(
+            listOf(
+                HandStop(HandGuides.ROCK_UP, 850L, 250L, 0),
+                HandStop(HandGuides.ROCK_DOWN, 850L, 250L, 1, load = 0.5f),
+            ),
+            palmsIn,
+            listOf(HandStep("Up", "بالا"), HandStep("Down", "پایین")),
+        )
+        DeskExercise.HAND_SWAY -> HandDemo(
+            listOf(
+                HandStop(HandGuides.SWAY_IN, 900L, 250L, 0, load = 0.6f),
+                HandStop(HandGuides.SWAY_OUT, 900L, 250L, 1),
+            ),
+            inAndOut,
+            listOf(HandStep("In", "داخل"), HandStep("Out", "بیرون")),
+        )
+        DeskExercise.FINGER_PLUCK -> HandDemo(
+            listOf(
+                HandStop(HandGuides.PLUCK_OPEN, 800L, 400L, 0, load = 0.6f),
+                HandStop(HandGuides.PLUCK_PINCH, 800L, 350L, 1),
+            ),
+            armsOut,
+            listOf(HandStep("Open", "باز"), HandStep("Pluck", "بچین")),
+        )
+        DeskExercise.CHAIR_GLIDE -> HandDemo(
+            listOf(
+                HandStop(HandGuides.GLIDE_OUT, 1800L, 350L, 0),
+                HandStop(HandGuides.GLIDE_BACK, 1250L, 300L, 1, load = 0.45f),
+                HandStop(HandGuides.GLIDE_OUT, 1250L, 350L, 0),
+                HandStop(HandGuides.GLIDE_BACK, 1250L, 300L, 1, load = 0.45f),
+                HandStop(HandGuides.GLIDE_OUT_OTHER, 1800L, 350L, 0),
+                HandStop(HandGuides.GLIDE_BACK_OTHER, 1250L, 300L, 1, load = 0.45f),
+                HandStop(HandGuides.GLIDE_OUT_OTHER, 1250L, 350L, 0),
+                HandStop(HandGuides.GLIDE_BACK_OTHER, 1250L, 300L, 1, load = 0.45f),
+            ),
+            wholeArm,
+            listOf(HandStep("Reach", "دراز کن"), HandStep("Back", "عقب")),
         )
         else -> null
     }

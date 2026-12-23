@@ -14,6 +14,7 @@ import com.activetrainer.game.motion.WorkoutPhase
 import com.activetrainer.game.motion.WorkoutSessionPlanner
 import com.activetrainer.game.motion.WorkoutStage
 import com.activetrainer.game.motion.computeBreathState
+import com.activetrainer.game.motion.toGroundedPose
 import com.activetrainer.game.motion.toTestPose
 import com.activetrainer.settings.AppSettings
 import com.activetrainer.settings.SettingSpecs
@@ -175,8 +176,8 @@ class MorningWorkoutTest {
         for (kind in dynamicKinds) {
             val ex = MorningExercise.entries.first { it.trackingKind == kind }
             val detector = ExerciseRepDetector(ex)
-            val poseA = ex.guideA.toTestPose(220f)
-            val poseB = ex.guideB.toTestPose(220f)
+            val poseA = ex.guideA.toGroundedPose(220f)
+            val poseB = ex.guideB.toGroundedPose(220f)
 
             // Holding static poseA repeatedly must not rack up phantom reps
             var staticReps = 0

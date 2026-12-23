@@ -287,9 +287,15 @@ internal object YogaFormTargets {
 }
 
 /** How strictly joint angles are judged, and whether the picture is mirrored (which decides left from right). */
-internal data class FormCheckConfig(val angleToleranceDegrees: Float, val mirrored: Boolean) {
+internal data class FormCheckConfig(
+    val angleToleranceDegrees: Float,
+    val mirrored: Boolean,
+    /** How far down a squat must go to count, as a share of standing height. */
+    val squatDepth: Float = AppSettings().squatDepthPercent / 100f,
+) {
     companion object {
-        fun from(settings: AppSettings) = FormCheckConfig(settings.formAngleToleranceDegrees, settings.mirrorView)
+        fun from(settings: AppSettings) =
+            FormCheckConfig(settings.formAngleToleranceDegrees, settings.mirrorView, settings.squatDepthPercent / 100f)
     }
 }
 

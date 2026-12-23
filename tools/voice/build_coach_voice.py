@@ -5,7 +5,7 @@
     python3 tools/voice/build_coach_voice.py --kotlin-only     # after changing only markers
 
 The words live in coach_lines.txt (general lines), coach_moves.txt (what is said about each move) and hand_coach.json
-(the hand routine). English is ZONOS3-Mini (Apache-2.0), voice "savannah"; Persian is tiny-ava
+(the hand routines). English is ZONOS3-Mini (Apache-2.0), voice "savannah"; Persian is tiny-ava
 (CC BY 4.0, Mehdi Allahyari / OncillaAI). Both run on this computer through the smart-voices command. Its text
 normaliser may not be used commercially, so it stays off: write numbers as words.
 """

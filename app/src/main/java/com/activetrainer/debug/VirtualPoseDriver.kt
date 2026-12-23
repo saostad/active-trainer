@@ -171,7 +171,10 @@ class VirtualPoseDriver(private val engine: GameEngine) {
     }
 
     private fun buildPoseFromGuide(cx: Float, hipY: Float, torso: Float, guide: PoseGuide, mirror: Boolean): List<Landmark> {
-        fun place(p: Point) = Point(cx + p.x * torso, hipY + p.y * torso)
+        // The feet stay where they stand and the hips come down in a squat; a guide keeps the hips still instead.
+        val feet = (guide.leftLeg.end.y + guide.rightLeg.end.y) / 2f
+        val rise = if (feet in SQUATTING_FEET) (STANDING_FEET - feet) * torso else 0f
+        fun place(p: Point) = Point(cx + p.x * torso, hipY + rise + p.y * torso)
         val ls = place(guide.leftArm.start)
         val le = place(guide.leftArm.joint)
         val lw = place(guide.leftArm.end)
@@ -252,5 +255,9 @@ class VirtualPoseDriver(private val engine: GameEngine) {
 
     private companion object {
         const val FRAME_INTERVAL_MS = 33L
+
+        /** Feet below the hips, in trunk lengths, when standing, and anywhere from there to a deep squat. */
+        const val STANDING_FEET = 1.70f
+        val SQUATTING_FEET = 1.0f..STANDING_FEET
     }
 }

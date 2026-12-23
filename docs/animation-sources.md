@@ -63,6 +63,11 @@ The hand moves follow common hand-therapy routines, for example
 hook to fist, finger spreads into a clasp, spider fingers, a hook stretch on the table and a hook grip pull. Only
 the movements were used, and the coach's words are our own; nothing from the video ships.
 
+Barber & Beauty Hands follows Dr. Levi Harrison's
+[exercises for barbers, estheticians and nail artists](https://www.youtube.com/watch?v=MCHLcqin7Ng): wrist circles, an
+up-and-down rock, an in-and-out rock, a fingertip pluck and a one-arm glide, all with the arms reaching forward. Only the
+movements were used, and the coach's words are our own; nothing from the video ships.
+
 - **Floor moves:** a guide's `view` can show the figure side-on, facing the screen's right or left. Its
   limbs are then drawn in profile, the screen-left limbs being the figure's right side, nearest the
   viewer when it faces right; `mirrored()` gives the other leg seen from the other side. A trunk

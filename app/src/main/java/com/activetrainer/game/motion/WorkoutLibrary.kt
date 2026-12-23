@@ -2,6 +2,7 @@ package com.activetrainer.game.motion
 
 import com.activetrainer.audio.MusicMood
 import com.activetrainer.i18n.tr
+import com.activetrainer.settings.AppSettings
 import com.activetrainer.settings.WorkoutDuration
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -271,18 +272,21 @@ internal data class TrackUpdate(
 )
 
 /** Stateful rep and stretch-form detector for one player slot across all [MorningExercise] tracking types. */
-internal class ExerciseRepDetector(initialExercise: MorningExercise = MorningExercise.OVERHEAD_REACH) {
+internal class ExerciseRepDetector(
+    initialExercise: MorningExercise = MorningExercise.OVERHEAD_REACH,
+    squatDepth: Float = AppSettings().squatDepthPercent / 100f,
+) {
     private var exercise = initialExercise
     private var primed = false
     private var lastSide = 0
-    private var standingHipY: Float? = null
+    private val squat = SquatMeter(squatDepth)
     private var cooldownMs = 0L
 
     fun reset(nextExercise: MorningExercise) {
         exercise = nextExercise
         primed = false
         lastSide = 0
-        standingHipY = null
+        squat.reset()
         cooldownMs = 0L
     }
 
@@ -332,19 +336,8 @@ internal class ExerciseRepDetector(initialExercise: MorningExercise = MorningExe
             }
 
             ExerciseTrackingKind.SQUAT, ExerciseTrackingKind.SQUAT_REACH -> {
-                val hipY = pose.hipCenter.y
-                val lHipToKnee = pose.leftLeg?.knee?.let { (it.y - pose.leftLeg.hip.y) / torso }
-                val rHipToKnee = pose.rightLeg?.knee?.let { (it.y - pose.rightLeg.hip.y) / torso }
-                val kneeSpan = if (lHipToKnee != null && rHipToKnee != null) (lHipToKnee + rHipToKnee) / 2f else lHipToKnee ?: rHipToKnee
-                val baseline = standingHipY ?: hipY.also {
-                    if (kneeSpan == null || kneeSpan >= 0.68f) standingHipY = it else standingHipY = it - torso * 0.25f
-                }
-                if (kneeSpan != null && kneeSpan >= 0.78f && hipY < baseline) {
-                    standingHipY = hipY
-                }
-                val hipDrop = (hipY - baseline) / torso
-                val isLow = (kneeSpan != null && kneeSpan <= 0.62f) || hipDrop >= 0.28f
-                val isStand = (kneeSpan != null && kneeSpan >= 0.72f) || (kneeSpan == null && hipDrop <= 0.14f)
+                val level = squat.update(dtMs, pose)
+                if (level == SquatMeter.Level.RELEARNED) primed = false
                 val handsUpOk = if (exercise.trackingKind == ExerciseTrackingKind.SQUAT_REACH) {
                     val scY = pose.shoulderCenter.y
                     val lL = pose.left.hand?.let { (scY - it.y) / torso } ?: 0f
@@ -354,14 +347,14 @@ internal class ExerciseRepDetector(initialExercise: MorningExercise = MorningExe
                     true
                 }
 
-                if (isLow) {
+                if (level == SquatMeter.Level.LOW) {
                     primed = true
                     cue = if (exercise.trackingKind == ExerciseTrackingKind.SQUAT_REACH) {
                         tr("Now stand up and reach high!", "حالا بلند شو و دست‌ها را بالا بکش!")
                     } else {
                         tr("Good depth! Drive back up", "عمق عالی! حالا با قدرت بلند شو")
                     }
-                } else if (primed && !isLow && isStand && handsUpOk && cooldownMs == 0L) {
+                } else if (primed && level == SquatMeter.Level.STANDING && handsUpOk && cooldownMs == 0L) {
                     rep = true
                     primed = false
                     cooldownMs = REP_COOLDOWN_MS

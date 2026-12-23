@@ -7,7 +7,7 @@ The coach explains everything by voice, so nobody has to read the screen. The wo
 | --- | --- |
 | [`coach_moves.txt`](../tools/voice/coach_moves.txt) | each move's purpose, start, movement, common mistake, pain advice and short form |
 | [`coach_lines.txt`](../tools/voice/coach_lines.txt) | greetings, counting, corrections (`fix_…`), targets and the pain question |
-| [`hand_coach.json`](../tools/voice/hand_coach.json) | the hand routine; `{n}` marks the word on which the demonstration starts moving to its stop `n` |
+| [`hand_coach.json`](../tools/voice/hand_coach.json) | the two hand routines; `{n}` marks the word on which the demonstration starts moving to its stop `n` |
 
 One voice per language speaks all of them:
 

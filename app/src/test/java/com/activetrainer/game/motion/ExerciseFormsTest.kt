@@ -63,9 +63,10 @@ class ExerciseFormsTest {
     fun holdsAndRepsAreCheckedWhereTheCameraCanSeeThem() {
         val unchecked = MorningExercise.entries.filter { WorkoutForms.forExercise(it) == ExerciseForm.NONE }
         assertEquals(listOf(MorningExercise.CORE_WOODCHOPS), unchecked)
-        // The knee-care floor moves are seen side-on, and a table hides the wrists, so their own counters check them.
+        // The knee-care floor moves are seen side-on, the working hands' arms point at the camera, and a table hides the
+        // wrists, so their own counters check them.
         val deskUnchecked = DeskExercise.entries.filter { DeskForms.forExercise(it) == ExerciseForm.NONE }
-        assertEquals(DeskExercise.entries.filter { it.phase.program == ReliefProgram.KNEE || it == DeskExercise.TABLE_HOOK_PRESS }, deskUnchecked)
+        assertEquals(DeskExercise.entries.filter { it.phase.program in listOf(ReliefProgram.KNEE, ReliefProgram.BARBER) || it == DeskExercise.TABLE_HOOK_PRESS }, deskUnchecked)
         for (exercise in MorningExercise.entries) {
             val form = WorkoutForms.forExercise(exercise)
             val held = exercise.trackingKind == ExerciseTrackingKind.HOLD_STRETCH
@@ -158,14 +159,14 @@ class ExerciseFormsTest {
     fun shallowSquatsCountButAreNotGoodFormAndTheCueSaysWhy() {
         val schedule = listOf(ScheduledWorkoutStep(0, MorningExercise.SQUATS, workMs = 60_000L, restMs = 0L))
         val logic = MorningWorkoutLogic(schedule, tolerance = 0.30f, playerCount = 1, form = FormCheckConfig(15f, mirrored = true))
-        val stand = PoseGuide.REST.toTestPose(220f)
+        val stand = PoseGuide.REST.toGroundedPose(220f)
         // Knees only a little forward: low enough for the rep counter, far from a right angle.
         val shallowGuide = PoseGuide.REST.copy(
             leftLeg = GuideLimb(Point(-0.22f, 0f), Point(-0.25f, 0.60f), Point(-0.28f, 1.45f)),
             rightLeg = GuideLimb(Point(0.22f, 0f), Point(0.25f, 0.60f), Point(0.28f, 1.45f)),
         )
-        val shallow = shallowGuide.toTestPose(220f)
-        val deep = WorkoutGuides.SQUAT_DOWN.toTestPose(220f)
+        val shallow = shallowGuide.toGroundedPose(220f)
+        val deep = WorkoutGuides.SQUAT_DOWN.toGroundedPose(220f)
 
         fun rep(low: MotionPose) {
             repeat(3) { logic.advance(300L, mapOf(0 to stand)) }

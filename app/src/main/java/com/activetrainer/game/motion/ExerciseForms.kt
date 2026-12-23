@@ -42,7 +42,7 @@ private fun shoulders(degrees: Float, rule: AngleRule = AngleRule.NEAR) = listOf
 )
 
 /** A squat keeps the trunk over the hips all the way down and up, with a little more leeway than a held pose. */
-private val squatUpright = listOf(AngleTarget(BodyAngle.TRUNK, 0f, toleranceScale = 0.8f))
+private val squatUpright = listOf(AngleTarget(BodyAngle.TRUNK, 0f, toleranceScale = 0.8f, facingOnly = true))
 
 private val punchArm = listOf(
     AngleTarget(BodyAngle.LEFT_ELBOW, CommonTargets.STRAIGHT, AngleRule.AT_LEAST, toleranceScale = 1.3f),
@@ -101,6 +101,9 @@ internal object DeskForms {
         DeskExercise.HOOK_GRIP_PULL -> ExerciseForm(hold = bentElbows)
         // Reps are counted from the fingers; on a table the camera's view of the arms says nothing about form.
         DeskExercise.TABLE_HOOK_PRESS -> ExerciseForm.NONE
+        // The arms reach straight at the camera, which cannot judge their angles from there; the hands' own counters do.
+        DeskExercise.WRIST_CIRCLES, DeskExercise.HAND_ROCK, DeskExercise.HAND_SWAY, DeskExercise.FINGER_PLUCK, DeskExercise.CHAIR_GLIDE,
+        -> ExerciseForm.NONE
         DeskExercise.SHOULDER_BLADE_DROP -> ExerciseForm(reps = peak(armsDown))
         DeskExercise.UPPER_TRAP_RELEASE_LEFT -> ExerciseForm(hold = listOf(AngleTarget(BodyAngle.LEFT_SHOULDER, 15f, AngleRule.AT_MOST)))
         DeskExercise.UPPER_TRAP_RELEASE_RIGHT -> ExerciseForm(hold = listOf(AngleTarget(BodyAngle.RIGHT_SHOULDER, 15f, AngleRule.AT_MOST)))

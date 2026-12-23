@@ -9,6 +9,7 @@ import com.activetrainer.game.motion.DeskReliefPlanner
 import com.activetrainer.game.motion.DeskReliefStage
 import com.activetrainer.game.motion.DeskTrackingKind
 import com.activetrainer.game.motion.ReliefProgram
+import com.activetrainer.game.motion.onFloor
 import com.activetrainer.game.motion.toTestPose
 import com.activetrainer.game.motion.withGuideHands
 import com.activetrainer.settings.AppSettings
@@ -77,12 +78,14 @@ class DeskReliefTest {
 
     @Test
     fun everyRepExerciseDetectorScoresCleanlyFromItsOwnGuides() {
-        val repExercises = DeskExercise.entries.filter { !it.trackingKind.holds }
+        // The hands made up here cannot tilt or turn, so moves read from that are followed on the 3D figure instead (DemoFigureTest).
+        val turning = setOf(DeskTrackingKind.HAND_RISE, DeskTrackingKind.HAND_SWING)
+        val repExercises = DeskExercise.entries.filter { !it.trackingKind.holds && it.trackingKind !in turning }
         assertTrue(repExercises.isNotEmpty())
         for (ex in repExercises) {
             val detector = DeskExerciseDetector(ex)
-            val poseA = ex.guideA.toTestPose().withGuideHands(ex.guideA)
-            val poseB = ex.guideB.toTestPose().withGuideHands(ex.guideB)
+            val poseA = ex.guideA.toTestPose().withGuideHands(ex.guideA).onFloor(900f)
+            val poseB = ex.guideB.toTestPose().withGuideHands(ex.guideB).onFloor(900f)
             var reps = 0
             repeat(3) {
                 if (detector.update(350L, poseA, 0.30f).repAdded) reps++

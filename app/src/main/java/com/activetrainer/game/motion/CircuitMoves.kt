@@ -56,6 +56,8 @@ internal enum class CircuitMove(
     val form: ExerciseForm = ExerciseForm.NONE,
     /** A motion-capture clip the 3D figure plays instead of the keyframes, when it has one. */
     val demoClip: String? = null,
+    /** The key a plain squat goes down to: such a move is counted by how far the body comes down, whatever the arms do. */
+    val squatKey: Int? = null,
 ) {
     // ---- Full-Body Burn ----
 
@@ -122,7 +124,7 @@ internal enum class CircuitMove(
         listOf(key(CircuitPoses.SQUAT_CHEST, 0), key(CircuitPoses.CALF_RAISE_TOP, 1)),
         listOf(say("Squat down", "اسکوات پایین"), say("Stand and rise onto your toes", "بایست و روی پنجه برو")),
         "Push through your heels, then rise up tall", "از پاشنه فشار بده و بعد بلند شو",
-        moveMs = 650L, holdMs = 300L, repKeys = setOf(0), form = ExerciseForm(reps = peak(CommonTargets.squatDepth)),
+        moveMs = 650L, holdMs = 300L, repKeys = setOf(0), form = ExerciseForm(reps = peak(CommonTargets.squatDepth)), squatKey = 0,
     ),
     SLOW_BURPEE(
         "Slow Burpees", "برپی آهسته", CircuitCount.REPS,
@@ -589,7 +591,7 @@ internal enum class CircuitMove(
         listOf(key(CircuitPoses.STAND, 0), key(CircuitPoses.HALF_SQUAT_CHEST, 1)),
         listOf(say("Stand tall, feet hip-width", "صاف بایست، پاها اندازه عرض لگن"), say("Gentle bend, chest proud", "خم ملایم زانو، سینه بالا")),
         "Sit slightly back without straining your knees", "لگن را کمی عقب ببر و روی زانوها فشار نیاور",
-        moveMs = 650L, holdMs = 260L,
+        moveMs = 650L, holdMs = 260L, squatKey = 1,
         form = ExerciseForm(
             reps = peak(
                 listOf(
@@ -605,7 +607,7 @@ internal enum class CircuitMove(
         listOf(say("Stand tall, hands ready", "صاف بایست، دست‌ها آماده"), say("Sit back into full squat", "باسن عقب، نشست کامل اسکوات")),
         "Keep weight on heels and knees tracking over toes", "وزن روی پاشنه بماند و زانوها هم‌راستای پنجه باشند",
         moveMs = 700L, holdMs = 280L,
-        form = ExerciseForm(reps = peak(CommonTargets.squatDepth)),
+        form = ExerciseForm(reps = peak(CommonTargets.squatDepth)), squatKey = 1,
     ),
     KNEE_PLANK(
         "Knee Plank", "پلانک روی زانو", CircuitCount.HOLD,

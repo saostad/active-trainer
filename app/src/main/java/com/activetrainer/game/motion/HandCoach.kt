@@ -12,6 +12,10 @@ internal class HandCoachScript(
     val beats: Map<Int, HandCoachLine>,
     /** Encouragement and adjustments, each said once while the person works. */
     val tips: List<HandCoachLine>,
+    /** Beats the person cannot do without, such as changing arms: always said, and never talked over. */
+    val always: Set<HandCoachLine> = emptySet(),
+    /** Stops in one round of the move, when the demonstration goes through more than one. */
+    val roundStops: Int? = null,
 )
 
 internal object HandCoachScripts {
@@ -40,6 +44,35 @@ internal object HandCoachScripts {
             listOf(CLASP_WHY, CLASP_START, CLASP_MOVE, CLASP_BACK),
             mapOf(0 to CLASP_OPEN, 1 to CLASP_CLOSE),
             listOf(CLASP_TIP_SINK, CLASP_TIP_WIDE, CLASP_TIP_SOFT, CLASP_TIP_REST),
+        )
+        DeskExercise.WRIST_CIRCLES -> HandCoachScript(
+            listOf(SWING_WHY, SWING_START, SWING_MOVE, SWING_FEEL),
+            mapOf(0 to SWING_UP, 1 to SWING_DOWN),
+            listOf(SWING_TIP_SLOW, SWING_TIP_SHOULDERS, SWING_TIP_SIZE, SWING_TIP_ARMS),
+        )
+        DeskExercise.HAND_ROCK -> HandCoachScript(
+            listOf(ROCK_WHY, ROCK_START, ROCK_MOVE),
+            mapOf(0 to ROCK_UP, 1 to ROCK_DOWN),
+            listOf(ROCK_TIP_ELBOWS, ROCK_TIP_LOOSE, ROCK_TIP_SMALL, ROCK_TIP_BREATHE),
+        )
+        DeskExercise.HAND_SWAY -> HandCoachScript(
+            listOf(SWAY_WHY, SWAY_START, SWAY_MOVE),
+            mapOf(0 to SWAY_IN, 1 to SWAY_OUT),
+            listOf(SWAY_TIP_ARMS, SWAY_TIP_FEEL, SWAY_TIP_EVEN, SWAY_TIP_REST),
+        )
+        DeskExercise.FINGER_PLUCK -> HandCoachScript(
+            listOf(PLUCK_WHY, PLUCK_START, PLUCK_MOVE),
+            mapOf(0 to PLUCK_OPEN, 1 to PLUCK_PINCH),
+            listOf(PLUCK_TIP_ALL, PLUCK_TIP_LIGHT, PLUCK_TIP_WIDE, PLUCK_TIP_PACE),
+        )
+        DeskExercise.CHAIR_GLIDE -> HandCoachScript(
+            listOf(REACH_WHY, REACH_START, REACH_MOVE, REACH_SWAP),
+            mapOf(
+                0 to REACH_CHANGE, 1 to REACH_BACK, 2 to REACH_OUT, 3 to REACH_BACK,
+                4 to REACH_CHANGE, 5 to REACH_BACK, 6 to REACH_OUT, 7 to REACH_BACK,
+            ),
+            listOf(REACH_TIP_SHOULDER, REACH_TIP_LOOSE, REACH_TIP_SMOOTH, REACH_TIP_TINGLE),
+            always = setOf(REACH_CHANGE), roundStops = 4,
         )
         else -> null
     }
@@ -170,18 +203,23 @@ internal class HandCoachPlan private constructor(
             val start = intro.hops.lastOrNull()?.stop ?: 0
             val offset = introMs - holdStart(demo, start)
             val half = if (callHalfway) introMs + (totalMs - introMs) / 2 else Long.MAX_VALUE
-            val round = ROUNDS_AFTER_TIP * demo.stops.size
+            val roundStops = script.roundStops ?: demo.stops.size
+            val round = ROUNDS_AFTER_TIP * roundStops
+            fun beatAt(n: Int) = script.beats[n.mod(demo.stops.size)]
             val tips = ArrayDeque(script.tips)
             var halfwaySaid = false
             var free = introMs
             var quietUntil = introMs
-            var counting = FIRST_ROUNDS * demo.stops.size
+            var counting = FIRST_ROUNDS * roundStops
             var n = start + 1
             while (true) {
                 val at = offset + demo.moveStart(n)
                 if (at >= soonAt) break
-                fun fits(line: HandCoachLine) = at >= free && at + line.spoken(language).durationMs + GAP_MS <= soonAt
+                val needed = beatAt(n) in script.always
+                val before = (n + 1..n + demo.stops.size).firstOrNull { beatAt(it) in script.always }?.let { offset + demo.moveStart(it) } ?: Long.MAX_VALUE
+                fun fits(line: HandCoachLine) = at >= free && at + line.spoken(language).durationMs + GAP_MS <= minOf(soonAt, before)
                 val sentence = when {
+                    needed -> null
                     at >= half && !halfwaySaid -> HAND_HALFWAY
                     counting <= 0 && at >= quietUntil -> tips.firstOrNull()
                     else -> null
@@ -195,11 +233,11 @@ internal class HandCoachPlan private constructor(
                     // With the tips used up, the coach counts another round after each pause, so it never goes quiet for long.
                     if (counting <= 0 && tips.isEmpty() && at >= quietUntil) {
                         counting = round
-                        quietUntil = at + ROUNDS_AFTER_TIP * demo.cycleMs + tipGapMs
+                        quietUntil = at + round * demo.cycleMs / demo.stops.size + tipGapMs
                     }
-                    if (counting > 0) {
-                        counting--
-                        script.beats[n.mod(demo.stops.size)]?.takeIf(::fits)?.let { free = say(it, at, beat = true).endMs }
+                    if (counting > 0 || needed) {
+                        if (counting > 0) counting--
+                        beatAt(n)?.takeIf(::fits)?.let { free = say(it, at, beat = true).endMs }
                     }
                 }
                 n++

@@ -258,6 +258,11 @@ internal enum class BodyAngle {
     }
 }
 
+/** Shoulders narrower than this share of the trunk height mean the body is turned away from the camera. */
+private const val MIN_FRONTAL_RATIO = 0.45f
+
+internal val MotionPose.facesCamera: Boolean get() = left.shoulder.distanceTo(right.shoulder) >= torsoHeight * MIN_FRONTAL_RATIO
+
 /** Standing thigh and shin lengths, in the units of the pose they are asked for. */
 internal interface LegLengths {
     fun thigh(screenLeft: Boolean, pose: MotionPose): Float?
@@ -284,8 +289,8 @@ internal class LegCalibration : LegLengths {
 
     fun observe(pose: MotionPose, dtMs: Long) {
         val width = shoulderWidth(pose) ?: return
-        // A body turned sideways narrows the shoulders and would make every leg look long.
-        if (width < pose.torsoHeight * MIN_FRONTAL_RATIO) return
+        // Turned sideways, every leg would look long against the narrow shoulders.
+        if (!pose.facesCamera) return
         val keep = (1f - FORGET_PER_SECOND * dtMs / 1000f).coerceIn(0f, 1f)
         for (i in ratios.indices) ratios[i] *= keep
         fun learn(index: Int, a: Point?, b: Point?) {
@@ -308,9 +313,6 @@ internal class LegCalibration : LegLengths {
         pose.left.shoulder.distanceTo(pose.right.shoulder).takeIf { it > 1e-3f }
 
     private companion object {
-        /** Shoulders narrower than this share of the trunk height mean the body is turned away from the camera. */
-        const val MIN_FRONTAL_RATIO = 0.45f
-
         /** Share of the learned lengths forgotten per second, so the standing length follows the latest stance. */
         const val FORGET_PER_SECOND = 0.01f
     }
@@ -351,6 +353,8 @@ internal data class AngleTarget(
     val target: Float,
     val rule: AngleRule = AngleRule.NEAR,
     val toleranceScale: Float = 1f,
+    /** Only judged while the body faces the camera: seen from the side, a squat's natural forward lean looks like a side bend. */
+    val facingOnly: Boolean = false,
 )
 
 internal enum class AngleVerdict { OK, TOO_SMALL, TOO_LARGE }
@@ -459,6 +463,7 @@ internal object FormChecker {
     }
 
     fun evaluate(target: AngleTarget, pose: MotionPose, toleranceDegrees: Float, legs: LegLengths? = null): FormCheckResult? {
+        if (target.facingOnly && !pose.facesCamera) return null
         val measured = target.angle.measure(pose, legs) ?: return null
         return judge(target, measured, toleranceDegrees)
     }

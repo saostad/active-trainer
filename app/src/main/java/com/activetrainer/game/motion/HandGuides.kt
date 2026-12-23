@@ -1,6 +1,8 @@
 package com.activetrainer.game.motion
 
 import com.activetrainer.game.figure.Vec3
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
  * The poses of the finger and hand moves. Each was solved on the 3D figure so that the parts of the hands that should
@@ -165,4 +167,71 @@ internal object HandGuides {
 
     /** Between the two, the screen-left thumb opens to let the other one pass. */
     val CLASPING = LACING.lerp(CLASPED, 0.35f).let { it.copy(leftHand = it.leftHand?.copy(thumb = -0.54f)) }
+
+    // ---- Arms straight out in front at shoulder height ------------------------------------------------------------
+
+    private val armOut = arm(-0.372f, -0.975f, -0.360f, -0.955f)
+
+    /** Wrist circles, palms down: the hands are up at 0 [degrees], out to the sides at 90, hanging at 180 and in at 270. */
+    private fun swing(degrees: Int): PoseGuide {
+        val turn = Math.toRadians(degrees.toDouble())
+        val out = sin(turn).toFloat()
+        return both(
+            armOut,
+            GuideHand(
+                knuckles = 0.10f, joints = 0.12f, spread = 0.12f, bend = SWING_BEND * cos(turn).toFloat(), palm = GuideHand.DOWN,
+                tilt = -out * if (out > 0f) SWING_OUT else SWING_IN, thumb = 0f,
+            ),
+        )
+    }
+
+    val SWING_UP = swing(0)
+    val SWING_DOWN = swing(180)
+
+    /** Round the outside from up to down, and round the inside back up. */
+    val SWING_OUTSIDE = (30..150 step 30).map(::swing)
+    val SWING_INSIDE = (210..330 step 30).map(::swing)
+
+    /** Palms facing each other, fingers loosely curled as if round a handle. */
+    private val loose = GuideHand(knuckles = 0.32f, joints = 0.30f, spread = 0.05f, palm = GuideHand.SCREEN_RIGHT, thumb = 0.15f)
+    val ROCK_UP = both(armOut, loose.copy(tilt = 24f))
+    val ROCK_DOWN = both(armOut, loose.copy(tilt = -32f))
+    val SWAY_IN = both(armOut, loose.copy(bend = -42f))
+    val SWAY_OUT = both(armOut, loose.copy(bend = 42f))
+
+    // ---- Pluck: palms pushed away with every finger spread, then thumb and fingertips pinched together ------------
+
+    val PLUCK_OPEN = both(
+        armOut, GuideHand(joints = 0.05f, spread = 1f, bend = 58f, palm = GuideHand.DOWN, thumb = -0.3f),
+    )
+    val PLUCK_PINCH = both(
+        arm(-0.385f, -0.955f, -0.360f, -0.965f),
+        GuideHand(
+            knuckles = 0.95f, joints = 0.15f, spread = 0.1f, bend = 34f, palm = GuideHand.DOWN,
+            thumb = 0.528f, each = FingerCurls(0.1173f, 0.1026f, 0.1061f, 0.1123f), thumbLift = 17.65f,
+        ),
+    )
+
+    // ---- Chair glide: one arm works while the other hand rests in the lap -----------------------------------------
+
+    private val armInLap = arm(-0.445f, -0.54f, -0.30f, -0.30f)
+
+    private fun glide(arm: GuideLimb, hand: GuideHand) =
+        PoseGuide(arm, armInLap.mirrored(), leg, leg.mirrored(), hand, GuideHand.RELAXED.copy(bend = 22f, palm = GuideHand.DOWN).mirrored())
+
+    val GLIDE_OUT = glide(
+        arm(-0.372f, -1.02f, -0.360f, -1.06f),
+        GuideHand(knuckles = 0.04f, joints = 0.06f, spread = 0.2f, bend = 62f, palm = GuideHand.DOWN, thumb = 0f),
+    )
+    val GLIDE_BACK = glide(
+        arm(-0.43f, -0.75f, -0.385f, -0.86f),
+        GuideHand(knuckles = 0.18f, joints = 0.18f, spread = 0.08f, bend = -58f, palm = GuideHand.DOWN, thumb = 0.1f),
+    )
+    val GLIDE_OUT_OTHER = GLIDE_OUT.mirrored()
+    val GLIDE_BACK_OTHER = GLIDE_BACK.mirrored()
+
+    /** How far the wrists bend in their circles, in degrees: up and down, toward the little finger, toward the thumb. */
+    private const val SWING_BEND = 52f
+    private const val SWING_OUT = 27f
+    private const val SWING_IN = 18f
 }

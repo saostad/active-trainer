@@ -123,6 +123,12 @@ enum class GameKind(
         "تمرین با مربی برای نرم کردن انگشت‌های خشک، هر دو دست با هم: انگشت عنکبوتی، قلاب به مشت، کشش روی میز، کشش قلاب، و باز و قفل کردن.",
         "Rehab", "توانبخشی", 4, 0xFF34D399.toInt(), 0xFF2DD4BF.toInt(),
     ),
+    BARBER_HANDS(
+        "Barber & Beauty Hands", "دست‌های آرایشگر",
+        "A coached routine for hands that hold scissors, clippers and brushes all day: wrist circles, two wrist rocks, a fingertip pluck and an arm glide.",
+        "تمرین با مربی برای دست‌هایی که تمام روز قیچی، ماشین اصلاح و برس می‌گیرند: چرخش مچ، دو حرکت تکان مچ، چیدن با سر انگشت‌ها و رفت و برگشت بازو.",
+        "Rehab", "توانبخشی", 4, 0xFFFBBF24.toInt(), 0xFF34D399.toInt(),
+    ),
     KNEE_CARE(
         "Knee Care", "تقویت زانو",
         "A 10 to 20-minute floor routine that strengthens the thighs and hips around a painful knee: quad sets, leg raises, short-arc quads, bridges and side leg lifts.",
@@ -149,7 +155,7 @@ enum class GameKind(
     );
 
     /** A therapy session, where it matters how much something hurts before and after. */
-    val therapy: Boolean get() = this == KNEE_CARE || this == BACK_CORE || this == HAND_CARE
+    val therapy: Boolean get() = this == KNEE_CARE || this == BACK_CORE || this == HAND_CARE || this == BARBER_HANDS
 
     val title: String get() = tr(enTitle, faTitle)
     val description: String get() = tr(enDescription, faDescription)
@@ -169,7 +175,7 @@ enum class GameKind(
 
     internal val musicMood: MusicMood
         get() = when (this) {
-            YOGA_TRAINER, YOGA_FLOW, HAND_CARE -> MusicMood.CALM
+            YOGA_TRAINER, YOGA_FLOW, HAND_CARE, BARBER_HANDS -> MusicMood.CALM
             MORNING_WORKOUT, DESK_RELIEF, KNEE_CARE, BACK_CORE -> MusicMood.ENERGY
             FULL_BODY_BURN, LOW_IMPACT_CARDIO -> MusicMood.POWER
         }
@@ -187,6 +193,7 @@ enum class GameKind(
             MORNING_WORKOUT -> MorningWorkoutGame(limited, sound, progress, memory)
             DESK_RELIEF -> DeskReliefGame(limited, sound, progress, memory)
             HAND_CARE -> DeskReliefGame(limited, sound, progress, memory, ReliefProgram.HAND)
+            BARBER_HANDS -> DeskReliefGame(limited, sound, progress, memory, ReliefProgram.BARBER)
             KNEE_CARE -> DeskReliefGame(limited, sound, progress, memory, ReliefProgram.KNEE)
             FULL_BODY_BURN -> CircuitGame(limited, sound, progress, memory, CircuitProgram.FULL_BODY_BURN)
             LOW_IMPACT_CARDIO -> CircuitGame(limited, sound, progress, memory, CircuitProgram.LOW_IMPACT_CARDIO)

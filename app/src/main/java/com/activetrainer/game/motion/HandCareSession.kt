@@ -7,7 +7,22 @@ import com.activetrainer.settings.AppSettings
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
-/** Lays out the coaching of the hand moves from the settings: the hand routine, and a hand move in a desk break. */
+/** A hand routine the coach talks through: its [moves], and what opens and closes it. */
+internal enum class HandRoutine(val moves: List<DeskExercise>, val opening: List<HandCoachLine>, val outro: HandCoachLine) {
+    CARE(DeskReliefPlanner.handSet, listOf(HandCoachLine.HAND_WELCOME, HandCoachLine.HAND_SETUP), HandCoachLine.HAND_OUTRO),
+    BARBER(DeskReliefPlanner.barberSet, listOf(HandCoachLine.BARBER_WELCOME, HandCoachLine.BARBER_SETUP), HandCoachLine.BARBER_OUTRO);
+
+    companion object {
+        /** The hand routine of [program], or null for a session of whole-body moves. */
+        fun of(program: ReliefProgram): HandRoutine? = when (program) {
+            ReliefProgram.HAND -> CARE
+            ReliefProgram.BARBER -> BARBER
+            ReliefProgram.DESK, ReliefProgram.KNEE -> null
+        }
+    }
+}
+
+/** Lays out the coaching of the hand moves from the settings: the hand routines, and a hand move in a desk break. */
 internal object HandCareSession {
     fun holdMs(settings: AppSettings): Long = (settings.handCoachHoldSeconds * 1000f).roundToLong()
 
@@ -17,16 +32,16 @@ internal object HandCareSession {
     private fun explains(exercise: DeskExercise, settings: AppSettings, memory: CoachMemory) =
         memory.timesExplained(family(exercise)) < settings.coachFullExplanations
 
-    /** The routine's moves in order, each with its explanation and its work time. */
-    fun plans(settings: AppSettings, memory: CoachMemory, language: AppLanguage = AppLocale.current): List<HandCoachPlan> =
-        DeskReliefPlanner.handSet.mapIndexed { i, exercise ->
+    /** The [routine]'s moves in order, each with its explanation and its work time. */
+    fun plans(routine: HandRoutine, settings: AppSettings, memory: CoachMemory, language: AppLanguage = AppLocale.current): List<HandCoachPlan> =
+        routine.moves.mapIndexed { i, exercise ->
             HandCoachPlan.coached(
                 demo = requireNotNull(HandDemos.of(exercise, holdMs(settings))) { "$exercise has no demonstration" },
                 script = requireNotNull(HandCoachScripts.of(exercise)) { "$exercise has no script" },
                 language = language,
                 opening = when (i) {
-                    0 -> listOf(HandCoachLine.HAND_WELCOME, HandCoachLine.HAND_SETUP)
-                    DeskReliefPlanner.handSet.lastIndex -> listOf(HandCoachLine.HAND_RELAX_LAST)
+                    0 -> routine.opening
+                    routine.moves.lastIndex -> listOf(HandCoachLine.HAND_RELAX_LAST)
                     else -> listOf(HandCoachLine.HAND_RELAX)
                 },
                 start = if (i == 0) HandCoachLine.HAND_FIRST else HandCoachLine.HAND_READY,
@@ -45,16 +60,13 @@ internal object HandCareSession {
 
     fun minutes(plans: List<HandCoachPlan>): Int = (plans.sumOf { it.totalMs } / 60_000f).roundToInt().coerceAtLeast(1)
 
-    private var lengthFor: List<Any>? = null
-    private var length = 0
+    /** Each routine's last length, and what it was worked out from. */
+    private val lengths = HashMap<HandRoutine, Pair<List<Any>, Int>>()
 
-    /** The routine's length for the menu, which asks on every frame. */
-    fun minutes(settings: AppSettings, memory: CoachMemory): Int {
-        val key = listOf(settings, AppLocale.current, DeskReliefPlanner.handSet.map { explains(it, settings, memory) })
-        if (key != lengthFor) {
-            length = minutes(plans(settings, memory))
-            lengthFor = key
-        }
-        return length
+    /** The [routine]'s length for the menu, which asks on every frame. */
+    fun minutes(routine: HandRoutine, settings: AppSettings, memory: CoachMemory): Int {
+        val key = listOf(settings, AppLocale.current, routine.moves.map { explains(it, settings, memory) })
+        lengths[routine]?.let { (madeFrom, minutes) -> if (madeFrom == key) return minutes }
+        return minutes(plans(routine, settings, memory)).also { lengths[routine] = key to it }
     }
 }

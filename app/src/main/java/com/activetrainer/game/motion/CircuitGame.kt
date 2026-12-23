@@ -65,7 +65,7 @@ internal class CircuitLogic(
     private val activeMsBefore = LongArray(size)
     private val log = StepLog(size)
 
-    private val detectors = Array(size) { CircuitDetector(schedule.first().move) }
+    private val detectors = Array(size) { CircuitDetector(schedule.first().move, form.squatDepth) }
     val formCoach = SessionFormCoach(playerCount, form).apply { startMove(schedule.first().move) }
     val lastUpdates = arrayOfNulls<TrackUpdate>(size)
     private val events = mutableListOf<CircuitEvent>()

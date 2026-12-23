@@ -6,14 +6,21 @@ import com.activetrainer.settings.AppSettings
 import com.activetrainer.settings.DeskReliefDuration
 import com.activetrainer.settings.KneeCareDuration
 import com.activetrainer.game.figure.HandCloseUp
+import com.activetrainer.game.figure.Vec3
+import com.activetrainer.pose.HandLandmarks
+import com.activetrainer.pose.HandPoint3
 import kotlin.math.abs
+import kotlin.math.asin
 import kotlin.math.atan2
+import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.roundToLong
+import kotlin.math.sign
+import kotlin.math.sin
 
-/** The guided sessions built on the relief engine: the desk break, the knee-care floor routine and the coached
- * hand routine. */
-internal enum class ReliefProgram { DESK, KNEE, HAND }
+/** The guided sessions built on the relief engine: the desk break, the knee-care floor routine and the two coached
+ * hand routines, one for stiff fingers and one for hands that cut, style and groom all day. */
+internal enum class ReliefProgram { DESK, KNEE, HAND, BARBER }
 
 internal enum class DeskReliefPhase(
     private val enTitle: String,
@@ -44,6 +51,10 @@ internal enum class DeskReliefPhase(
     KNEE_HIPS(
         "Glutes & Hips", "باسن و لگن",
         0xFFA78BFA.toInt(), ReliefProgram.KNEE,
+    ),
+    WORKING_HANDS(
+        "Working Hands", "دست‌های پرکار",
+        0xFFFBBF24.toInt(), ReliefProgram.BARBER,
     );
 
     val title: String get() = tr(enTitle, faTitle)
@@ -70,6 +81,15 @@ internal enum class DeskTrackingKind {
     /** Hands move from apart, as in the first pose, to together, as in the second. */
     HANDS_MEET,
 
+    /** Open fingers, as in the first pose, close to a pinch, as in the second, read over the whole finger. */
+    FINGER_PINCH,
+
+    /** The hand tips up and down at the wrist, read from the wrist to the knuckles. */
+    HAND_RISE,
+
+    /** The hands swing in toward each other and out again. */
+    HAND_SWING,
+
     /** A straight leg lifts off the floor and lowers: the straight leg raise and the side-lying lift. */
     LEG_RAISE,
 
@@ -86,8 +106,8 @@ internal enum class DeskTrackingKind {
     /** Timed as a hold rather than counted in reps. */
     val holds: Boolean get() = this == HOLD_RELEASE || this == LEGS_LONG
 
-    /** Counted from the finger joints, so it needs finger tracking. */
-    val readsFingers: Boolean get() = this == FINGER_FOLD || this == FINGER_CURL
+    /** Counted from the hand's own points, so it needs finger tracking. */
+    val readsFingers: Boolean get() = this == FINGER_FOLD || this == FINGER_CURL || this == FINGER_PINCH || this == HAND_RISE || this == HAND_SWING
 }
 
 internal enum class DeskExercise(
@@ -466,7 +486,73 @@ internal enum class DeskExercise(
         "Lie on your right side, bending the bottom knee if you need balance, then lift your straight left leg up and slightly back, heel first",
         "به پهلوی راست دراز بکش (برای تعادل می‌توانی زانوی پایینی را خم کنی)، بعد پای چپ صاف را با پاشنه کمی به بالا و عقب ببر",
         "HEEL LEADS · UP ↕ DOWN", "پاشنه جلو · بالا ↕ پایین",
-    );
+    ),
+    WRIST_CIRCLES(
+        "Wrist Circles", "چرخش مچ",
+        DeskReliefPhase.WORKING_HANDS, DeskTrackingKind.HAND_RISE,
+        HandGuides.SWING_DOWN, HandGuides.SWING_UP, 1300L,
+        "Wrists & Forearms", "مچ و ساعد",
+        "Loosens wrists that held one grip for hours",
+        "مچ‌هایی را که ساعت‌ها در یک حالت مانده‌اند نرم می‌کند",
+        "Arms straight out in front, palms down. Circle both hands out, down, in and up",
+        "دست‌ها صاف جلو، کف دست رو به زمین. هر دو دست را بیرون، پایین، داخل و بالا بچرخان",
+        "UP ↔ AROUND & DOWN", "بالا ↔ چرخش به پایین",
+        closeUp = HandCloseUp.screenRight(-50f),
+        steps = MoveSteps("Around and down", "بچرخان به پایین", "In and up", "از داخل به بالا"),
+    ),
+    HAND_ROCK(
+        "Up-and-Down Rock", "تکان بالا و پایین",
+        DeskReliefPhase.WORKING_HANDS, DeskTrackingKind.HAND_RISE,
+        HandGuides.ROCK_DOWN, HandGuides.ROCK_UP, 850L,
+        "Both Sides of the Wrist", "دو طرف مچ",
+        "Loosens the thumb side and the little finger side of the wrist",
+        "سمت شست و سمت انگشت کوچک مچ را نرم می‌کند",
+        "Arms straight out, palms facing each other. Rock both hands down and up at the wrist",
+        "دست‌ها صاف جلو، کف دست‌ها رو به هم. هر دو دست را از مچ پایین و بالا ببر",
+        "DOWN ↕ UP", "پایین ↕ بالا",
+        closeUp = HandCloseUp.screenRight(-32f),
+        steps = MoveSteps("Tip the hands down", "دست‌ها را پایین بیاور", "Rock them up", "بالا ببر"),
+    ),
+    HAND_SWAY(
+        "In-and-Out Rock", "تکان داخل و بیرون",
+        DeskReliefPhase.WORKING_HANDS, DeskTrackingKind.HAND_SWING,
+        HandGuides.SWAY_IN, HandGuides.SWAY_OUT, 900L,
+        "Front & Back of the Forearms", "جلو و پشت ساعد",
+        "Eases forearms tight from cutting and brushing",
+        "ساعدی را که از قیچی و برس سفت شده آزاد می‌کند",
+        "Arms straight out, palms facing each other. Swing both hands in, then out",
+        "دست‌ها صاف جلو، کف دست‌ها رو به هم. هر دو دست را به داخل و بعد به بیرون ببر",
+        "IN ↔ OUT", "داخل ↔ بیرون",
+        closeUp = HandCloseUp.both(0f),
+        steps = MoveSteps("Hands in", "دست‌ها به داخل", "Hands out", "دست‌ها به بیرون"),
+    ),
+    FINGER_PLUCK(
+        "The Pluck", "چیدن",
+        DeskReliefPhase.WORKING_HANDS, DeskTrackingKind.FINGER_PINCH,
+        HandGuides.PLUCK_OPEN, HandGuides.PLUCK_PINCH, 800L,
+        "Thumb & Fingertips", "شست و سر انگشت‌ها",
+        "Trains the pinch that tweezers, clips and combs ask for",
+        "گرفتن موچین، گیره و شانه را تمرین می‌دهد",
+        "Arms out, palms away. Spread your fingers wide, then pinch thumb and fingertips together",
+        "دست‌ها جلو، کف دست رو به بیرون. انگشت‌ها را باز کن و بعد شست و سر انگشت‌ها را به هم برسان",
+        "OPEN ↔ PLUCK", "باز ↔ چیدن",
+        closeUp = HandCloseUp.screenRight(-50f),
+        steps = MoveSteps("Spread every finger", "همه‌ی انگشت‌ها را باز کن", "Pinch the fingertips", "سر انگشت‌ها را به هم برسان"),
+    ),
+    CHAIR_GLIDE(
+        "Chair Glide", "رفت و برگشت بازو",
+        DeskReliefPhase.WORKING_HANDS, DeskTrackingKind.HAND_RISE,
+        HandGuides.GLIDE_OUT, HandGuides.GLIDE_BACK, 1250L,
+        "Shoulder, Elbow & Wrist", "شانه، آرنج و مچ",
+        "Moves the whole arm after a day of small, tight work",
+        "بعد از یک روز کار ظریف، کل بازو را به حرکت درمی‌آورد",
+        "Reach one arm out with the palm away, then draw it back and let the hand hang",
+        "یک دست را با کف رو به بیرون دراز کن، بعد عقب بکش و بگذار مچ رها شود",
+        "REACH ↔ BACK", "دراز کن ↔ عقب",
+        closeUp = HandCloseUp.screenRight(-55f),
+        steps = MoveSteps("Reach, palm away", "دراز کن، کف دست رو به بیرون", "Draw back, hand loose", "عقب بکش، مچ رها"),
+    ),
+    ;
 
     val title: String get() = tr(enTitle, faTitle)
     val targetArea: String get() = tr(enTarget, faTarget)
@@ -475,18 +561,21 @@ internal enum class DeskExercise(
     val motionHint: String get() = tr(enMotionHint, faMotionHint)
 }
 
-internal class DeskExerciseDetector(private var exercise: DeskExercise) {
+internal class DeskExerciseDetector(
+    private var exercise: DeskExercise,
+    squatDepth: Float = AppSettings().squatDepthPercent / 100f,
+) {
     private var primed = false
     private var lastSide = 0
     private var cooldownMs = 0L
-    private var standingHipY: Float? = null
+    private val squat = SquatMeter(squatDepth)
 
     fun reset(next: DeskExercise) {
         exercise = next
         primed = false
         lastSide = 0
         cooldownMs = 0L
-        standingHipY = null
+        squat.reset()
     }
 
     /**
@@ -648,21 +737,12 @@ internal class DeskExerciseDetector(private var exercise: DeskExercise) {
             }
 
             DeskTrackingKind.SQUAT_ACTIVATE -> {
-                val hipY = pose.hipCenter.y
-                val lHipToKnee = pose.leftLeg?.knee?.let { (it.y - pose.leftLeg.hip.y) / torso }
-                val rHipToKnee = pose.rightLeg?.knee?.let { (it.y - pose.rightLeg.hip.y) / torso }
-                val kneeSpan = if (lHipToKnee != null && rHipToKnee != null) (lHipToKnee + rHipToKnee) / 2f else lHipToKnee ?: rHipToKnee
-                val baseline = standingHipY ?: hipY.also {
-                    standingHipY = if (kneeSpan == null || kneeSpan >= 0.68f) it else it - torso * 0.25f
-                }
-                if (kneeSpan != null && kneeSpan >= 0.78f && hipY < baseline) standingHipY = hipY
-                val hipDrop = (hipY - baseline) / torso
-                val isLow = (kneeSpan != null && kneeSpan <= 0.64f) || hipDrop >= 0.26f
-                val isStand = (kneeSpan != null && kneeSpan >= 0.72f) || (kneeSpan == null && hipDrop <= 0.14f)
-                if (isLow) {
+                val level = squat.update(dtMs, pose)
+                if (level == SquatMeter.Level.RELEARNED) primed = false
+                if (level == SquatMeter.Level.LOW) {
                     primed = true
                     cue = tr("Good squat! Stand tall to wake up glutes", "اسکات عالی! حالا صاف بایست")
-                } else if (primed && !isLow && isStand && cooldownMs == 0L) {
+                } else if (primed && level == SquatMeter.Level.STANDING && cooldownMs == 0L) {
                     rep = true
                     primed = false
                     cooldownMs = REP_COOLDOWN_MS
@@ -698,7 +778,7 @@ internal class DeskExerciseDetector(private var exercise: DeskExercise) {
 
             DeskTrackingKind.FINGER_FOLD, DeskTrackingKind.FINGER_CURL -> {
                 if (!fingersTracked) {
-                    return TrackUpdate(false, false, tr("Turn on Track fingers in Settings to count this move", "برای شمردن این حرکت، «ردیابی انگشت‌ها» را در تنظیمات روشن کن"))
+                    return TrackUpdate(false, false, trackFingers)
                 }
                 // A fist folds at the knuckles; a hook from flat leaves them straight, so the whole finger is read.
                 val fold = exercise.trackingKind == DeskTrackingKind.FINGER_FOLD
@@ -761,6 +841,24 @@ internal class DeskExerciseDetector(private var exercise: DeskExercise) {
                 }
             }
 
+            DeskTrackingKind.FINGER_PINCH, DeskTrackingKind.HAND_RISE, DeskTrackingKind.HAND_SWING -> {
+                if (!fingersTracked) return TrackUpdate(false, false, trackFingers)
+                val value = HandMeasures.of(exercise, pose)
+                    ?: return TrackUpdate(false, false, tr("Raise your hands so the camera sees your fingers", "دست‌ها را بالا بیاور تا دوربین انگشت‌ها را ببیند"))
+                val from = HandMeasures.shown(exercise, exercise.guideA)
+                val to = HandMeasures.shown(exercise, exercise.guideB)
+                val progress = (value - from) / (to - from)
+                val band = repBand(tolerance)
+                if (progress <= band) {
+                    primed = true
+                } else if (primed && progress >= 1f - band && cooldownMs == 0L) {
+                    rep = true
+                    primed = false
+                    cooldownMs = REP_COOLDOWN_MS
+                }
+                cue = exercise.cue
+            }
+
             DeskTrackingKind.LEG_RAISE, DeskTrackingKind.KNEE_STRAIGHTEN, DeskTrackingKind.HIP_LIFT -> {
                 val kind = exercise.trackingKind
                 val measure: (MotionPose) -> Float? = when (kind) {
@@ -820,6 +918,10 @@ internal class DeskExerciseDetector(private var exercise: DeskExercise) {
     }
 
     private companion object {
+        /** Shown when a move is counted on the fingers but finger tracking is off. */
+        val trackFingers: String
+            get() = tr("Turn on Track fingers in Settings to count this move", "برای شمردن این حرکت، «ردیابی انگشت‌ها» را در تنظیمات روشن کن")
+
         const val REP_COOLDOWN_MS = 280L
 
         /**
@@ -899,9 +1001,18 @@ internal object DeskReliefPlanner {
         DeskExercise.SPREAD_AND_CLASP,
     )
 
-    /** The hand routine: every move once for [workSeconds], after the [introMs] the coach takes to explain it. */
-    fun handSchedule(workSeconds: Int, introMs: (index: Int, DeskExercise) -> Long): List<ScheduledDeskStep> =
-        handSet.mapIndexed { i, ex -> ScheduledDeskStep(i, ex, workSeconds * SECOND_MS, introMs(i, ex)) }
+    /** For hands that hold scissors, clippers and brushes all day: the wrists every way they turn, the pinch, then the arms. */
+    val barberSet = listOf(
+        DeskExercise.WRIST_CIRCLES,
+        DeskExercise.HAND_ROCK,
+        DeskExercise.HAND_SWAY,
+        DeskExercise.FINGER_PLUCK,
+        DeskExercise.CHAIR_GLIDE,
+    )
+
+    /** A hand routine: each of its [moves] once for [workSeconds], after the [introMs] the coach takes to explain it. */
+    fun handSchedule(moves: List<DeskExercise>, workSeconds: Int, introMs: (index: Int, DeskExercise) -> Long): List<ScheduledDeskStep> =
+        moves.mapIndexed { i, ex -> ScheduledDeskStep(i, ex, workSeconds * SECOND_MS, introMs(i, ex)) }
 
     fun buildSchedule(duration: DeskReliefDuration, workSeconds: Int, readySeconds: Int, breakSeconds: Int): List<ScheduledDeskStep> =
         buildSchedule(duration.minutes * 60, workSeconds, readySeconds, breakSeconds = breakSeconds)
@@ -934,7 +1045,7 @@ internal object DeskReliefPlanner {
         sequence += when (program) {
             ReliefProgram.DESK -> if (quick) quickBreakSequence else fullCurriculum
             ReliefProgram.KNEE -> if (totalSeconds <= 600) kneeSet else kneeFull
-            ReliefProgram.HAND -> error("handSchedule plans the hand routine")
+            ReliefProgram.HAND, ReliefProgram.BARBER -> error("handSchedule plans the hand routines")
         }.map { it to if (quick) 0 else it.phase.ordinal }
 
         fun steps(): List<ScheduledDeskStep> = sequence.mapIndexed { idx, (ex, section) ->
@@ -1079,6 +1190,64 @@ internal object KneeMeasures {
 
     /** The straighter shoulder-hip-knee angle, 180 when a bridge lines them up. */
     fun hipLine(pose: MotionPose): Float? = legs(pose).mapNotNull { BodyAngle.jointAngle(pose.shoulderCenter, it.hip, it.knee) }.maxOrNull()
+}
+
+/**
+ * Measures of the hands for moves done with the arms reaching at the camera, where the picture hides the forearm. They
+ * are read from the hand model's own points, whose axes line up with the picture's.
+ */
+internal object HandMeasures {
+    /** What [exercise] is counted by, in degrees, or null when no hand is seen well enough. */
+    fun of(exercise: DeskExercise, pose: MotionPose): Float? {
+        val arms = listOf(pose.left, pose.right).filter { it.fingers != null }
+        // Of a hand at work and a hand at rest, the higher one is working.
+        val working = if (exercise == DeskExercise.CHAIR_GLIDE) listOfNotNull(arms.minByOrNull { it.fingers!!.points[HandLandmarks.WRIST].y }) else arms
+        val middle = pose.shoulderCenter.x
+        val degrees = working.mapNotNull { arm ->
+            val hand = arm.fingers!!
+            when (exercise.trackingKind) {
+                DeskTrackingKind.FINGER_PINCH -> BodyAngle.fingerCurl(hand.world)
+                DeskTrackingKind.HAND_RISE -> rise(hand.world)
+                else -> inward(hand, if (arm.shoulder.x < middle) 1f else -1f)
+            }
+        }
+        return if (degrees.isEmpty()) null else degrees.average().toFloat()
+    }
+
+    /** The same measure as [guide]'s working hand, the screen-left one, shows it with its forearm level. */
+    fun shown(exercise: DeskExercise, guide: PoseGuide): Float {
+        val hand = guide.leftHand ?: return 0f
+        if (exercise.trackingKind == DeskTrackingKind.FINGER_PINCH) return hand.curlDegrees
+        // Forward along the arm, leaning to the thumb side, then bent toward the back of the hand.
+        val palm = (hand.palm ?: GuideHand.DOWN).normalized()
+        val forward = GuideHand.FRONT
+        val thumb = forward.cross(palm)
+        val tilt = Math.toRadians(hand.tilt.toDouble())
+        val bend = Math.toRadians(hand.bend.toDouble())
+        val way = (forward * cos(tilt).toFloat() + thumb * sin(tilt).toFloat()) * cos(bend).toFloat() - palm * sin(bend).toFloat()
+        return angle(if (exercise.trackingKind == DeskTrackingKind.HAND_RISE) way.y else way.x)
+    }
+
+    private fun angle(sine: Float) = Math.toDegrees(asin(sine.coerceIn(-1f, 1f)).toDouble()).toFloat()
+
+    /** Wrist to middle knuckle: its part along x and along y (down), as shares of its length. */
+    private fun way(world: List<HandPoint3>): Pair<Float, Float>? {
+        val wrist = world.getOrNull(HandLandmarks.WRIST) ?: return null
+        val knuckle = world.getOrNull(HandLandmarks.MIDDLE_MCP) ?: return null
+        val length = Vec3(knuckle.x - wrist.x, knuckle.y - wrist.y, knuckle.z - wrist.z).length
+        return if (length < 1e-4f) null else (knuckle.x - wrist.x) / length to (knuckle.y - wrist.y) / length
+    }
+
+    /** How far the hand points above level. */
+    private fun rise(world: List<HandPoint3>): Float? = way(world)?.let { angle(-it.second) }
+
+    /** How far the hand points toward the body's middle, which lies [toward] (1 right, -1 left) of it on the canvas. */
+    private fun inward(hand: HandShape, toward: Float): Float? {
+        val (x, _) = way(hand.world) ?: return null
+        // The canvas may be a mirror image; the hand model's points never are.
+        val dx = hand.points[HandLandmarks.MIDDLE_MCP].x - hand.points[HandLandmarks.WRIST].x
+        return angle(abs(x) * sign(dx) * toward)
+    }
 }
 
 /** What the coach says through each part of a knee-care rep. */

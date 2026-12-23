@@ -136,6 +136,7 @@ data class AppSettings(
     val countdownSeconds: Int = 3,
     val poseTolerancePercent: Float = 30f,
     val formAngleToleranceDegrees: Float = 15f,
+    val squatDepthPercent: Float = 12f,
     val showJointAngles: Boolean = true,
     val figure3d: Boolean = true,
     val figurePulseMs: Int = 1200,
@@ -556,7 +557,16 @@ object SettingSpecs {
         faHelp = "میزان فاصله مجاز زاویه زانو، آرنج، دست یا بالاتنه از هدف که هنوز فرم درست حساب شود.",
         read = { it.formAngleToleranceDegrees }, write = { s, v -> s.copy(formAngleToleranceDegrees = v) },
     )
-    val round = listOf(countdownSeconds, formAngleToleranceDegrees)
+    val squatDepthPercent = NumberSpec(
+        "squatDepthPercent",
+        "Squat depth to count",
+        "How far your hips must come down from standing for a squat or lunge to count. Smaller counts shallower ones.",
+        8f, 35f, 1f, enUnit = " %",
+        faLabel = "عمق لازم برای شمارش اسکات",
+        faHelp = "لگن چقدر باید از حالت ایستاده پایین بیاید تا اسکات یا لانژ شمرده شود. عدد کمتر، اسکات‌های کم‌عمق‌تر را هم می‌شمارد.",
+        read = { it.squatDepthPercent }, write = { s, v -> s.copy(squatDepthPercent = v) },
+    )
+    val round = listOf(countdownSeconds, formAngleToleranceDegrees, squatDepthPercent)
     val figurePulseMs = NumberSpec(
         "figurePulseMs", "Coach pulse interval", "Time between muscle highlights in circuits and relief sessions.",
         800f, 2400f, 100f, enUnit = " ms",
@@ -777,10 +787,10 @@ object SettingSpecs {
         NumberSpec(
             "handCareWorkSeconds",
             "Hand exercise time",
-            "Seconds spent on each move in Finger & Hand Care, after the coach explains it.",
+            "Seconds spent on each move in the two hand routines, after the coach explains it.",
             20f, 90f, 5f, enUnit = " s",
             faLabel = "مدت هر حرکت دست",
-            faHelp = "مدت انجام هر حرکت در مراقبت از دست و انگشت، بعد از توضیح مربی.",
+            faHelp = "مدت انجام هر حرکت در دو تمرین دست، بعد از توضیح مربی.",
             read = { it.handCareWorkSeconds.toFloat() }, write = { s, v -> s.copy(handCareWorkSeconds = v.roundToInt()) },
         ),
         NumberSpec(

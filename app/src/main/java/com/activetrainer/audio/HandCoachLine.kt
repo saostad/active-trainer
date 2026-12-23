@@ -246,6 +246,210 @@ enum class HandCoachLine(private val en: Spoken, private val fa: Spoken) : Voice
     CLASP_TIP_REST(
         Spoken("You can rest your hands on the table while you hold.", 3249L),
         Spoken("موقع نگه داشتن می‌توانی دست‌ها را روی میز بگذاری.", 3807L),
+    ),
+    BARBER_WELCOME(
+        Spoken("Welcome. This routine is for hands that hold scissors, clippers, and brushes all day. Five moves, and nothing to read. Just watch me, listen, and follow along.", 10140L),
+        Spoken("خوش آمدی. این تمرین برای دست‌هایی است که تمام روز قیچی و ماشین اصلاح و برس می‌گیرند. پنج حرکت انجام می‌دهیم و لازم نیست چیزی بخوانی. فقط نگاه کن، گوش بده، و همراه من انجام بده.", 13301L),
+    ),
+    BARBER_SETUP(
+        Spoken("Sit tall, with room to reach both arms out in front of you. Nothing here should hurt. If it does, make the move smaller, or stop.", 8053L),
+        Spoken("صاف بنشین، طوری که بتوانی هر دو دست را جلوی خودت دراز کنی. هیچ حرکتی نباید درد داشته باشد. اگر درد گرفت، حرکت را کوچک‌تر کن یا متوقف شو.", 11118L),
+    ),
+    BARBER_OUTRO(
+        Spoken("Well done. That's the whole routine. Do it at least once a day, and on a busy day, once more between clients. If pain, numbness, or tingling doesn't get better, see a doctor or a hand therapist.", 12409L),
+        Spoken("آفرین، تمرین تمام شد. دست‌کم روزی یک بار تکرارش کن، و در روزهای شلوغ، یک بار دیگر هم بین مشتری‌ها. اگر درد، بی‌حسی یا گزگز بهتر نشد، پیش پزشک یا درمانگر دست برو.", 12835L),
+    ),
+    SWING_WHY(
+        Spoken("Wrist circles. They loosen wrists that have held the same grip for hours.", 4435L),
+        Spoken("چرخش مچ. این حرکت مچ‌هایی را نرم می‌کند که ساعت‌ها در یک حالت مانده‌اند.", 5421L),
+    ),
+    SWING_START(
+        Spoken("Reach both arms straight out in front of you, palms down. Now bend your hands up, fingers toward the ceiling.", 6282L),
+        Spoken("هر دو دست را صاف جلوی خودت دراز کن، کف دست‌ها رو به زمین. حالا مچ‌ها را بالا بیاور تا انگشت‌ها رو به سقف شوند.", 8174L),
+    ),
+    SWING_MOVE(
+        Spoken("Roll your hands out to the sides and all the way down, then in and back up, in one smooth circle.", 6085L, 1 to 0.000f, 2 to 0.619f),
+        Spoken("دست‌ها را به طرف بیرون بچرخان تا کامل پایین بیایند، بعد از داخل دوباره بالا ببر، مثل یک دایره‌ی نرم.", 7903L, 1 to 0.000f, 2 to 0.560f),
+    ),
+    SWING_FEEL(
+        Spoken("Your elbows stay straight, and your arms stay still. Only your wrists turn.", 4820L),
+        Spoken("آرنج‌ها صاف و بازوها ثابت می‌ماند. فقط مچ‌ها می‌چرخد.", 4424L),
+    ),
+    SWING_UP(
+        Spoken("And up.", 589L),
+        Spoken("و دوباره بالا.", 1150L),
+    ),
+    SWING_DOWN(
+        Spoken("Around, and down.", 1010L),
+        Spoken("بچرخان، پایین.", 1272L),
+    ),
+    SWING_TIP_SIZE(
+        Spoken("Make the circle as big as feels good, and no bigger.", 3229L),
+        Spoken("دایره را تا جایی بزرگ کن که راحت هستی.", 3045L),
+    ),
+    SWING_TIP_SLOW(
+        Spoken("Slow and smooth is better than fast.", 2100L),
+        Spoken("آرام و نرم، بهتر از تند است.", 2115L),
+    ),
+    SWING_TIP_SHOULDERS(
+        Spoken("Let your shoulders drop away from your ears.", 2432L),
+        Spoken("بگذار شانه‌هایت پایین و رها بمانند.", 2949L),
+    ),
+    SWING_TIP_ARMS(
+        Spoken("Arms getting tired? Bend your elbows a little, and keep circling.", 3892L),
+        Spoken("بازوهایت خسته شد؟ آرنج‌ها را کمی خم کن و چرخش را ادامه بده.", 4992L),
+    ),
+    ROCK_WHY(
+        Spoken("Up-and-down rock. It loosens the thumb side and the little finger side of your wrists.", 5045L),
+        Spoken("تکان بالا و پایین. این حرکت دو طرف مچ را نرم می‌کند، هم سمت شست و هم سمت انگشت کوچک.", 6601L),
+    ),
+    ROCK_START(
+        Spoken("Keep your arms out in front. Turn your palms to face each other, and let your fingers curl softly, as if you're holding two clippers.", 8005L),
+        Spoken("دست‌ها را جلوی خودت صاف نگه دار. کف دست‌ها را رو به هم بگیر و بگذار انگشت‌ها کمی خم بمانند، انگار دو ماشین اصلاح در دست داری.", 9057L),
+    ),
+    ROCK_MOVE(
+        Spoken("Let your hands tip down toward the floor, then rock them back up, thumbs toward the ceiling.", 5325L, 1 to 0.000f, 2 to 0.511f),
+        Spoken("بگذار دست‌ها رو به زمین خم شوند، بعد دوباره بالا بیاور تا شست‌ها رو به سقف بروند.", 6080L, 1 to 0.000f, 2 to 0.457f),
+    ),
+    ROCK_UP(
+        Spoken("Up.", 257L),
+        Spoken("دست‌ها بالا.", 1064L),
+    ),
+    ROCK_DOWN(
+        Spoken("Down.", 367L),
+        Spoken("دست‌ها پایین.", 1061L),
+    ),
+    ROCK_TIP_ELBOWS(
+        Spoken("Keep your elbows straight, and let your wrists do the work.", 3373L),
+        Spoken("آرنج‌ها را صاف نگه دار و بگذار مچ‌ها کار کنند.", 3565L),
+    ),
+    ROCK_TIP_LOOSE(
+        Spoken("Keep your fingers loose. There's nothing to squeeze.", 2899L),
+        Spoken("انگشت‌ها را شل نگه دار. لازم نیست چیزی را فشار بدهی.", 4178L),
+    ),
+    ROCK_TIP_SMALL(
+        Spoken("Small rocks count too. Stay where it feels easy.", 2928L),
+        Spoken("حرکت کوچک هم خوب است. تا جایی ادامه بده که راحت هستی.", 4481L),
+    ),
+    ROCK_TIP_BREATHE(
+        Spoken("Breathe normally, and find your own rhythm.", 2302L),
+        Spoken("راحت نفس بکش و با ریتم خودت ادامه بده.", 3380L),
+    ),
+    SWAY_WHY(
+        Spoken("In-and-out rock. It eases the front and the back of your forearms.", 4160L),
+        Spoken("تکان داخل و بیرون. این حرکت جلو و پشت ساعد را آزاد می‌کند.", 4829L),
+    ),
+    SWAY_START(
+        Spoken("Arms out again, palms facing each other, fingers loose. Turn both hands in, toward each other.", 5958L),
+        Spoken("دوباره دست‌ها جلو، کف دست‌ها رو به هم، انگشت‌ها شل. هر دو دست را به داخل خم کن، به طرف هم.", 6832L),
+    ),
+    SWAY_MOVE(
+        Spoken("Swing them open, away from each other, then close them again, like a pair of little doors.", 5392L, 1 to 0.000f, 2 to 0.489f),
+        Spoken("حالا دست‌ها را به بیرون باز کن، بعد دوباره به داخل ببند، مثل دو لنگه‌ی یک در کوچک.", 5706L, 1 to 0.000f, 2 to 0.439f),
+    ),
+    SWAY_IN(
+        Spoken("Close.", 570L),
+        Spoken("دست‌ها بسته.", 1131L),
+    ),
+    SWAY_OUT(
+        Spoken("Open.", 434L),
+        Spoken("دست‌ها باز.", 946L),
+    ),
+    SWAY_TIP_ARMS(
+        Spoken("Only your hands swing. Your arms stay where they are.", 3048L),
+        Spoken("فقط دست‌ها حرکت می‌کند. بازوها سر جایشان می‌مانند.", 4404L),
+    ),
+    SWAY_TIP_FEEL(
+        Spoken("You may feel a light stretch in your forearms. That's good.", 3554L),
+        Spoken("شاید کشش ملایمی در ساعد حس کنی. خوب است.", 3495L),
+    ),
+    SWAY_TIP_EVEN(
+        Spoken("Give both directions the same time.", 1641L),
+        Spoken("به هر دو طرف به یک اندازه وقت بده.", 2534L),
+    ),
+    SWAY_TIP_REST(
+        Spoken("If your arms feel heavy, rest them for a moment, then carry on.", 3973L),
+        Spoken("اگر دست‌هایت سنگین شد، کمی استراحت کن و بعد ادامه بده.", 4432L),
+    ),
+    PLUCK_WHY(
+        Spoken("The pluck. It trains the quick pinch you use for tweezers, clips, and combs.", 4629L),
+        Spoken("چیدن. این حرکت همان گرفتنی را تمرین می‌دهد که برای موچین و گیره و شانه لازم داری.", 6140L),
+    ),
+    PLUCK_START(
+        Spoken("Arms out in front, palms pushed away. Open your hands, and spread every finger wide.", 5039L),
+        Spoken("دست‌ها جلو، کف دست‌ها رو به بیرون. دست‌ها را باز کن و همه‌ی انگشت‌ها را از هم دور کن.", 6094L),
+    ),
+    PLUCK_MOVE(
+        Spoken("Bring your thumb and fingertips together, as if you're plucking something out of the air, then spring open again.", 6323L, 1 to 0.000f, 2 to 0.841f),
+        Spoken("شست و سر انگشت‌ها را به هم برسان، انگار چیزی را از هوا می‌چینی، بعد دوباره کامل باز کن.", 6477L, 1 to 0.000f, 2 to 0.782f),
+    ),
+    PLUCK_OPEN(
+        Spoken("And open.", 677L),
+        Spoken("انگشت‌ها باز.", 1066L),
+    ),
+    PLUCK_PINCH(
+        Spoken("Pluck.", 376L),
+        Spoken("حالا بچین.", 890L),
+    ),
+    PLUCK_TIP_WIDE(
+        Spoken("Open a little wider each time.", 1593L),
+        Spoken("هر بار کمی بازتر کن.", 1679L),
+    ),
+    PLUCK_TIP_ALL(
+        Spoken("Let all your fingers join in, even the little one.", 2804L),
+        Spoken("بگذار همه‌ی انگشت‌ها همراهی کنند، حتی انگشت کوچک.", 3719L),
+    ),
+    PLUCK_TIP_LIGHT(
+        Spoken("A light touch is enough. Don't squeeze.", 2586L),
+        Spoken("تماس سبک کافی است. فشار نده.", 2563L),
+    ),
+    PLUCK_TIP_PACE(
+        Spoken("Find a pace you can keep up without hurrying.", 2407L),
+        Spoken("سرعتی را انتخاب کن که بدون عجله بتوانی ادامه بدهی.", 4445L),
+    ),
+    REACH_WHY(
+        Spoken("The chair glide. One arm at a time, it moves your shoulder, your elbow, and your wrist together.", 5870L),
+        Spoken("رفت و برگشت بازو. هر بار با یک دست، شانه و آرنج و مچ را با هم حرکت می‌دهی.", 5636L),
+    ),
+    REACH_START(
+        Spoken("Reach one arm straight out, and push your palm away, fingers up. Let the other hand rest in your lap.", 5927L),
+        Spoken("یک دست را صاف به جلو دراز کن و کف دست را به بیرون فشار بده، انگشت‌ها رو به بالا. بگذار دست دیگر روی پاهایت استراحت کند.", 9259L),
+    ),
+    REACH_MOVE(
+        Spoken("Draw the arm back, with a soft elbow, and let the hand hang down. Reach out again, palm away, and back.", 6301L, 1 to 0.000f, 2 to 0.641f, 3 to 0.951f),
+        Spoken("دست را عقب بکش، آرنج کمی خم، و بگذار مچ رو به پایین رها شود. دوباره به جلو دراز کن، کف دست رو به بیرون، و باز هم عقب.", 8767L, 1 to 0.000f, 2 to 0.521f, 3 to 0.906f),
+    ),
+    REACH_SWAP(
+        Spoken("Then change arms, and do the same on the other side.", 2985L, 4 to 0.096f),
+        Spoken("بعد دست را عوض کن و همین کار را با آن یکی انجام بده.", 3676L, 4 to 0.077f),
+    ),
+    REACH_CHANGE(
+        Spoken("Change arms.", 826L),
+        Spoken("دست را عوض کن.", 1216L),
+    ),
+    REACH_OUT(
+        Spoken("Reach.", 497L),
+        Spoken("حالا دست را دراز کن.", 1600L),
+    ),
+    REACH_BACK(
+        Spoken("And back.", 539L),
+        Spoken("حالا برگرد.", 980L),
+    ),
+    REACH_TIP_SHOULDER(
+        Spoken("Reach far, but keep your shoulder low.", 2102L),
+        Spoken("دستت را دور ببر، ولی شانه‌ات پایین بماند.", 3068L),
+    ),
+    REACH_TIP_SMOOTH(
+        Spoken("Let it flow, like a slow wave.", 1494L),
+        Spoken("بگذار حرکت روان باشد، مثل یک موج آرام.", 3522L),
+    ),
+    REACH_TIP_TINGLE(
+        Spoken("If your fingers tingle, don't reach so far.", 2288L),
+        Spoken("اگر انگشت‌هایت گزگز کرد، کمتر دراز کن.", 3108L),
+    ),
+    REACH_TIP_LOOSE(
+        Spoken("As the arm comes back, let the hand go completely loose.", 3089L),
+        Spoken("وقتی دست عقب می‌آید، مچ را کاملاً شل کن.", 3140L),
     );
 
     /**

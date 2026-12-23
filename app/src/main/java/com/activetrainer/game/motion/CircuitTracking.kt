@@ -3,7 +3,9 @@ package com.activetrainer.game.motion
 import com.activetrainer.i18n.tr
 import com.activetrainer.pose.FrameTransform
 import com.activetrainer.pose.TrackedPlayer
+import com.activetrainer.settings.AppSettings
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.hypot
@@ -160,8 +162,19 @@ internal fun TrackedPlayer.circuitPose(move: CircuitMove, transform: FrameTransf
  * there (the rep band, wider with a more forgiving tolerance) without straying far from that line. Reaching a counted
  * key scores a rep. Either side may lead (the mirror image is tried too), and on the floor the arm and leg labels
  * may each be traded, since a side-on camera cannot tell near from far.
+ *
+ * A plain squat is counted by its depth instead ([SquatMeter]): people hold their arms every which way in one.
  */
-internal class CircuitDetector(private var move: CircuitMove) {
+internal class CircuitDetector(
+    private var move: CircuitMove,
+    squatDepth: Float = AppSettings().squatDepthPercent / 100f,
+) {
+    private val squat = SquatMeter(squatDepth)
+    private var stood = false
+
+    /** How far apart the feet were when standing, and the trunk's length then. */
+    private var stance: Float? = null
+    private var stoodTrunk = 1f
     private var keys: List<List<BodyShape>> = shapesOf(move)
     private var keysClose = closeKeys(keys[0], move.onFloor)
     /**
@@ -187,12 +200,16 @@ internal class CircuitDetector(private var move: CircuitMove) {
         sinceAdvanceMs = 0L
         sinceReachMs = Long.MAX_VALUE / 2
         cooldownMs = 0L
+        squat.reset()
+        stood = false
+        stance = null
     }
 
     fun update(dtMs: Long, pose: MotionPose?, tolerance: Float): TrackUpdate {
         if (cooldownMs > 0L) cooldownMs = (cooldownMs - dtMs).coerceAtLeast(0L)
         sinceAdvanceMs += dtMs
         sinceReachMs += dtMs
+        if (pose != null && move.squatKey != null) return squat(dtMs, pose)
         val shape = pose?.let { liveShape(it, dtMs) }
         if (shape == null || shape.presentCount < BodyShape.MIN_SEGMENTS) return TrackUpdate(false, false, viewCue())
         val limit = reachLimit(tolerance)
@@ -212,6 +229,39 @@ internal class CircuitDetector(private var move: CircuitMove) {
                 TrackUpdate(counted, false, if (primed) move.cue else tr("Start in the position shown", "در وضعیت نشان‌داده‌شده قرار بگیر"))
             }
         }
+    }
+
+    /** Counts on reaching the bottom, once the person has stood up since the last one. */
+    private fun squat(dtMs: Long, pose: MotionPose): TrackUpdate {
+        var rep = false
+        when (squat.update(dtMs, pose)) {
+            SquatMeter.Level.STANDING -> {
+                stood = true
+                footSpread(pose)?.let {
+                    // A wider stance is taken up slowly, so the start of a jump does not pass for one.
+                    val from = stance ?: it
+                    stance = if (it < from) it else from + (it - from) * (1f - exp(-dtMs / STANCE_MEMORY_MS))
+                    stoodTrunk = pose.torsoHeight
+                }
+            }
+            SquatMeter.Level.RELEARNED -> stood = false
+            SquatMeter.Level.LOW -> if (stood && cooldownMs == 0L && !jumpedApart(pose)) {
+                rep = true
+                stood = false
+                cooldownMs = MIN_REP_GAP_MS
+            }
+            SquatMeter.Level.BETWEEN -> Unit
+        }
+        return TrackUpdate(rep, false, move.cue)
+    }
+
+    /** Jumping the feet wide brings the hips down as well, but the feet stay put in a squat. */
+    private fun jumpedApart(pose: MotionPose) = footSpread(pose)?.let { it - (stance ?: it) > stoodTrunk * STANCE_ROOM } == true
+
+    private fun footSpread(pose: MotionPose): Float? {
+        val left = pose.leftLeg?.ankle ?: return null
+        val right = pose.rightLeg?.ankle ?: return null
+        return abs(right.x - left.x)
     }
 
     /** Moves the body along the keys; returns whether it just reached a counted key. */
@@ -332,6 +382,8 @@ internal class CircuitDetector(private var move: CircuitMove) {
     internal companion object {
         private const val MIN_REP_GAP_MS = 250L
         private const val MIN_STALL_MS = 6_000L
+        private const val STANCE_ROOM = 0.5f
+        private const val STANCE_MEMORY_MS = 2_500f
         private const val STALL_CYCLES = 3L
         private const val MIN_ACTIVE_WINDOW_MS = 1_500L
         private const val SCALE_MEMORY_MS = 60_000.0

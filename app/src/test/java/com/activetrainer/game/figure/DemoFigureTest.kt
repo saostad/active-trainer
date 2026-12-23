@@ -4,11 +4,14 @@ import com.activetrainer.game.motion.AngleTarget
 import com.activetrainer.game.motion.Arm
 import com.activetrainer.game.motion.BodyAngle
 import com.activetrainer.game.motion.DeskExercise
+import com.activetrainer.game.motion.DeskExerciseDetector
 import com.activetrainer.game.motion.DeskForms
 import com.activetrainer.game.motion.FormChecker
 import com.activetrainer.game.motion.GuideView
-import com.activetrainer.game.motion.KneeCareGuides
+import com.activetrainer.game.motion.HandDemos
+import com.activetrainer.game.motion.HandRoutine
 import com.activetrainer.game.motion.HandShape
+import com.activetrainer.game.motion.KneeCareGuides
 import com.activetrainer.game.motion.Leg
 import com.activetrainer.game.motion.MorningExercise
 import com.activetrainer.game.motion.MotionPose
@@ -25,6 +28,7 @@ import kotlin.math.abs
 import kotlin.math.acos
 import kotlin.math.hypot
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -226,6 +230,46 @@ class DemoFigureTest {
     }
 
     @Test
+    fun `the working hands' moves are counted once a round, on whichever side the picture shows them`() {
+        for (exercise in HandRoutine.BARBER.moves) for (mirrored in listOf(false, true)) {
+            val demo = requireNotNull(HandDemos.of(exercise, 1_000L))
+            val detector = DeskExerciseDetector(exercise)
+            var reps = 0
+            for (ms in 0L until ROUNDS * demo.cycleMs step FRAME_MS) {
+                val seen = filmed(demo.loopAt(ms).guide).let { if (mirrored) it.mirrored() else it }
+                if (detector.update(FRAME_MS, seen, tolerance = 0.3f).repAdded) reps++
+            }
+            // The glide goes out and back twice with each arm.
+            val each = if (exercise == DeskExercise.CHAIR_GLIDE) 4 else 1
+            assertTrue("$exercise mirrored=$mirrored: $reps reps in $ROUNDS rounds", reps in (ROUNDS * each - 1)..(ROUNDS * each))
+        }
+    }
+
+    @Test
+    fun `hands held still are not counted, nor are hands with finger tracking off`() {
+        for (exercise in HandRoutine.BARBER.moves) {
+            val demo = requireNotNull(HandDemos.of(exercise, 1_000L))
+            val detector = DeskExerciseDetector(exercise)
+            val still = filmed(demo.loopAt(0L).guide)
+            repeat(100) { assertFalse("$exercise", detector.update(FRAME_MS, still, tolerance = 0.3f).repAdded) }
+            for (ms in 0L until ROUNDS * demo.cycleMs step FRAME_MS) {
+                val update = detector.update(FRAME_MS, filmed(demo.loopAt(ms).guide), tolerance = 0.3f, fingersTracked = false)
+                assertFalse("$exercise", update.repAdded)
+            }
+        }
+    }
+
+    /** The figure with its body measured in pixels, as the detectors expect. The hand's own points have no scale. */
+    private fun filmed(guide: PoseGuide) = figureMotionPose(guide).copy(torsoHeight = 200f)
+
+    /** The picture as a mirror shows it: the canvas flips, the hand model's own points do not. */
+    private fun MotionPose.mirrored(): MotionPose {
+        fun Point.flip() = Point(-x, y)
+        fun Arm.flip() = Arm(shoulder.flip(), hand?.flip(), elbow?.flip(), fingers?.let { HandShape(it.points.map { p -> p.flip() }, it.world) })
+        return copy(left = left.flip(), right = right.flip())
+    }
+
+    @Test
     fun `palms turn the way the guide asks`() {
         val pose = FigurePose(skeleton.boneCount)
         fun palmAndFingers(guide: PoseGuide, side: Int): Pair<Vec3, Vec3> {
@@ -370,5 +414,11 @@ class DemoFigureTest {
         val cos = ((gx * mx + gy * my) / (guideLength * modelLength)).coerceIn(-1f, 1f)
         val degrees = Math.toDegrees(acos(cos).toDouble())
         assertTrue("$label is off by ${"%.1f".format(degrees)}°", degrees < 3.0)
+    }
+
+    private companion object {
+        /** Camera frames, and how many rounds of a move are watched. */
+        const val FRAME_MS = 33L
+        const val ROUNDS = 6
     }
 }

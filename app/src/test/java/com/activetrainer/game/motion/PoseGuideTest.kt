@@ -11,6 +11,18 @@ internal fun PoseGuide.toTestPose(scale: Float = 200f): MotionPose {
     return MotionPose(leftArm.arm(), rightArm.arm(), Point(900f, 550f), scale, leftLeg.leg(), rightLeg.leg())
 }
 
+/** The same body standing on the floor, as a camera sees it: guides keep the hips still, so a squat's feet would rise instead. */
+internal fun PoseGuide.toGroundedPose(scale: Float = 200f): MotionPose = toTestPose(scale).onFloor(floorY = 900f)
+
+internal fun MotionPose.onFloor(floorY: Float): MotionPose {
+    val feet = listOfNotNull(leftLeg?.ankle?.y, rightLeg?.ankle?.y)
+    val down = floorY - feet.average().toFloat()
+    fun Point.lower() = Point(x, y + down)
+    fun Arm.lower() = Arm(shoulder.lower(), hand?.lower(), elbow?.lower(), fingers?.let { HandShape(it.points.map { p -> p.lower() }, it.world) })
+    fun Leg.lower() = Leg(hip.lower(), knee?.lower(), ankle?.lower(), foot?.lower())
+    return copy(left = left.lower(), right = right.lower(), hipCenter = hipCenter.lower(), leftLeg = leftLeg?.lower(), rightLeg = rightLeg?.lower())
+}
+
 class PoseGuideTest {
     @Test
     fun advancedPosesMatchAtDifferentBodyScales() {

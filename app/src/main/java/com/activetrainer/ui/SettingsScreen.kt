@@ -480,7 +480,7 @@ fun SettingsScreen(repo: SettingsRepository, playStats: PlayStatsRepository, onB
                     item { ChoiceRow(tr("Relief duration", "مدت تمرین"), DeskReliefDuration.entries, s.deskReliefDuration, { it.label }) { v -> update { it.copy(deskReliefDuration = v) } } }
                     SettingSpecs.deskRelief.forEach { spec -> item(spec.key) { NumberRow(spec, s, update) } }
 
-                    item { Section(tr("Finger & Hand Care", "مراقبت از دست و انگشت")) }
+                    item { Section(tr("Hand routines", "تمرین‌های دست")) }
                     SettingSpecs.handCare.forEach { spec -> item(spec.key) { NumberRow(spec, s, update) } }
 
                     item { Section(tr("Knee Care", "تقویت زانو")) }

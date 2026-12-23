@@ -33,6 +33,7 @@ import com.activetrainer.game.motion.DeskReliefGuides
 import com.activetrainer.game.motion.HandCareSession
 import com.activetrainer.game.motion.HandDemos
 import com.activetrainer.game.motion.HandGuides
+import com.activetrainer.game.motion.HandRoutine
 import com.activetrainer.game.motion.HandStage
 import com.activetrainer.game.motion.KneeCareGuides
 import com.activetrainer.game.motion.PartyCanvas
@@ -320,7 +321,8 @@ internal class GameMenuOverlay(private val context: Context? = null) {
             GameKind.YOGA_FLOW -> tr("${s.yogaSessionDuration.minutes} min", "${AppLocale.num(s.yogaSessionDuration.minutes)} دقیقه")
             GameKind.MORNING_WORKOUT -> tr("${s.workoutDuration.minutes} min", "${AppLocale.num(s.workoutDuration.minutes)} دقیقه")
             GameKind.DESK_RELIEF -> tr("${s.deskReliefDuration.minutes} min", "${AppLocale.num(s.deskReliefDuration.minutes)} دقیقه")
-            GameKind.HAND_CARE -> HandCareSession.minutes(s, engine.coachMemory).let { tr("$it min", "${AppLocale.num(it)} دقیقه") }
+            GameKind.HAND_CARE -> handLength(HandRoutine.CARE, engine)
+            GameKind.BARBER_HANDS -> handLength(HandRoutine.BARBER, engine)
             GameKind.KNEE_CARE -> tr("${s.kneeCareDuration.minutes} min", "${AppLocale.num(s.kneeCareDuration.minutes)} دقیقه")
             GameKind.FULL_BODY_BURN -> circuitLength(CircuitProgram.FULL_BODY_BURN, s)
             GameKind.LOW_IMPACT_CARDIO -> circuitLength(CircuitProgram.LOW_IMPACT_CARDIO, s)
@@ -328,6 +330,11 @@ internal class GameMenuOverlay(private val context: Context? = null) {
         }
         val rounds = engine.progress.statsFor(kind).roundsPlayed
         return if (rounds > 0) tr("$length · Completed $rounds×", "$length · ${AppLocale.num(rounds)} بار انجام شده") else length
+    }
+
+    private fun handLength(routine: HandRoutine, engine: GameEngine): String {
+        val minutes = HandCareSession.minutes(routine, engine.settings, engine.coachMemory)
+        return tr("$minutes min", "${AppLocale.num(minutes)} دقیقه")
     }
 
     private fun circuitLength(program: CircuitProgram, s: AppSettings): String {
@@ -339,8 +346,12 @@ internal class GameMenuOverlay(private val context: Context? = null) {
     private fun drawIllustration(canvas: Canvas, kind: GameKind, dst: RectF, corner: Float) {
         Studio.roundRect(canvas, dst.left, dst.top, dst.right, dst.bottom, corner, 0x0DFFFFFF)
         // A whole figure would show the hands too small to tell what the session is about.
-        val hands = HandDemos.of(DeskExercise.SPREAD_AND_CLASP, 0L)
-        if (kind == GameKind.HAND_CARE && hands != null && DemoFigure.showsHands) {
+        val hands = when (kind) {
+            GameKind.HAND_CARE -> HandDemos.of(DeskExercise.SPREAD_AND_CLASP, 0L)
+            GameKind.BARBER_HANDS -> HandDemos.of(DeskExercise.HAND_SWAY, 0L)
+            else -> null
+        }
+        if (hands != null && DemoFigure.showsHands) {
             handStage.draw(canvas, hands, hands.holding(0), dst.left, dst.top, dst.right, dst.bottom, 0f, corner)
             return
         }
@@ -366,6 +377,7 @@ internal class GameMenuOverlay(private val context: Context? = null) {
         GameKind.MORNING_WORKOUT -> PoseGuide.VICTORY_STAR
         GameKind.DESK_RELIEF -> DeskReliefGuides.WRIST_PRAYER
         GameKind.HAND_CARE -> HandGuides.SPREAD_HANDS
+        GameKind.BARBER_HANDS -> HandGuides.SWING_UP
         GameKind.KNEE_CARE -> KneeCareGuides.LEG_RAISE_UP
         GameKind.FULL_BODY_BURN -> CircuitPoses.PLANK
         GameKind.LOW_IMPACT_CARDIO -> CircuitPoses.HOOK_KNEE

@@ -29,7 +29,7 @@ import org.junit.Test
 /** Every move can be explained aloud, and every sentence is recorded. */
 class CoachLinesTest {
     /** The finger moves have a coach of their own. */
-    private val moves = DeskExercise.entries.filter { it !in DeskReliefPlanner.handSet }.map { it.moveKey } +
+    private val moves = DeskExercise.entries.filter { it !in DeskReliefPlanner.handSet + DeskReliefPlanner.barberSet }.map { it.moveKey } +
         CircuitMove.entries.map { it.moveKey } + MorningExercise.entries.map { it.moveKey } + YogaPose.entries.map { it.moveKey }
 
     @Test

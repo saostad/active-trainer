@@ -42,12 +42,13 @@ class CircuitTest {
     /**
      * The camera's view of someone in [guide], 200 px to a trunk, as the pose readers report it: with [swapLabels] the
      * tracker has the arms and legs the other way round, as a side-on camera often does; [jitter] shakes each joint
-     * by up to that many trunk lengths.
+     * by up to that many trunk lengths. The feet stay on the floor, where a guide keeps the hips still.
      */
     private fun seen(guide: PoseGuide, swapLabels: Boolean = false, jitter: Float = 0f, random: Random = Random(7)): MotionPose {
+        val feet = (guide.leftLeg.end.y + guide.rightLeg.end.y) / 2f
         fun p(q: Point) = Point(
             900f + (q.x + (random.nextFloat() * 2f - 1f) * jitter) * 200f,
-            600f + (q.y + (random.nextFloat() * 2f - 1f) * jitter) * 200f,
+            900f + (q.y - feet + (random.nextFloat() * 2f - 1f) * jitter) * 200f,
         )
         val leftArm = Arm(p(guide.leftArm.start), p(guide.leftArm.end), p(guide.leftArm.joint))
         val rightArm = Arm(p(guide.rightArm.start), p(guide.rightArm.end), p(guide.rightArm.joint))

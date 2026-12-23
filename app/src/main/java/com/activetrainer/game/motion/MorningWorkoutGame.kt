@@ -78,7 +78,7 @@ internal class MorningWorkoutLogic(
     var caloriesBurned = 0f
         private set
 
-    private val detectors = Array(playerCount.coerceAtLeast(1)) { ExerciseRepDetector(schedule.first().exercise) }
+    private val detectors = Array(playerCount.coerceAtLeast(1)) { ExerciseRepDetector(schedule.first().exercise, form.squatDepth) }
     val formCoach = SessionFormCoach(playerCount, form).apply { startExercise(schedule.first().exercise) }
     val lastUpdates = arrayOfNulls<TrackUpdate>(playerCount.coerceAtLeast(1))
     private val events = mutableListOf<WorkoutEvent>()

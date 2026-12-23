@@ -68,7 +68,7 @@ internal class DeskReliefLogic(
     private val holdMsBefore = LongArray(playerCount.coerceAtLeast(1))
     private val log = StepLog(playerCount)
 
-    private val detectors = Array(playerCount.coerceAtLeast(1)) { DeskExerciseDetector(schedule.first().exercise) }
+    private val detectors = Array(playerCount.coerceAtLeast(1)) { DeskExerciseDetector(schedule.first().exercise, form.squatDepth) }
     private val angleTolerance = form.angleToleranceDegrees
     val formCoach = SessionFormCoach(playerCount, form).apply { startExercise(schedule.first().exercise) }
     val lastUpdates = arrayOfNulls<TrackUpdate>(playerCount.coerceAtLeast(1))
@@ -191,7 +191,7 @@ internal class DeskReliefLogic(
     }
 }
 
-/** A guided relief session: the desk break, or with [program] KNEE the knee-care floor routine, or HAND the coached hand routine. */
+/** A guided relief session: the desk break, or with [program] KNEE the knee-care floor routine, or HAND or BARBER a coached hand routine. */
 internal class DeskReliefGame(
     settings: AppSettings,
     private val sound: SoundFx,
@@ -203,20 +203,25 @@ internal class DeskReliefGame(
         ReliefProgram.DESK -> GameKind.DESK_RELIEF
         ReliefProgram.KNEE -> GameKind.KNEE_CARE
         ReliefProgram.HAND -> GameKind.HAND_CARE
+        ReliefProgram.BARBER -> GameKind.BARBER_HANDS
     }
     private val knee = program == ReliefProgram.KNEE
-    private val hand = program == ReliefProgram.HAND
+    private val handRoutine = HandRoutine.of(program)
+    private val hand = handRoutine != null
 
     private val handHoldMs = HandCareSession.holdMs(settings)
     private var language = AppLocale.current
-    private var routine = if (hand) HandCareSession.plans(settings, memory) else emptyList()
+    private var routine = handRoutine?.let { HandCareSession.plans(it, settings, memory) }.orEmpty()
     private val planned = when (program) {
         ReliefProgram.DESK -> DeskReliefPlanner.buildSchedule(
             settings.deskReliefDuration, settings.deskReliefWorkSeconds, settings.deskReliefReadySeconds, settings.deskReliefBreakSeconds,
         )
         ReliefProgram.KNEE -> DeskReliefPlanner.buildSchedule(settings.kneeCareDuration, settings.kneeCareWorkSeconds, settings.kneeCareRestSeconds)
-        ReliefProgram.HAND -> DeskReliefPlanner.handSchedule(settings.handCareWorkSeconds) { i, _ -> routine[i].introMs }
+        ReliefProgram.HAND, ReliefProgram.BARBER -> handSchedule(settings)
     }
+
+    private fun handSchedule(settings: AppSettings) =
+        DeskReliefPlanner.handSchedule(handRoutine?.moves.orEmpty(), settings.handCareWorkSeconds) { i, _ -> routine[i].introMs }
 
     private val voice = SessionVoice(
         steps = planned.map { step ->
@@ -236,7 +241,7 @@ internal class DeskReliefGame(
         style = when (program) {
             ReliefProgram.DESK -> CoachStyle.DESK
             ReliefProgram.KNEE -> CoachStyle.KNEE
-            ReliefProgram.HAND -> CoachStyle.HAND
+            ReliefProgram.HAND, ReliefProgram.BARBER -> CoachStyle.HAND
         },
         config = SpokenCoachConfig.from(settings),
         memory = memory,
@@ -411,9 +416,9 @@ internal class DeskReliefGame(
     }
 
     override val closingLine: VoiceClip = when (program) {
-        ReliefProgram.HAND -> HandCoachLine.HAND_OUTRO
         ReliefProgram.KNEE -> VoiceCue.DONE_KNEE
         ReliefProgram.DESK -> VoiceCue.DONE_DESK
+        ReliefProgram.HAND, ReliefProgram.BARBER -> checkNotNull(handRoutine).outro
     }
 
     private val waitLine: VoiceClip? get() = if (hand) HandCoachLine.HAND_WAIT else voice.waitLine
@@ -452,10 +457,10 @@ internal class DeskReliefGame(
     private fun changeLanguage(settings: AppSettings) {
         language = AppLocale.current
         sound.stopVoice()
-        if (hand) {
-            routine = HandCareSession.plans(settings, memory)
+        if (handRoutine != null) {
+            routine = HandCareSession.plans(handRoutine, settings, memory)
             coaching = routine
-            schedule = DeskReliefPlanner.handSchedule(settings.handCareWorkSeconds) { i, _ -> routine[i].introMs }
+            schedule = handSchedule(settings)
             logic.replan(schedule)
             spokenStep = -1
         } else {
@@ -517,9 +522,11 @@ internal class DeskReliefGame(
             voice.waiting -> "Waiting for player"
             !hasStarted -> "Get ready"
             logic.isComplete && knee -> tr("Knee Care Complete", "تمرین زانو کامل شد")
+            logic.isComplete && program == ReliefProgram.BARBER -> tr("Barber & Beauty Hands Complete", "تمرین دست آرایشگر کامل شد")
             logic.isComplete && hand -> tr("Hand Care Complete", "تمرین دست کامل شد")
             logic.isComplete -> tr("Relief Complete", "تمرین رفع خستگی کامل شد")
             knee -> tr("$durationMinutes min Knee Care", "تقویت زانو ${AppLocale.num(durationMinutes)} دقیقه‌ای")
+            program == ReliefProgram.BARBER -> tr("$durationMinutes min Barber & Beauty Hands", "دست آرایشگر ${AppLocale.num(durationMinutes)} دقیقه‌ای")
             hand -> tr("$durationMinutes min Hand Care", "مراقبت از دست ${AppLocale.num(durationMinutes)} دقیقه‌ای")
             else -> tr("$durationMinutes min Desk & Mouse Relief", "رفع خستگی میز و ماوس ${AppLocale.num(durationMinutes)} دقیقه‌ای")
         }
@@ -744,12 +751,16 @@ internal class DeskReliefGame(
                     "$durationMinutes min · Seated, at a table or with your lap free",
                     "${AppLocale.num(durationMinutes)} دقیقه · نشسته، پشت میز یا روی صندلی",
                 )
+                ReliefProgram.BARBER -> tr(
+                    "$durationMinutes min · Seated, with room to reach forward",
+                    "${AppLocale.num(durationMinutes)} دقیقه · نشسته، با جای باز جلوی دست‌ها",
+                )
             },
             sections = if (hand) schedule.map { it.exercise.title to it.exercise.phase.accentColor } else phases.map { it.title to it.accentColor },
             instruction = when (program) {
                 ReliefProgram.KNEE -> tr("Sit on a mat side-on to the camera, legs out straight, with your whole body in view", "روی زیرانداز به پهلو نسبت به دوربین بنشین و پاها را صاف دراز کن تا تمام بدنت دیده شود")
                 ReliefProgram.DESK -> tr("Stand facing the camera with your whole body in view", "رو به دوربین بایستید تا تمام بدنتان دیده شود")
-                ReliefProgram.HAND -> tr("Sit facing the camera with your head, shoulders and hands in view", "رو به دوربین بنشین تا سر، شانه‌ها و دست‌هایت دیده شود")
+                ReliefProgram.HAND, ReliefProgram.BARBER -> tr("Sit facing the camera with your head, shoulders and hands in view", "رو به دوربین بنشین تا سر، شانه‌ها و دست‌هایت دیده شود")
             },
         )
     }
@@ -781,6 +792,10 @@ internal class DeskReliefGame(
                 ReliefProgram.HAND -> tr(
                     "Do this once a day. Stop any move that hurts, and see a doctor or hand therapist if pain or stiffness stays.",
                     "روزی یک بار انجامش بده. هر حرکتی که درد داشت متوقف کن و اگر درد یا خشکی ماند، به پزشک یا درمانگر دست مراجعه کن.",
+                )
+                ReliefProgram.BARBER -> tr(
+                    "Do this at least once a day, and again on a busy day. Stop any move that hurts, and see a doctor or hand therapist if pain or numbness stays.",
+                    "دست‌کم روزی یک بار انجامش بده و در روز شلوغ یک بار دیگر هم. هر حرکتی که درد داشت متوقف کن و اگر درد یا بی‌حسی ماند، به پزشک یا درمانگر دست مراجعه کن.",
                 )
                 ReliefProgram.KNEE -> tr(
                     "Do this routine most days. Stop any move that makes your knee pain sharper, and see a physical therapist if pain persists.",
