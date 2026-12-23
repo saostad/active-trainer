@@ -1,5 +1,7 @@
 package com.activetrainer.game.motion
 
+import com.activetrainer.game.figure.Vec3
+
 internal object WorkoutGuides {
     private val shoulder = Point(-0.38f, -1f)
     private val hip = Point(-0.22f, 0f)
@@ -56,7 +58,7 @@ internal object WorkoutGuides {
     ).withHands(GuideHand.FIST_IN)
 
     val PUNCH_LEFT = PoseGuide(
-        GuideLimb(shoulder, Point(-0.84f, -0.98f), Point(-1.28f, -0.98f)),
+        GuideLimb(shoulder, Point(-0.84f, -0.98f), Point(-1.28f, -0.98f), aim = ArmAim.Along(Vec3(0.75f, 0f, 0.66f), Vec3(0.75f, 0f, 0.66f))),
         GuideLimb(shoulder.mirrored(), Point(0.56f, -0.78f), Point(0.20f, -1.10f)),
         GuideLimb(hip, Point(-0.42f, 0.78f), Point(-0.56f, 1.56f)),
         GuideLimb(hip.mirrored(), Point(0.42f, 0.78f), Point(0.56f, 1.56f)),
@@ -89,16 +91,19 @@ internal object WorkoutGuides {
         stand.mirrored(),
     ).withHands(GuideHand.FIST_FRONT)
 
+    /** The hands stay on the hips through a lunge, whatever the flat drawing says. */
+    private val handOnHip = ArmAim.Holding(Hold.HIPS, Vec3(0.20f, 0.12f, 0.03f), Vec3(1f, 0f, -0.45f))
+
     val LUNGE_STANCE = PoseGuide(
-        GuideLimb(shoulder, Point(-0.54f, -0.58f), Point(-0.24f, -0.68f)),
-        GuideLimb(shoulder.mirrored(), Point(0.54f, -0.58f), Point(0.24f, -0.68f)),
+        GuideLimb(shoulder, Point(-0.54f, -0.58f), Point(-0.24f, -0.68f), aim = handOnHip),
+        GuideLimb(shoulder.mirrored(), Point(0.54f, -0.58f), Point(0.24f, -0.68f), aim = handOnHip),
         GuideLimb(hip, Point(-0.38f, 0.78f), Point(-0.44f, 1.56f)),
         GuideLimb(hip.mirrored(), Point(0.38f, 0.78f), Point(0.44f, 1.56f)),
     ).withHands(GuideHand.FIST_IN)
 
     val LUNGE_DOWN = PoseGuide(
-        GuideLimb(shoulder, Point(-0.56f, -0.52f), Point(-0.26f, -0.02f)),
-        GuideLimb(shoulder.mirrored(), Point(0.56f, -0.52f), Point(0.26f, -0.02f)),
+        GuideLimb(shoulder, Point(-0.56f, -0.52f), Point(-0.26f, -0.02f), aim = handOnHip),
+        GuideLimb(shoulder.mirrored(), Point(0.56f, -0.52f), Point(0.26f, -0.02f), aim = handOnHip),
         GuideLimb(hip, Point(-0.46f, 0.38f), Point(-0.48f, 1.12f)),
         GuideLimb(hip.mirrored(), Point(0.46f, 0.46f), Point(0.50f, 1.18f)),
         torsoPitch = 10f,
@@ -129,12 +134,14 @@ internal object WorkoutGuides {
     ).withHands(GuideHand.FIST_IN).withFeet(FootPose.TURNED_OUT)
 
     val WOODCHOP_LEFT = PoseGuide(
-        GuideLimb(shoulder, Point(-0.68f, -0.56f), Point(-0.92f, -0.16f)),
-        GuideLimb(shoulder.mirrored(), Point(-0.34f, -0.58f), Point(-0.84f, -0.14f)),
+        // Both hands together, low beside the hip, the arms long.
+        GuideLimb(shoulder, Point(-0.68f, -0.56f), Point(-0.92f, -0.16f), aim = ArmAim.Holding(Hold.HIPS, Vec3(0.31f, 0.08f, 0.25f), Vec3(1f, -0.3f, 0f))),
+        GuideLimb(shoulder.mirrored(), Point(-0.34f, -0.58f), Point(-0.84f, -0.14f), aim = ArmAim.Holding(Hold.HIPS, Vec3(-0.25f, 0.10f, 0.28f), Vec3(1f, -0.3f, 0f))),
         GuideLimb(hip, Point(-0.44f, 0.76f), Point(-0.60f, 1.52f)),
         GuideLimb(hip.mirrored(), Point(0.44f, 0.76f), Point(0.60f, 1.52f)),
-        torsoYaw = -22f,
-        headYaw = -16f,
+        torsoYaw = -38f,
+        torsoPitch = 12f,
+        headYaw = -10f,
     ).withHands(GuideHand.FIST_IN)
 
     val CHEST_OPEN = PoseGuide(

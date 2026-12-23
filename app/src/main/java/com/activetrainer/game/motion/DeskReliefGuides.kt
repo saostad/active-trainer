@@ -69,7 +69,7 @@ internal object DeskReliefGuides {
     /** Left upper-trap release: left arm presses down heavy, head tilts gently right, right hand supports overhead. */
     val TRAP_RELEASE_LEFT = PoseGuide(
         GuideLimb(Point(-0.40f, -0.94f), Point(-0.50f, -0.42f), Point(-0.56f, 0.14f)),
-        GuideLimb(Point(0.36f, -1.04f), Point(0.72f, -1.42f), Point(0.36f, -1.84f)),
+        GuideLimb(Point(0.36f, -1.04f), Point(0.72f, -1.42f), Point(0.36f, -1.84f), aim = ArmAim.Holding(Hold.HEAD, Vec3(0.05f, 0.18f, 0.02f), Vec3(1f, 0.7f, 0.1f))),
         stand,
         stand.mirrored(),
         leftHand = GuideHand.OPEN.copy(palm = GuideHand.SCREEN_LEFT, bend = 55f),

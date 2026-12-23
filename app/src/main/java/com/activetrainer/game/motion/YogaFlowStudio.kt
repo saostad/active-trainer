@@ -203,7 +203,7 @@ internal class YogaFlowStudio(private val minutes: Int, private val flow: YogaFl
         fill(canvas, 297f, 184f, 1623f, 899f, 44f, STAGE)
         label(canvas, tr("$minutes-minute practice", "تمرین $minutes دقیقه‌ای"), 960f, 295f, 30f, SAGE, Paint.Align.CENTER)
         label(canvas, tr("Yoga Flow", "یوگا فلو"), 960f, 403f, 92f, INK, Paint.Align.CENTER, serif)
-        flow.currentStep.pose.guide.draw(canvas, shapes, 960f, 601f, 66f, Studio.FIGURE)
+        flow.currentStep.pose.shown.draw(canvas, shapes, 960f, 601f, 66f, Studio.FIGURE)
         val prompt = countdown?.let { tr("Beginning in $it", "شروع تا $it ثانیه دیگر") }
             ?: tr("Step into view to begin", "برای شروع وارد کادر شو")
         label(canvas, prompt, 960f, 786f, 40f, INK, Paint.Align.CENTER)

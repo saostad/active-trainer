@@ -1,5 +1,7 @@
 package com.activetrainer.game.motion
 
+import com.activetrainer.game.figure.Vec3
+
 /**
  * Demo poses for the knee-care floor routine. The sitting and lying-on-the-back moves are drawn side-on, facing the
  * screen's right with the working right leg (the screen-left limbs) nearest the viewer; the left-leg moves are the
@@ -53,13 +55,16 @@ internal object KneeCareGuides {
     /** Straight leg raise, top: the right leg lifted about a foot, knee kept straight. */
     val LEG_RAISE_UP = sideOn(propArm(shoulders(40f)), legRaised(35f), legBentUp, shift = 0.5f)
 
+    /** The rolled towel under the knee, a little past it toward the thigh. */
+    private val kneeRoll = StageProp(StageProp.Kind.ROLL, z = 0.40f, top = 0.13f)
+
     /** Short arc quad, start: a roll under the right knee bends it about 30 degrees, heel resting on the floor. */
     val SHORT_ARC_BENT = sideOn(
         propArm(shoulders(30f)),
         GuideLimb(hip, Point(0.841f, -0.179f), Point(1.659f, 0.087f)),
         legFlat,
         shift = 0.55f,
-    )
+    ).copy(prop = kneeRoll)
 
     /** Short arc quad, top: the knee straightened over the roll, the heel lifted. */
     val SHORT_ARC_STRAIGHT = sideOn(
@@ -67,10 +72,13 @@ internal object KneeCareGuides {
         GuideLimb(hip, Point(0.841f, -0.179f), Point(1.682f, -0.358f)),
         legFlat,
         shift = 0.55f,
-    )
+    ).copy(prop = kneeRoll)
+
+    /** From a shoulder resting on the mat down to a palm resting on it, a little out from the body. */
+    val SUPINE_ARM = ArmAim.Along(Vec3(0.10f, -0.105f, 1f), Vec3(0.06f, -0.105f, 1f))
 
     /** Lying on the back, arms along the floor toward the hips. */
-    private val lyingArm = GuideLimb(Point(-1f, 0f), Point(-0.52f, 0.03f), Point(-0.06f, 0.05f))
+    private val lyingArm = GuideLimb(Point(-1f, 0f), Point(-0.52f, 0.03f), Point(-0.06f, 0.05f), aim = SUPINE_ARM)
 
     /** Bridge, start: lying on the back with both knees bent and feet flat, palms flat on floor. */
     val BRIDGE_DOWN = PoseGuide(
@@ -81,11 +89,11 @@ internal object KneeCareGuides {
         centreShift = 0.05f,
         leftFoot = FootPose.FLAT,
         rightFoot = FootPose.FLAT,
-    ).withSameHands(GuideHand.MAT_DOWN)
+    ).withSameHands(GuideHand.MAT_FLAT)
 
     /** The hips lifted until shoulders, hips and knees line up, about 25 degrees up from the floor. */
     private val bridgeShoulder = Point(-0.906f, 0.423f)
-    private val bridgeArm = GuideLimb(bridgeShoulder, Point(-0.46f, 0.46f), Point(-0.02f, 0.48f))
+    private val bridgeArm = GuideLimb(bridgeShoulder, Point(-0.46f, 0.46f), Point(-0.02f, 0.48f), aim = SUPINE_ARM)
     private val bridgeLeg = GuideLimb(hip, Point(0.779f, -0.363f), Point(0.98f, 0.473f))
 
     val BRIDGE_UP = PoseGuide(
@@ -94,7 +102,9 @@ internal object KneeCareGuides {
         centreShift = 0.05f,
         leftFoot = FootPose.FLAT,
         rightFoot = FootPose.FLAT,
-    ).withSameHands(GuideHand.MAT_DOWN)
+        // The back of the head stays on the mat while the trunk slopes up from the shoulders.
+        headPitch = 25f,
+    ).withSameHands(GuideHand.MAT_FLAT)
 
     /** Single-leg bridge, start: right foot planted, left leg held straight out from the bent hip. */
     val SINGLE_BRIDGE_DOWN = BRIDGE_DOWN.copy(

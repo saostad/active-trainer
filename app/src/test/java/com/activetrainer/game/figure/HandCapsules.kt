@@ -12,8 +12,8 @@ internal class HandCapsules(private val skeleton: FigureSkeleton) {
     /**
      * A piece of the segment from joint [from] to joint [to], between fractions [t0] and [t1] of its length; [side] is
      * the hand it belongs to (0 screen-left, 1 screen-right) or -1 for the body, and [arm] the arm it is part of. A
-     * [flat] piece ends [radius] short of [t1] so its rounded end stops at the joint: a fingertip, whose tip joint sits
-     * at the end of the flesh, and the palm, whose flesh hands over to the fingers at the knuckles.
+     * [flat] piece ends [radius] short of [t1] so its rounded end stops at the joint: a fingertip or the crown of the head,
+     * whose tip joint sits at the end of the flesh, and the palm, whose flesh hands over to the fingers at the knuckles.
      */
     class Capsule(
         val name: String,
@@ -96,7 +96,7 @@ internal class HandCapsules(private val skeleton: FigureSkeleton) {
         val head = asset.bone("head")
         val headTip = asset.bone("head_leaf")
         add(Capsule("neck", skeleton.neck, head, thickness(skeleton.neck, listOf(skeleton.neck to head)), -1, -1))
-        add(Capsule("head", head, headTip, thickness(head, listOf(head to headTip)), -1, -1))
+        add(Capsule("head", head, headTip, thickness(head, listOf(head to headTip)), -1, -1, flat = true))
     }
 
     /**

@@ -146,6 +146,9 @@ internal data class GuideHand(
         /** Hand resting flat on the floor beside the hips when lying on the back (bridges, crunches). */
         val MAT_DOWN = GuideHand(knuckles = 0.08f, joints = 0.10f, spread = 0.10f, palm = DOWN)
 
+        /** The same with the forearm sloping down to the mat from a shoulder resting on it. */
+        val MAT_FLAT = MAT_DOWN.copy(bend = 8f)
+
         /** Knuckles straight, fingers folded down to touch the palm's top. */
         val HOOK = GuideHand(joints = 1f)
     }

@@ -38,17 +38,17 @@ internal enum class BodyRegion {
     FEET,
 }
 
-/** A move as the coach demonstrates it while talking: the pose it waits in, its furthest one, and the mistake to avoid. */
+/** A move as the coach demonstrates it while talking: the position it waits in, the move itself, and the mistake to avoid. */
 internal class CoachDemo(
     val family: String?,
-    val start: PoseGuide,
-    val peak: PoseGuide,
     val muscles: ExerciseMuscles,
     /** The moving part, for a move too small to follow on the whole figure. */
     val closeUp: BodyRegion?,
     /** Seen from behind or the side in the close-up. */
     val closeUpYaw: Float?,
     val mistake: MistakeDemo?,
+    /** The position it waits in. */
+    val opening: MoveDemo,
     private val frame: (ms: Long, holdMs: Long) -> MoveDemo,
 ) {
     /** The move [ms] after it was first shown, starting from its first pose and resting [holdMs] on each. */
@@ -63,26 +63,26 @@ internal object CoachDemos {
         val name = moveKey.substringAfter(':')
         when (moveKey.substringBefore(':')) {
             "desk" -> DeskExercise.entries.firstOrNull { it.name == name }?.let { ex ->
-                demo(moveKey, listOf(ex.guideA, ex.guideB), ExerciseMusclesLibrary.forDesk(ex)) { ms, _ -> ex.demoAt(ms, 0L) }
+                demo(moveKey, listOf(ex.guideA, ex.guideB), ExerciseMusclesLibrary.forDesk(ex), ex.opening()) { ms, _ -> ex.demoAt(ms, 0L) }
             }
             "circuit" -> CircuitMove.entries.firstOrNull { it.name == name }?.let { move ->
-                demo(moveKey, move.keys.map { it.guide }, ExerciseMusclesLibrary.forCircuit(move)) { ms, _ -> move.demoAt(ms) }
+                demo(moveKey, move.keys.map { it.guide }, ExerciseMusclesLibrary.forCircuit(move), move.opening()) { ms, _ -> move.demoAt(ms) }
             }
             "morning" -> MorningExercise.entries.firstOrNull { it.name == name }?.let { ex ->
-                demo(moveKey, listOf(ex.guideA, ex.guideB), ExerciseMusclesLibrary.forWorkout(ex)) { ms, hold -> ex.demoAt(ms, hold) }
+                demo(moveKey, listOf(ex.guideA, ex.guideB), ExerciseMusclesLibrary.forWorkout(ex), ex.opening()) { ms, hold -> ex.demoAt(ms, hold) }
             }
             "yoga" -> YogaPose.entries.firstOrNull { it.name == name }?.let { pose ->
-                demo(moveKey, listOf(PoseGuide.REST, pose.guide), ExerciseMusclesLibrary.forYoga(pose), rest = pose.guide) { ms, hold ->
+                demo(moveKey, listOf(PoseGuide.REST, pose.guide), ExerciseMusclesLibrary.forYoga(pose), pose.demo()) { ms, hold ->
                     // Into the pose from standing, and then it is held.
                     val frame = if (ms < hold + YOGA_MOVE_MS) DemoCycle.at(ms, YOGA_MOVE_MS, hold) else DemoFrame(1f)
-                    pose.demo().copy(from = PoseGuide.REST, blend = frame.blend)
+                    pose.demo().copy(from = PoseGuide.REST.standing(PoseGuide.REST), blend = frame.blend)
                 }
             }
             else -> null
         }
     }
 
-    private fun demo(key: String, poses: List<PoseGuide>, muscles: ExerciseMuscles, rest: PoseGuide = poses.first(), at: (Long, Long) -> MoveDemo): CoachDemo {
+    private fun demo(key: String, poses: List<PoseGuide>, muscles: ExerciseMuscles, opening: MoveDemo, at: (Long, Long) -> MoveDemo): CoachDemo {
         val family = CoachLines.voiceOf(key)?.family
         val start = poses.first()
         val peak = poses.maxByOrNull { distance(start, it) } ?: start
@@ -96,8 +96,8 @@ internal object CoachDemos {
             else -> null
         }
         return CoachDemo(
-            family, rest, peak, muscles, closeUp, closeUpYaw = if (family == "rows") BEHIND else null,
-            mistake = family?.let { MoveMistakes.of(it, poses, peak) }, frame = at,
+            family, muscles, closeUp, closeUpYaw = if (family == "rows") BEHIND else null,
+            mistake = family?.let { MoveMistakes.of(it, poses, peak) }, opening = opening, frame = at,
         )
     }
 
@@ -155,13 +155,14 @@ internal object MoveMistakes {
     fun of(family: String, poses: List<PoseGuide>, peak: PoseGuide): MistakeDemo? {
         val kind = kinds[family] ?: return null
         val start = poses.first()
-        val right = when (kind) {
+        val scored = when (kind) {
             // The mistake belongs to one moment of the move: the plank of a burpee, the bottom of a squat.
             Kind.SAG -> poses.maxByOrNull { it.trunkLevel() * 10f + it.legsLong() } ?: peak
             Kind.KNEES_IN -> poses.minByOrNull { it.hipHeight() } ?: peak
             else -> peak
         }
-        val leg = start.workingLeg(right)
+        val leg = start.workingLeg(scored)
+        val right = scored.asShown()
         val legPart = if (leg == 0) FigureRenderer.LEFT_LEG else FigureRenderer.RIGHT_LEG
         val torso = setOf(FigureRenderer.TORSO)
         val arms = setOf(FigureRenderer.LEFT_ARM, FigureRenderer.RIGHT_ARM)
@@ -199,7 +200,7 @@ internal object MoveMistakes {
             Kind.FOOT_ON_KNEE -> right.footOnKnee() to legs
         }
         val sideView = right.view != GuideView.FRONT
-        return MistakeDemo(right, wrong, parts, kind.region, kind.yaw.takeUnless { sideView })
+        return MistakeDemo(right.shownStanding(), wrong.shownStanding(), parts, kind.region, kind.yaw.takeUnless { sideView })
     }
 
     private const val HALFWAY = 0.4f
@@ -232,7 +233,8 @@ internal object MoveMistakes {
         if (side == 0) copy(leftLeg = change(leftLeg)) else copy(rightLeg = change(rightLeg))
 
     private fun PoseGuide.mapLegs(change: (GuideLimb) -> GuideLimb) = copy(leftLeg = change(leftLeg), rightLeg = change(rightLeg))
-    private fun PoseGuide.mapArms(change: (GuideLimb) -> GuideLimb) = copy(leftArm = change(leftArm), rightArm = change(rightArm))
+    private fun PoseGuide.mapArms(change: (GuideLimb) -> GuideLimb) =
+        copy(leftArm = change(leftArm).copy(aim = null), rightArm = change(rightArm).copy(aim = null))
 
     private fun Point.around(centre: Point, degrees: Float): Point {
         val rad = Math.toRadians(degrees.toDouble())

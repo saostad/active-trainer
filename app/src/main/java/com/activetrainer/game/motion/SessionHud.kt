@@ -300,8 +300,9 @@ internal class SessionHud {
             val boxB = (boxT + MUSCLE_MAP_HEIGHT).coerceAtMost(stageBottom - MUSCLE_MAP_INSET)
             MuscleDiagram.draw(canvas, muscles, boxL, boxT, boxR, boxB, card.musclePulse)
         }
-        // Top start corner: the muscle map holds the end corner, and a floor move's hands and feet stay low.
-        card.badge?.let { Studio.chip(canvas, it, mx(inL + 16f), stageTop + 16f, Studio.TEXT, 0x33FFFFFF, 20f, 40f, alignEnd = rtl) }
+        // Top start corner: the muscle map holds the end corner, and a floor move's hands and feet stay low. What fills
+        // the whole stage has its own marks there.
+        if (hands == null) card.badge?.let { Studio.chip(canvas, it, mx(inL + 16f), stageTop + 16f, Studio.TEXT, 0x33FFFFFF, 20f, 40f, alignEnd = rtl) }
 
         // The step, or else the movement hint, sits right under the demonstration, so it never covers raised hands.
         if (card.step != null) {

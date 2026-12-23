@@ -13,7 +13,9 @@ import com.activetrainer.game.Studio
 import com.activetrainer.game.motion.BodyRegion
 import com.activetrainer.game.motion.GuideView
 import com.activetrainer.game.motion.HandDemo
+import com.activetrainer.game.motion.HandFrame
 import com.activetrainer.game.motion.PoseGuide
+import com.activetrainer.game.motion.StageProp
 import com.activetrainer.settings.FigureAnatomyStyle
 import kotlin.math.abs
 import kotlin.math.cos
@@ -175,7 +177,7 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
         skinGuide(guide, vitalityPhase)
         renderSkinned(
             canvas, guide.view, guide.onFloor, x, y, scale, tones,
-            muscles, musclePulse, hasFormStatus, yawOverrideDegrees, anatomyStyle,
+            muscles, musclePulse, hasFormStatus, yawOverrideDegrees, anatomyStyle, guide.prop,
         )
     }
 
@@ -213,7 +215,7 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
         val onFloor = guideA.onFloor || guideB.onFloor
         renderSkinned(
             canvas, refView, onFloor, x, y, scale, tones,
-            muscles, musclePulse, hasFormStatus, yawOverrideDegrees, anatomyStyle,
+            muscles, musclePulse, hasFormStatus, yawOverrideDegrees, anatomyStyle, guideA.prop ?: guideB.prop,
         )
     }
 
@@ -317,15 +319,22 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
      * the move uses one. The view is framed once for the whole of [demo], so the hands move in it, never it with them.
      * Returns where the hands are on the canvas.
      */
-    fun drawHandDemo(canvas: Canvas, demo: HandDemo, guide: PoseGuide, left: Float, top: Float, right: Float, bottom: Float): HandAnchors {
-        skinGuide(guide, 0f)
+    fun drawHandDemo(canvas: Canvas, demo: HandDemo, frame: HandFrame, showMuscles: Boolean, left: Float, top: Float, right: Float, bottom: Float): HandAnchors {
+        skinGuide(frame.guide, 0f)
         toView(demo.camera.yaw, demo.camera.pitch)
         val lens = handFraming.of(demo).lens(left, top, right, bottom)
         for (v in 0 until vertexCount) {
             screen[v * 2] = lens.x(view[v * 3])
             screen[v * 2 + 1] = lens.y(view[v * 3 + 1])
         }
-        shade(HAND_TONES, null, 0f, hasFormStatus = false, FigureAnatomyStyle.OFF)
+        // The hands redden less than the forearms that drive them, so every finger stays easy to make out.
+        val working = if (!showMuscles) null else ExerciseMuscles(
+            listOf(
+                MuscleTarget(MuscleGroup.FOREARMS, effort = frame.load),
+                MuscleTarget(MuscleGroup.HANDS_WRISTS, effort = frame.load * HAND_LOAD),
+            ),
+        )
+        shade(HAND_TONES, working, 0f, hasFormStatus = false, if (working == null) FigureAnatomyStyle.OFF else FigureAnatomyStyle.STUDIO_PEARL)
         for (v in 0 until vertexCount) {
             val light = BEHIND_HANDS + (1f - BEHIND_HANDS) * alongArm[v]
             if (light >= 1f) continue
@@ -476,9 +485,7 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
     private fun skinBlend(from: PoseGuide, to: PoseGuide, t: Float, vitalityPhase: Float) {
         if (t <= 0.001f || from === to) return skinGuide(from, vitalityPhase)
         if (t >= 0.999f) return skinGuide(to, vitalityPhase)
-        FigurePoser.fromGuide(skeleton, from, poseA)
-        FigurePoser.fromGuide(skeleton, to, poseB)
-        FigurePoser.slerp(poseA, poseB, t, pose, skeleton.followLag)
+        FigurePoser.between(skeleton, from, to, t, poseA, poseB, pose)
         if (vitalityPhase != 0f) FigurePoser.addVitality(skeleton, pose, vitalityPhase)
         skinVertices()
         skinnedGuide = null
@@ -506,14 +513,16 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
         hasFormStatus: Boolean,
         yawOverrideDegrees: Float?,
         anatomyStyle: FigureAnatomyStyle,
+        prop: StageProp? = null,
     ) {
         var lowest = Float.MAX_VALUE
         for (v in 0 until vertexCount) lowest = min(lowest, world[v * 3 + 1])
         turnToView(guideView, onFloor, yawOverrideDegrees)
+        val (yaw, pitch) = camera(guideView, onFloor, yawOverrideDegrees)
         drawFull(
             canvas, x, y, scale, tones, lift = restFloor - lowest + pose.clearance, lowest = restFloor, onFloor = onFloor,
             muscles = muscles, musclePulse = musclePulse, hasFormStatus = hasFormStatus, anatomyStyle = anatomyStyle,
-        )
+        ) { k -> if (prop != null) drawProp(canvas, prop, x, y, k, yaw, pitch) }
     }
 
     private fun turnToView(guideView: GuideView, onFloor: Boolean, yaw: Float?) {
@@ -545,6 +554,8 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
         musclePulse: Float,
         hasFormStatus: Boolean,
         anatomyStyle: FigureAnatomyStyle,
+        /** Draws what stands behind the figure, at this many pixels a metre. */
+        behind: (Float) -> Unit = {},
     ) {
         val k = scale * FIT / skeleton.torsoLength
         val hip = skeleton.restHipCentre
@@ -589,8 +600,63 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
             scale(shadowHalfW * 0.78f, skeleton.torsoLength * k * 0.085f)
             drawCircle(0f, 0f, 1f, shadowCorePaint)
         }
+        behind(k)
         drawMesh(canvas)
     }
+
+    /** The wall or bench the figure presses on, as a plain shaded block. */
+    private fun drawProp(canvas: Canvas, prop: StageProp, x: Float, y: Float, k: Float, yaw: Float, pitch: Float) {
+        if (prop.kind == StageProp.Kind.ROLL) return drawRoll(canvas, prop, x, y, k, yaw, pitch)
+        val wall = prop.kind == StageProp.Kind.WALL
+        val halfWidth = if (wall) 0.62f else 0.48f
+        val far = prop.z + if (wall) 0.10f else 0.36f
+        val hip = skeleton.restHipCentre
+        // Corners by bit: 1 across, 2 up, 4 away from the figure.
+        val corners = Array(8) { i ->
+            turned(Vec3(if (i and 1 == 0) -halfWidth else halfWidth, if (i and 2 == 0) restFloor else restFloor + prop.top, if (i and 4 == 0) prop.z else far), yaw, pitch)
+        }
+        for ((face, tone) in PROP_FACES) {
+            val (a, b, c) = face.map { corners[it] }
+            // Only the sides turned to the viewer.
+            if ((b - a).cross(c - a).z <= 0f) continue
+            matPath.rewind()
+            face.forEachIndexed { i, corner ->
+                val px = x + (corners[corner].x - hip.x) * k
+                val py = y - (corners[corner].y - hip.y) * k
+                if (i == 0) matPath.moveTo(px, py) else matPath.lineTo(px, py)
+            }
+            matPath.close()
+            propPaint.color = tone
+            canvas.drawPath(matPath, propPaint)
+            canvas.drawPath(matPath, matEdgePaint)
+        }
+    }
+
+    /** A towel rolled up under the knee of the screen-left leg, or of the other one for a figure facing left. */
+    private fun drawRoll(canvas: Canvas, prop: StageProp, x: Float, y: Float, k: Float, yaw: Float, pitch: Float) {
+        val r = prop.top / 2f
+        val side = if (yaw < 0f) 1f else -1f
+        val hip = skeleton.restHipCentre
+        val ends = floatArrayOf(0.02f, 0.25f).map { turned(Vec3(it * side, restFloor + r, prop.z), yaw, pitch) }
+        fun px(v: Vec3) = x + (v.x - hip.x) * k
+        fun py(v: Vec3) = y - (v.y - hip.y) * k
+        propPaint.color = ROLL_SIDE
+        propPaint.style = Paint.Style.STROKE
+        propPaint.strokeCap = Paint.Cap.ROUND
+        propPaint.strokeWidth = 2f * r * k
+        canvas.drawLine(px(ends[0]), py(ends[0]), px(ends[1]), py(ends[1]), propPaint)
+        // The rolled end nearest the viewer, with a turn of its spiral.
+        propPaint.style = Paint.Style.FILL
+        propPaint.color = ROLL_END
+        canvas.drawCircle(px(ends[1]), py(ends[1]), r * k * 0.94f, propPaint)
+        propPaint.style = Paint.Style.STROKE
+        propPaint.color = ROLL_SIDE
+        propPaint.strokeWidth = r * k * 0.12f
+        for (turn in ROLL_TURNS) canvas.drawCircle(px(ends[1]), py(ends[1]), r * k * turn, propPaint)
+        propPaint.style = Paint.Style.FILL
+    }
+
+    private val propPaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
     private fun drawFloorMat(canvas: Canvas, cx: Float, floorY: Float, unitPx: Float) {
         val matHalfFront = unitPx * 2.5f
@@ -962,8 +1028,24 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
         /** The working-muscle red in the full anatomy view, warmer against its dark muscle. */
         private const val ECORCHE_PRIMARY = 0xFFFF6226.toInt()
 
+        /** How red the hands get in their own close-up, next to the forearms. */
+        private const val HAND_LOAD = 0.55f
+
         /** How strongly a muscle under the shorts shows through them. */
-        private const val SHORTS_SHOW_THROUGH = 0.75f
+        /** A rolled towel. */
+        private const val ROLL_SIDE = 0xFF7C8798.toInt()
+        private const val ROLL_END = 0xFFA3AEBE.toInt()
+        private val ROLL_TURNS = floatArrayOf(0.62f, 0.30f)
+
+        private const val SHORTS_SHOW_THROUGH = 0.92f
+        /** A block's sides, each wound to face outward, with its shade: toward the figure, right, left, top, away. */
+        private val PROP_FACES = listOf(
+            intArrayOf(1, 0, 2, 3) to 0xFF3A4352.toInt(),
+            intArrayOf(5, 1, 3, 7) to 0xFF2C3340.toInt(),
+            intArrayOf(0, 4, 6, 2) to 0xFF2C3340.toInt(),
+            intArrayOf(2, 6, 7, 3) to 0xFF4A5567.toInt(),
+            intArrayOf(4, 5, 7, 6) to 0xFF262C37.toInt(),
+        )
         private const val WAISTBAND_COLOR = 0xFF161B24.toInt()
 
         private const val AMBIENT = 0.24f

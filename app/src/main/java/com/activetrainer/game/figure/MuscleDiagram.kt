@@ -1,6 +1,7 @@
 package com.activetrainer.game.figure
 
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
@@ -164,7 +165,7 @@ internal object MuscleDiagram {
     }
 
     /**
-     * Paints the muscle pad for [target] on one silhouette.
+     * Paints the muscle pad for [target] on one silhouette, as strongly as it is working now.
      * On FRONT view: figure's RIGHT side is screen-left (sign = -1), LEFT side is screen-right (sign = +1).
      * On BACK view: figure's LEFT side is screen-left (sign = -1), RIGHT side is screen-right (sign = +1).
      */
@@ -180,7 +181,7 @@ internal object MuscleDiagram {
         val m = target.group
         if (back && !m.shownOnBack) return
         if (!back && !m.shownOnFront) return
-        musclePaint.color = color
+        musclePaint.color = ColorUtils.setAlphaComponent(color, (Color.alpha(color) * target.effort).toInt())
 
         val drawScreenLeft = when (target.side) {
             MuscleSide.BOTH -> true

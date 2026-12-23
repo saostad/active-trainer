@@ -40,6 +40,7 @@ import com.activetrainer.game.motion.circuitPose
 import com.activetrainer.game.motion.computeBreathState
 import com.activetrainer.game.motion.CoachStage
 import com.activetrainer.game.motion.demoAt
+import com.activetrainer.game.motion.opening
 import com.activetrainer.game.motion.moveKey
 import com.activetrainer.game.motion.with
 import com.activetrainer.i18n.AppLocale
@@ -564,7 +565,8 @@ internal class PersonalTrainerGame(
 
         val update = logic.lastUpdate
         val aligned = !isRest && update?.stretchAligned == true
-        val muscles = ExerciseMusclesLibrary.forCircuit(move)
+        val moving = if (isRest) null else move.demoAt(logic.stageElapsedMs)
+        val figure = moving ?: move.opening()
         val pulsePhase = ambientClockMs / figurePulseMs * (2f * PI.toFloat())
         val shown = frame.shownKey
 
@@ -626,7 +628,7 @@ internal class PersonalTrainerGame(
             } else {
                 CoachStep(1, move.stepCount, move.caption(move.keys.first().caption))
             },
-            muscles = muscles,
+            muscles = figure.muscles,
             musclePulse = 0.5f + 0.5f * kotlin.math.sin(pulsePhase),
         )
 
@@ -635,13 +637,8 @@ internal class PersonalTrainerGame(
         } else {
             null
         }
-        val moving = if (isRest) null else move.demoAt(logic.stageElapsedMs)
         coachStage.draw(canvas, card, voice, move.moveKey, pulsePhase, moving = moving) { c, cx, cy, scale ->
-            if (moving != null) {
-                moving.draw(c, shapes, cx, cy, scale, pulsePhase, status)
-            } else {
-                move.keys.first().guide.draw(c, shapes, cx, cy, scale, Studio.FIGURE, pulsePhase = pulsePhase, muscles = muscles)
-            }
+            figure.draw(c, shapes, cx, cy, scale, pulsePhase, status)
         }
         fx.draw(canvas)
     }

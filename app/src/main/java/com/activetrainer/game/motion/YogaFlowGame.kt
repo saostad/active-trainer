@@ -166,7 +166,7 @@ internal class YogaFlowGame(
 
     private val hasStarted: Boolean get() = voice.started
     private val breathMs = (settings.yogaBreathCycleSeconds * 1000f).toLong()
-    private var previousGuide = schedule.first().pose.guide
+    private var previousGuide = schedule.first().pose.shown
     private var lastPoseShown = schedule.first().pose
     private var morphMs = MORPH_MS
     private val studio = YogaFlowStudio(durationMinutes, logic)
@@ -193,7 +193,7 @@ internal class YogaFlowGame(
         logic.advance(dtMs, poses)
         if (!logic.isComplete) voice.frame(dtMs, voiceFrame(poses))
         if (logic.currentStep.pose != lastPoseShown) {
-            previousGuide = lastPoseShown.guide
+            previousGuide = lastPoseShown.shown
             lastPoseShown = logic.currentStep.pose
             morphMs = 0L
         } else if (morphMs < MORPH_MS) {
@@ -261,7 +261,7 @@ internal class YogaFlowGame(
                 if (voice.waiting) null else ceil(voice.countdownLeftMs / 1000.0).toInt(),
             )
             else -> {
-                val guide = lastPoseShown.guide
+                val guide = lastPoseShown.shown
                 val progress = (morphMs.toFloat() / MORPH_MS).coerceIn(0f, 1f)
                 val mistake = if (voice.showing == Showing.COMPARE && DemoFigure.showsComparison) CoachDemos.of(lastPoseShown.moveKey)?.mistake else null
                 studio.drawPractice(canvas, previousGuide, guide, progress, mistake, voice.showingMs)

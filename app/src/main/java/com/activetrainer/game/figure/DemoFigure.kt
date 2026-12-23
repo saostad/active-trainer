@@ -5,6 +5,8 @@ import android.graphics.Canvas
 import com.activetrainer.core.NoticeCenter
 import com.activetrainer.game.motion.BodyRegion
 import com.activetrainer.game.motion.HandDemo
+import com.activetrainer.game.motion.HandFrame
+import com.activetrainer.game.motion.MoveDemo
 import com.activetrainer.game.motion.PoseGuide
 import com.activetrainer.settings.FigureAnatomyStyle
 
@@ -46,6 +48,9 @@ internal object DemoFigure {
     var showMuscles: Boolean = true
 
     private var renderer: FigureRenderer? = null
+
+    /** Works out how hard each muscle works; null until the 3D figure has loaded. */
+    internal var effort: MuscleEffort? = null
     private var notices: NoticeCenter? = null
 
     /** Whether the GPU renderer has been tried; it is set up once, on the drawing thread. */
@@ -58,7 +63,7 @@ internal object DemoFigure {
         this.notices = notices
         renderer = try {
             val asset = context.assets.open(ASSET).use { FigureAsset.read(it) }
-            FigureRenderer(FigureSkeleton(asset))
+            FigureRenderer(FigureSkeleton(asset)).also { effort = MuscleEffort(it.skeleton) }
         } catch (e: Exception) {
             notices.fallback(
                 NOTICE_KEY,
@@ -79,6 +84,12 @@ internal object DemoFigure {
 
     /** The standing figure's height per unit of scale; null while the flat figure is drawn. */
     val standingHeight: Float? get() = renderer?.takeIf { enabled }?.standingHeight
+
+    /** [demo]'s muscles as hard at work as they are in its frame; unchanged while the 3D figure or its muscles are off. */
+    fun litMuscles(demo: MoveDemo, key: Any, rest: PoseGuide, stretch: Boolean, cycle: (Float) -> MoveDemo): ExerciseMuscles {
+        val e = effort?.takeIf { enabled && showMuscles } ?: return demo.muscles
+        return synchronized(e) { e.lit(demo, key, rest, stretch, cycle) }
+    }
 
     /** Draws [guide] in 3D. Returns false when the flat figure should be drawn instead. */
     fun drawGuide(
@@ -192,11 +203,11 @@ internal object DemoFigure {
      * Draws one moment of a hand move, large, into the box, and returns where the hands are; null when there is no 3D
      * figure to show.
      */
-    fun drawHandDemo(canvas: Canvas, demo: HandDemo, guide: PoseGuide, left: Float, top: Float, right: Float, bottom: Float): HandAnchors? {
+    fun drawHandDemo(canvas: Canvas, demo: HandDemo, frame: HandFrame, left: Float, top: Float, right: Float, bottom: Float): HandAnchors? {
         val r = renderer ?: return null
         if (!enabled) return null
         ensureGpu(r)
-        return r.drawHandDemo(canvas, demo, guide, left, top, right, bottom)
+        return r.drawHandDemo(canvas, demo, frame, showMuscles, left, top, right, bottom)
     }
 
     fun drawClip(

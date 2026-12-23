@@ -56,6 +56,8 @@ internal enum class MuscleSide {
 internal data class MuscleTarget(
     val group: MuscleGroup,
     val side: MuscleSide = MuscleSide.BOTH,
+    /** How hard it works at this moment, 0..1. */
+    val effort: Float = 1f,
 ) {
     fun mirrored() = copy(side = side.mirrored())
 }
@@ -231,7 +233,7 @@ internal class FigureMuscleWeights(asset: FigureAsset) {
             }
             for (v in 0 until vertexCount) {
                 if ((sideBits[v].toInt() and mask) == 0) continue
-                val w = weights[base + v]
+                val w = weights[base + v] * target.effort
                 if (w > out[v]) out[v] = w
             }
         }
@@ -284,8 +286,8 @@ internal class FigureMuscleWeights(asset: FigureAsset) {
             // Upper trapezius: the slope from the neck to the shoulder, plus the sides of the neck.
             Shape(
                 MuscleGroup.NECK_TRAPS, NECK or TORSO,
-                Belly(0.085f, 1.515f, -0.035f, 0.090f, 0.070f, 0.080f),
-                Belly(0.035f, 1.575f, -0.020f, 0.045f, 0.060f, 0.055f),
+                Belly(0.085f, 1.515f, -0.025f, 0.095f, 0.070f, 0.095f),
+                Belly(0.040f, 1.575f, -0.010f, 0.050f, 0.065f, 0.065f),
             ),
             // Deltoid: the cap over the shoulder joint, tapering to its insertion part-way down the arm.
             Shape(
@@ -308,13 +310,13 @@ internal class FigureMuscleWeights(asset: FigureAsset) {
             // Latissimus dorsi: the wide V from under the armpit down the sides of the back.
             Shape(
                 MuscleGroup.LATS, TORSO or UPPER_ARM,
-                Belly(0.115f, 1.250f, -0.065f, 0.065f, 0.130f, 0.070f),
-                Belly(0.155f, 1.355f, -0.045f, 0.055f, 0.070f, 0.075f),
+                Belly(0.115f, 1.250f, -0.065f, 0.075f, 0.145f, 0.080f),
+                Belly(0.155f, 1.355f, -0.045f, 0.060f, 0.080f, 0.080f),
             ),
             // Erector spinae: two columns either side of the lower spine.
             Shape(
                 MuscleGroup.LOWER_BACK, TORSO or HIPS,
-                Belly(0.036f, 1.120f, -0.062f, 0.036f, 0.150f, 0.060f, facing = -1),
+                Belly(0.042f, 1.120f, -0.058f, 0.050f, 0.150f, 0.064f, facing = -1),
             ),
             // Rectus abdominis: two columns either side of the midline, from the ribs to the pelvis.
             Shape(
@@ -345,28 +347,33 @@ internal class FigureMuscleWeights(asset: FigureAsset) {
             // Gluteus maximus.
             Shape(
                 MuscleGroup.GLUTES, HIPS or THIGH or TORSO,
-                Belly(0.085f, 0.890f, -0.080f, 0.100f, 0.110f, 0.075f, facing = -1),
+                Belly(0.085f, 0.890f, -0.080f, 0.110f, 0.120f, 0.085f, facing = -1),
+                Belly(0.140f, 0.895f, -0.055f, 0.065f, 0.095f, 0.070f),
             ),
             // Gluteus medius and tensor fasciae latae: the outside of the hip.
             Shape(
                 MuscleGroup.OUTER_HIPS, HIPS or THIGH,
-                Belly(0.165f, 0.925f, -0.005f, 0.050f, 0.090f, 0.085f),
+                Belly(0.165f, 0.925f, 0.000f, 0.075f, 0.125f, 0.105f),
+                Belly(0.145f, 0.930f, 0.070f, 0.062f, 0.095f, 0.068f),
             ),
             // Iliopsoas and the top of rectus femoris, in the crease at the front of the hip.
             Shape(
                 MuscleGroup.HIP_FLEXORS, HIPS or THIGH or TORSO,
                 Belly(0.095f, 0.915f, 0.110f, 0.060f, 0.080f, 0.050f, facing = 1),
+                Belly(0.108f, 0.815f, 0.092f, 0.060f, 0.125f, 0.070f, facing = 1),
             ),
             // Quadriceps: the front and outside of the thigh, with the teardrop of vastus medialis above the knee.
             Shape(
                 MuscleGroup.QUADS, THIGH,
-                Belly(0.118f, 0.745f, 0.085f, 0.072f, 0.195f, 0.075f),
-                Belly(0.085f, 0.610f, 0.065f, 0.042f, 0.065f, 0.045f),
+                Belly(0.115f, 0.790f, 0.085f, 0.080f, 0.185f, 0.085f),
+                Belly(0.125f, 0.670f, 0.060f, 0.070f, 0.150f, 0.085f),
+                Belly(0.085f, 0.610f, 0.060f, 0.050f, 0.075f, 0.055f),
             ),
             // Hamstrings: the back of the thigh.
             Shape(
                 MuscleGroup.HAMSTRINGS, THIGH,
-                Belly(0.108f, 0.735f, -0.050f, 0.068f, 0.185f, 0.060f, facing = -1),
+                Belly(0.108f, 0.770f, -0.055f, 0.075f, 0.170f, 0.070f, facing = -1),
+                Belly(0.110f, 0.645f, -0.045f, 0.065f, 0.130f, 0.065f, facing = -1),
             ),
             // Adductors: the inside of the thigh.
             Shape(

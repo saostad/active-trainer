@@ -1,9 +1,11 @@
 package com.activetrainer.game.figure
 
+import com.activetrainer.game.motion.ArmAim
 import com.activetrainer.game.motion.FootPose
 import com.activetrainer.game.motion.GuideHand
 import com.activetrainer.game.motion.GuideLimb
 import com.activetrainer.game.motion.GuideView
+import com.activetrainer.game.motion.Hold
 import com.activetrainer.game.motion.Point
 import com.activetrainer.game.motion.PoseGuide
 import kotlin.math.PI
@@ -19,6 +21,12 @@ internal class FigurePose(boneCount: Int) {
     val rotations: Array<Quat> = Array(boneCount) { Quat.IDENTITY }
     var pelvis: Vec3 = Vec3.ZERO
     var clearance: Float = 0f
+
+    fun set(o: FigurePose) {
+        o.rotations.copyInto(rotations)
+        pelvis = o.pelvis
+        clearance = o.clearance
+    }
 }
 
 /** The figure's bone hierarchy with its rest pose, and the bones the poser drives. */
@@ -62,6 +70,11 @@ internal class FigureSkeleton(val asset: FigureAsset) {
     val calf = intArrayOf(asset.bone("calf_r"), asset.bone("calf_l"))
     val foot = intArrayOf(asset.bone("foot_r"), asset.bone("foot_l"))
     val ball = intArrayOf(asset.bone("ball_r"), asset.bone("ball_l"))
+
+    /** Per side, every bone from the upper arm to the fingertips. */
+    val armBones = Array(2) { side ->
+        order.filter { bone -> generateSequence(bone) { asset.bones[it].parent.takeIf { parent -> parent >= 0 } }.any { it == upperArm[side] } }.toIntArray()
+    }
 
     /**
      * How far each bone trails the trunk when the figure moves from one pose to another, 0 (hips and lower back) to
@@ -219,7 +232,94 @@ internal object FigurePoser {
     private val FINGER_SPREAD = floatArrayOf(13f, 2f, -9f, -19f)
     private const val THUMB_SPREAD = 24f
 
+    /** [guide] on the figure's bones, standing on its feet when it has a [PoseGuide.stance]. */
     fun fromGuide(skeleton: FigureSkeleton, guide: PoseGuide, out: FigurePose) {
+        if (guide.stance != null) return out.set(Footing.stand(skeleton, guide).pose)
+        solve(skeleton, guide, out)
+        holdArms(skeleton, guide, out)
+    }
+
+    /** Brings each hand of [pose] that holds a part of the body to it, now that the rest of the body is in place. */
+    fun holdArms(skeleton: FigureSkeleton, guide: PoseGuide, pose: FigurePose) {
+        val holds = arrayOf(guide.leftArm.aim, guide.rightArm.aim).map { it as? ArmAim.Holding }
+        if (holds.all { it == null }) return
+        val g = FloatArray(skeleton.boneCount * 16)
+        skeleton.globals(pose, g)
+        fun at(bone: Int) = Mat4.translation(g, bone * 16)
+        fun turned(bone: Int, v: Vec3): Vec3 {
+            val l = skeleton.restRotation[bone].conjugate().rotate(v)
+            val o = bone * 16
+            return Vec3(
+                g[o] * l.x + g[o + 4] * l.y + g[o + 8] * l.z,
+                g[o + 1] * l.x + g[o + 5] * l.y + g[o + 9] * l.z,
+                g[o + 2] * l.x + g[o + 6] * l.y + g[o + 10] * l.z,
+            )
+        }
+        val ways = Array(2) { s ->
+            val hold = holds[s] ?: return@Array null
+            val outward = if (s == 0) -1f else 1f
+            val offset = Vec3(hold.offset.x * outward, hold.offset.y, hold.offset.z)
+            val hand = when (hold.on) {
+                Hold.HEAD -> at(skeleton.head) + turned(skeleton.head, offset)
+                Hold.SAME_KNEE -> at(skeleton.calf[s]) + offset
+                Hold.OTHER_KNEE -> at(skeleton.calf[1 - s]) + offset
+                Hold.SAME_ANKLE -> at(skeleton.foot[s]) + offset
+                Hold.OTHER_FOOT -> at(skeleton.ball[1 - s]) + offset
+                Hold.HIPS -> at(skeleton.pelvis) + offset
+            }
+            val shoulder = at(skeleton.upperArm[s])
+            val upper = (at(skeleton.lowerArm[s]) - shoulder).length
+            val lower = (at(skeleton.hand[s]) - at(skeleton.lowerArm[s])).length
+            val axis = (hand - shoulder).normalized()
+            val d = (hand - shoulder).length.coerceIn(kotlin.math.abs(upper - lower) + 0.02f, (upper + lower) * 0.998f)
+            val pole = turned(skeleton.spine.last(), Vec3(hold.elbow.x * outward, hold.elbow.y, hold.elbow.z))
+            val aside = (pole - axis * pole.dot(axis)).normalized()
+            val along = (upper * upper + d * d - lower * lower) / (2f * d)
+            val way = (axis * along + aside * sqrt((upper * upper - along * along).coerceAtLeast(0f))).normalized()
+            ArmAim.Along(way, (axis * d - way * upper).normalized())
+        }
+        val held = FigurePose(skeleton.boneCount)
+        solve(skeleton, guide, held, ways)
+        for (s in 0..1) if (ways[s] != null) for (bone in skeleton.armBones[s]) pose.rotations[bone] = held.rotations[bone]
+    }
+
+    /** The pose [t] of the way from [from] to [to]; [a] and [b] are scratch. */
+    fun between(skeleton: FigureSkeleton, from: PoseGuide, to: PoseGuide, t: Float, a: FigurePose, b: FigurePose, out: FigurePose) {
+        fromGuide(skeleton, from, a)
+        fromGuide(skeleton, to, b)
+        slerp(a, b, t, out, skeleton.followLag)
+        for (s in 0..1) foldArm(skeleton, s, if (s == 0) from.leftArm else from.rightArm, if (s == 0) to.leftArm else to.rightArm, t, a, b, out)
+        if (from.stance != null && to.stance != null) {
+            Footing.between(skeleton, Footing.stand(skeleton, from), Footing.stand(skeleton, to), t, out)
+        }
+    }
+
+    /** An arm coming up from the side to the chest bends at the elbow first and only then turns in, and goes back the same way. */
+    private fun foldArm(skeleton: FigureSkeleton, s: Int, from: GuideLimb, to: GuideLimb, t: Float, a: FigurePose, b: FigurePose, out: FigurePose) {
+        val up = when {
+            from.hangs && to.foldedIn -> t
+            to.hangs && from.foldedIn -> 1f - t
+            else -> return
+        }
+        val bend = 1f - (1f - up) * (1f - up)
+        val turn = up * up
+        fun along(bone: Int, share: Float) {
+            out.rotations[bone] = Quat.slerp(a.rotations[bone], b.rotations[bone], if (from.hangs) share else 1f - share)
+        }
+        along(skeleton.upperArm[s], turn)
+        along(skeleton.lowerArm[s], bend)
+    }
+
+    private val GuideLimb.hangs get() = joint.y - start.y > 0.35f && end.y - joint.y > 0.35f
+
+    /** The forearm across the front of the body. */
+    private val GuideLimb.foldedIn get() = joint.y > start.y && end.y - joint.y < 0.12f && kotlin.math.abs(end.x) < kotlin.math.abs(joint.x)
+
+    /** The limbs of [guide] around its hips, as drawn. */
+    fun solve(skeleton: FigureSkeleton, guide: PoseGuide, out: FigurePose) = solve(skeleton, guide, out, null)
+
+    /** [ways] gives an arm's true directions in the figure's own space, by side. */
+    private fun solve(skeleton: FigureSkeleton, guide: PoseGuide, out: FigurePose, ways: Array<ArmAim.Along?>?) {
         val bones = skeleton.asset.bones
         val view = guide.view
         fun aim(dx: Float, dy: Float, flatLength: Float, forward: Float) = when (view) {
@@ -281,8 +381,11 @@ internal object FigurePoser {
         fun legMotion(side: Int) = if (side == 0) motion?.left else motion?.right
         for (side in 0..1) {
             val arm = arms[side]
-            targets[skeleton.upperArm[side]] = arm.upper(UPPER_ARM * ARM_FLAT, 1f)
-            targets[skeleton.lowerArm[side]] = arm.lower(FOREARM * ARM_FLAT, 1f)
+            val outward = if (side == 0) -1f else 1f
+            fun Vec3.placed() = Vec3(x * outward, y, z).normalized()
+            val along = arm.aim as? ArmAim.Along
+            targets[skeleton.upperArm[side]] = ways?.get(side)?.upper ?: along?.upper?.placed() ?: arm.upper(UPPER_ARM * ARM_FLAT, 1f)
+            targets[skeleton.lowerArm[side]] = ways?.get(side)?.lower ?: along?.lower?.placed() ?: arm.lower(FOREARM * ARM_FLAT, 1f)
             val leg = legs[side]
             val thigh = legMotion(side)?.thigh ?: leg.upper(THIGH * LEG_FLAT, 1f)
             targets[skeleton.thigh[side]] = thigh
@@ -310,6 +413,9 @@ internal object FigurePoser {
                     var r = (spineSteps[spineIdx] * base).normalized()
                     if (guide.torsoYaw != 0f) {
                         r = (Quat.axisAngle(trunkAxis, radians(guide.torsoYaw * SPINE_WEIGHTS[spineIdx])) * r).normalized()
+                    }
+                    if (guide.sideBend != 0f) {
+                        r = (Quat.axisAngle(Vec3(1f, 0f, 0f).cross(trunkAxis).normalized(), radians(-guide.sideBend * SPINE_WEIGHTS[spineIdx])) * r).normalized()
                     }
                     r
                 }
@@ -341,8 +447,12 @@ internal object FigurePoser {
                     if (leg == null) poseFoot(base, skeleton, side, feet[side], footFlat[side])
                     else Quat.axisAngle(Vec3(1f, 0f, 0f), radians(leg.ankle)) * skeleton.restRotation[b]
                 }
-                b == skeleton.ball[0] -> poseBall(base, global[skeleton.foot[0]]!!, skeleton, 0, feet[0])
-                b == skeleton.ball[1] -> poseBall(base, global[skeleton.foot[1]]!!, skeleton, 1, feet[1])
+                b == skeleton.ball[0] || b == skeleton.ball[1] -> {
+                    val side = skeleton.ball.indexOf(b)
+                    // Toes tucked under a solved leg lie level on the floor.
+                    if (legMotion(side) != null && feet[side] == FootPose.TUCKED_TOES) skeleton.restRotation[b]
+                    else poseBall(base, global[skeleton.foot[side]]!!, skeleton, side, feet[side])
+                }
                 else -> base
             }
             global[b] = rotation

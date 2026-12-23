@@ -123,6 +123,8 @@ class DemoFigureTest {
             )
             for ((limbName, limb) in limbs) {
                 val (guideLimb, upper, lower) = limb
+                // An aimed arm goes where its hand belongs, not where the flat drawing puts it.
+                if (guideLimb.aim != null) continue
                 val end = if (upper in skeleton.upperArm) skeleton.hand else skeleton.foot
                 val endBone = end[if (upper == skeleton.upperArm[0] || upper == skeleton.thigh[0]) 0 else 1]
                 assertSameDirection("$name $limbName upper", guideLimb.start, guideLimb.joint, at(upper), at(lower), guide.view)

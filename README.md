@@ -62,7 +62,7 @@ The [reusable 3D library](models/README.md) includes a standalone [athlete.glb](
 named movements. The session panel plays the next movement beside its name, including during rest.
 
 Every exercise is demonstrated by a shaded 3D mannequin, drawn on the device and posed from the same
-guide the form checks use. Limbs turn green or amber with the live form status. Jumping Jacks plays a
+guide the form checks use. The muscles under load at each moment turn red, on the figure and on the body map. Limbs turn green or amber with the live form status. Jumping Jacks plays a
 motion-capture clip. The figure is built from the CC0 [MakeHuman / MPFB2](https://github.com/makehumancommunity/mpfb2)
 base mesh and rig by `blender --background --python tools/figure/build_athlete.py`; the clip is CC0 from
 [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app) (commit `342da14`). It is drawn with OpenGL ES 3,

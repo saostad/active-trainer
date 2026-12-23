@@ -9,6 +9,7 @@ import com.activetrainer.game.figure.DemoFigure
 import com.activetrainer.game.figure.ExerciseMuscles
 import com.activetrainer.game.figure.FigureRenderer
 import com.activetrainer.game.figure.HandCloseUp
+import com.activetrainer.game.figure.Vec3
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.sin
@@ -27,6 +28,21 @@ internal data class LimbMatchStatus(
     val allMatched: Boolean get() = leftArm && rightArm && leftLeg && rightLeg && torso
 }
 
+/** A part of the body a hand can rest on or reach for, seen from the arm it belongs to. */
+internal enum class Hold { HEAD, SAME_KNEE, OTHER_KNEE, SAME_ANKLE, OTHER_FOOT, HIPS }
+
+/**
+ * Where an arm really goes when its flat drawing cannot say, as (out from the body's middle, up, ahead), so it reads the
+ * same for either arm. Demonstrations only; the form checks look at the drawing.
+ */
+internal sealed interface ArmAim {
+    /** The upper arm and the forearm point these ways. */
+    data class Along(val upper: Vec3, val lower: Vec3) : ArmAim
+
+    /** The wrist rests [offset] metres from [on] (from the head as it is turned), the elbow pointing [elbow] from the chest. */
+    data class Holding(val on: Hold, val offset: Vec3, val elbow: Vec3) : ArmAim
+}
+
 /**
  * One arm or leg of a demo pose: shoulder or hip, elbow or knee, wrist or ankle. Seen from the front, a segment drawn
  * shorter than its full length points toward the viewer, unless [upperBack] or [lowerBack] sends it away: a thigh
@@ -39,12 +55,13 @@ internal data class GuideLimb(
     val upperBack: Boolean = false,
     val lowerBack: Boolean = false,
     val lowerForward: Boolean = false,
+    val aim: ArmAim? = null,
 ) {
-    fun mirrored() = GuideLimb(start.mirrored(), joint.mirrored(), end.mirrored(), upperBack, lowerBack, lowerForward)
+    fun mirrored() = GuideLimb(start.mirrored(), joint.mirrored(), end.mirrored(), upperBack, lowerBack, lowerForward, aim)
 
     fun lerp(to: GuideLimb, t: Float): GuideLimb {
         val near = if (t < 0.5f) this else to
-        return GuideLimb(start.lerp(to.start, t), joint.lerp(to.joint, t), end.lerp(to.end, t), near.upperBack, near.lowerBack, near.lowerForward)
+        return GuideLimb(start.lerp(to.start, t), joint.lerp(to.joint, t), end.lerp(to.end, t), near.upperBack, near.lowerBack, near.lowerForward, near.aim)
     }
 
     fun matches(start: Point, joint: Point?, end: Point?, tolerance: Float): Boolean {
@@ -147,6 +164,15 @@ internal data class PoseGuide(
     val leftFoot: FootPose = FootPose.AUTO,
     val rightFoot: FootPose = FootPose.AUTO,
     val motion: BodyMotion? = null,
+    /**
+     * The pose whose feet this one stands on: they stay on the floor there, and a foot moves only when this pose steps
+     * or lifts it. Demonstrations only; the form checks never look at it.
+     */
+    val stance: PoseGuide? = null,
+    /** What the figure leans on, drawn with it. */
+    val prop: StageProp? = null,
+    /** Degrees the spine bends sideways over still hips, positive toward the screen-right arm. For poses drawn side-on. */
+    val sideBend: Float = 0f,
 ) {
     fun mirrored() = PoseGuide(
         rightArm.mirrored(), leftArm.mirrored(), rightLeg.mirrored(), leftLeg.mirrored(),
@@ -160,6 +186,9 @@ internal data class PoseGuide(
         shoulderLift = shoulderLift,
         leftFoot = rightFoot,
         rightFoot = leftFoot,
+        motion = motion?.mirrored(),
+        prop = prop,
+        sideBend = -sideBend,
     )
 
     fun lerp(to: PoseGuide, t: Float): PoseGuide = PoseGuide(
@@ -180,6 +209,8 @@ internal data class PoseGuide(
         shoulderLift = shoulderLift + (to.shoulderLift - shoulderLift) * t,
         leftFoot = if (t < 0.5f) leftFoot else to.leftFoot,
         rightFoot = if (t < 0.5f) rightFoot else to.rightFoot,
+        prop = prop ?: to.prop,
+        sideBend = sideBend + (to.sideBend - sideBend) * t,
     )
 
     /**
@@ -359,9 +390,14 @@ internal data class PoseGuide(
             canvas, this, to, t, x - shift * size, y + FLOOR * (scale - size), size, color,
             status, pulsePhase, clip, clipCycles, muscles, musclePulse, yawOverrideDegrees,
         )
-        if (arrows && clip == null && this !== to) {
-            DemoFigure.drawArrows(canvas, this, to, t, x - shift * size, y + FLOOR * (scale - size), size, yawOverrideDegrees)
-        }
+        if (arrows && clip == null && this !== to) drawArrows(canvas, to, t, x, y, scale, yawOverrideDegrees)
+    }
+
+    /** Points out where the figure of [drawBlend] goes next, [done] of the way to [to]. */
+    fun drawArrows(canvas: Canvas, to: PoseGuide, done: Float, x: Float, y: Float, scale: Float, yaw: Float?) {
+        val size = if (onFloor || to.onFloor) scale * FLOOR_ZOOM else scale
+        val shift = centreShift + (to.centreShift - centreShift) * done
+        DemoFigure.drawArrows(canvas, this, to, done, x - shift * size, y + FLOOR * (scale - size), size, yaw)
     }
 
     /** Seated stretches, side views and poses with the trunk closer to level than upright. */
@@ -412,8 +448,8 @@ internal data class PoseGuide(
         /** Solved Anjali Mudra (palms pressed together in front of heart center, fingers pointing up). */
         val PRAYER_LEFT_ARM = GuideLimb(shoulder, Point(-0.566f, -0.857f), Point(-0.171f, -0.784f))
         val PRAYER_RIGHT_ARM = GuideLimb(shoulder.mirrored(), Point(0.572f, -0.847f), Point(0.171f, -0.784f))
-        val PRAYER_LEFT_HAND = GuideHand(bend = 100.2f, palm = com.activetrainer.game.figure.Vec3(-0.184f, -0.983f, 0f), tilt = -0.6f, thumb = -0.3f)
-        val PRAYER_RIGHT_HAND = GuideHand(bend = 98.5f, palm = com.activetrainer.game.figure.Vec3(0.155f, -0.988f, 0f), tilt = -4.9f, thumb = -0.3f)
+        val PRAYER_LEFT_HAND = GuideHand(bend = 100.2f, palm = Vec3(-0.184f, -0.983f, 0f), tilt = -0.6f, thumb = -0.3f)
+        val PRAYER_RIGHT_HAND = GuideHand(bend = 98.5f, palm = Vec3(0.155f, -0.988f, 0f), tilt = -4.9f, thumb = -0.3f)
 
         val HIGH = PoseGuide(raised, raised.mirrored(), stand, stand.mirrored())
             .withHands(GuideHand.OPEN.copy(palm = GuideHand.SCREEN_RIGHT))

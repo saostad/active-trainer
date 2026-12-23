@@ -431,10 +431,11 @@ internal class CircuitGame(
         val breath = computeBreathState(logic.stageElapsedMs, breathMs)
         val shown = frame.shownKey
         val waterBreak = isRest && step.rest == CircuitRest.WATER_BREAK
-        val muscles = when {
+        val moving = if (isRest) null else move.demoAt(logic.stageElapsedMs)
+        val figure = when {
             waterBreak -> null
-            isRest && step.rest == CircuitRest.MARCH -> ExerciseMusclesLibrary.forCircuit(CircuitMove.MARCH)
-            else -> ExerciseMusclesLibrary.forCircuit(move)
+            isRest && step.rest == CircuitRest.MARCH -> CircuitMove.MARCH.demoAt(logic.stageElapsedMs)
+            else -> moving ?: move.opening()
         }
         val pulsePhase = ambientClockMs / figurePulseMs * (2f * PI.toFloat())
         val card = CoachCard(
@@ -474,7 +475,7 @@ internal class CircuitGame(
                 step.rest == CircuitRest.GET_READY -> CoachStep(1, move.stepCount, move.caption(move.keys.first().caption))
                 else -> null
             },
-            muscles = muscles,
+            muscles = figure?.muscles,
             musclePulse = 0.5f + 0.5f * kotlin.math.sin(pulsePhase),
         )
         val status = if (!isRest && move.count == CircuitCount.HOLD) {
@@ -482,17 +483,15 @@ internal class CircuitGame(
         } else {
             null
         }
-        val moving = if (isRest) null else move.demoAt(logic.stageElapsedMs)
         coachStage.draw(canvas, card, voice, move.moveKey, pulsePhase, moving = moving) { c, cx, cy, scale ->
             when {
                 moving != null -> moving.draw(c, shapes, cx, cy, scale, pulsePhase, status)
-                waterBreak -> {
+                figure == null -> {
                     paint.color = ColorUtils.setAlphaComponent(Studio.CALM, (24 + breath.level * 40).toInt())
                     c.drawCircle(cx, cy - scale * 0.6f, scale * (0.9f + breath.level * 0.5f), paint)
                     WorkoutGuides.BREATHE_EXHALE.drawBlend(c, shapes, WorkoutGuides.BREATHE_INHALE, breath.level, cx, cy, scale, Studio.FIGURE, pulsePhase = pulsePhase)
                 }
-                step.rest == CircuitRest.MARCH -> CircuitMove.MARCH.demoAt(logic.stageElapsedMs).draw(c, shapes, cx, cy, scale, pulsePhase)
-                else -> move.keys.first().guide.draw(c, shapes, cx, cy, scale, Studio.FIGURE, pulsePhase = pulsePhase, muscles = muscles)
+                else -> figure.draw(c, shapes, cx, cy, scale, pulsePhase)
             }
         }
         fx.draw(canvas)
@@ -647,6 +646,20 @@ internal class CircuitGame(
             return
         }
 
+        if (galleryGroup.startsWith("moves", ignoreCase = true)) {
+            // One whole cycle of each move per row, as its session plays it.
+            val moves = DemoReel.of(galleryGroup.substringAfter(':', ""))
+            val rowH = GameSpace.HEIGHT / REEL_ROWS
+            moves.drop(page * REEL_ROWS).take(REEL_ROWS).forEachIndexed { row, reel ->
+                val top = row * rowH
+                for (i in 0 until columns) {
+                    reel.at(reel.durationMs * i / columns).preview(canvas, shapes, (i + 0.5f) * cellW, top + 4f, cellW - 4f, rowH - 34f, 1.5f)
+                }
+                Studio.text(canvas, "${reel.name}  ${reel.at(0).muscles.primaryNames()}", 12f, top + rowH - 8f, 20f, Studio.TEXT, Studio.Weight.MEDIUM)
+            }
+            return
+        }
+
         if (galleryGroup.equals("mistakes", ignoreCase = true)) {
             // Every family's mistake beside the right way, as the coach shows it.
             val demos = com.activetrainer.audio.CoachLines.moves.distinctBy { it.family }.mapNotNull { m -> CoachDemos.of(m.key)?.mistake?.let { m.family to it } }
@@ -693,3 +706,6 @@ internal class CircuitGame(
         }
     }
 }
+
+/** Debug gallery: moves on one page. */
+private const val REEL_ROWS = 3

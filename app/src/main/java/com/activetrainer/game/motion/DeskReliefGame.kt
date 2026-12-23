@@ -618,7 +618,8 @@ internal class DeskReliefGame(
             return
         }
         val breath = computeBreathState(logic.stageElapsedMs, breathMs)
-        val muscles = if (breathing) null else ExerciseMusclesLibrary.forDesk(ex)
+        val moving = if (isRest || coached != null) null else ex.demoAt(logic.stageElapsedMs, handHoldMs)
+        val muscles = if (breathing) null else moving?.muscles ?: ExerciseMusclesLibrary.forDesk(ex)
         val pulsePhase = handPulse
         val musclePulse = 0.5f + 0.5f * kotlin.math.sin(pulsePhase)
         val card = CoachCard(
@@ -672,17 +673,16 @@ internal class DeskReliefGame(
         val hands: ((Canvas, Float, Float, Float, Float) -> Unit)? =
             if (coached == null || coachedFrame == null || focus == null) null
             else { c, l, t, r, b -> handStage.draw(c, coached.demo, coachedFrame, l, t, r, b, pulsePhase) }
-        val moving = if (isRest || coached != null) null else ex.demoAt(logic.stageElapsedMs, handHoldMs)
         val figure = { c: Canvas, cx: Float, cy: Float, scale: Float ->
             if (breathing) {
                 paint.color = ColorUtils.setAlphaComponent(Studio.CALM, (24 + breath.level * 40).toInt())
                 c.drawCircle(cx, cy - scale * 0.6f, scale * (0.9f + breath.level * 0.5f), paint)
                 WorkoutGuides.BREATHE_EXHALE.drawBlend(c, shapes, WorkoutGuides.BREATHE_INHALE, breath.level, cx, cy, scale, Studio.FIGURE, status = status, pulsePhase = pulsePhase, muscles = muscles)
-            } else if (focus != null || isRest || ex.guideA == ex.guideB) {
+            } else if (focus != null) {
                 // Keep exact solved 2D->3D trajectory for hand-contact close-ups so fingers touch with millimeter precision.
                 guide.draw(c, shapes, cx, cy, scale, Studio.FIGURE, status = status, pulsePhase = pulsePhase, muscles = muscles)
             } else {
-                (moving ?: ex.demoAt(logic.stageElapsedMs, handHoldMs)).draw(c, shapes, cx, cy, scale, pulsePhase, status)
+                (moving ?: ex.opening()).draw(c, shapes, cx, cy, scale, pulsePhase, status)
             }
         }
         // The hand coach shows its own words with its own hands.

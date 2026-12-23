@@ -17,6 +17,8 @@ internal data class LegMotion(val thigh: Vec3, val shin: Vec3, val ankle: Float)
         return GuideLimb(hip, knee, Point(knee.x + shin.x * 0.86f, knee.y - shin.y * 0.86f))
     }
 
+    fun mirrored() = LegMotion(thigh.copy(x = -thigh.x), shin.copy(x = -shin.x), ankle)
+
     companion object {
         /** Two-link inverse kinematics in the sagittal plane. Lengths are the athlete's bind offsets in metres. */
         fun reach(forward: Float, down: Float, ankle: Float): LegMotion {
@@ -49,7 +51,9 @@ internal data class BodyMotion(
     val shift: Float = 0f,
     val depth: Float = 0f,
     val clearance: Float = 0f,
-)
+) {
+    fun mirrored() = copy(left = right.mirrored(), right = left.mirrored(), shift = -shift)
+}
 
 /** One full left/right cycle. The arms swing opposite the knee and the heel folds before the knee rises. */
 internal enum class Stride(private val knee: Float, private val heel: Float, private val flight: Float) {
@@ -63,7 +67,7 @@ internal enum class Stride(private val knee: Float, private val heel: Float, pri
         val angle = phase * 2f * PI.toFloat()
         val swing = cos(angle)
         val passing = sin(angle)
-        val shift = (if (flight == 0f) 0.075f else 0.042f) * swing
+        val shift = (if (flight == 0f) 0.10f else 0.042f) * swing
         val airborne = ((abs(passing) - 0.78f) / 0.22f).coerceAtLeast(0f)
         fun leg(drive: Float, recovery: Float): LegMotion {
             val lift = drive.coerceAtLeast(0f)
@@ -72,7 +76,7 @@ internal enum class Stride(private val knee: Float, private val heel: Float, pri
             val bend = load * (1f - lift)
             return LegMotion.stride(
                 bend + knee * lift, -bend - heel * fold,
-                20f * fold + (if (flight > 0f) 10f * airborne else 0f),
+                (if (flight == 0f) 6f else 20f) * fold + (if (flight > 0f) 10f * airborne else 0f),
                 -shift / 0.91f,
             )
         }
@@ -109,35 +113,6 @@ internal fun ropePose(phase: Float): PoseGuide {
     ).withHands(GuideHand.FIST_IN.copy(bend = 18f * sin(angle), tilt = 12f * cos(angle)))
 }
 
-/** During a burpee the hands carry the body while the feet travel under it. Interpolating knee
- * rotations alone would sweep both feet through the floor and lift the hands off the mat. */
-internal fun MoveDemo.burpee(): MoveDemo {
-    fun PoseGuide.extension(near: Boolean) = when (this) {
-        CircuitPoses.PLANK -> 1f
-        CircuitPoses.CROUCH_STEP_BACK -> if (near) 1f else 0f
-        else -> 0f
-    }
-    // Raise the hips as the knees pass beneath them, leaving the wrists under the shoulders.
-    val moving = from !== to && from !== CircuitPoses.SIDE_STAND && to !== CircuitPoses.SIDE_STAND
-    val rise = if (moving) 0.16f * 4f * blend * (1f - blend) else 0f
-    fun leg(near: Boolean): LegMotion {
-        val start = from.extension(near)
-        val end = to.extension(near)
-        val reach = start + (end - start) * blend
-        val step = 4f * reach * (1f - reach)
-        val plank = from.extension(false) + (to.extension(false) - from.extension(false)) * blend
-        return LegMotion.reach(0.25f - 1.11f * reach, 0.29f + rise + 0.05f * plank - 0.09f * reach - 0.075f * step, 60f * reach)
-    }
-    val support = BodyMotion(leg(true), leg(false))
-    fun GuideLimb.planted(): GuideLimb {
-        fun Point.lower() = copy(y = y + rise / 0.47f)
-        return copy(start = start.lower(), joint = joint.lower(), end = end.lower())
-    }
-    fun PoseGuide.supported() = if (this === CircuitPoses.SIDE_STAND) this else
-        copy(leftArm = leftArm.planted(), rightArm = rightArm.planted(), motion = support)
-    return copy(from = from.supported(), to = to.supported())
-}
-
 /** Both feet stay in a staggered stance throughout a split squat. The back heel stays raised. */
 internal fun splitSquat(bend: Float): BodyMotion {
     val drop = 0.79f - 0.28f * bend
@@ -149,55 +124,14 @@ internal fun splitSquat(bend: Float): BodyMotion {
     )
 }
 
-/** Walk the hands out one at a time. Set the hip height from the planted arm and solve
- * the legs underneath the trunk, keeping the toes in contact through the fold. */
-internal fun MoveDemo.armWalk(): MoveDemo {
-    // Anchor both ankles on the back half of the mat. Move the hips forward as
-    // the legs extend instead of sliding both feet behind a stationary pelvis.
-    val anchor = -0.43f
-    if (from === CircuitPoses.SIDE_STAND || to === CircuitPoses.SIDE_STAND) {
-        fun PoseGuide.anchored(): PoseGuide {
-            val standing = this === CircuitPoses.SIDE_STAND
-            val leg = if (standing) LegMotion.stride(1f, -1f, 0f) else LegMotion.stride(20f, -22f, 0f)
-            return copy(motion = BodyMotion(leg, leg, depth = if (standing) anchor else anchor + 0.03f))
-        }
-        return copy(from = from.anchored(), to = to.anchored())
-    }
-    val t = if (from === CircuitPoses.FOLD) blend else 1f - blend
-    val angle = (32f + 72f * t) * PI.toFloat() / 180f
-    val shoulder = Point(sin(angle), cos(angle))
-    val swing = sin(2f * PI.toFloat() * t)
-    fun arm(lift: Float): GuideLimb {
-        val flex = lift.coerceAtLeast(0f).let { it * it }
-        return GuideLimb(shoulder, Point(shoulder.x - 0.25f * flex, shoulder.y + 0.48f),
-            Point(shoulder.x + 0.14f * flex, shoulder.y + 0.97f - 0.24f * flex))
-    }
-    // Counter-rotate the lifted wrist so the palm keeps facing the mat.
-    fun palm(arm: GuideLimb): GuideHand {
-        val pitch = atan2(arm.end.x - arm.joint.x, arm.end.y - arm.joint.y)
-        return GuideHand.FLOOR_PALM.copy(bend = GuideHand.FLOOR_PALM.bend - pitch * 180f / PI.toFloat())
-    }
-    val left = arm(swing)
-    val right = arm(-swing)
-    val drop = 0.46f + 0.43f * cos(angle) - 0.09f * t - 0.04f * sin(PI.toFloat() * t)
-    val length = 0.825f + 0.08f * t
-    val reach = sqrt(length * length - drop * drop)
-    val leg = LegMotion.reach(-reach, drop, 60f * t)
-    val pose = CircuitPoses.FOLD.lerp(CircuitPoses.PLANK, t).copy(
-        leftArm = left, rightArm = right, leftHand = palm(left), rightHand = palm(right),
-        pelvisPitch = 104f - 55f * t,
-        motion = BodyMotion(leg, leg, depth = anchor + reach),
-    )
-    return copy(from = pose, to = pose, blend = 0f)
-}
-
 /** Alternate heel curls through a brief double support without freezing at the top. */
 internal fun MoveDemo.heelCurl(phase: Float, punches: Boolean): MoveDemo {
     val swing = cos(phase * 2f * PI.toFloat())
-    val shift = 0.075f * swing
+    val shift = 0.10f * swing
     fun leg(drive: Float): LegMotion {
         val curl = drive.coerceAtLeast(0f)
-        return LegMotion.stride(6f - 11f * curl, -6f - 108f * curl, 108f * curl, -shift / 0.91f)
+        // The toes come up as the foot leaves the floor, so they clear it.
+        return LegMotion.stride(6f + 8f * sin(PI.toFloat() * curl) - 11f * curl, -6f - 108f * curl, 108f * curl - 30f * sin(PI.toFloat() * curl), -shift / 0.91f)
     }
     val rest = if (punches) CircuitPoses.GUARD else CircuitPoses.ARMS_FORWARD.withHands(GuideHand.FIST_IN)
     val peak = if (punches) CircuitPoses.HAMSTRING_PUNCH else CircuitPoses.HEEL_UP

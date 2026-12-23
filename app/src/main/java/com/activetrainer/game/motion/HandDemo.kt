@@ -26,13 +26,15 @@ internal class HandStop(
      * through an arc that would otherwise dip into it.
      */
     val lift: Float = 0f,
+    /** How hard the muscles of the hands and forearms work in this pose, 0..1. */
+    val load: Float = 1f,
 )
 
 /** How the close view looks at the hands: the figure turned [yaw] degrees and seen from [pitch] degrees above. */
 internal data class HandCamera(val yaw: Float, val pitch: Float)
 
-/** One moment of a hand demonstration. [effort] is how hard the hands push or pull the way [force] says, 0..1. */
-internal data class HandFrame(val guide: PoseGuide, val step: Int, val force: HandForce? = null, val effort: Float = 0f)
+/** One moment of a hand demonstration. [effort] is how hard the hands push or pull the way [force] says, 0..1, and [load] how hard their muscles work. */
+internal data class HandFrame(val guide: PoseGuide, val step: Int, val force: HandForce? = null, val effort: Float = 0f, val load: Float = 0f)
 
 /** A name for one step of a hand move, one or two words. */
 internal class HandStep(private val en: String, private val fa: String) {
@@ -96,12 +98,12 @@ internal class HandDemo(
     }
 
     /** Resting at stop [n]. */
-    fun holding(n: Int): HandFrame = stop(n).let { HandFrame(it.guide, it.step, it.force, if (it.force == null) 0f else 1f) }
+    fun holding(n: Int): HandFrame = stop(n).let { HandFrame(it.guide, it.step, it.force, if (it.force == null) 0f else 1f, it.load) }
 
     /** Part [t] (0..1) of the way from the entry pose to stop 0. */
     fun entering(t: Float): HandFrame {
         val first = stop(0)
-        return HandFrame(entry?.lerp(first.guide, ease(t)) ?: first.guide, first.step)
+        return HandFrame(entry?.lerp(first.guide, ease(t)) ?: first.guide, first.step, load = first.load * ease(t))
     }
 
     /** Part [t] (0..1) of the way from the stop before [n] to stop [n]. */
@@ -119,7 +121,7 @@ internal class HandDemo(
         // The step's name lights up as the hands leave the last pose, and a push builds as they arrive.
         val step = if (t < STEP_CHANGE) from.step else to.step
         val effort = if (to.force == null) 0f else ((t - EFFORT_FROM) / (1f - EFFORT_FROM)).coerceIn(0f, 1f)
-        return HandFrame(guide, step, to.force, effort)
+        return HandFrame(guide, step, to.force, effort, from.load + (to.load - from.load) * e)
     }
 
     /** The little finger leads and the index follows, as a real hand closes; negative [amount] opens index first. */
@@ -182,7 +184,7 @@ internal object HandDemos {
     private fun build(exercise: DeskExercise, holdMs: Long): HandDemo? = when (exercise) {
         DeskExercise.SPIDER_FINGER_PRESS -> HandDemo(
             listOf(
-                HandStop(HandGuides.SPIDER_WIDE, 1300L, 250L, 0, listOf(HandGuides.SPIDER_NEAR, HandGuides.SPIDER_MID)),
+                HandStop(HandGuides.SPIDER_WIDE, 1300L, 250L, 0, listOf(HandGuides.SPIDER_NEAR, HandGuides.SPIDER_MID), load = 0.2f),
                 HandStop(HandGuides.SPIDER_CLOSED, 1300L, 250L, 1, listOf(HandGuides.SPIDER_MID, HandGuides.SPIDER_NEAR)),
             ),
             spider,
@@ -190,7 +192,7 @@ internal object HandDemos {
         )
         DeskExercise.HOOK_FIST_GLIDE -> HandDemo(
             listOf(
-                HandStop(HandGuides.HOOK_HANDS, 900L, 650L, 0, ripple = -0.14f),
+                HandStop(HandGuides.HOOK_HANDS, 900L, 650L, 0, ripple = -0.14f, load = 0.55f),
                 HandStop(HandGuides.FIST_HANDS, 900L, 650L, 1, ripple = 0.14f),
             ),
             raised,
@@ -198,8 +200,8 @@ internal object HandDemos {
         )
         DeskExercise.TABLE_HOOK_PRESS -> HandDemo(
             listOf(
-                HandStop(HandGuides.TABLE_FLAT, 900L, 700L, 0, lift = 0.0135f),
-                HandStop(HandGuides.TABLE_HOOK, 900L, 150L, 1, lift = 0.0148f),
+                HandStop(HandGuides.TABLE_FLAT, 900L, 700L, 0, lift = 0.0135f, load = 0.1f),
+                HandStop(HandGuides.TABLE_HOOK, 900L, 150L, 1, lift = 0.0148f, load = 0.5f),
                 HandStop(HandGuides.TABLE_PRESS, 350L, holdMs, 2, force = HandForce.DOWN),
             ),
             onTable,
@@ -210,12 +212,12 @@ internal object HandDemos {
             listOf(
                 HandStop(
                     HandGuides.GRIP_LINKED, 1900L, 350L, 0,
-                    listOf(HandGuides.GRIP_LINKED_SWAPPED, HandGuides.GRIP_LOOSE_SWAPPED, HandGuides.GRIP_TURN, HandGuides.GRIP_LOOSE),
+                    listOf(HandGuides.GRIP_LINKED_SWAPPED, HandGuides.GRIP_LOOSE_SWAPPED, HandGuides.GRIP_TURN, HandGuides.GRIP_LOOSE), load = 0.3f,
                 ),
                 HandStop(HandGuides.GRIP_PULLED, 400L, holdMs, 1, force = HandForce.APART),
                 HandStop(
                     HandGuides.GRIP_LINKED_SWAPPED, 1900L, 350L, 2,
-                    listOf(HandGuides.GRIP_LINKED, HandGuides.GRIP_LOOSE, HandGuides.GRIP_TURN, HandGuides.GRIP_LOOSE_SWAPPED),
+                    listOf(HandGuides.GRIP_LINKED, HandGuides.GRIP_LOOSE, HandGuides.GRIP_TURN, HandGuides.GRIP_LOOSE_SWAPPED), load = 0.3f,
                 ),
                 HandStop(HandGuides.GRIP_PULLED_SWAPPED, 400L, holdMs, 1, force = HandForce.APART),
             ),
@@ -225,7 +227,7 @@ internal object HandDemos {
         )
         DeskExercise.SPREAD_AND_CLASP -> HandDemo(
             listOf(
-                HandStop(HandGuides.SPREAD_HANDS, 1300L, 900L, 0, listOf(HandGuides.CLASPING, HandGuides.LACING)),
+                HandStop(HandGuides.SPREAD_HANDS, 1300L, 900L, 0, listOf(HandGuides.CLASPING, HandGuides.LACING), load = 0.75f),
                 HandStop(HandGuides.CLASPED, 1300L, holdMs + 500L, 1, listOf(HandGuides.LACING, HandGuides.CLASPING)),
             ),
             clasp,

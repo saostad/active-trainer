@@ -26,7 +26,7 @@ internal class HandStage {
         clip.rewind()
         clip.addRoundRect(left, top, right, bottom, radius, radius, Path.Direction.CW)
         canvas.withClip(clip) {
-            val hands = DemoFigure.drawHandDemo(this, demo, frame.guide, left, top, right, bottom)
+            val hands = DemoFigure.drawHandDemo(this, demo, frame, left, top, right, bottom)
             if (hands == null) {
                 // Without the 3D figure the whole body stands in; its notice is already on screen.
                 val scale = (bottom - top) / FLAT_FIGURE_HEIGHT

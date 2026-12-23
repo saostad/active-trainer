@@ -1,13 +1,14 @@
 package com.activetrainer.game.motion
 
+import com.activetrainer.game.figure.Vec3
 import kotlin.math.cos
 import kotlin.math.sin
 
 /**
  * Demo poses for the circuit sessions, in body units around the hip centre (y down), like every [PoseGuide].
  *
- * Standing moves face the viewer: the screen-left limbs are the figure's right side, so a "right" move works the
- * screen-left limbs and its "left" twin is the mirror image. Floor moves are seen side-on ([GuideView.FACING_RIGHT]):
+ * Standing moves face the viewer like a mirror, as in every other session: the screen-left limbs are the viewer's left,
+ * so a "left" move works them and its "right" twin is the mirror image. Floor moves are seen side-on ([GuideView.FACING_RIGHT]):
  * lying on the back with the head to the screen's left, or face down and on all fours with the head to its right.
  * The side plank is seen from the front, lying on its side.
  */
@@ -56,7 +57,7 @@ internal object CircuitPoses {
     private val armGuard = GuideLimb(shoulder, Point(-0.56f, -0.70f), Point(-0.22f, -1.06f))
 
     /** A straight cross punch, thrown forward and across the centre line with a closed fist. */
-    private val armPunch = GuideLimb(shoulder, Point(-0.16f, -0.96f), Point(0.18f, -0.98f))
+    private val armPunch = GuideLimb(shoulder, Point(-0.16f, -0.96f), Point(0.18f, -0.98f), aim = ArmAim.Along(Vec3(-0.20f, -0.04f, 1f), Vec3(-0.26f, 0f, 1f)))
 
     /** A hook: the elbow up at shoulder height, the fist swinging across in front of the chin. */
     private val armHook = GuideLimb(shoulder, Point(-0.70f, -1.00f), Point(-0.24f, -1.04f))
@@ -89,6 +90,14 @@ internal object CircuitPoses {
     /** Holding the foot of a leg bent up behind, for a standing quad stretch. */
     private val armHoldFoot = GuideLimb(shoulder, Point(-0.58f, -0.54f), Point(-0.42f, -0.08f), lowerBack = true)
 
+    /** Lying down: the head resting in both hands, or the hands beside it, the elbows wide. */
+    private val headCradled = ArmAim.Holding(Hold.HEAD, Vec3(0.12f, 0.05f, -0.07f), Vec3(1f, 0.1f, 0.15f))
+    private val handsAtTemples = ArmAim.Holding(Hold.HEAD, Vec3(0.17f, 0.06f, 0.03f), Vec3(1f, 0f, -0.2f))
+
+    /** Both hands meeting the knee that comes up on the screen's left. */
+    private val armToOwnKnee = armPullDown.copy(aim = ArmAim.Holding(Hold.SAME_KNEE, Vec3(0.08f, 0.10f, 0.02f), Vec3(1f, -0.4f, 0f)))
+    private val armToOtherKnee = armPullDown.copy(aim = ArmAim.Holding(Hold.OTHER_KNEE, Vec3(0f, 0.10f, 0.02f), Vec3(1f, -0.4f, 0f)))
+
     private val legStand = GuideLimb(hip, Point(-0.25f, 0.85f), Point(-0.28f, 1.70f))
     private val legWide = GuideLimb(hip, Point(-0.52f, 0.72f), Point(-0.82f, 1.44f))
     private val legHipWidth = GuideLimb(hip, Point(-0.34f, 0.84f), Point(-0.44f, 1.68f))
@@ -109,6 +118,9 @@ internal object CircuitPoses {
 
     /** Heel kicked up behind toward the seat, thigh still pointing down. */
     private val legHeelUp = GuideLimb(hip, Point(-0.24f, 0.85f), Point(-0.26f, 0.44f), lowerBack = true)
+
+    /** The knee folded right up, for a hand to hold the foot behind the seat. */
+    private val armOnFoot = armHoldFoot.copy(aim = ArmAim.Holding(Hold.SAME_ANKLE, Vec3(0.02f, 0.07f, -0.02f), Vec3(0.5f, 0f, -1f)))
 
     /** The bent leg of a standing quad stretch: the heel pulled right up to the seat. */
     private val legQuadStretch = GuideLimb(hip, Point(-0.24f, 0.85f), Point(-0.25f, 0.20f), lowerBack = true)
@@ -154,11 +166,23 @@ internal object CircuitPoses {
         .copy(headTilt = -12f, leftFoot = FootPose.POINTED)
         .leaning(-12f)
 
+    /** The same crunch as it is shown: the knee out to the side, and the elbow come down to touch it. */
+    val SIDE_CRUNCH_SHOWN = front(
+        armElbowDown.copy(aim = ArmAim.Holding(Hold.HEAD, Vec3(0.12f, -0.03f, 0.05f), Vec3(0.35f, -1f, 0.35f))), armBehindHead.m(),
+        GuideLimb(hip, Point(-0.78f, -0.50f), Point(-0.92f, 0.28f)), legStand.m(),
+    ).withHands(behindHeadHand).copy(torsoPitch = 8f, headTilt = -10f, leftFoot = FootPose.POINTED).leaning(-31f)
+
     /** The screen-left knee lifted across to the screen-right elbow, the trunk turning toward it. */
     val CROSS_CRUNCH = front(armBehindHead, armElbowAcross.m(), legKneeAcross, legStand.m())
         .withHands(behindHeadHand)
         .copy(torsoYaw = -22f, leftFoot = FootPose.POINTED)
         .leaning(-6f)
+
+    /** The same crunch as it is shown: the elbow brought forward and down to the knee. */
+    val CROSS_CRUNCH_SHOWN = front(
+        armBehindHead, armElbowAcross.m().copy(aim = ArmAim.Holding(Hold.HEAD, Vec3(0.12f, -0.03f, 0.05f), Vec3(-0.1f, -1f, 0.6f))),
+        GuideLimb(hip, Point(-0.12f, -0.42f), Point(-0.18f, 0.36f)), legStand.m(),
+    ).withHands(behindHeadHand).copy(torsoYaw = -36f, torsoPitch = 32f, leftFoot = FootPose.POINTED).leaning(-6f)
 
     val SQUAT_TOES = front(armForward, armForward.m(), legStand, legStand.m()).withHands(GuideHand.OPEN.copy(palm = GuideHand.DOWN))
 
@@ -180,6 +204,15 @@ internal object CircuitPoses {
         .withHands(GuideHand.OPEN.copy(palm = GuideHand.DOWN))
         .copy(torsoYaw = -16f, leftFoot = FootPose.POINTED)
 
+    /** The same kick as it is shown: the leg up to the hand, the shoulder turned toward the toes. */
+    val FRONT_KICK_SHOWN = front(
+        armWide,
+        GuideLimb(shoulder.mirrored(), Point(0.12f, -0.66f), Point(-0.12f, -0.34f), aim = ArmAim.Holding(Hold.OTHER_FOOT, Vec3(0f, 0.08f, -0.08f), Vec3(1f, 0f, 0f))),
+        GuideLimb(hip, Point(-0.22f, -0.04f), Point(-0.21f, -0.08f), lowerForward = true),
+        legStand.m(),
+    ).withHands(GuideHand.OPEN.copy(palm = GuideHand.DOWN))
+        .copy(torsoYaw = -28f, torsoPitch = 28f, headPitch = -8f, leftFoot = FootPose.FLAT)
+
     val ROPE_DOWN = front(armRope, armRope.m(), legStand, legStand.m()).withHands(GuideHand.FIST_IN)
     val ROPE_UP = front(
         GuideLimb(shoulder, Point(-0.52f, -0.56f), Point(-0.72f, -0.52f)),
@@ -200,17 +233,29 @@ internal object CircuitPoses {
         torsoYaw = -16f,
     ).withHands(GuideHand.OPEN.copy(palm = GuideHand.DOWN))
 
-    val SIDE_SQUAT_WIDE = front(armChest, armChest.m(), legWide, legWide.m()).withHands(GuideHand.FIST_IN).withFeet(FootPose.TURNED_OUT)
+    /**
+     * The same lunge as it is shown: one long step straight back, the chest over the front thigh and the hand on the
+     * front toes. Seen from the front most of it points at the viewer, so the form check keeps the flat pose above.
+     */
+    val LUNGE_TOE_TOUCH_SHOWN = front(
+        GuideLimb(shoulder, Point(-0.46f, -0.62f), Point(-0.50f, -0.22f), upperBack = true, lowerBack = true),
+        GuideLimb(shoulder.mirrored(), Point(0.22f, -0.54f), Point(0.02f, -0.10f), aim = ArmAim.Holding(Hold.OTHER_FOOT, Vec3(0.02f, 0.13f, -0.06f), Vec3(1f, 0f, 0f))),
+        GuideLimb(hip, Point(-0.34f, 0.26f), Point(-0.36f, 1.08f)),
+        legLungeBack.m(),
+    ).withHands(GuideHand.OPEN.copy(palm = GuideHand.BACK))
+        .copy(torsoPitch = 98f, headPitch = -16f, rightFoot = FootPose.TUCKED_TOES)
+
+    val SIDE_SQUAT_WIDE = front(armChest, armChest.m(), legWide, legWide.m()).withHands(GuideHand.FIST_IN).withFeet(FootPose.TURNED_OUT).copy(torsoPitch = 14f)
 
     /** The hips sunk over the bent screen-left knee, the screen-right leg straight out to the side. */
-    val SIDE_SQUAT = front(armChest, armChest.m(), legLateralBent, legLateralStraight).withHands(GuideHand.FIST_IN).withFeet(FootPose.TURNED_OUT)
+    val SIDE_SQUAT = front(armChest, armChest.m(), legLateralBent, legLateralStraight).withHands(GuideHand.FIST_IN).withFeet(FootPose.TURNED_OUT).copy(torsoPitch = 14f)
 
     // Low-impact cardio.
 
     /** Arms reaching up, ready to pull down to the rising knee. */
-    val KNEE_TO_HANDS = front(armPullDown, armPullDown.m(), legKneeUp, legStand.m())
+    val KNEE_TO_HANDS = front(armToOwnKnee, armToOtherKnee.m(), legKneeUp, legStand.m())
         .withHands(GuideHand.FIST_IN)
-        .copy(leftFoot = FootPose.POINTED)
+        .copy(leftFoot = FootPose.POINTED, torsoPitch = 12f)
     val HEEL_UP = front(armRowBack, armRowBack.m(), legHeelUp, legStand.m())
         .withHands(GuideHand.FIST_IN)
         .copy(leftFoot = FootPose.POINTED)
@@ -226,8 +271,8 @@ internal object CircuitPoses {
         .leaning(4f)
 
     /** The screen-left knee driven up as that fist pulls down to meet it. */
-    val HOOK_KNEE = front(armPullDown, armGuard.m(), legKneeUp, legStand.m())
-        .copy(leftHand = GuideHand.FIST_IN, rightHand = GuideHand.FIST_FRONT, leftFoot = FootPose.POINTED)
+    val HOOK_KNEE = front(armToOwnKnee, armGuard.m(), legKneeUp, legStand.m())
+        .copy(torsoPitch = 10f, leftHand = GuideHand.FIST_IN, rightHand = GuideHand.FIST_FRONT, leftFoot = FootPose.POINTED)
 
     /** A straight punch with the screen-left fist, the other at the chin. */
     val PUNCH = front(armPunch, armGuard.m(), legHipWidth, legHipWidth.m())
@@ -271,8 +316,17 @@ internal object CircuitPoses {
         GuideLimb(hip.mirrored(), Point(0.10f, 0.84f), Point(-0.06f, 1.66f)),
     ).withHands(GuideHand.RELAXED_IN)
 
+    /** The side step as it is shown: the body stands over the foot that stepped, the other one taps beside it. */
+    val STEP_TOUCH_SHOWN = STEP_TOUCH.copy(
+        leftLeg = legStand, rightLeg = GuideLimb(hip.mirrored(), Point(0.16f, 0.83f), Point(0f, 1.64f)), rightFoot = FootPose.TIPTOE,
+    )
+
+    /** Between two side steps: both feet down, wide apart. */
+    val STEP_TOUCH_WIDE = STEP_TOUCH.lerp(STEP_TOUCH.mirrored(), 0.5f)
+        .copy(leftLeg = STEP_TOUCH.leftLeg, rightLeg = STEP_TOUCH.leftLeg.m())
+
     /** Standing quad stretch: the screen-left heel held up behind, the other arm out for balance. */
-    val QUAD_STRETCH = front(armHoldFoot, armWide.m(), legQuadStretch, legStand.m())
+    val QUAD_STRETCH = front(armOnFoot, armWide.m(), legQuadStretch, legStand.m())
         .copy(leftHand = GuideHand.FIST_IN, rightHand = GuideHand.OPEN.copy(palm = GuideHand.DOWN), leftFoot = FootPose.POINTED)
 
     /** A forward fold, hanging: the trunk folded down toward the viewer, arms hanging to the floor, knees soft. */
@@ -469,7 +523,7 @@ internal object CircuitPoses {
 
     /** Lying face down, arms stretched out overhead along the floor, toes softly pointed. */
     private val proneFlatShoulder = proneShoulder(0f)
-    private val proneReachArm = GuideLimb(proneFlatShoulder, Point(1.50f, 0.02f), Point(1.98f, 0.04f))
+    private val proneReachArm = GuideLimb(proneFlatShoulder, Point(1.50f, 0.02f), Point(1.98f, 0.04f), aim = ArmAim.Along(Vec3(0.02f, -0.16f, 1f), Vec3(0f, -0.16f, 1f)))
     val PRONE_REACH = side(proneReachArm, proneReachArm, proneLeg, proneLeg)
         .withSameHands(GuideHand.MAT_DOWN)
         .withFeet(FootPose.POINTED)
@@ -504,7 +558,7 @@ internal object CircuitPoses {
         val s = sin(rad).toFloat()
         fun turn(dx: Float, dy: Float) = Point(shoulder.x + dx * c + dy * s, shoulder.y - dx * s + dy * c)
         // Elbows sit wide beside the shoulders (short in profile), wrists fold right to the ears/temples.
-        return GuideLimb(shoulder, turn(-0.02f, 0.08f), turn(0.22f, 0.03f))
+        return GuideLimb(shoulder, turn(-0.02f, 0.08f), turn(0.22f, 0.03f), aim = handsAtTemples)
     }
 
     private val backExtFlat = proneShoulder(0f)
@@ -520,7 +574,7 @@ internal object CircuitPoses {
 
     // On the back, head to the left.
 
-    private val supineArm = GuideLimb(Point(-1f, 0f), Point(-0.52f, 0.03f), Point(-0.06f, 0.05f))
+    private val supineArm = GuideLimb(Point(-1f, 0f), Point(-0.52f, 0.03f), Point(-0.06f, 0.05f), aim = KneeCareGuides.SUPINE_ARM)
     private val kneesBentLeg = GuideLimb(centre, Point(0.553f, -0.659f), Point(1.01f, 0.07f))
     private val legFlat = legTo(Point(0.86f, 0.01f), Point(1.72f, 0.03f))
 
@@ -536,6 +590,7 @@ internal object CircuitPoses {
             s,
             Point(s.x + 0.14f * ux + 0.36f * nx, s.y + 0.14f * uy + 0.36f * ny),
             Point(s.x + 0.36f * ux + 0.06f * nx, s.y + 0.36f * uy + 0.06f * ny),
+            aim = headCradled,
         )
     }
 
@@ -564,17 +619,33 @@ internal object CircuitPoses {
         .withFeet(FootPose.FLAT)
         .copy(pelvisPitch = -90f, headPitch = 18f)
 
+    /**
+     * The same crunch as it is shown: the shoulders held up and the waist bent toward the near heel, that hand reaching
+     * for it and the other one resting beside the hip.
+     */
+    val HEEL_TOUCH_SHOWN = HEEL_TOUCH.copy(
+        leftArm = HEEL_TOUCH.leftArm.copy(aim = ArmAim.Holding(Hold.SAME_ANKLE, Vec3(0.06f, 0.05f, -0.06f), Vec3(1f, 0f, 0f))),
+        rightArm = HEEL_TOUCH.rightArm.copy(aim = ArmAim.Along(Vec3(0.22f, -0.25f, 1f), Vec3(0.1f, -0.2f, 1f))),
+        leftLeg = legTo(Point(0.45f, -0.73f), Point(0.78f, 0.06f)), rightLeg = legTo(Point(0.45f, -0.73f), Point(0.78f, 0.06f)),
+        sideBend = -22f,
+    )
+
     /** Lying on the back, legs long on the floor, palms resting flat by hips. */
     val SUPINE_FLAT = side(supineArm, supineArm, legFlat, legFlat)
-        .withSameHands(GuideHand.MAT_DOWN)
+        .withSameHands(GuideHand.MAT_FLAT)
         .copy(pelvisPitch = -90f)
 
     /** Heel bridge: heels on the floor, legs straight, hips lifted, palms flat on floor for support. */
-    private val heelBridgeShoulder = trunk(-60f)
-    private val heelBridgeArm = sideArm(heelBridgeShoulder, 88f, 88f)
-    private val heelBridgeLeg = sideLeg(73f, 73f)
-    val HEEL_BRIDGE = side(heelBridgeArm, heelBridgeArm, heelBridgeLeg, heelBridgeLeg)
-        .withSameHands(GuideHand.MAT_DOWN)
+    private fun heelBridge(trunk: Float, arm: Float, leg: Float): PoseGuide {
+        val limb = sideArm(trunk(trunk), arm, arm).copy(aim = KneeCareGuides.SUPINE_ARM)
+        return side(limb, limb, sideLeg(leg, leg), sideLeg(leg, leg)).withSameHands(GuideHand.MAT_FLAT).copy(headPitch = 16f)
+    }
+
+    /** Drawn higher than it goes, so the camera can tell it from lying flat. */
+    val HEEL_BRIDGE = heelBridge(-60f, 88f, 73f)
+
+    /** The same bridge as it is shown: one straight line from the shoulders to the heels. */
+    val HEEL_BRIDGE_SHOWN = heelBridge(-74f, 84f, 80f)
 
     /** Hip bridge (reuses Knee Care's grounded bridge with flat palms & flat feet). */
     val BRIDGE_DOWN = KneeCareGuides.BRIDGE_DOWN
@@ -583,23 +654,24 @@ internal object CircuitPoses {
     /** Legs in tabletop: thighs straight up, knees bent at a right angle, shins level, palms flat on mat. */
     private val tabletopLeg = legTo(Point(0.02f, -0.86f), Point(0.88f, -0.84f))
     val SUPINE_TABLETOP = side(supineArm, supineArm, tabletopLeg, tabletopLeg)
-        .withSameHands(GuideHand.MAT_DOWN)
+        .withSameHands(GuideHand.MAT_FLAT)
         .withFeet(FootPose.POINTED)
         .copy(pelvisPitch = -90f)
 
     /** Tabletop toe tap: the near leg lowered from the hip, knee still bent, toes tapping the floor. */
     val TOE_TAP = side(supineArm, supineArm, legTo(Point(0.60f, -0.63f), Point(1.22f, 0.02f)), tabletopLeg)
-        .withSameHands(GuideHand.MAT_DOWN)
+        .withSameHands(GuideHand.MAT_FLAT)
         .withFeet(FootPose.POINTED)
         .copy(pelvisPitch = -90f)
 
     /** Reverse crunch: the tailbone curled up off the floor, knees drawn toward the chest, palms flat on floor. */
     private val curlShoulder = Point(-0.966f, 0.259f)
-    private val curlArm = GuideLimb(curlShoulder, Point(-0.50f, 0.27f), Point(-0.06f, 0.28f))
+    private val curlArm = GuideLimb(curlShoulder, Point(-0.50f, 0.27f), Point(-0.06f, 0.28f), aim = KneeCareGuides.SUPINE_ARM)
     private val curlLeg = legTo(Point(-0.34f, -0.79f), Point(0.50f, -0.98f))
     val TAILBONE_LIFT = side(curlArm, curlArm, curlLeg, curlLeg)
-        .withSameHands(GuideHand.MAT_DOWN)
+        .withSameHands(GuideHand.MAT_FLAT)
         .withFeet(FootPose.POINTED)
+        .copy(headPitch = 15f)
 
     // ---- Side plank, seen from the front: built standing, then laid on its left side with the head to the right. ----
 
@@ -651,6 +723,7 @@ internal object CircuitPoses {
         leftLeg = rightLeg, rightLeg = leftLeg,
         leftHand = rightHand, rightHand = leftHand,
         leftFoot = rightFoot, rightFoot = leftFoot,
+        sideBend = -sideBend,
     )
 
     val BIRD_DOG_OTHER = BIRD_DOG.otherSide()
@@ -660,8 +733,6 @@ internal object CircuitPoses {
     /** Single-leg bridge: one foot planted, the other leg straight in line with that thigh; then the hips lifted. */
     val SINGLE_BRIDGE_DOWN = KneeCareGuides.SINGLE_BRIDGE_DOWN
     val SINGLE_BRIDGE_UP = KneeCareGuides.SINGLE_BRIDGE_UP
-    val SINGLE_BRIDGE_DOWN_OTHER = SINGLE_BRIDGE_DOWN.otherSide()
-    val SINGLE_BRIDGE_UP_OTHER = SINGLE_BRIDGE_UP.otherSide()
 
     private fun Point.mirrored() = copy(x = -x)
 

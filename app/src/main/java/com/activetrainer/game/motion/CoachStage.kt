@@ -45,18 +45,18 @@ internal class CoachStage(private val hud: SessionHud, private val shapes: Party
         }
         val shown = when (showing) {
             Showing.OWN -> moving
-            Showing.START -> demo?.let { MoveDemo(card.title, it.start, it.start, 0f, it.muscles) }
+            Showing.START -> demo?.opening
             Showing.MOVE, Showing.COMPARE -> if (showing == Showing.COMPARE && moving != null) moving else demo?.at(voice.showingMs, demoHoldMs)
         }
         val region = demo?.closeUp?.takeIf { closeUp == null && hands == null && shown != null && DemoFigure.showsCloseUps }
         val near: BoxDrawing? = if (region == null || shown == null) closeUp else { c, l, t, r, b ->
-            DemoFigure.drawRegion(c, shown.from, shown.to, shown.blend, region, demo.closeUpYaw, l, t, r, b, neutral, demo.muscles, 0.5f + 0.5f * sin(phase))
+            DemoFigure.drawRegion(c, shown.from, shown.to, shown.blend, region, demo.closeUpYaw, l, t, r, b, neutral, shown.muscles, 0.5f + 0.5f * sin(phase))
         }
         // The session's own drawing also carries live form colours, so it stays in charge of its own moments.
         if (showing == Showing.OWN || shown == null || (showing == Showing.COMPARE && moving != null)) {
             hud.drawCoach(canvas, worded, near, hands, own)
         } else {
-            hud.drawCoach(canvas, worded.copy(muscles = demo?.muscles, hint = null), near) { c, cx, cy, scale ->
+            hud.drawCoach(canvas, worded.copy(muscles = shown.muscles, hint = null), near) { c, cx, cy, scale ->
                 shown.draw(c, shapes, cx, cy, scale, phase)
             }
         }
@@ -95,8 +95,8 @@ internal class CompareStage {
         val h = (bottom - top - if (stacked) GAP else 0f) / if (stacked) 2f else 1f
         val start = if (AppLocale.isPersian && !stacked) right - w else left
         val end = if (stacked) left else if (AppLocale.isPersian) left else right - w
-        half(canvas, demo, extent, slip(ms), wrongTones, Studio.ALERT, start, top, w, h, ok = false)
-        half(canvas, demo, extent, 0f, rightTones, Studio.GOOD, end, if (stacked) bottom - h else top, w, h, ok = true)
+        half(canvas, demo, extent, slip(ms), wrongTones, Studio.ALERT, start, top, w, h, stacked, ok = false)
+        half(canvas, demo, extent, 0f, rightTones, Studio.GOOD, end, if (stacked) bottom - h else top, w, h, stacked, ok = true)
     }
 
     /** From the right way into the mistake, a while there, and back: the eye catches what changes. */
@@ -113,7 +113,7 @@ internal class CompareStage {
 
     private fun half(
         canvas: Canvas, demo: MistakeDemo, extent: FigureRenderer.Extent, blend: Float, tones: IntArray, color: Int,
-        l: Float, t: Float, w: Float, h: Float, ok: Boolean,
+        l: Float, t: Float, w: Float, h: Float, lying: Boolean, ok: Boolean,
     ) {
         Studio.roundRect(canvas, l, t, l + w, t + h, RADIUS, ColorUtils.setAlphaComponent(color, 0x1C))
         clip.rewind()
@@ -122,9 +122,12 @@ internal class CompareStage {
             if (demo.region != null) {
                 DemoFigure.drawRegion(this, demo.right, demo.wrong, blend, demo.region, demo.yaw, l, t, l + w, t + h, tones)
             } else {
-                val k = minOf(w * FILL / extent.width, h * FILL / extent.height)
+                // A standing body keeps clear of the mark over its head.
+                val above = if (lying) 0f else MARK * 2f + 14f
+                val room = h - above
+                val k = minOf(w * FILL / extent.width, room * FILL / extent.height)
                 val x = l + w / 2f - (extent.left + extent.right) / 2f * k
-                val y = t + h / 2f + (extent.bottom + extent.top) / 2f * k
+                val y = t + above + room / 2f + (extent.bottom + extent.top) / 2f * k
                 DemoFigure.drawFitted(this, demo.right, demo.wrong, blend, x, y, k, tones, demo.yaw)
             }
         }

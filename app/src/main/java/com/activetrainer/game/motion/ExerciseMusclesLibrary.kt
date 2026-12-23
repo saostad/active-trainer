@@ -47,6 +47,18 @@ internal object ExerciseMusclesLibrary {
         secondary = secondary.map { MuscleTarget(it, side) } + bothSecondary.map { MuscleTarget(it) },
     )
 
+    /** Moves whose muscles work by drawing the arms back out of their first pose, rather than by lifting them. */
+    private val PULLS = setOf<Enum<*>>(
+        DeskExercise.SCAPULAR_ROWS, DeskExercise.DOORWAY_CHEST_OPENER, DeskExercise.SHOULDER_BLADE_DROP,
+        MorningExercise.CHEST_OPENER, MorningExercise.ARM_OPENER,
+        CircuitMove.ARMS_OPEN, CircuitMove.OPEN_ARMS, CircuitMove.HAMSTRING_CURLS,
+    )
+
+    fun pulls(move: Enum<*>): Boolean = move in PULLS
+
+    /** Whether a side-to-side move stretches the side of the waist it bends away from, rather than crunching the other. */
+    fun stretches(move: Enum<*>): Boolean = move == MorningExercise.SIDE_REACH
+
     fun forDesk(exercise: DeskExercise): ExerciseMuscles = when (exercise) {
         DeskExercise.MEDIAN_NERVE_GLIDE -> m(FOREARMS, HANDS_WRISTS, secondary = listOf(SHOULDERS, BICEPS))
         DeskExercise.WRIST_PRAYER_PRESS -> m(FOREARMS, HANDS_WRISTS, secondary = listOf(CHEST, SHOULDERS))
@@ -196,13 +208,13 @@ internal object ExerciseMusclesLibrary {
         CircuitMove.STARS -> m(SHOULDERS, OUTER_HIPS, secondary = listOf(QUADS, CALVES, ABS))
         CircuitMove.SIDE_STEPS -> m(OUTER_HIPS, CALVES, secondary = listOf(QUADS, GLUTES))
         CircuitMove.OPEN_ARMS -> m(CHEST, UPPER_BACK, secondary = listOf(SHOULDERS))
-        CircuitMove.QUAD_STRETCH_RIGHT -> sided(NEAR_OR_LEFT, listOf(QUADS, HIP_FLEXORS))
-        CircuitMove.QUAD_STRETCH_LEFT -> sided(FAR_OR_RIGHT, listOf(QUADS, HIP_FLEXORS))
+        CircuitMove.QUAD_STRETCH_RIGHT -> sided(FAR_OR_RIGHT, listOf(QUADS, HIP_FLEXORS))
+        CircuitMove.QUAD_STRETCH_LEFT -> sided(NEAR_OR_LEFT, listOf(QUADS, HIP_FLEXORS))
         CircuitMove.LIFT_UP -> m(LATS, SHOULDERS, secondary = listOf(ABS))
         CircuitMove.FORWARD_FOLD -> m(HAMSTRINGS, LOWER_BACK, secondary = listOf(CALVES, GLUTES))
         // Back Pain Core
-        CircuitMove.SINGLE_LEG_BRIDGE_LEFT -> sided(NEAR_OR_LEFT, listOf(GLUTES, HAMSTRINGS), bothSecondary = listOf(ABS, LOWER_BACK))
-        CircuitMove.SINGLE_LEG_BRIDGE_RIGHT -> sided(FAR_OR_RIGHT, listOf(GLUTES, HAMSTRINGS), bothSecondary = listOf(ABS, LOWER_BACK))
+        CircuitMove.SINGLE_LEG_BRIDGE_LEFT -> sided(FAR_OR_RIGHT, listOf(GLUTES, HAMSTRINGS), bothSecondary = listOf(ABS, LOWER_BACK))
+        CircuitMove.SINGLE_LEG_BRIDGE_RIGHT -> sided(NEAR_OR_LEFT, listOf(GLUTES, HAMSTRINGS), bothSecondary = listOf(ABS, LOWER_BACK))
         CircuitMove.SIDE_PLANK_HIP_LIFT_LEFT -> sided(FAR_OR_RIGHT, listOf(OBLIQUES, OUTER_HIPS), secondary = listOf(SHOULDERS), bothSecondary = listOf(ABS, GLUTES))
         CircuitMove.SIDE_PLANK_HIP_LIFT_RIGHT -> sided(NEAR_OR_LEFT, listOf(OBLIQUES, OUTER_HIPS), secondary = listOf(SHOULDERS), bothSecondary = listOf(ABS, GLUTES))
         CircuitMove.BIRD_DOG -> m(LOWER_BACK, GLUTES, ABS, secondary = listOf(SHOULDERS, HAMSTRINGS))

@@ -27,6 +27,15 @@ Licenses were checked on 2026-12-18; check them again before adding media.
   (`FigureSkeleton.followLag`), so the hands and feet arrive a beat after the hips.
 - **Muscles:** each muscle group is a few soft ellipsoids on the rest-pose body (`MuscleMap.kt`), softened
   across the mesh, so a working muscle lights up in its own rounded shape.
+  `MuscleEffort` reads how hard each one works at every moment off the figure's joints (how far the muscle's
+  joint has travelled, which leg carries the body, whether the hands hold a plank), so the red moves with the
+  exercise. It is an estimate from the motion, not a measurement.
+- **Floor and balance:** `Footing` keeps planted feet still and the weight over them in standing moves;
+  `FloorSupport` keeps the hands, knees and feet of a floor move where they press. `ArmAim` sends a hand to what
+  it touches (a knee, a foot, the head, the hips) where the flat drawing cannot say so. `MoveRealismTest`
+  checks every move for sliding hands and feet, balance and muscles that light at the right time.
+- **Shown and scored:** where the pose the camera scores does not say how the move really looks, `SHOWN` in
+  `MoveDemo.kt` pairs it with the pose the figure takes.
 
 To add a hand move:
 

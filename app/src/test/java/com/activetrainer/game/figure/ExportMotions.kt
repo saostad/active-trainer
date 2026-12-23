@@ -7,6 +7,7 @@ import com.activetrainer.game.motion.HandDemos
 import com.activetrainer.game.motion.MorningExercise
 import com.activetrainer.game.motion.MoveDemo
 import com.activetrainer.game.motion.YogaPose
+import com.activetrainer.game.motion.poseOn
 import com.activetrainer.game.motion.demo
 import com.activetrainer.game.motion.demoAt
 import com.activetrainer.settings.AppSettings
@@ -53,15 +54,7 @@ fun main(args: Array<String>) {
             val frames = Array(count + 1) { i ->
                 val ms = (duration * i.toDouble() / count).roundToLong()
                 val frame = sample(ms)
-                if (clip != null) {
-                    FigurePoser.fromClip(skeleton, clip, frame.clipCycles * clip.durationMs, pose)
-                } else if (frame.hands != null) {
-                    FigurePoser.fromGuide(skeleton, frame.from.lerp(frame.to, frame.blend), pose)
-                } else {
-                    FigurePoser.fromGuide(skeleton, frame.from, a)
-                    FigurePoser.fromGuide(skeleton, frame.to, b)
-                    FigurePoser.slerp(a, b, frame.blend, pose, skeleton.followLag)
-                }
+                frame.poseOn(skeleton, a, b, pose)
                 if (held) FigurePoser.addBreath(skeleton, pose, kotlin.math.sin(2 * Math.PI * i / count).toFloat())
                 Triple(pose.pelvis, pose.rotations.copyOf(), lowestPoint() - pose.clearance)
             }

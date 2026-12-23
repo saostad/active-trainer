@@ -221,7 +221,7 @@ internal class YogaTrainerGame(
 
     private val hasStarted: Boolean get() = voice.started
     private val breathMs = (settings.yogaBreathCycleSeconds * 1000f).toLong()
-    private var previousGuide = curriculum.first().guide
+    private var previousGuide = curriculum.first().shown
     private var lastPoseShown = curriculum.first()
     private var morphMs = MORPH_MS
     private val participants = sortedSetOf<Int>()
@@ -243,7 +243,7 @@ internal class YogaTrainerGame(
         val index = curriculum.indexOfFirst { it.name.equals(poseName, ignoreCase = true) }.takeIf { it >= 0 } ?: 0
         logic.jumpTo(index)
         lastPoseShown = logic.currentPose
-        previousGuide = logic.currentPose.guide
+        previousGuide = logic.currentPose.shown
         morphMs = MORPH_MS
     }
 
@@ -279,7 +279,7 @@ internal class YogaTrainerGame(
         if (!voice.countIn(dtMs, poses.isNotEmpty())) return
         logic.advance(dtMs, poses)
         if (logic.currentPose != lastPoseShown) {
-            previousGuide = lastPoseShown.guide
+            previousGuide = lastPoseShown.shown
             lastPoseShown = logic.currentPose
             morphMs = 0L
         } else if (morphMs < MORPH_MS) {
@@ -428,7 +428,7 @@ internal class YogaTrainerGame(
         )
         val morphT = (morphMs.toFloat() / MORPH_MS).coerceIn(0f, 1f)
         coachStage.draw(canvas, card, voice, pose.moveKey, pulsePhase) { c, cx, cy, scale ->
-            previousGuide.drawBlend(c, shapes, pose.guide, morphT, cx, cy, scale, Studio.FIGURE, fb?.status?.with(fb.form), pulsePhase, muscles = muscles)
+            previousGuide.drawBlend(c, shapes, pose.shown, morphT, cx, cy, scale, Studio.FIGURE, fb?.status?.with(fb.form), pulsePhase, muscles = muscles)
         }
         fx.draw(canvas)
     }

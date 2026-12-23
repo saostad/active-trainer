@@ -432,7 +432,7 @@ internal class MorningWorkoutGame(
         val update = logic.lastUpdates.firstOrNull()
         val aligned = !isRest && update?.stretchAligned == true
         val breath = currentBreath()
-        val muscles = if (isRest) null else ExerciseMusclesLibrary.forWorkout(ex)
+        val moving = if (isRest) null else ex.demoAt(logic.elapsedMs, demoHoldMs)
         val pulsePhase = logic.elapsedMs / 220f
         val musclePulse = 0.5f + 0.5f * sin(pulsePhase)
         val card = CoachCard(
@@ -461,11 +461,10 @@ internal class MorningWorkoutGame(
             next = logic.upcoming?.exercise?.demoAt(logic.stageElapsedMs, demoHoldMs),
             previewPhase = pulsePhase,
             badge = if (ex.seated) tr("Seated on the floor", "نشسته روی زمین") else null,
-            muscles = muscles,
+            muscles = moving?.muscles,
             musclePulse = musclePulse,
         )
         val status = if (!isRest && isStretch) update?.stretchStatus?.with(logic.formCoach.readout(primary)?.report) else null
-        val moving = if (isRest) null else ex.demoAt(logic.elapsedMs, demoHoldMs)
         coachStage.draw(canvas, card, voice, ex.moveKey, pulsePhase, demoHoldMs, moving) { c, cx, cy, scale ->
             if (moving == null) {
                 paint.color = ColorUtils.setAlphaComponent(Studio.CALM, (24 + breath.level * 40).toInt())

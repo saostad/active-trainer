@@ -176,7 +176,7 @@ internal enum class CircuitMove(
             say("Walk your hands out to a plank", "با دست‌ها تا پلانک جلو برو"), say("Walk back and stand", "برگرد و بایست"),
         ),
         "Keep your legs as straight as you can", "پاها را تا جای ممکن صاف نگه دار",
-        moveMs = 900L, holdMs = 300L, repKeys = setOf(2),
+        moveMs = 1400L, holdMs = 300L, repKeys = setOf(2),
     ),
     STANDING_KNEE_TO_ELBOW(
         "Standing Knee to Elbow", "زانو به آرنج ایستاده", CircuitCount.REPS,
@@ -221,7 +221,7 @@ internal enum class CircuitMove(
         listOf(key(CircuitPoses.PLANK, 0), key(CircuitPoses.PLANK_HAND_STEP, 0)),
         listOf(say("In a high plank, walk your hands and feet sideways", "در پلانک بلند، دست‌ها و پاها را به پهلو ببر")),
         "Keep your hips level", "لگن را هم‌تراز نگه دار",
-        moveMs = 450L, holdMs = 200L,
+        moveMs = 1100L, holdMs = 200L,
     ),
     BACK_EXTENSION(
         "Back Extension", "اکستنشن کمر", CircuitCount.REPS,
@@ -294,14 +294,14 @@ internal enum class CircuitMove(
     ),
     HOOK_KNEE_RIGHT(
         "Hook & Knee · Right", "هوک و زانو · راست", CircuitCount.REPS,
-        listOf(key(CircuitPoses.HOOK, 0), key(CircuitPoses.HOOK_KNEE, 1)),
+        listOf(key(CircuitPoses.HOOK.mirrored(), 0), key(CircuitPoses.HOOK_KNEE.mirrored(), 1)),
         listOf(say("Hook across", "هوک از کنار"), say("Knee up, fist down to it", "زانو بالا، مشت به زانو")),
         "Turn from the hips as you hook", "هنگام هوک از لگن بچرخ",
         moveMs = 500L, holdMs = 200L,
     ),
     HOOK_KNEE_LEFT(
         "Hook & Knee · Left", "هوک و زانو · چپ", CircuitCount.REPS,
-        listOf(key(CircuitPoses.HOOK.mirrored(), 0), key(CircuitPoses.HOOK_KNEE.mirrored(), 1)),
+        listOf(key(CircuitPoses.HOOK, 0), key(CircuitPoses.HOOK_KNEE, 1)),
         listOf(say("Hook across", "هوک از کنار"), say("Knee up, fist down to it", "زانو بالا، مشت به زانو")),
         "Turn from the hips as you hook", "هنگام هوک از لگن بچرخ",
         moveMs = 500L, holdMs = 200L,
@@ -318,14 +318,14 @@ internal enum class CircuitMove(
     ),
     TOUCH_KNEE_RAISE_RIGHT(
         "Touch & Knee Raise · Right", "لمس و بالا آوردن زانو · راست", CircuitCount.REPS,
-        listOf(key(CircuitPoses.LOW_TOUCH, 0), key(CircuitPoses.TOUCH_KNEE, 1)),
+        listOf(key(CircuitPoses.LOW_TOUCH, 0), key(CircuitPoses.TOUCH_KNEE.mirrored(), 1)),
         listOf(say("Sit back and touch low", "باسن عقب و دست پایین"), say("Drive the knee up", "زانو را بالا بیاور")),
         "Push the hips back as you touch down", "هنگام لمس پایین، لگن را عقب بده",
         moveMs = 600L, holdMs = 250L,
     ),
     TOUCH_KNEE_RAISE_LEFT(
         "Touch & Knee Raise · Left", "لمس و بالا آوردن زانو · چپ", CircuitCount.REPS,
-        listOf(key(CircuitPoses.LOW_TOUCH, 0), key(CircuitPoses.TOUCH_KNEE.mirrored(), 1)),
+        listOf(key(CircuitPoses.LOW_TOUCH, 0), key(CircuitPoses.TOUCH_KNEE, 1)),
         listOf(say("Sit back and touch low", "باسن عقب و دست پایین"), say("Drive the knee up", "زانو را بالا بیاور")),
         "Push the hips back as you touch down", "هنگام لمس پایین، لگن را عقب بده",
         moveMs = 600L, holdMs = 250L,
@@ -413,14 +413,14 @@ internal enum class CircuitMove(
     ),
     QUAD_STRETCH_RIGHT(
         "Quad Stretch · Right", "کشش جلوی ران · راست", CircuitCount.HOLD,
-        listOf(key(CircuitPoses.QUAD_STRETCH, 0)),
+        listOf(key(CircuitPoses.QUAD_STRETCH.mirrored(), 0)),
         listOf(say("Hold your foot behind you", "پا را از پشت بگیر")),
         "Knees together, stand tall", "زانوها کنار هم، صاف بایست",
         moveMs = 0L,
     ),
     QUAD_STRETCH_LEFT(
         "Quad Stretch · Left", "کشش جلوی ران · چپ", CircuitCount.HOLD,
-        listOf(key(CircuitPoses.QUAD_STRETCH.mirrored(), 0)),
+        listOf(key(CircuitPoses.QUAD_STRETCH, 0)),
         listOf(say("Hold your foot behind you", "پا را از پشت بگیر")),
         "Knees together, stand tall", "زانوها کنار هم، صاف بایست",
         moveMs = 0L,
@@ -444,14 +444,14 @@ internal enum class CircuitMove(
 
     SINGLE_LEG_BRIDGE_LEFT(
         "Single-Leg Bridge · Left", "پل تک‌پا · چپ", CircuitCount.REPS,
-        listOf(key(CircuitPoses.SINGLE_BRIDGE_DOWN, 0), key(CircuitPoses.SINGLE_BRIDGE_UP, 1, holdMs = 2_500L)),
+        listOf(key(CircuitPoses.SINGLE_BRIDGE_DOWN.mirrored(), 0), key(CircuitPoses.SINGLE_BRIDGE_UP.mirrored(), 1, holdMs = 2_500L)),
         listOf(say("Left foot planted, right leg straight", "پای چپ روی زمین، پای راست صاف"), say("Lift your hips and hold", "باسن را بالا ببر و نگه دار")),
         "Keep your hips level as you lift", "هنگام بالا رفتن لگن را صاف نگه دار",
         moveMs = 900L,
     ),
     SINGLE_LEG_BRIDGE_RIGHT(
         "Single-Leg Bridge · Right", "پل تک‌پا · راست", CircuitCount.REPS,
-        listOf(key(CircuitPoses.SINGLE_BRIDGE_DOWN_OTHER, 0), key(CircuitPoses.SINGLE_BRIDGE_UP_OTHER, 1, holdMs = 2_500L)),
+        listOf(key(CircuitPoses.SINGLE_BRIDGE_DOWN, 0), key(CircuitPoses.SINGLE_BRIDGE_UP, 1, holdMs = 2_500L)),
         listOf(say("Right foot planted, left leg straight", "پای راست روی زمین، پای چپ صاف"), say("Lift your hips and hold", "باسن را بالا ببر و نگه دار")),
         "Keep your hips level as you lift", "هنگام بالا رفتن لگن را صاف نگه دار",
         moveMs = 900L,

@@ -49,8 +49,8 @@ class MoveDemoTest {
         val out = squat.demoAt(hold + squat.tempoMs / 2, hold)
         val back = squat.demoAt(2 * hold + squat.tempoMs * 3 / 2, hold)
         assertEquals(squat.title, out.title)
-        assertSame(squat.guideA, out.from)
-        assertSame(squat.guideB, back.from)
+        assertEquals(squat.guideA, out.from.drawn())
+        assertEquals(squat.guideB, back.from.drawn())
         assertEquals(0.5f, out.blend, 0.001f)
         assertEquals(0.5f, back.blend, 0.001f)
         val fingers = DeskExercise.HOOK_FIST_GLIDE
@@ -62,20 +62,23 @@ class MoveDemoTest {
         val jumping = MorningExercise.JUMPING_JACKS
         assertEquals("jumping-jacks", jumping.demoAt(0, hold).clip)
         assertEquals(0.5f, jumping.demoAt(jumping.tempoMs, hold).clipCycles, 0f)
-        for (pose in YogaPose.entries) assertSame(pose.guide, pose.demo().from)
+        for (pose in YogaPose.entries) assertEquals(pose.guide, pose.demo().from.drawn())
     }
+
+    /** The pose alone, without the footing the figure stands it on. */
+    private fun PoseGuide.drawn() = copy(stance = null)
 
     @Test
     fun multiKeyPreviewsReachEachKeyAndLoop() {
         val move = CircuitMove.SQUAT_KNEE_TO_ELBOW
         var time = 0L
         for ((index, key) in move.keys.withIndex()) {
-            assertSame(key.guide, move.demoAt(time).from)
+            assertEquals(key.guide.asShown(), move.demoAt(time).from.drawn())
             val sample = move.demoAt(time + move.holdMsAt(index) + move.moveMs / 2)
             assertTrue(sample.blend in 0.49f..0.51f)
-            assertSame(move.keys[(index + 1) % move.keys.size].guide, sample.to)
+            assertEquals(move.keys[(index + 1) % move.keys.size].guide.asShown(), sample.to.drawn())
             time += move.holdMsAt(index) + move.moveMs
         }
-        assertSame(move.keys.first().guide, move.demoAt(time).from)
+        assertEquals(move.keys.first().guide.asShown(), move.demoAt(time).from.drawn())
     }
 }
