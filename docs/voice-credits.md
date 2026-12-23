@@ -35,3 +35,15 @@ recordings, use a build with v1, file SHA-256 `90418714f60c1095beb2249993725c5eb
 3. After changing only markers, run it with `--kotlin-only`.
 4. `CoachLinesTest` and `HandCoachTest` check that every move and correction has its lines, that each is recorded in both
    languages, and that the coach never talks over itself.
+
+### Shared Persian corrections
+
+The radio server runs `python3 tools/voice/refresh_persian.py --engine <smart-voices> --core <core-id>`
+after a Smart Voices upgrade. It compares each script and its phonemes with
+`tools/voice/persian-readings.json`. The initial index tracks the existing scripts.
+Only changed cues are synthesized again, using the Parisa voice from Tiny Ava v2.
+The index records the engine core for these replacements. The older clips keep
+their original performance. The build uses an isolated settings directory so
+personal pronunciation overrides do not enter the app. The generator updates
+the duration used by the coach. Run the voice tests with
+`python3 -m unittest discover -s tools/voice`.

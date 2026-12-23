@@ -15,7 +15,7 @@ internal object CoachLineData {
         CoachLine("count_2", "Two.", 424L, "دو.", 303L),
         CoachLine("count_1", "One.", 483L, "یک.", 395L),
         CoachLine("count_go", "Go!", 422L, "شروع!", 544L),
-        CoachLine("workout_go", "Let's go!", 553L, "بزن بریم!", 826L),
+        CoachLine("workout_go", "Let's go!", 553L, "بزن بریم!", 790L),
         CoachLine("workout_rest", "Good. Take a rest.", 1260L, "خوب بود. کمی استراحت کن.", 2012L),
         CoachLine("workout_halfway", "Halfway there. Keep going.", 1652L, "نصف راه را رفتی. ادامه بده.", 2454L),
         CoachLine("move_first", "Here is the first move.", 1228L, "این اولین حرکت است.", 1652L),
