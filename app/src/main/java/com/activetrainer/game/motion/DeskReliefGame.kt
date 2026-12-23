@@ -3,6 +3,7 @@ package com.activetrainer.game.motion
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.RectF
 import androidx.core.graphics.ColorUtils
 import com.activetrainer.audio.HandCoachLine
 import com.activetrainer.audio.MusicMood
@@ -74,13 +75,8 @@ internal class DeskReliefLogic(
     private val events = mutableListOf<DeskReliefEvent>()
 
     val currentStep: ScheduledDeskStep get() = schedule[stepIndex.coerceIn(0, schedule.lastIndex)]
+    /** The step after the one on the card, which during a rest is already the coming one: a rest belongs to the step it precedes. */
     val nextStep: ScheduledDeskStep? get() = schedule.getOrNull(stepIndex + 1)
-    // The schedule stores a rest on the step it precedes.
-    val upcoming: ScheduledDeskStep? get() = when (stage) {
-        DeskReliefStage.REST -> currentStep
-        DeskReliefStage.WORK -> nextStep
-        DeskReliefStage.COMPLETE -> null
-    }
     val totalSteps: Int get() = schedule.size
     val isComplete: Boolean get() = stage == DeskReliefStage.COMPLETE
 
@@ -341,6 +337,7 @@ internal class DeskReliefGame(
 
     override val roundFinished: Boolean get() = logic.isComplete
     override val musicActive: Boolean get() = hasStarted && !roundFinished
+    override val panel: RectF? get() = hud.panel.takeIf { hasStarted && !roundFinished }
     override val wantsHands: Boolean
         get() = hasStarted && !roundFinished && (logic.formCoach.usesHands || logic.currentStep.exercise.trackingKind.readsFingers)
     override val cameraShift: Float
@@ -647,8 +644,8 @@ internal class DeskReliefGame(
             },
             cue = caption ?: if (isRest) ex.cue else update?.cue ?: ex.cue,
             cueColor = if (aligned && caption == null) Studio.GOOD else Studio.TEXT,
-            nextLabel = if (logic.upcoming != null) tr("Next", "بعدی") else tr("Final exercise", "حرکت آخر"),
-            next = logic.upcoming?.exercise?.demoAt(logic.stageElapsedMs, handHoldMs),
+            nextLabel = if (logic.nextStep != null) tr("Next", "بعدی") else tr("Final exercise", "حرکت آخر"),
+            next = logic.nextStep?.exercise?.demoAt(logic.stageElapsedMs, handHoldMs),
             previewPhase = pulsePhase,
             step = if (coached != null && coachedFrame != null && !breathing) {
                 CoachStep(coachedFrame.step + 1, coached.demo.steps.size, coached.demo.steps[coachedFrame.step].name)

@@ -1,6 +1,7 @@
 package com.activetrainer.game.motion
 
 import android.graphics.Canvas
+import android.graphics.RectF
 import com.activetrainer.audio.MusicMood
 import com.activetrainer.audio.SoundFx
 import com.activetrainer.audio.VoiceClip
@@ -8,6 +9,7 @@ import com.activetrainer.audio.VoiceCue
 import com.activetrainer.game.figure.DemoFigure
 import com.activetrainer.game.Game
 import com.activetrainer.game.GameKind
+import com.activetrainer.game.GameSpace
 import com.activetrainer.game.GameProgressRepository
 import com.activetrainer.game.GameSummary
 import com.activetrainer.i18n.AppLocale
@@ -175,6 +177,10 @@ internal class YogaFlowGame(
 
     override val roundFinished: Boolean get() = logic.isComplete
     override val musicActive: Boolean get() = hasStarted && !roundFinished
+
+    /** The class fills the whole screen, with words where the person's body would be drawn. */
+    override val panel: RectF? get() = wholeScreen.takeIf { hasStarted }
+    private val wholeScreen = RectF(0f, 0f, GameSpace.WIDTH, GameSpace.HEIGHT)
     override val currentMusicMood: MusicMood? get() = if (musicActive) MusicMood.CALM else null
 
     override fun update(dtMs: Long, players: List<TrackedPlayer>, transform: FrameTransform?, settings: AppSettings) {

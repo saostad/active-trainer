@@ -3,6 +3,7 @@ package com.activetrainer.game.motion
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.RectF
 import androidx.core.graphics.ColorUtils
 import com.activetrainer.audio.MusicMood
 import com.activetrainer.audio.SoundFx
@@ -83,13 +84,8 @@ internal class MorningWorkoutLogic(
     private val events = mutableListOf<WorkoutEvent>()
 
     val currentStep: ScheduledWorkoutStep get() = schedule[stepIndex.coerceIn(0, schedule.lastIndex)]
+    /** The step after the one on the card, which during a rest is already the coming one: a rest belongs to the step it precedes. */
     val nextStep: ScheduledWorkoutStep? get() = schedule.getOrNull(stepIndex + 1)
-    // The schedule stores a rest on the step it precedes.
-    val upcoming: ScheduledWorkoutStep? get() = when (stage) {
-        WorkoutStage.REST -> currentStep
-        WorkoutStage.WORK -> nextStep
-        WorkoutStage.COMPLETE -> null
-    }
     val totalSteps: Int get() = schedule.size
     val isComplete: Boolean get() = stage == WorkoutStage.COMPLETE
 
@@ -284,6 +280,7 @@ internal class MorningWorkoutGame(
 
     override val roundFinished: Boolean get() = logic.isComplete
     override val musicActive: Boolean get() = hasStarted && !roundFinished
+    override val panel: RectF? get() = hud.panel.takeIf { hasStarted && !roundFinished }
     override val wantsHands: Boolean get() = hasStarted && !roundFinished && logic.formCoach.usesHands
     override val currentMusicMood: MusicMood? get() = if (musicActive) logic.currentStep.exercise.phase.mood else null
 
@@ -457,10 +454,10 @@ internal class MorningWorkoutGame(
             },
             cue = if (isRest) ex.cue else update?.cue ?: ex.cue,
             cueColor = if (aligned) Studio.GOOD else Studio.TEXT,
-            nextLabel = if (logic.upcoming != null) tr("Next", "بعدی") else tr("Final exercise", "حرکت آخر"),
-            next = logic.upcoming?.exercise?.demoAt(logic.stageElapsedMs, demoHoldMs),
+            nextLabel = if (logic.nextStep != null) tr("Next", "بعدی") else tr("Final exercise", "حرکت آخر"),
+            next = logic.nextStep?.exercise?.demoAt(logic.stageElapsedMs, demoHoldMs),
             previewPhase = pulsePhase,
-            badge = if (ex.seated) tr("Seated on the floor", "نشسته روی زمین") else null,
+            badge = if (ex.seated) tr("Seated", "نشسته") else null,
             muscles = moving?.muscles,
             musclePulse = musclePulse,
         )

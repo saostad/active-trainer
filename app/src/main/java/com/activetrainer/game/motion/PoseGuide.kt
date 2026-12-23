@@ -429,6 +429,13 @@ internal data class PoseGuide(
         GuideFigure.tones(color, status, pulsePhase), muscles, 0.5f + 0.5f * sin(pulsePhase), status != null,
     )
 
+    /** How far the 3D figure of [draw] reaches left and right of its x at [scale], or null without a 3D figure. */
+    fun reachAt(scale: Float): ClosedFloatingPointRange<Float>? {
+        val extent = DemoFigure.extentOf(this, null) ?: return null
+        val size = if (onFloor) scale * FLOOR_ZOOM else scale
+        return (extent.left * FigureRenderer.FIT - centreShift) * size..(extent.right * FigureRenderer.FIT - centreShift) * size
+    }
+
     companion object {
         /** How far below the hips the figure's floor sits, in body units; the stages draw their floor line there. */
         const val FLOOR = 1.83f

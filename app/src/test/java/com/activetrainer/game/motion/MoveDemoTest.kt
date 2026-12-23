@@ -9,7 +9,7 @@ import org.junit.Test
 
 class MoveDemoTest {
     @Test
-    fun previewKeepsTheSameUpcomingMoveThroughItsRestThenDisappearsOnFinalWork() {
+    fun theNextMoveIsNeverTheOneOnTheCardAlready() {
         val workout = MorningWorkoutLogic(
             listOf(
                 ScheduledWorkoutStep(0, MorningExercise.SQUATS, 2000, 0),
@@ -25,21 +25,20 @@ class MoveDemoTest {
         val steps = CircuitPlanner.build(CircuitProgram.FULL_BODY_BURN, AppSettings()).take(2)
         val circuit = CircuitLogic(steps, 0.3f, 1)
         fun checkNext() {
-            assertSame(MorningExercise.JUMPING_JACKS, workout.upcoming?.exercise)
-            assertSame(DeskExercise.HOOK_FIST_GLIDE, desk.upcoming?.exercise)
-            assertSame(steps[1], circuit.upcoming)
+            assertSame(MorningExercise.JUMPING_JACKS, workout.nextStep?.exercise)
+            assertSame(DeskExercise.HOOK_FIST_GLIDE, desk.nextStep?.exercise)
+            assertSame(steps[1], circuit.nextStep)
         }
         checkNext()
+        // The rest before a move already shows that move on the card, so what follows it is the one after.
         workout.advance(2000, emptyMap())
         desk.advance(2000, emptyMap())
         circuit.advance(steps[0].workMs, emptyMap())
-        checkNext()
-        workout.advance(1000, emptyMap())
-        desk.advance(1000, emptyMap())
-        circuit.advance(steps[1].restMs, emptyMap())
-        assertNull(workout.upcoming)
-        assertNull(desk.upcoming)
-        assertNull(circuit.upcoming)
+        assertSame(WorkoutStage.REST, workout.stage)
+        assertSame(MorningExercise.JUMPING_JACKS, workout.currentStep.exercise)
+        assertNull(workout.nextStep)
+        assertNull(desk.nextStep)
+        assertNull(circuit.nextStep)
     }
 
     @Test

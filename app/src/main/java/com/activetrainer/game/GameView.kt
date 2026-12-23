@@ -15,6 +15,7 @@ import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.withSave
 import com.activetrainer.game.figure.DemoFigure
 import com.activetrainer.core.NoticeLevel
+import com.activetrainer.game.motion.SessionHud
 import com.activetrainer.i18n.AppLocale
 import com.activetrainer.i18n.tr
 import com.activetrainer.pose.FrameTransform
@@ -248,10 +249,14 @@ class GameView(
                 }
             }
             else -> {
-                if (transform != null && s.showSkeleton && !riding) {
-                    drawSkeletons(canvas, transform, menuOverlay = false)
+                // Someone lying down can reach across the picture; their lines and angles stay out of the panel.
+                canvas.withSave {
+                    engine.game?.panel?.let { clipOutRect(it) }
+                    if (transform != null && s.showSkeleton && !riding) {
+                        drawSkeletons(this, transform, menuOverlay = false)
+                    }
+                    engine.game?.drawForeground(this)
                 }
-                engine.game?.drawForeground(canvas)
                 if (prox.state == ProximityState.CLEAR) {
                     if (s.showDepthZoneGuides && zoneLayout != null) {
                         playZone.drawForegroundAlerts(canvas, zoneLayout, playerMarkers)
@@ -695,7 +700,7 @@ class GameView(
             val titleW = Studio.measure(title, 34f, Studio.Weight.SEMIBOLD)
             val boxW = maxOf(titleW + 120f, if (roster.maxGameSlots > 1) Studio.measure(subtitle, 24f) + 80f else 0f)
             val boxH = if (roster.maxGameSlots > 1) 118f else 84f
-            val top = 912f
+            val top = SessionHud.BEGIN_PROMPT_TOP
             Studio.panel(canvas, cx - boxW / 2f, top, cx + boxW / 2f, top + boxH, 24f, color = 0xF0121418.toInt(), border = ColorUtils.setAlphaComponent(Studio.ACCENT, 0x66), borderWidth = 2f)
             Studio.dot(canvas, cx - titleW / 2f - 26f, top + 42f, 9f, Studio.ACCENT)
             Studio.text(canvas, title, cx, top + 54f, 34f, Studio.TEXT, Studio.Weight.SEMIBOLD, Paint.Align.CENTER)

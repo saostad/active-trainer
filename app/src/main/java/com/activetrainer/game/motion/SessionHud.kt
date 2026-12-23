@@ -4,6 +4,7 @@ import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RectF
 import android.graphics.Shader
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.withClip
@@ -41,7 +42,7 @@ internal data class CoachCard(
     val nextLabel: String,
     val next: MoveDemo?,
     val previewPhase: Float,
-    /** An optional tag on the demonstration stage, e.g. "Seated". */
+    /** An optional short tag beside the stage chip, e.g. "Seated". */
     val badge: String? = null,
     /** The step the demonstration shows; it takes the hint's place under the stage. */
     val step: CoachStep? = null,
@@ -99,6 +100,16 @@ internal class SessionHud {
 
     /** Mirrors an x coordinate laid out left-to-right when the language reads right-to-left. */
     private fun mx(x: Float) = if (rtl) GameSpace.WIDTH - x else x
+
+    private val panelBounds = RectF()
+
+    /** The side panel last drawn; see [com.activetrainer.game.Game.panel]. */
+    val panel: RectF? get() = panelBounds.takeUnless { it.isEmpty }
+
+    private fun sidePanel(canvas: Canvas, left: Float, top: Float, right: Float, color: Int) {
+        panelBounds.set(mx(if (rtl) right else left), top, mx(if (rtl) left else right), PANEL_BOTTOM)
+        Studio.panel(canvas, panelBounds.left, top, panelBounds.right, PANEL_BOTTOM, color = color)
+    }
 
     private val previewShapes = PartyCanvas()
     private val closeUpClip = Path()
@@ -212,14 +223,15 @@ internal class SessionHud {
         val right = left + PANEL_WIDTH
         val top = 222f
         val bottom = PANEL_BOTTOM
-        Studio.panel(canvas, mx(if (rtl) right else left), top, mx(if (rtl) left else right), bottom)
+        sidePanel(canvas, left, top, right, Studio.SURFACE)
 
         val inL = left + 36f
         val inR = right - 36f
         val inW = (inR - inL).toInt()
 
-        // Stage chip and ring.
-        Studio.chip(canvas, card.stage, mx(inL), top + 30f, card.stageColor, ColorUtils.setAlphaComponent(card.stageColor, 0x2E), 22f, 44f, card.stageColor, alignEnd = rtl)
+        // Stage chip, with the badge beside it where nothing the figure does can meet it, and ring.
+        val chipEnd = Studio.chip(canvas, card.stage, mx(inL), top + 30f, card.stageColor, ColorUtils.setAlphaComponent(card.stageColor, 0x2E), 22f, 44f, card.stageColor, alignEnd = rtl)
+        card.badge?.let { Studio.chip(canvas, it, chipEnd + if (rtl) -12f else 12f, top + 30f, Studio.TEXT, 0x1FFFFFFF, 22f, 44f, alignEnd = rtl) }
         val ringCx = mx(inR - 46f)
         val ringCy = top + 76f
         Studio.ring(canvas, ringCx, ringCy, 44f, 7f, card.ringFraction, card.stageColor)
@@ -300,9 +312,6 @@ internal class SessionHud {
             val boxB = (boxT + MUSCLE_MAP_HEIGHT).coerceAtMost(stageBottom - MUSCLE_MAP_INSET)
             MuscleDiagram.draw(canvas, muscles, boxL, boxT, boxR, boxB, card.musclePulse)
         }
-        // Top start corner: the muscle map holds the end corner, and a floor move's hands and feet stay low. What fills
-        // the whole stage has its own marks there.
-        if (hands == null) card.badge?.let { Studio.chip(canvas, it, mx(inL + 16f), stageTop + 16f, Studio.TEXT, 0x33FFFFFF, 20f, 40f, alignEnd = rtl) }
 
         // The step, or else the movement hint, sits right under the demonstration, so it never covers raised hands.
         if (card.step != null) {
@@ -345,7 +354,7 @@ internal class SessionHud {
         val left = EDGE - 16f
         val right = left + HAND_PANEL_WIDTH
         val top = 222f
-        Studio.panel(canvas, mx(if (rtl) right else left), top, mx(if (rtl) left else right), PANEL_BOTTOM, color = Studio.SURFACE_SOLID)
+        sidePanel(canvas, left, top, right, Studio.SURFACE_SOLID)
         val inL = left + 36f
         val inR = right - 36f
         val inW = inR - inL
@@ -506,8 +515,9 @@ internal class SessionHud {
     fun drawWaiting(canvas: Canvas, eyebrow: String, title: String, facts: String, sections: List<Pair<String, Int>>, instruction: String) {
         val left = 440f
         val right = GameSpace.WIDTH - 440f
-        val top = 230f
         val height = 330f + sections.size * 50f + 110f
+        // A long list of sections still ends clear of the prompt to begin.
+        val top = minOf(230f, BEGIN_PROMPT_TOP - 24f - height)
         Studio.panel(canvas, left, top, right, top + height, color = 0xF0121418.toInt())
         val inL = left + 64f
         val inR = right - 64f
@@ -537,8 +547,7 @@ internal class SessionHud {
         val left = EDGE - 16f
         val right = left + PANEL_WIDTH
         val top = 222f
-        val bottom = PANEL_BOTTOM
-        Studio.panel(canvas, mx(if (rtl) right else left), top, mx(if (rtl) left else right), bottom)
+        sidePanel(canvas, left, top, right, Studio.SURFACE)
         val cx = mx((left + right) / 2f)
         val cy = top + 330f
         Studio.eyebrow(canvas, title, cx, top + 80f, Studio.ACCENT, 22f, Paint.Align.CENTER)
@@ -600,6 +609,9 @@ internal class SessionHud {
     companion object {
         const val EDGE = 64f
         const val PANEL_WIDTH = 600f
+
+        /** Where the prompt to raise a hand sits, under the start card. */
+        const val BEGIN_PROMPT_TOP = 912f
         /** The hand routine's panel, and how far the camera picture moves aside to stay centred in what is left. */
         const val HAND_PANEL_WIDTH = 1040f
         const val HAND_CAMERA_SHIFT = (EDGE - 16f + HAND_PANEL_WIDTH) / 2f

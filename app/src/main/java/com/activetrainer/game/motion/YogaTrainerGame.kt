@@ -3,6 +3,7 @@ package com.activetrainer.game.motion
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.RectF
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.withSave
 import com.activetrainer.audio.MusicMood
@@ -249,6 +250,7 @@ internal class YogaTrainerGame(
 
     override val roundFinished: Boolean get() = logic.isComplete
     override val musicActive: Boolean get() = hasStarted && !roundFinished
+    override val panel: RectF? get() = hud.panel.takeIf { hasStarted && !roundFinished }
     override val currentMusicMood: MusicMood? get() = if (musicActive) MusicMood.CALM else null
 
     override fun animateResults(dtMs: Long) {

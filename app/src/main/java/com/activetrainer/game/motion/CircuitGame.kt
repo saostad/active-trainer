@@ -2,6 +2,7 @@ package com.activetrainer.game.motion
 
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.RectF
 import androidx.core.graphics.ColorUtils
 import com.activetrainer.audio.MusicMood
 import com.activetrainer.audio.SoundFx
@@ -70,13 +71,8 @@ internal class CircuitLogic(
     private val events = mutableListOf<CircuitEvent>()
 
     val currentStep: CircuitStep get() = schedule[stepIndex.coerceIn(0, schedule.lastIndex)]
+    /** The step after the one on the card, which during a rest is already the coming one: a rest belongs to the step it precedes. */
     val nextStep: CircuitStep? get() = schedule.getOrNull(stepIndex + 1)
-    // The schedule stores a rest on the step it precedes.
-    val upcoming: CircuitStep? get() = when (stage) {
-        CircuitStage.REST -> currentStep
-        CircuitStage.WORK -> nextStep
-        CircuitStage.COMPLETE -> null
-    }
     val totalSteps: Int get() = schedule.size
     val isComplete: Boolean get() = stage == CircuitStage.COMPLETE
 
@@ -283,6 +279,7 @@ internal class CircuitGame(
 
     override val roundFinished: Boolean get() = logic.isComplete
     override val musicActive: Boolean get() = hasStarted && !roundFinished
+    override val panel: RectF? get() = hud.panel.takeIf { hasStarted && !roundFinished }
     override val currentMusicMood: MusicMood? get() = if (musicActive) logic.currentStep.section.mood else null
 
     override fun animateResults(dtMs: Long) {
@@ -466,10 +463,10 @@ internal class CircuitGame(
             },
             cue = if (isRest) move.cue else update?.cue ?: move.cue,
             cueColor = if (aligned) Studio.GOOD else Studio.TEXT,
-            nextLabel = if (logic.upcoming != null) tr("Next", "بعدی") else tr("Final exercise", "حرکت آخر"),
-            next = logic.upcoming?.move?.demoAt(logic.stageElapsedMs),
+            nextLabel = if (logic.nextStep != null) tr("Next", "بعدی") else tr("Final exercise", "حرکت آخر"),
+            next = logic.nextStep?.move?.demoAt(logic.stageElapsedMs),
             previewPhase = pulsePhase,
-            badge = if (move.sideOn) tr("Side-on to the camera", "به پهلو نسبت به دوربین") else null,
+            badge = if (move.sideOn) tr("Side-on", "از پهلو") else null,
             step = when {
                 !isRest -> CoachStep(move.keys[shown].caption + 1, move.stepCount, move.caption(move.keys[shown].caption))
                 step.rest == CircuitRest.GET_READY -> CoachStep(1, move.stepCount, move.caption(move.keys.first().caption))

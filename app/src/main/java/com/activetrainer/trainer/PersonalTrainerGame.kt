@@ -1,6 +1,7 @@
 package com.activetrainer.trainer
 
 import android.graphics.Canvas
+import android.graphics.RectF
 import com.activetrainer.audio.MusicMood
 import com.activetrainer.audio.CoachLines
 import com.activetrainer.audio.SoundFx
@@ -123,13 +124,8 @@ internal class PersonalTrainerLogic(
     private val events = ArrayList<TrainerEvent>()
 
     val currentStep: PlannedStep get() = plan.steps[stepIndex.coerceIn(0, plan.steps.lastIndex)]
+    /** The step after the one on the card, which during a rest is already the coming one: a rest belongs to the step it precedes. */
     val nextStep: PlannedStep? get() = plan.steps.getOrNull(stepIndex + 1)
-    val upcoming: PlannedStep?
-        get() = when (stage) {
-            TrainerStage.REST -> currentStep
-            TrainerStage.WORK -> nextStep
-            TrainerStage.COMPLETE -> null
-        }
 
     val isComplete: Boolean get() = stage == TrainerStage.COMPLETE
     val totalSteps: Int get() = plan.steps.size
@@ -403,6 +399,7 @@ internal class PersonalTrainerGame(
 
     override val roundFinished: Boolean get() = logic.isComplete
     override val musicActive: Boolean get() = hasStarted && !roundFinished
+    override val panel: RectF? get() = hud.panel.takeIf { hasStarted && !roundFinished }
     override val currentMusicMood: MusicMood? get() = if (musicActive) logic.currentStep.section.mood else null
 
     override fun animateResults(dtMs: Long) {
@@ -619,10 +616,10 @@ internal class PersonalTrainerGame(
             hint = if (isRest) tr("Catch your breath · Get ready", "نفس بگیر · آماده شو") else null,
             cue = if (isRest) move.cue else update?.cue ?: move.cue,
             cueColor = if (aligned) Studio.GOOD else Studio.TEXT,
-            nextLabel = if (logic.upcoming != null) tr("Next", "بعدی") else tr("Final step", "مرحلهٔ آخر"),
-            next = logic.upcoming?.exercise?.move?.demoAt(logic.stageElapsedMs),
+            nextLabel = if (logic.nextStep != null) tr("Next", "بعدی") else tr("Final step", "مرحلهٔ آخر"),
+            next = logic.nextStep?.exercise?.move?.demoAt(logic.stageElapsedMs),
             previewPhase = pulsePhase,
-            badge = if (move.sideOn) tr("Side-on to the camera", "به پهلو نسبت به دوربین") else null,
+            badge = if (move.sideOn) tr("Side-on", "از پهلو") else null,
             step = if (!isRest) {
                 CoachStep(move.keys[shown].caption + 1, move.stepCount, move.caption(move.keys[shown].caption))
             } else {

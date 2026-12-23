@@ -20,6 +20,7 @@ import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
 import androidx.core.graphics.ColorUtils
+import androidx.core.graphics.withClip
 import androidx.core.graphics.withSave
 import androidx.core.graphics.withTranslation
 import com.activetrainer.app
@@ -59,6 +60,7 @@ internal class GameMenuOverlay(private val context: Context? = null) {
     private val cardDescriptions = mutableMapOf<GameKind, Studio.Paragraph>()
     private val detailDescription = Studio.Paragraph(32f, Studio.Weight.REGULAR, 1.3f)
     private val figureShapes = PartyCanvas()
+    private val illustrationClip = Path()
     private val handStage = HandStage()
     private val accent = Studio.ACCENT
     private var lastSelected: GameKind? = null
@@ -348,7 +350,14 @@ internal class GameMenuOverlay(private val context: Context? = null) {
         val cy = dst.centerY() + scale * 0.1f
         canvas.drawCircle(cx, cy - scale * 0.2f, minOf(dst.width(), dst.height()) * 0.36f, paint)
         Studio.roundRect(canvas, cx - dst.width() * 0.32f, cy + scale * 1.83f, cx + dst.width() * 0.32f, cy + scale * 1.83f + 3f, 1.5f, Studio.HAIRLINE)
-        signaturePose(kind).draw(canvas, figureShapes, cx, cy, scale, Studio.FIGURE)
+        // A lying body is longer than the picture is wide: it shrinks to fit, still resting on the same floor line.
+        val pose = signaturePose(kind)
+        val reach = if (pose.onFloor) pose.reachAt(1f) else null
+        val fitted = if (reach == null) scale else minOf(scale, dst.width() * LYING_FILL / (reach.endInclusive - reach.start))
+        val x = if (reach == null) cx else cx - (reach.start + reach.endInclusive) / 2f * fitted
+        illustrationClip.rewind()
+        illustrationClip.addRoundRect(dst, corner, corner, Path.Direction.CW)
+        canvas.withClip(illustrationClip) { pose.draw(this, figureShapes, x, cy + PoseGuide.FLOOR * (scale - fitted), fitted, Studio.FIGURE) }
     }
 
     private fun signaturePose(kind: GameKind): PoseGuide = when (kind) {
@@ -568,6 +577,9 @@ internal class GameMenuOverlay(private val context: Context? = null) {
         const val CARD_CORNER = 24f
         /** How much the focused card grows: 60% at once, the rest as the hold ring fills. */
         const val FOCUS_GROW = 0.07f
+
+        /** The share of a picture's width a lying figure takes at most. */
+        const val LYING_FILL = 0.88f
 
         val PREV_CARD = RectF(38f, 210f, 330f, 675f)
         val NEXT_CARD = RectF(1590f, 210f, 1882f, 675f)
