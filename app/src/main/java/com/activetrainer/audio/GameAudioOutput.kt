@@ -12,59 +12,50 @@ import com.activetrainer.core.NoticeCenter
 import com.activetrainer.i18n.tr
 import com.activetrainer.settings.AppSettings
 
-/** Tracks the active Android audio objects separately from the lifetime of a TV connection. */
+/**
+ * Tracks the active Android audio objects separately from the lifetime of a TV connection. Android can send one [kind] of
+ * player to the TV and another to the phone, so a miss stays reported until a player of the same kind reaches the TV.
+ */
 internal class HdmiRoutes<P : Any, D : Any>(
     private val request: (P, D?) -> Boolean,
     private val reportMismatch: (Boolean) -> Unit,
+    private val kind: (P) -> Any = { it },
 ) {
     private val players = mutableMapOf<P, () -> Boolean>()
-    private val mismatches = mutableSetOf<P>()
-    private var reported = false
+    private val missed = mutableSetOf<Any>()
     private var target: D? = null
 
     fun update(enabled: Boolean, hdmi: D?) {
         val next = hdmi.takeIf { enabled }
         if (target == next) return
         target = next
-        mismatches.clear()
-        report(false)
-        players.keys.forEach { if (!request(it, next)) mismatched(it) }
+        change { missed.clear() }
+        players.keys.forEach { if (!request(it, next)) miss(it) }
     }
 
     fun attach(player: P, playing: () -> Boolean = { true }) {
-        if (players.put(player, playing) == null && target != null && !request(player, target)) mismatched(player)
+        if (players.put(player, playing) == null && target != null && !request(player, target)) miss(player)
     }
 
-    /** The mismatch stays reported: a coach line lasts seconds, and the next one would miss the TV as well. */
+    /** Keeps what was missed: a chime lasts seconds, and the next one would miss the TV as well. */
     fun detach(player: P) {
         players.remove(player)
-        mismatches.remove(player)
     }
 
     fun observed(player: P, device: D?) {
         val playing = players[player] ?: return
-        if (device == null || target == null) return
-        when {
-            !playing() -> mismatches.remove(player)
-            device != target -> mismatched(player)
-            else -> {
-                mismatches.remove(player)
-                if (mismatches.isEmpty()) report(false)
-            }
-        }
+        if (device == null || target == null || !playing()) return
+        if (device == target) change { missed.remove(kind(player)) } else miss(player)
     }
 
     fun contains(player: P) = player in players
 
-    private fun mismatched(player: P) {
-        mismatches.add(player)
-        report(true)
-    }
+    private fun miss(player: P) = change { missed.add(kind(player)) }
 
-    private fun report(failed: Boolean) {
-        if (reported == failed) return
-        reported = failed
-        reportMismatch(failed)
+    private fun change(edit: () -> Unit) {
+        val wasClear = missed.isEmpty()
+        edit()
+        if (wasClear != missed.isEmpty()) reportMismatch(missed.isNotEmpty())
     }
 }
 
@@ -75,7 +66,7 @@ internal class GameAudioOutput(
 ) : AudioDeviceCallback(), AudioRouting.OnRoutingChangedListener {
     private val main = Handler(Looper.getMainLooper())
     private var preferHdmi = AppSettings().preferHdmiAudio
-    private val routes = HdmiRoutes<AudioRouting, AudioDeviceInfo>(::request, ::reportMismatch)
+    private val routes = HdmiRoutes<AudioRouting, AudioDeviceInfo>(::request, ::reportMismatch, kind = { it.javaClass })
 
     init {
         manager.registerAudioDeviceCallback(this, main)

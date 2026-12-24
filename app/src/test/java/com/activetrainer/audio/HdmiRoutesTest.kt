@@ -74,18 +74,19 @@ class HdmiRoutesTest {
     }
 
     @Test
-    fun `the warning outlasts a short line until sound reaches the TV or the TV goes away`() {
+    fun `the warning outlasts a chime and speech on the TV until chimes reach the TV too`() {
+        val routes = HdmiRoutes<String, Int>({ _, _ -> true }, { failures += it }, kind = { it.substringBefore(' ') })
         routes.update(true, 9)
-        routes.attach("line")
-        routes.observed("line", 2)
-        routes.detach("line")
+        routes.attach("chime 1")
+        routes.observed("chime 1", 2)
+        routes.detach("chime 1")
+        routes.attach("speech")
+        routes.observed("speech", 9)
         assertEquals(listOf(true), failures)
-        routes.attach("next line")
-        routes.observed("next line", 2)
-        assertEquals(listOf(true), failures)
-        routes.observed("next line", 9)
+        routes.attach("chime 2")
+        routes.observed("chime 2", 9)
         assertEquals(listOf(true, false), failures)
-        routes.observed("next line", 2)
+        routes.observed("chime 2", 2)
         routes.update(true, null)
         assertEquals(listOf(true, false, true, false), failures)
     }
