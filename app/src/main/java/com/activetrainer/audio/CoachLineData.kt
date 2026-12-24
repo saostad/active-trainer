@@ -459,7 +459,7 @@ internal object CoachLineData {
         CoachLine("hoop_shot_wrong", "Don't let your knees fall in. Push them out over your feet.", 3433L, "نگذار زانوها به داخل بیفتند. زانوها را روی پاها نگه دار.", 4239L),
         CoachLine("hoop_shot_brief", "Step out, squat, step in, and shoot.", 2259L, "قدم به پهلو، پایین، جمع شو، و پرتاب کن.", 2560L),
         CoachLine("cross_step_why", "Cross step and knee. It works your balance and your heart together.", 3861L, "گام ضربدری و زانو. تعادل و قلب را با هم تمرین می‌دهد.", 3935L),
-        CoachLine("cross_step_do", "Step one foot across the other. Then drive the back knee up high, and pump your arms. Now the other way.", 6580L, "یک پا را از جلوی پای دیگر رد کن. بعد زانوی عقب را محکم بالا بیاور و دست‌ها را تاب بده. حالا طرف دیگر.", 7463L),
+        CoachLine("cross_step_do", "Step one foot across the other. Then drive the back knee up high, and pump your arms. Now the other way.", 6580L, "یک پا را از جلوی پای دیگر رد کن. بعد زانوی عقب را محکم بالا بیاور و دست‌ها را تاب بده. حالا طرف دیگر.", 7401L),
         CoachLine("cross_step_wrong", "Don't lean over your knee. Lift your chest as the knee comes up.", 3759L, "روی زانو خم نشو. وقتی زانو بالا می‌آید، سینه را هم بالا نگه دار.", 4534L),
         CoachLine("cross_step_brief", "Step across, and drive the knee up.", 1908L, "ضربدری قدم بردار، و زانو را بالا بیاور.", 2808L),
         CoachLine("victory_march_why", "Victory march. This is the last one. Finish strong.", 3221L, "رژه‌ی پیروزی. این آخری است. محکم تمامش کن.", 3283L),
