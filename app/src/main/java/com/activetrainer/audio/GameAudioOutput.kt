@@ -19,35 +19,52 @@ internal class HdmiRoutes<P : Any, D : Any>(
 ) {
     private val players = mutableMapOf<P, () -> Boolean>()
     private val mismatches = mutableSetOf<P>()
+    private var reported = false
     private var target: D? = null
 
     fun update(enabled: Boolean, hdmi: D?) {
         val next = hdmi.takeIf { enabled }
         if (target == next) return
         target = next
-        players.keys.forEach { mismatch(it, !request(it, next)) }
+        mismatches.clear()
+        report(false)
+        players.keys.forEach { if (!request(it, next)) mismatched(it) }
     }
 
     fun attach(player: P, playing: () -> Boolean = { true }) {
-        if (players.put(player, playing) == null && target != null) mismatch(player, !request(player, target))
+        if (players.put(player, playing) == null && target != null && !request(player, target)) mismatched(player)
     }
 
+    /** The mismatch stays reported: a coach line lasts seconds, and the next one would miss the TV as well. */
     fun detach(player: P) {
         players.remove(player)
-        mismatch(player, false)
+        mismatches.remove(player)
     }
 
     fun observed(player: P, device: D?) {
         val playing = players[player] ?: return
-        if (device != null && target != null) mismatch(player, playing() && device != target)
+        if (device == null || target == null) return
+        when {
+            !playing() -> mismatches.remove(player)
+            device != target -> mismatched(player)
+            else -> {
+                mismatches.remove(player)
+                if (mismatches.isEmpty()) report(false)
+            }
+        }
     }
 
     fun contains(player: P) = player in players
 
-    private fun mismatch(player: P, failed: Boolean) {
-        val wasClear = mismatches.isEmpty()
-        if (failed) mismatches.add(player) else mismatches.remove(player)
-        if (wasClear != mismatches.isEmpty()) reportMismatch(mismatches.isNotEmpty())
+    private fun mismatched(player: P) {
+        mismatches.add(player)
+        report(true)
+    }
+
+    private fun report(failed: Boolean) {
+        if (reported == failed) return
+        reported = failed
+        reportMismatch(failed)
     }
 }
 

@@ -70,6 +70,23 @@ class HdmiRoutesTest {
         routes.attach("refused")
         routes.detach("refused")
         routes.observed("refused", 2)
+        assertEquals(listOf(true, false, true), failures)
+    }
+
+    @Test
+    fun `the warning outlasts a short line until sound reaches the TV or the TV goes away`() {
+        routes.update(true, 9)
+        routes.attach("line")
+        routes.observed("line", 2)
+        routes.detach("line")
+        assertEquals(listOf(true), failures)
+        routes.attach("next line")
+        routes.observed("next line", 2)
+        assertEquals(listOf(true), failures)
+        routes.observed("next line", 9)
+        assertEquals(listOf(true, false), failures)
+        routes.observed("next line", 2)
+        routes.update(true, null)
         assertEquals(listOf(true, false, true, false), failures)
     }
 }
