@@ -79,8 +79,9 @@ class DeskReliefTest {
     @Test
     fun everyRepExerciseDetectorScoresCleanlyFromItsOwnGuides() {
         // The hands made up here cannot tilt or turn, so moves read from that are followed on the 3D figure instead (DemoFigureTest).
-        val turning = setOf(DeskTrackingKind.HAND_RISE, DeskTrackingKind.HAND_SWING)
-        val repExercises = DeskExercise.entries.filter { !it.trackingKind.holds && it.trackingKind !in turning }
+        // FOLLOW moves are too small to see, so they are paced, never counted. Heels rise off the floor these poses are put on (CareSessionsTest).
+        val turning = setOf(DeskTrackingKind.HAND_RISE, DeskTrackingKind.HAND_SWING, DeskTrackingKind.FOLLOW)
+        val repExercises = DeskExercise.entries.filter { !it.trackingKind.holds && it.trackingKind !in turning && it != DeskExercise.CALF_RAISE }
         assertTrue(repExercises.isNotEmpty())
         for (ex in repExercises) {
             val detector = DeskExerciseDetector(ex)

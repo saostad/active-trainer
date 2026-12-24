@@ -240,6 +240,21 @@ class CircuitTest {
     }
 
     @Test
+    fun heartHealthMarchesBetweenItsTenMovesAndCoolsDown() {
+        val schedule = CircuitPlanner.build(CircuitProgram.HEART_HEALTH, AppSettings())
+        assertEquals(CircuitPlanner.heartMoves + CircuitPlanner.heartCoolDown, schedule.map { it.move })
+        assertEquals(10, CircuitPlanner.heartMoves.distinct().size)
+        // Ten minutes of moves, nine marches of ten seconds and a minute's cool-down.
+        assertEquals(750_000L, schedule.sumOf { it.totalMs })
+        assertEquals(9, schedule.count { it.rest == CircuitRest.MARCH })
+        assertTrue(schedule.none { it.move.onFloor || it.move.sideOn })
+        assertTrue(schedule.takeLast(2).all { it.section.mood == MusicMood.CALM && it.rest == CircuitRest.NONE })
+        val quick = AppSettings(heartHealthWorkSeconds = 30, heartHealthMarchSeconds = 20)
+        assertEquals(10 * 30_000L + 9 * 20_000L + 2 * 15_000L, CircuitPlanner.build(CircuitProgram.HEART_HEALTH, quick).sumOf { it.totalMs })
+        assertEquals(9, CircuitPlanner.minutes(CircuitProgram.HEART_HEALTH, quick))
+    }
+
+    @Test
     fun logicScoresRepsOnlyWhileWorkingAndEndsTheSession() {
         val schedule = CircuitPlanner.fullBodyBurn(rounds = 1, workSeconds = 20, restSeconds = 10)
         val logic = CircuitLogic(schedule, tolerance, playerCount = 1)

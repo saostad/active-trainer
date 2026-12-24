@@ -37,6 +37,9 @@ class MoveRealismTest {
         DemoFigure.effort = before
     }
 
+    /** Arms that sweep along the mat on purpose, and feet that trail back once the arms carry the body. */
+    private val GLIDING = setOf("relief.BACK_ANGELS", "relief.CHAIR_RELEASE", "relief.BAR_HANG")
+
     private fun reel(name: String) = DemoReel.all.single { it.name == name }
 
     // ---- Floor and balance ----------------------------------------------------------------------------------------
@@ -105,7 +108,7 @@ class MoveRealismTest {
     @Test
     fun `a hand or foot on the floor stays where it is planted`() {
         // A quick step can fall between two samples, so a slide is looked at again more closely.
-        val sliding = DemoReel.all.filter(::standsOnFloor).filter { slides(it, SAMPLES).isNotEmpty() }
+        val sliding = DemoReel.all.filter(::standsOnFloor).filter { it.name !in GLIDING }.filter { slides(it, SAMPLES).isNotEmpty() }
         assertEquals(emptyList<String>(), sliding.flatMap { slides(it, SAMPLES * 5) })
     }
 

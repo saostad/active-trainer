@@ -115,6 +115,14 @@ private val PoseGuide.onBothFeet: Boolean get() = abs(leftLeg.end.y - rightLeg.e
 /** Moves that go from one leg to the other pass through [home] with both feet down. */
 private fun MoveDemo.throughStance(home: PoseGuide) = through(home).standing(home)
 
+/** One foot steps across to [across], the body goes over it to lift the other knee, and both feet come back the way they went. */
+private fun MoveDemo.crossStep(across: PoseGuide, frame: KeyFrame): MoveDemo {
+    val crossed = across.standing(CircuitPoses.STAND)
+    val path = if (frame.from % 3 == 1 && frame.to != frame.from) through(across) else this
+    fun PoseGuide.placed() = standing(if (onBothFeet) CircuitPoses.STAND else crossed)
+    return path.copy(from = path.from.placed(), to = path.to.placed())
+}
+
 /** Poses whose flat drawing serves the form check but does not say how the move really looks, with the pose shown instead. */
 private val SHOWN: Map<PoseGuide, PoseGuide> = buildMap {
     fun pair(scored: PoseGuide, shown: PoseGuide) {
@@ -201,10 +209,13 @@ private fun DeskExercise.frameAt(ms: Long, handHoldMs: Long): MoveDemo {
         val frame = demo.loopAt(ms)
         return MoveDemo(title, frame.guide, frame.guide, 0f, ExerciseMusclesLibrary.forDesk(this), hands = closeUp, handDemo = demo, handFrame = frame)
     }
-    val frame = if (guideA == guideB) DemoFrame(0f) else DemoCycle.at(ms, tempoMs)
+    val frame = cycleAt(ms)
     // Keep the original direction for the close-up's yaw and the solved finger contacts.
     val (from, to, t) = if (closeUp != null) Triple(guideA, guideB, frame.blend) else frame.along(guideA, guideB)
     val demo = MoveDemo(title, from, to, t, ExerciseMusclesLibrary.forDesk(this), hands = closeUp, yaw = SEEN_FROM[this])
+    if (solved != null) {
+        return if (guideA == guideB) demo else demo.posed(if (from === guideA) 0f else 1f, if (to === guideA) 0f else 1f, solved.at)
+    }
     if (this in BRIDGES) {
         return demo.posed(if (from === guideA) 0f else 1f, if (to === guideA) 0f else 1f) { bridge(guideA, it, BRIDGE_SLOPE) }
     }
@@ -224,6 +235,9 @@ private const val SIDE_ON = 78f
 private const val FROM_BEHIND = 152f
 private const val HALF_BEHIND = 122f
 
+/** Half to the side, for legs that go back between two things on either side of the body. */
+private const val HALF_ROUND = 48f
+
 /** Turned enough for an arm or a leg going straight ahead to be seen going there. */
 private const val HALF_TURNED = -38f
 
@@ -236,6 +250,8 @@ private val SEEN_FROM: Map<Enum<*>, Float> = mapOf(
     CircuitMove.POWER_PUNCHES to HALF_TURNED,
     CircuitMove.SHOULDER_RAISE_LUNGE to HALF_TURNED,
     CircuitMove.KNEES_TO_HANDS to HALF_TURNED,
+    CircuitMove.KNEE_CHOP to HALF_TURNED,
+    CircuitMove.SWING_UP to FROM_THE_SIDE,
     CircuitMove.SQUAT_CALF_RAISE to 48f,
     CircuitMove.PLANK_ARM_WALK to 42f,
     CircuitMove.HAMSTRING_CURLS to HALF_BEHIND,
@@ -246,6 +262,9 @@ private val SEEN_FROM: Map<Enum<*>, Float> = mapOf(
     DeskExercise.SCAPULAR_ROWS to FROM_BEHIND,
     DeskExercise.SHOULDER_BLADE_DROP to FROM_BEHIND,
     MorningExercise.LUNGES to -32f,
+    DeskExercise.BAR_HANG to HALF_ROUND,
+    DeskExercise.CHAIR_RELEASE to HALF_ROUND,
+    DeskExercise.CALF_RAISE to HALF_BEHIND,
 )
 
 internal fun CircuitMove.demoAt(ms: Long): MoveDemo =
@@ -271,6 +290,11 @@ private fun CircuitMove.frameAt(ms: Long): MoveDemo {
         CircuitMove.HAMSTRING_CURLS, CircuitMove.HAMSTRING_PUNCHES -> demo.heelCurl(cycle, this == CircuitMove.HAMSTRING_PUNCHES)
         CircuitMove.FRONT_KICK_TOE_TOUCH,
         CircuitMove.STRAIGHT_PUNCHES, CircuitMove.POWER_PUNCHES -> demo.throughStance(CircuitPoses.GUARD)
+        CircuitMove.WIDE_NARROW -> demo.through(if (frame.to == 0) CircuitPoses.STEP_ONE_IN else CircuitPoses.STEP_ONE_WIDE).standing(CircuitPoses.STEPS_IN)
+        CircuitMove.HOOP_SHOT -> demo.standing(CircuitPoses.HOOP_HIGH)
+        CircuitMove.CROSS_STEP_KNEE -> demo.crossStep(if (frame.from < 3) CircuitPoses.CROSS_STEP else CircuitPoses.CROSS_STEP.mirrored(), frame)
+        CircuitMove.CROSS_REACH -> demo.throughStance(CircuitPoses.WIDE_STANCE)
+        CircuitMove.FRONT_SIDE_PUNCHES -> demo.throughStance(CircuitPoses.WIDE_GUARD)
         CircuitMove.SIDE_STEPS -> demo.throughStance(CircuitPoses.STEP_TOUCH_WIDE)
         CircuitMove.SIDE_TO_SIDE_SQUAT -> demo.standing(CircuitPoses.SIDE_SQUAT_WIDE)
         CircuitMove.REVERSE_LUNGE_TOE_TOUCH -> demo.standing(start)

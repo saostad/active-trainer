@@ -29,15 +29,15 @@ internal object DemoCycle {
     const val POSE_HOLD_MS = 600L
     private const val MIN_MOVE_MS = 250L
 
-    /** The frame [elapsedMs] into the exercise, when one move between the poses takes [moveMs]. */
-    fun at(elapsedMs: Long, moveMs: Long, holdMs: Long = POSE_HOLD_MS): DemoFrame {
+    /** The frame [elapsedMs] into the exercise, when one move between the poses takes [moveMs]; it rests [endHoldMs] on the second. */
+    fun at(elapsedMs: Long, moveMs: Long, holdMs: Long = POSE_HOLD_MS, endHoldMs: Long = holdMs): DemoFrame {
         val move = moveMs.coerceAtLeast(MIN_MOVE_MS)
-        val t = elapsedMs.mod(2L * (move + holdMs))
+        val t = elapsedMs.mod(2L * move + holdMs + endHoldMs)
         return when {
             t < holdMs -> DemoFrame(0f)
             t < holdMs + move -> DemoFrame(ease((t - holdMs).toFloat() / move))
-            t < 2L * holdMs + move -> DemoFrame(1f)
-            else -> DemoFrame(1f - ease((t - 2L * holdMs - move).toFloat() / move), returning = true)
+            t < holdMs + move + endHoldMs -> DemoFrame(1f)
+            else -> DemoFrame(1f - ease((t - holdMs - move - endHoldMs).toFloat() / move), returning = true)
         }
     }
 

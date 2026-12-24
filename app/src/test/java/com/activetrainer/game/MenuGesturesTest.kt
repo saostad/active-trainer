@@ -129,7 +129,8 @@ class MenuGesturesTest {
         assertEquals(GameKind.BARBER_HANDS, GameKind.HAND_CARE.next)
         assertEquals(GameKind.KNEE_CARE, GameKind.BARBER_HANDS.next)
         assertEquals(GameKind.FULL_BODY_BURN, GameKind.KNEE_CARE.next)
-        assertEquals(GameKind.YOGA_TRAINER, GameKind.BACK_CORE.next)
+        assertEquals(GameKind.NECK_CARE, GameKind.BACK_CORE.next)
+        assertEquals(GameKind.YOGA_TRAINER, GameKind.HEART_HEALTH.next)
         val total = GameKind.entries.size
         var cur = GameKind.entries.first()
         repeat(total * 2 + 2) { cur = cur.offset(1) }

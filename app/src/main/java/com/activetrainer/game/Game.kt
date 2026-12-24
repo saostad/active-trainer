@@ -152,10 +152,38 @@ enum class GameKind(
         "A 10-minute floor routine that strengthens the core around a sore lower back: bridges, side planks, bird dogs, planks and gentle crunches.",
         "تمرین ۱۰ دقیقه‌ای روی زمین برای تقویت عضلات مرکز بدن در کمردرد: پل، پلانک پهلو، برد داگ، پلانک و کرانچ ملایم.",
         "Rehab", "توانبخشی", 4, 0xFF22D3EE.toInt(), 0xFF818CF8.toInt(),
+    ),
+    NECK_CARE(
+        "Neck Disc Care", "مراقبت از دیسک گردن",
+        "A gentle routine for a bulging disc in the neck: arm nerve glides, lying angels, an upper-back roller and a deep neck hold.",
+        "تمرین ملایم برای بیرون‌زدگی دیسک گردن: حرکت عصب دست، فرشته‌ی خوابیده، غلتک بالای کمر و نگه‌داشتن عمقی گردن.",
+        "Rehab", "توانبخشی", 4, 0xFF38BDF8.toInt(), 0xFF2DD4BF.toInt(),
+    ),
+    DISC_CARE(
+        "Lower-Back Disc Care", "مراقبت از دیسک کمر",
+        "A step-by-step routine for a bulging disc in the lower back: take the load off, then open the back from lying flat to a full press-up.",
+        "تمرین قدم‌به‌قدم برای بیرون‌زدگی دیسک کمر: اول برداشتن فشار، بعد باز کردن کمر از خوابیدن روی شکم تا پرس کامل.",
+        "Rehab", "توانبخشی", 4, 0xFFA78BFA.toInt(), 0xFF2DD4BF.toInt(),
+    ),
+    VEIN_CARE(
+        "Leg Vein Care", "مراقبت از رگ‌های پا",
+        "Moves that pump the blood up out of heavy legs and varicose veins: ankle pumps, a seated march, calf raises, a wall sit, bicycle legs and a rest with the legs up.",
+        "حرکت‌هایی که خون را از پاهای سنگین و واریسی بالا می‌برند: پمپ مچ پا، راه رفتن نشسته، بالا رفتن روی پنجه، نشستن به دیوار، دوچرخه و استراحت با پاهای بالا.",
+        "Rehab", "توانبخشی", 4, 0xFFF472B6.toInt(), 0xFF60A5FA.toInt(),
+    ),
+    HEART_HEALTH(
+        "Heart Health Cardio", "هوازی سلامت قلب",
+        "Ten standing moves with no jumping that keep your heart working: step jacks, heel kicks, reaches, knee chops, swings, punches, squats and a victory march.",
+        "ده حرکت ایستاده و بدون پرش که قلب را فعال نگه می‌دارند: ستاره، پاشنه به پشت، کشش ضربدری، تبر زدن با زانو، تاب دست، مشت، اسکوات و رژه‌ی پیروزی.",
+        "Fitness", "تناسب اندام", 4, 0xFFFB7185.toInt(), 0xFFF97316.toInt(),
     );
 
     /** A therapy session, where it matters how much something hurts before and after. */
-    val therapy: Boolean get() = this == KNEE_CARE || this == BACK_CORE || this == HAND_CARE || this == BARBER_HANDS
+    val therapy: Boolean
+        get() = when (this) {
+            KNEE_CARE, BACK_CORE, HAND_CARE, BARBER_HANDS, NECK_CARE, DISC_CARE, VEIN_CARE -> true
+            YOGA_TRAINER, YOGA_FLOW, MORNING_WORKOUT, DESK_RELIEF, FULL_BODY_BURN, LOW_IMPACT_CARDIO, HEART_HEALTH -> false
+        }
 
     val title: String get() = tr(enTitle, faTitle)
     val description: String get() = tr(enDescription, faDescription)
@@ -175,9 +203,9 @@ enum class GameKind(
 
     internal val musicMood: MusicMood
         get() = when (this) {
-            YOGA_TRAINER, YOGA_FLOW, HAND_CARE, BARBER_HANDS -> MusicMood.CALM
-            MORNING_WORKOUT, DESK_RELIEF, KNEE_CARE, BACK_CORE -> MusicMood.ENERGY
-            FULL_BODY_BURN, LOW_IMPACT_CARDIO -> MusicMood.POWER
+            YOGA_TRAINER, YOGA_FLOW, HAND_CARE, BARBER_HANDS, NECK_CARE, DISC_CARE -> MusicMood.CALM
+            MORNING_WORKOUT, DESK_RELIEF, KNEE_CARE, BACK_CORE, VEIN_CARE -> MusicMood.ENERGY
+            FULL_BODY_BURN, LOW_IMPACT_CARDIO, HEART_HEALTH -> MusicMood.POWER
         }
 
     fun create(
@@ -198,6 +226,10 @@ enum class GameKind(
             FULL_BODY_BURN -> CircuitGame(limited, sound, progress, memory, CircuitProgram.FULL_BODY_BURN)
             LOW_IMPACT_CARDIO -> CircuitGame(limited, sound, progress, memory, CircuitProgram.LOW_IMPACT_CARDIO)
             BACK_CORE -> CircuitGame(limited, sound, progress, memory, CircuitProgram.BACK_CORE)
+            HEART_HEALTH -> CircuitGame(limited, sound, progress, memory, CircuitProgram.HEART_HEALTH)
+            NECK_CARE -> DeskReliefGame(limited, sound, progress, memory, ReliefProgram.NECK)
+            DISC_CARE -> DeskReliefGame(limited, sound, progress, memory, ReliefProgram.DISC)
+            VEIN_CARE -> DeskReliefGame(limited, sound, progress, memory, ReliefProgram.VEINS)
         }
     }
 }

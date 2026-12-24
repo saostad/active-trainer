@@ -60,7 +60,7 @@ internal object Footing {
     private const val LIFTS_AT = 0.3f
 
     /** How far the body leans over the standing leg as the other foot steps. */
-    private const val STEP_LEAN = 0.6f
+    private const val STEP_LEAN = 0.85f
 
     private const val TIPTOE = 40f
 
@@ -79,7 +79,7 @@ internal object Footing {
         private fun at(bone: Int) = Mat4.translation(g, bone * 16)
 
         fun stand(guide: PoseGuide): Stand {
-            val home = guide.stance?.takeIf { it != guide.copy(stance = null) }?.let { stand(it.copy(stance = it)) }
+            val home = guide.stance?.takeIf { it != guide.copy(stance = null) }?.let { stand(if (it.stance == null) it.copy(stance = it) else it) }
             val out = Stand(sk.boneCount)
             val pose = out.pose
             FigurePoser.solve(sk, guide.copy(stance = null), pose)

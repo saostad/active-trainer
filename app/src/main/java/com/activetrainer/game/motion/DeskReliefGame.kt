@@ -191,7 +191,7 @@ internal class DeskReliefLogic(
     }
 }
 
-/** A guided relief session: the desk break, or with [program] KNEE the knee-care floor routine, or HAND or BARBER a coached hand routine. */
+/** A guided relief session: the desk break, or with [program] the knee-care floor routine, a coached hand routine, or a neck, lower-back or vein care session. */
 internal class DeskReliefGame(
     settings: AppSettings,
     private val sound: SoundFx,
@@ -204,8 +204,11 @@ internal class DeskReliefGame(
         ReliefProgram.KNEE -> GameKind.KNEE_CARE
         ReliefProgram.HAND -> GameKind.HAND_CARE
         ReliefProgram.BARBER -> GameKind.BARBER_HANDS
+        ReliefProgram.NECK -> GameKind.NECK_CARE
+        ReliefProgram.DISC -> GameKind.DISC_CARE
+        ReliefProgram.VEINS -> GameKind.VEIN_CARE
     }
-    private val knee = program == ReliefProgram.KNEE
+    private val onFloor = program.onFloor
     private val handRoutine = HandRoutine.of(program)
     private val hand = handRoutine != null
 
@@ -218,6 +221,7 @@ internal class DeskReliefGame(
         )
         ReliefProgram.KNEE -> DeskReliefPlanner.buildSchedule(settings.kneeCareDuration, settings.kneeCareWorkSeconds, settings.kneeCareRestSeconds)
         ReliefProgram.HAND, ReliefProgram.BARBER -> handSchedule(settings)
+        ReliefProgram.NECK, ReliefProgram.DISC, ReliefProgram.VEINS -> DeskReliefPlanner.careSchedule(program, settings)
     }
 
     private fun handSchedule(settings: AppSettings) =
@@ -231,17 +235,20 @@ internal class DeskReliefGame(
                 restMs = step.restMs,
                 workMs = step.workMs,
                 opener = when {
-                    knee || step.breathingBreak -> VoiceCue.REST_BREATHE
+                    onFloor || step.breathingBreak -> VoiceCue.REST_BREATHE
                     HandDemos.of(step.exercise, 0L) != null -> VoiceCue.MOVE_NEXT
                     else -> null
                 },
-                onFloor = knee,
+                onFloor = onFloor,
             )
         },
         style = when (program) {
             ReliefProgram.DESK -> CoachStyle.DESK
             ReliefProgram.KNEE -> CoachStyle.KNEE
             ReliefProgram.HAND, ReliefProgram.BARBER -> CoachStyle.HAND
+            ReliefProgram.NECK -> CoachStyle.NECK
+            ReliefProgram.DISC -> CoachStyle.DISC
+            ReliefProgram.VEINS -> CoachStyle.VEINS
         },
         config = SpokenCoachConfig.from(settings),
         memory = memory,
@@ -303,9 +310,7 @@ internal class DeskReliefGame(
      */
     private val demoFrame: DemoFrame
         get() {
-            val ex = logic.currentStep.exercise
-            if (ex.guideA == ex.guideB) return DemoFrame(0f)
-            return DemoCycle.at(logic.stageElapsedMs, ex.tempoMs)
+            return logic.currentStep.exercise.cycleAt(logic.stageElapsedMs)
         }
 
     private val guideBlend: Float get() = demoFrame.blend
@@ -324,8 +329,7 @@ internal class DeskReliefGame(
                 val breath = computeBreathState(logic.stageElapsedMs, breathMs)
                 return WorkoutGuides.BREATHE_EXHALE.lerp(WorkoutGuides.BREATHE_INHALE, breath.level)
             }
-            if (ex.guideA == ex.guideB) return ex.guideA
-            return ex.guideA.lerp(ex.guideB, guideBlend)
+            return ex.poseAt(guideBlend)
         }
 
     internal fun debugJumpTo(exerciseName: String?, restStage: Boolean) {
@@ -366,7 +370,7 @@ internal class DeskReliefGame(
         val poses = if (transform == null) emptyMap() else buildMap {
             players.forEach { p ->
                 if (p.slot in 0 until settings.maxPlayers) {
-                    val pose = if (knee) {
+                    val pose = if (onFloor) {
                         p.floorMotionPose(transform, settings.landmarkVisibility)
                     } else {
                         p.resilientMotionPose(transform, settings.landmarkVisibility)
@@ -419,6 +423,9 @@ internal class DeskReliefGame(
         ReliefProgram.KNEE -> VoiceCue.DONE_KNEE
         ReliefProgram.DESK -> VoiceCue.DONE_DESK
         ReliefProgram.HAND, ReliefProgram.BARBER -> checkNotNull(handRoutine).outro
+        ReliefProgram.NECK -> VoiceCue.DONE_NECK
+        ReliefProgram.DISC -> VoiceCue.DONE_DISC
+        ReliefProgram.VEINS -> VoiceCue.DONE_VEINS
     }
 
     private val waitLine: VoiceClip? get() = if (hand) HandCoachLine.HAND_WAIT else voice.waitLine
@@ -436,7 +443,7 @@ internal class DeskReliefGame(
         val step = logic.currentStep
         val working = logic.stage == DeskReliefStage.WORK
         val holds = step.exercise.trackingKind.holds
-        val breathes = plan == null && if (working) holds else knee || step.breathingBreak
+        val breathes = plan == null && if (working) holds else onFloor || step.breathingBreak
         return VoiceFrame(
             step = step.index,
             working = working,
@@ -521,11 +528,13 @@ internal class DeskReliefGame(
         val phaseLabel = when {
             voice.waiting -> "Waiting for player"
             !hasStarted -> "Get ready"
-            logic.isComplete && knee -> tr("Knee Care Complete", "تمرین زانو کامل شد")
+            logic.isComplete && program == ReliefProgram.KNEE -> tr("Knee Care Complete", "تمرین زانو کامل شد")
+            logic.isComplete && program.inRounds -> tr("${kind.title} Complete", "${kind.title} کامل شد")
             logic.isComplete && program == ReliefProgram.BARBER -> tr("Barber & Beauty Hands Complete", "تمرین دست آرایشگر کامل شد")
             logic.isComplete && hand -> tr("Hand Care Complete", "تمرین دست کامل شد")
             logic.isComplete -> tr("Relief Complete", "تمرین رفع خستگی کامل شد")
-            knee -> tr("$durationMinutes min Knee Care", "تقویت زانو ${AppLocale.num(durationMinutes)} دقیقه‌ای")
+            program == ReliefProgram.KNEE -> tr("$durationMinutes min Knee Care", "تقویت زانو ${AppLocale.num(durationMinutes)} دقیقه‌ای")
+            program.inRounds -> tr("$durationMinutes min ${kind.title}", "${kind.title} ${AppLocale.num(durationMinutes)} دقیقه‌ای")
             program == ReliefProgram.BARBER -> tr("$durationMinutes min Barber & Beauty Hands", "دست آرایشگر ${AppLocale.num(durationMinutes)} دقیقه‌ای")
             hand -> tr("$durationMinutes min Hand Care", "مراقبت از دست ${AppLocale.num(durationMinutes)} دقیقه‌ای")
             else -> tr("$durationMinutes min Desk & Mouse Relief", "رفع خستگی میز و ماوس ${AppLocale.num(durationMinutes)} دقیقه‌ای")
@@ -553,7 +562,7 @@ internal class DeskReliefGame(
         val ex = step.exercise
         val isRest = logic.stage == DeskReliefStage.REST
         val breathing = isRest && step.breathingBreak
-        val gettingReady = isRest && !breathing && !knee
+        val gettingReady = isRest && !breathing && !onFloor
         val isHold = ex.trackingKind.holds
         val primary = participants.firstOrNull() ?: 0
         val totalReps = logic.totalReps.sum()
@@ -585,7 +594,7 @@ internal class DeskReliefGame(
             canvas,
             participants.map { slot ->
                 val value = if (isHold) {
-                    if (logic.lastUpdates.getOrNull(slot)?.stretchAligned == true) tr("Holding", if (knee) "در حال نگه‌داشتن" else "در حال کشش") else tr("Adjust", "تنظیم فرم")
+                    if (logic.lastUpdates.getOrNull(slot)?.stretchAligned == true) tr("Holding", if (onFloor) "در حال نگه‌داشتن" else "در حال کشش") else tr("Adjust", "تنظیم فرم")
                 } else {
                     tr("${logic.stepReps[slot]} reps", "${AppLocale.num(logic.stepReps[slot])} تکرار")
                 }
@@ -703,11 +712,15 @@ internal class DeskReliefGame(
         }
     }
 
-    /** A move counted on the fingers cannot be counted with finger tracking off; its live cue says so. */
-    private fun countsReps(exercise: DeskExercise) = fingersTracked || !exercise.trackingKind.readsFingers
+    /**
+     * A move counted on the fingers cannot be counted with finger tracking off; its live cue says so. One too small for
+     * the camera is never counted.
+     */
+    private fun countsReps(exercise: DeskExercise) =
+        exercise.trackingKind != DeskTrackingKind.FOLLOW && (fingersTracked || !exercise.trackingKind.readsFingers)
 
     /** What held time is called: a quad set is a hold, not a stretch. */
-    private val holdLabel: String get() = if (knee) tr("Hold time", "زمان نگه‌داشتن") else tr("Stretch time", "زمان کشش")
+    private val holdLabel: String get() = if (onFloor) tr("Hold time", "زمان نگه‌داشتن") else tr("Stretch time", "زمان کشش")
 
     /** Good-form reps out of judged reps in this exercise, e.g. "7/9". */
     private fun goodFormMetric(slot: Int): HudMetric {
@@ -755,15 +768,29 @@ internal class DeskReliefGame(
                     "$durationMinutes min · Seated, with room to reach forward",
                     "${AppLocale.num(durationMinutes)} دقیقه · نشسته، با جای باز جلوی دست‌ها",
                 )
+                ReliefProgram.NECK -> careFacts(tr("A mat and a foam roller", "زیرانداز و غلتک فومی"))
+                ReliefProgram.DISC -> careFacts(
+                    when (schedule.first().exercise) {
+                        DeskExercise.CHAIR_RELEASE -> tr("A mat, a pillow and two sturdy chairs", "زیرانداز، بالش و دو صندلی محکم")
+                        DeskExercise.BAR_HANG -> tr("A mat, a pillow and a pull-up bar", "زیرانداز، بالش و میله‌ی بارفیکس")
+                        else -> tr("A mat, two pillows and a bed", "زیرانداز، دو بالش و تخت")
+                    },
+                )
+                ReliefProgram.VEINS -> careFacts(tr("A chair, a mat and a free wall", "صندلی، زیرانداز و یک دیوار خالی"))
             },
             sections = if (hand) schedule.map { it.exercise.title to it.exercise.phase.accentColor } else phases.map { it.title to it.accentColor },
             instruction = when (program) {
                 ReliefProgram.KNEE -> tr("Sit on a mat side-on to the camera, legs out straight, with your whole body in view", "روی زیرانداز به پهلو نسبت به دوربین بنشین و پاها را صاف دراز کن تا تمام بدنت دیده شود")
                 ReliefProgram.DESK -> tr("Stand facing the camera with your whole body in view", "رو به دوربین بایستید تا تمام بدنتان دیده شود")
                 ReliefProgram.HAND, ReliefProgram.BARBER -> tr("Sit facing the camera with your head, shoulders and hands in view", "رو به دوربین بنشین تا سر، شانه‌ها و دست‌هایت دیده شود")
+                ReliefProgram.NECK -> tr("Sit on the mat facing the camera, with your whole body in view", "روی زیرانداز رو به دوربین بنشین تا تمام بدنت دیده شود")
+                ReliefProgram.DISC -> tr("Stand where the camera sees your whole body, with room to lie side-on", "جایی بایست که دوربین تمام بدنت را ببیند و بتوانی از پهلو دراز بکشی")
+                ReliefProgram.VEINS -> tr("Sit on the chair side-on to the camera, with your whole body in view", "روی صندلی پهلو به دوربین بنشین تا تمام بدنت دیده شود")
             },
         )
     }
+
+    private fun careFacts(needs: String) = tr("$durationMinutes min · $needs", "${AppLocale.num(durationMinutes)} دقیقه · $needs")
 
     private fun drawCountdown(canvas: Canvas) {
         val left = voice.countdownLeftMs
@@ -800,6 +827,18 @@ internal class DeskReliefGame(
                 ReliefProgram.KNEE -> tr(
                     "Do this routine most days. Stop any move that makes your knee pain sharper, and see a physical therapist if pain persists.",
                     "این تمرین را بیشتر روزها انجام دهید. هر حرکتی که درد زانو را تیزتر کرد متوقف کنید و اگر درد ادامه داشت به فیزیوتراپ مراجعه کنید.",
+                )
+                ReliefProgram.NECK -> tr(
+                    "Do this every other day. Stop if pain or tingling travels further down your arm, and see a doctor if your arm or hand gets weak.",
+                    "یک روز در میان انجامش بده. اگر درد یا گزگز بیشتر به طرف دست رفت متوقف کن و اگر بازو یا دستت ضعیف شد به پزشک مراجعه کن.",
+                )
+                ReliefProgram.DISC -> tr(
+                    "Pain that moves out of the leg and into the back is a good sign. If it travels further down the leg, stop and see a physical therapist.",
+                    "اگر درد از پا به طرف کمر جمع شود نشانه‌ی خوبی است. اگر بیشتر به طرف پا رفت، متوقف کن و به فیزیوتراپ مراجعه کن.",
+                )
+                ReliefProgram.VEINS -> tr(
+                    "Do this every day. Exercise eases heavy legs but does not remove large veins: see a doctor for those, or if one leg suddenly swells or hurts.",
+                    "هر روز انجامش بده. ورزش سنگینی پا را کم می‌کند ولی رگ‌های بزرگ را از بین نمی‌برد: برای آن‌ها، یا اگر یک پا ناگهان ورم کرد یا درد گرفت، به پزشک مراجعه کن.",
                 )
                 ReliefProgram.DESK -> tr(
                     "Repeat a short relief break every 2–3 hours of desk work to keep wrists, shoulders and back comfortable.",

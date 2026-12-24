@@ -25,9 +25,11 @@ import androidx.core.graphics.withSave
 import androidx.core.graphics.withTranslation
 import com.activetrainer.app
 import com.activetrainer.game.figure.DemoFigure
+import com.activetrainer.game.motion.CareGuides
 import com.activetrainer.game.motion.CircuitPlanner
 import com.activetrainer.game.motion.CircuitPoses
 import com.activetrainer.game.motion.CircuitProgram
+import com.activetrainer.game.motion.DeskReliefPlanner
 import com.activetrainer.game.motion.DeskExercise
 import com.activetrainer.game.motion.DeskReliefGuides
 import com.activetrainer.game.motion.HandCareSession
@@ -39,6 +41,7 @@ import com.activetrainer.game.motion.KneeCareGuides
 import com.activetrainer.game.motion.PartyCanvas
 import com.activetrainer.game.motion.Point
 import com.activetrainer.game.motion.PoseGuide
+import com.activetrainer.game.motion.ReliefProgram
 import com.activetrainer.i18n.AppLanguage
 import com.activetrainer.i18n.AppLocale
 import com.activetrainer.i18n.tr
@@ -327,6 +330,10 @@ internal class GameMenuOverlay(private val context: Context? = null) {
             GameKind.FULL_BODY_BURN -> circuitLength(CircuitProgram.FULL_BODY_BURN, s)
             GameKind.LOW_IMPACT_CARDIO -> circuitLength(CircuitProgram.LOW_IMPACT_CARDIO, s)
             GameKind.BACK_CORE -> circuitLength(CircuitProgram.BACK_CORE, s)
+            GameKind.HEART_HEALTH -> circuitLength(CircuitProgram.HEART_HEALTH, s)
+            GameKind.NECK_CARE -> careLength(ReliefProgram.NECK, s)
+            GameKind.DISC_CARE -> careLength(ReliefProgram.DISC, s)
+            GameKind.VEIN_CARE -> careLength(ReliefProgram.VEINS, s)
         }
         val rounds = engine.progress.statsFor(kind).roundsPlayed
         return if (rounds > 0) tr("$length · Completed $rounds×", "$length · ${AppLocale.num(rounds)} بار انجام شده") else length
@@ -339,6 +346,11 @@ internal class GameMenuOverlay(private val context: Context? = null) {
 
     private fun circuitLength(program: CircuitProgram, s: AppSettings): String {
         val minutes = CircuitPlanner.minutes(program, s)
+        return tr("$minutes min", "${AppLocale.num(minutes)} دقیقه")
+    }
+
+    private fun careLength(program: ReliefProgram, s: AppSettings): String {
+        val minutes = DeskReliefPlanner.careMinutes(program, s)
         return tr("$minutes min", "${AppLocale.num(minutes)} دقیقه")
     }
 
@@ -382,6 +394,10 @@ internal class GameMenuOverlay(private val context: Context? = null) {
         GameKind.FULL_BODY_BURN -> CircuitPoses.PLANK
         GameKind.LOW_IMPACT_CARDIO -> CircuitPoses.HOOK_KNEE
         GameKind.BACK_CORE -> CircuitPoses.BIRD_DOG
+        GameKind.HEART_HEALTH -> CircuitPoses.VICTORY_UP
+        GameKind.NECK_CARE -> CareGuides.NERVE_FLOSS.end
+        GameKind.DISC_CARE -> CareGuides.FULL_PRESS_UP.end
+        GameKind.VEIN_CARE -> CareGuides.LEGS_UP_WALL.start
     }
 
     private fun drawHeader(canvas: Canvas, engine: GameEngine, subtitle: String) {

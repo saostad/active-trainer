@@ -15,6 +15,7 @@ import com.activetrainer.game.motion.GuideView
 import com.activetrainer.game.motion.HandDemo
 import com.activetrainer.game.motion.HandFrame
 import com.activetrainer.game.motion.PoseGuide
+import com.activetrainer.game.motion.StageBlock
 import com.activetrainer.game.motion.StageProp
 import com.activetrainer.settings.FigureAnatomyStyle
 import kotlin.math.abs
@@ -176,7 +177,7 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
     ) {
         skinGuide(guide, vitalityPhase)
         renderSkinned(
-            canvas, guide.view, guide.onFloor, x, y, scale, tones,
+            canvas, guide, guide.onFloor, x, y, scale, tones,
             muscles, musclePulse, hasFormStatus, yawOverrideDegrees, anatomyStyle, guide.prop,
         )
     }
@@ -211,10 +212,10 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
             return
         }
         skinBlend(guideA, guideB, t, vitalityPhase)
-        val refView = if (t < 0.5f) guideA.view else guideB.view
+        val near = if (t < 0.5f) guideA else guideB
         val onFloor = guideA.onFloor || guideB.onFloor
         renderSkinned(
-            canvas, refView, onFloor, x, y, scale, tones,
+            canvas, near, onFloor, x, y, scale, tones,
             muscles, musclePulse, hasFormStatus, yawOverrideDegrees, anatomyStyle, guideA.prop ?: guideB.prop,
         )
     }
@@ -362,7 +363,7 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
     /** The space [guide] takes up, standing on its floor, turned [yaw] degrees or as its view asks. */
     fun extentOf(guide: PoseGuide, yaw: Float?): Extent = extents.getOrPut(Seen(guide, yaw)) {
         skinGuide(guide, 0f)
-        turnToView(guide.view, guide.onFloor, yaw)
+        turnToView(guide, guide.onFloor, yaw)
         val lift = liftToFloor()
         val hip = skeleton.restHipCentre
         var x0 = Float.MAX_VALUE
@@ -387,6 +388,8 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
         BodyRegion.HIPS -> intArrayOf(skeleton.pelvis) to 0.80f
         BodyRegion.LEFT_KNEE -> intArrayOf(skeleton.calf[0]) to 0.72f
         BodyRegion.RIGHT_KNEE -> intArrayOf(skeleton.calf[1]) to 0.72f
+        BodyRegion.LEFT_FOOT -> intArrayOf(skeleton.foot[0], skeleton.ball[0]) to 0.62f
+        BodyRegion.RIGHT_FOOT -> intArrayOf(skeleton.foot[1], skeleton.ball[1]) to 0.62f
         BodyRegion.FEET -> intArrayOf(skeleton.foot[0], skeleton.foot[1]) to 0.62f
     }
 
@@ -400,7 +403,7 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
         for (guide in listOf(key.from, key.to)) {
             skinGuide(guide, 0f)
             val at = bones.fold(Vec3.ZERO) { a, b -> a + Mat4.translation(globals, b * 16) } * (1f / bones.size)
-            val (yaw, pitch) = camera(guide.view, guide.onFloor, key.yaw)
+            val (yaw, pitch) = camera(guide, guide.onFloor, key.yaw)
             sum += turned(at, yaw, pitch) + Vec3(0f, liftToFloor(), 0f)
         }
         sum * 0.5f
@@ -415,7 +418,7 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
         val middle = middleOf(Framed(from, to, region, yaw))
         skinBlend(from, to, blend, 0f)
         val near = if (blend < 0.5f) from else to
-        turnToView(near.view, from.onFloor || to.onFloor, yaw)
+        turnToView(near, from.onFloor || to.onFloor, yaw)
         val lift = liftToFloor()
         val k = min(right - left, bottom - top) / 2f / (framing(region).second * skeleton.torsoLength)
         val cx = (left + right) / 2f
@@ -446,7 +449,7 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
             val t = i / (TRAIL_POINTS - 1f)
             skinBlend(move.from, move.to, t, 0f)
             val near = if (t < 0.5f) move.from else move.to
-            val (yaw, pitch) = camera(near.view, move.from.onFloor || move.to.onFloor, move.yaw)
+            val (yaw, pitch) = camera(near, move.from.onFloor || move.to.onFloor, move.yaw)
             val lift = liftToFloor()
             bones.forEachIndexed { b, bone ->
                 val p = turned(Mat4.translation(globals, bone * 16), yaw, pitch)
@@ -502,7 +505,7 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
 
     private fun renderSkinned(
         canvas: Canvas,
-        guideView: GuideView,
+        guide: PoseGuide,
         onFloor: Boolean,
         x: Float,
         y: Float,
@@ -517,27 +520,30 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
     ) {
         var lowest = Float.MAX_VALUE
         for (v in 0 until vertexCount) lowest = min(lowest, world[v * 3 + 1])
-        turnToView(guideView, onFloor, yawOverrideDegrees)
-        val (yaw, pitch) = camera(guideView, onFloor, yawOverrideDegrees)
+        turnToView(guide, onFloor, yawOverrideDegrees)
+        val (yaw, pitch) = camera(guide, onFloor, yawOverrideDegrees)
         drawFull(
             canvas, x, y, scale, tones, lift = restFloor - lowest + pose.clearance, lowest = restFloor, onFloor = onFloor,
-            muscles = muscles, musclePulse = musclePulse, hasFormStatus = hasFormStatus, anatomyStyle = anatomyStyle,
+            muscles = muscles, musclePulse = musclePulse, hasFormStatus = hasFormStatus, anatomyStyle = anatomyStyle, above = guide.above,
         ) { k -> if (prop != null) drawProp(canvas, prop, x, y, k, yaw, pitch) }
     }
 
-    private fun turnToView(guideView: GuideView, onFloor: Boolean, yaw: Float?) {
-        val (y, p) = camera(guideView, onFloor, yaw)
+    private fun turnToView(guide: PoseGuide, onFloor: Boolean, yaw: Float?) {
+        val (y, p) = camera(guide, onFloor, yaw)
         toView(y, p)
     }
 
     /** The turn and tilt of the studio camera, in degrees. */
-    private fun camera(guideView: GuideView, onFloor: Boolean, yaw: Float?): Pair<Float, Float> = when {
-        yaw != null -> yaw to 3f
-        guideView == GuideView.FRONT ->
-            if (onFloor) 6f to STUDIO_FLOOR_PITCH_DEG else STUDIO_STANDING_YAW_DEG to STUDIO_STANDING_PITCH_DEG
-        // Gentle 3/4 profile (14 deg off pure 90) so both limbs and exercise mat read with real 3D depth.
-        guideView == GuideView.FACING_RIGHT -> STUDIO_SIDE_YAW_DEG to STUDIO_FLOOR_PITCH_DEG
-        else -> -STUDIO_SIDE_YAW_DEG to STUDIO_FLOOR_PITCH_DEG
+    private fun camera(guide: PoseGuide, onFloor: Boolean, yaw: Float?): Pair<Float, Float> {
+        val (turn, down) = when {
+            yaw != null -> yaw to 3f
+            guide.view == GuideView.FRONT ->
+                if (onFloor) 6f to STUDIO_FLOOR_PITCH_DEG else STUDIO_STANDING_YAW_DEG to STUDIO_STANDING_PITCH_DEG
+            // Gentle 3/4 profile (14 deg off pure 90) so both limbs and exercise mat read with real 3D depth.
+            guide.view == GuideView.FACING_RIGHT -> STUDIO_SIDE_YAW_DEG to STUDIO_FLOOR_PITCH_DEG
+            else -> -STUDIO_SIDE_YAW_DEG to STUDIO_FLOOR_PITCH_DEG
+        }
+        return turn to down + guide.above
     }
 
     /** Draws the figure already turned into [view], with the rest pose's hip centre at ([x], [y]). */
@@ -554,6 +560,8 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
         musclePulse: Float,
         hasFormStatus: Boolean,
         anatomyStyle: FigureAnatomyStyle,
+        /** Degrees the camera looks down beyond its usual height. */
+        above: Float = 0f,
         /** Draws what stands behind the figure, at this many pixels a metre. */
         behind: (Float) -> Unit = {},
     ) {
@@ -588,7 +596,7 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
 
         // Sleek 3D perspective studio exercise mat under floor poses (like ExerciseMotionLibrary)
         if (onFloor && scale >= 32f) {
-            drawFloorMat(canvas, x, floorY, skeleton.torsoLength * k)
+            drawFloorMat(canvas, x, floorY, skeleton.torsoLength * k, above)
         }
 
         // Dual-layer grounded contact shadow (soft wide studio bounce + tight dark contact core)
@@ -604,16 +612,26 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
         drawMesh(canvas)
     }
 
-    /** The wall or bench the figure presses on, as a plain shaded block. */
-    private fun drawProp(canvas: Canvas, prop: StageProp, x: Float, y: Float, k: Float, yaw: Float, pitch: Float) {
-        if (prop.kind == StageProp.Kind.ROLL) return drawRoll(canvas, prop, x, y, k, yaw, pitch)
-        val wall = prop.kind == StageProp.Kind.WALL
-        val halfWidth = if (wall) 0.62f else 0.48f
-        val far = prop.z + if (wall) 0.10f else 0.36f
+    /** The wall, bench, chair or bed the figure presses on, in plain shaded blocks. */
+    private fun drawProp(canvas: Canvas, prop: StageProp, x: Float, y: Float, k: Float, yaw: Float, pitch: Float) = when (prop.kind) {
+        StageProp.Kind.ROLL -> drawRoll(canvas, prop, x, y, k, yaw, pitch)
+        StageProp.Kind.WALL -> drawBlock(canvas, StageBlock(-0.62f, 0.62f, 0f, prop.top, prop.z, prop.z + 0.10f), x, y, k, yaw, pitch)
+        StageProp.Kind.BENCH -> drawBlock(canvas, StageBlock(-0.48f, 0.48f, 0f, prop.top, prop.z, prop.z + 0.36f), x, y, k, yaw, pitch)
+        StageProp.Kind.BLOCKS -> prop.blocks.forEach { drawBlock(canvas, it, x, y, k, yaw, pitch) }
+    }
+
+    private fun drawBlock(canvas: Canvas, block: StageBlock, x: Float, y: Float, k: Float, yaw: Float, pitch: Float) {
         val hip = skeleton.restHipCentre
         // Corners by bit: 1 across, 2 up, 4 away from the figure.
         val corners = Array(8) { i ->
-            turned(Vec3(if (i and 1 == 0) -halfWidth else halfWidth, if (i and 2 == 0) restFloor else restFloor + prop.top, if (i and 4 == 0) prop.z else far), yaw, pitch)
+            turned(
+                Vec3(
+                    if (i and 1 == 0) block.left else block.right,
+                    restFloor + if (i and 2 == 0) block.bottom else block.top,
+                    if (i and 4 == 0) block.back else block.front,
+                ),
+                yaw, pitch,
+            )
         }
         for ((face, tone) in PROP_FACES) {
             val (a, b, c) = face.map { corners[it] }
@@ -626,18 +644,18 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
                 if (i == 0) matPath.moveTo(px, py) else matPath.lineTo(px, py)
             }
             matPath.close()
-            propPaint.color = tone
+            propPaint.color = if (block.soft) ColorUtils.blendARGB(tone, Color.WHITE, SOFT_LIGHT) else tone
             canvas.drawPath(matPath, propPaint)
             canvas.drawPath(matPath, matEdgePaint)
         }
     }
 
-    /** A towel rolled up under the knee of the screen-left leg, or of the other one for a figure facing left. */
+    /** A towel rolled up under the knee of the screen-left leg, or of the other one for a figure facing left, or a roller under the back. */
     private fun drawRoll(canvas: Canvas, prop: StageProp, x: Float, y: Float, k: Float, yaw: Float, pitch: Float) {
         val r = prop.top / 2f
         val side = if (yaw < 0f) 1f else -1f
         val hip = skeleton.restHipCentre
-        val ends = floatArrayOf(0.02f, 0.25f).map { turned(Vec3(it * side, restFloor + r, prop.z), yaw, pitch) }
+        val ends = prop.across.toList().map { turned(Vec3(it * side, restFloor + r, prop.z), yaw, pitch) }
         fun px(v: Vec3) = x + (v.x - hip.x) * k
         fun py(v: Vec3) = y - (v.y - hip.y) * k
         propPaint.color = ROLL_SIDE
@@ -658,11 +676,13 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
 
     private val propPaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
-    private fun drawFloorMat(canvas: Canvas, cx: Float, floorY: Float, unitPx: Float) {
+    private fun drawFloorMat(canvas: Canvas, cx: Float, floorY: Float, unitPx: Float, above: Float) {
         val matHalfFront = unitPx * 2.5f
         val matHalfBack = matHalfFront * 0.86f
-        val depthUp = unitPx * 0.24f
-        val depthDown = unitPx * 0.14f
+        // Seen from higher up, the mat shows more of its depth.
+        val depth = (sin(Math.toRadians((STUDIO_FLOOR_PITCH_DEG + above).toDouble())) / sin(Math.toRadians(STUDIO_FLOOR_PITCH_DEG.toDouble()))).toFloat()
+        val depthUp = unitPx * 0.24f * depth
+        val depthDown = unitPx * 0.14f * depth
         matPath.rewind()
         matPath.moveTo(cx - matHalfBack, floorY - depthUp)
         matPath.lineTo(cx + matHalfBack, floorY - depthUp)
@@ -1046,6 +1066,8 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
             intArrayOf(2, 6, 7, 3) to 0xFF4A5567.toInt(),
             intArrayOf(4, 5, 7, 6) to 0xFF262C37.toInt(),
         )
+        /** How much lighter a pillow or mattress is than a wall. */
+        private const val SOFT_LIGHT = 0.28f
         private const val WAISTBAND_COLOR = 0xFF161B24.toInt()
 
         private const val AMBIENT = 0.24f

@@ -37,11 +37,11 @@ class MenuGridTest {
     }
 
     @Test
-    fun tenSessionsScrollAcrossATwoByTwoGrid() {
+    fun fourteenSessionsScrollAcrossATwoByTwoGrid() {
         val sessions = GameKind.entries
-        assertEquals(10, sessions.size)
-        assertEquals(5, MenuGrid.columnCount())
-        assertEquals(3, MenuGrid.maxFirstColumn())
+        assertEquals(14, sessions.size)
+        assertEquals(7, MenuGrid.columnCount())
+        assertEquals(5, MenuGrid.maxFirstColumn())
         assertTrue(MenuGrid.canScroll())
         assertEquals(GameKind.YOGA_TRAINER, MenuGrid.gameInCell(0, 0))
         assertEquals(GameKind.MORNING_WORKOUT, MenuGrid.gameInCell(0, 1))
@@ -53,15 +53,20 @@ class MenuGridTest {
         assertEquals(GameKind.HAND_CARE, MenuGrid.gameInCell(1, 1))
         assertEquals(GameKind.DESK_RELIEF, MenuGrid.gameInCell(1, 2))
         assertEquals(GameKind.BARBER_HANDS, MenuGrid.gameInCell(1, 3))
-        // Scrolled to the end, the last four sessions fill the page.
+        // Knee care and the three circuits share a page.
         assertEquals(GameKind.KNEE_CARE, MenuGrid.gameInCell(3, 0))
         assertEquals(GameKind.LOW_IMPACT_CARDIO, MenuGrid.gameInCell(3, 1))
         assertEquals(GameKind.FULL_BODY_BURN, MenuGrid.gameInCell(3, 2))
         assertEquals(GameKind.BACK_CORE, MenuGrid.gameInCell(3, 3))
         assertEquals(2, MenuGrid.firstColumnShowing(GameKind.KNEE_CARE, 0))
+        // Scrolled to the end, the care sessions and the heart session come last.
+        assertEquals(GameKind.NECK_CARE, MenuGrid.gameInCell(5, 0))
+        assertEquals(GameKind.VEIN_CARE, MenuGrid.gameInCell(5, 1))
+        assertEquals(GameKind.DISC_CARE, MenuGrid.gameInCell(5, 2))
+        assertEquals(GameKind.HEART_HEALTH, MenuGrid.gameInCell(5, 3))
         // The grid wraps round, so the last column is one step to the left of the first.
-        assertEquals(-1, MenuGrid.firstColumnShowing(GameKind.BACK_CORE, 0))
-        assertEquals(GameKind.LOW_IMPACT_CARDIO, MenuGrid.gameInCell(-1, 0))
+        assertEquals(-1, MenuGrid.firstColumnShowing(GameKind.VEIN_CARE, 0))
+        assertEquals(GameKind.VEIN_CARE, MenuGrid.gameInCell(-1, 0))
     }
 
     @Test

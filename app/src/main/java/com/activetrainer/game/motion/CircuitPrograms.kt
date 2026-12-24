@@ -7,7 +7,7 @@ import com.activetrainer.settings.AppSettings
 import kotlin.math.roundToLong
 
 /** The follow-along sessions built on the circuit engine. */
-internal enum class CircuitProgram { FULL_BODY_BURN, LOW_IMPACT_CARDIO, BACK_CORE }
+internal enum class CircuitProgram { FULL_BODY_BURN, LOW_IMPACT_CARDIO, BACK_CORE, HEART_HEALTH }
 
 /** What happens in the pause before a move. */
 internal enum class CircuitRest {
@@ -61,6 +61,7 @@ internal object CircuitPlanner {
 
     private val warmUp = CircuitSection("Warm-up", "گرم‌کردن", 0xFFFBBF24.toInt(), MusicMood.ENERGY)
     private val burnout = CircuitSection("Burnout", "بخش پایانی پرفشار", 0xFFF87171.toInt(), MusicMood.POWER)
+    private val heart = CircuitSection("Cardio", "هوازی", 0xFFF43F5E.toInt(), MusicMood.POWER)
     private val coolDown = CircuitSection("Cool-down", "سردکردن", 0xFF60A5FA.toInt(), MusicMood.CALM)
 
     /** Five rounds of five moves, as the routine runs them. */
@@ -105,6 +106,14 @@ internal object CircuitPlanner {
         CircuitMove.TABLETOP_TOE_TAP, CircuitMove.SWIMMER,
     )
 
+    /** Ten low-impact moves that keep the heart rate up, each for its own minute. */
+    val heartMoves = listOf(
+        CircuitMove.STARS, CircuitMove.HAMSTRING_CURLS, CircuitMove.CROSS_REACH, CircuitMove.KNEE_CHOP, CircuitMove.SWING_UP,
+        CircuitMove.WIDE_NARROW, CircuitMove.FRONT_SIDE_PUNCHES, CircuitMove.HOOP_SHOT, CircuitMove.CROSS_STEP_KNEE, CircuitMove.VICTORY_MARCH,
+    )
+
+    val heartCoolDown = listOf(CircuitMove.SIDE_STEPS, CircuitMove.OPEN_ARMS)
+
     fun build(program: CircuitProgram, settings: AppSettings): List<CircuitStep> = when (program) {
         CircuitProgram.FULL_BODY_BURN ->
             fullBodyBurn(settings.fullBodyBurnRounds, settings.fullBodyBurnWorkSeconds, settings.fullBodyBurnRestSeconds)
@@ -112,6 +121,7 @@ internal object CircuitPlanner {
             settings.lowImpactCircuits, settings.lowImpactWorkSeconds, settings.lowImpactMarchSeconds, settings.lowImpactBreakSeconds,
         )
         CircuitProgram.BACK_CORE -> backCore(settings.backCoreRounds, settings.backCoreWorkSeconds, settings.backCoreRestSeconds)
+        CircuitProgram.HEART_HEALTH -> heartHealth(settings.heartHealthWorkSeconds, settings.heartHealthMarchSeconds)
     }
 
     /** The session's length in whole minutes, rounded, for the menu and the start screen. */
@@ -121,6 +131,7 @@ internal object CircuitPlanner {
             settings.fullBodyBurnRounds, settings.fullBodyBurnWorkSeconds, settings.fullBodyBurnRestSeconds,
             settings.lowImpactCircuits, settings.lowImpactWorkSeconds, settings.lowImpactMarchSeconds, settings.lowImpactBreakSeconds,
             settings.backCoreRounds, settings.backCoreWorkSeconds, settings.backCoreRestSeconds,
+            settings.heartHealthWorkSeconds, settings.heartHealthMarchSeconds,
         )
         // The menu asks every frame; the plan only changes with these settings.
         return minutesCache.getOrPut(key) {
@@ -183,6 +194,16 @@ internal object CircuitPlanner {
         return plan.steps
     }
 
+    /** The ten moves with a march between them, so the heart never drops to rest, then an easy cool-down. */
+    fun heartHealth(workSeconds: Int, marchSeconds: Int): List<CircuitStep> {
+        val plan = Plan()
+        val workMs = workSeconds.coerceIn(MIN_WORK_SECONDS, MAX_WORK_SECONDS) * 1000L
+        val marchMs = marchSeconds.coerceIn(MIN_REST_SECONDS, MAX_REST_SECONDS) * 1000L
+        heartMoves.forEach { plan.add(it, workMs, CircuitRest.MARCH, marchMs, heart) }
+        heartCoolDown.forEach { plan.add(it, scaled(workMs, BURNOUT_SHARE), CircuitRest.NONE, 0L, coolDown) }
+        return plan.steps
+    }
+
     private fun scaled(ms: Long, share: Float): Long = ((ms * share) / 1000f).roundToLong().coerceAtLeast(MIN_SCALED_SECONDS) * 1000L
 
     /** Collects steps; the first has no pause, since the countdown leads into it. */
@@ -211,7 +232,7 @@ internal object CircuitPlanner {
     private const val MAX_CORE_ROUNDS = 3
     private const val MIN_SCALED_SECONDS = 10L
 
-    /** Warm-up and cool-down moves run three quarters of the work time; burnout moves half of it. */
+    /** Warm-up and cool-down moves run three quarters of the work time; burnout moves and the heart session's cool-down half. */
     private const val EASY_SHARE = 0.75f
     private const val BURNOUT_SHARE = 0.5f
 }

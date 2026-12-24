@@ -1,9 +1,8 @@
 package com.activetrainer.game.figure
 
 import com.activetrainer.game.motion.CircuitMove
-import com.activetrainer.game.motion.DemoCycle
+import com.activetrainer.game.motion.DemoReel
 import com.activetrainer.game.motion.DeskExercise
-import com.activetrainer.game.motion.HandDemos
 import com.activetrainer.game.motion.MorningExercise
 import com.activetrainer.game.motion.MoveDemo
 import com.activetrainer.game.motion.YogaPose
@@ -82,8 +81,7 @@ fun main(args: Array<String>) {
         }
         val handHold = (AppSettings().handCoachHoldSeconds * 1000).toLong()
         for (move in DeskExercise.entries) {
-            val duration = HandDemos.of(move, handHold)?.cycleMs ?: (2 * (move.tempoMs + DemoCycle.POSE_HOLD_MS))
-            record("relief.${move.name}", duration, move.guideA == move.guideB) { move.demoAt(it, handHold) }
+            record("relief.${move.name}", DemoReel.lengthOf(move, handHold), move.guideA == move.guideB) { move.demoAt(it, handHold) }
         }
         for (move in CircuitMove.entries) {
             val held = move.keys.size == 1

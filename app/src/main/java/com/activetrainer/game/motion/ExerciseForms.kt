@@ -131,5 +131,14 @@ internal object DeskForms {
         DeskExercise.BRIDGE, DeskExercise.SINGLE_LEG_BRIDGE_RIGHT, DeskExercise.SINGLE_LEG_BRIDGE_LEFT,
         DeskExercise.SIDE_LYING_ABDUCTION_RIGHT, DeskExercise.SIDE_LYING_ABDUCTION_LEFT,
         -> ExerciseForm.NONE
+        // The care sessions are lying, sitting and leaning moves; each has its own check of what matters.
+        DeskExercise.NERVE_FLOSS_LEFT, DeskExercise.NERVE_FLOSS_RIGHT, DeskExercise.BACK_ANGELS, DeskExercise.MID_BACK_ROLL,
+        DeskExercise.CHIN_TUCK_HOLD,
+        DeskExercise.BED_RELEASE, DeskExercise.CHAIR_RELEASE, DeskExercise.BAR_HANG, DeskExercise.SIDE_SHIFT_LEFT, DeskExercise.SIDE_SHIFT_RIGHT,
+        DeskExercise.PRONE_PILLOW, DeskExercise.PRONE_REST, DeskExercise.PRONE_ELBOWS, DeskExercise.HALF_PRESS_UP, DeskExercise.FULL_PRESS_UP,
+        DeskExercise.ANKLE_PUMP_RIGHT, DeskExercise.ANKLE_PUMP_LEFT, DeskExercise.ANKLE_CIRCLE_RIGHT, DeskExercise.ANKLE_CIRCLE_LEFT,
+        DeskExercise.SEATED_MARCH, DeskExercise.CALF_RAISE, DeskExercise.WALL_SIT,
+        DeskExercise.LYING_LEG_RAISE_RIGHT, DeskExercise.LYING_LEG_RAISE_LEFT, DeskExercise.BICYCLE_LEGS, DeskExercise.LEGS_UP_WALL,
+        -> ExerciseForm.NONE
     }
 }

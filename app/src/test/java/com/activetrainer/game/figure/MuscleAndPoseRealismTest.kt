@@ -128,6 +128,9 @@ class MuscleAndPoseRealismTest {
         assertTrue("HAMSTRINGS should be on -Z back", meanZ(MuscleGroup.HAMSTRINGS) < -0.01f)
     }
 
+    /** The smallest muscle a move works alone, one calf, covers this many of the figure's points. */
+    private val ONE_CALF = 25
+
     @Test
     fun `every exercise across all four libraries maps to localized primary muscles`() {
         val all = buildList {
@@ -149,7 +152,7 @@ class MuscleAndPoseRealismTest {
                 for (v in 0 until asset.vertexCount) {
                     if (weights.primaryAmount[v] > 0.35f) lit++
                 }
-                assertTrue("$label did not light mannequin vertices ($lit)", lit >= 30)
+                assertTrue("$label did not light mannequin vertices ($lit)", lit >= ONE_CALF)
             }
         } finally {
             AppLocale.set(prevLang)

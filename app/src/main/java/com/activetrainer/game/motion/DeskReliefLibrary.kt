@@ -4,6 +4,8 @@ import com.activetrainer.audio.MusicMood
 import com.activetrainer.i18n.tr
 import com.activetrainer.settings.AppSettings
 import com.activetrainer.settings.DeskReliefDuration
+import com.activetrainer.settings.DiscLean
+import com.activetrainer.settings.DiscRelease
 import com.activetrainer.settings.KneeCareDuration
 import com.activetrainer.game.figure.HandCloseUp
 import com.activetrainer.game.figure.Vec3
@@ -18,9 +20,22 @@ import kotlin.math.roundToLong
 import kotlin.math.sign
 import kotlin.math.sin
 
-/** The guided sessions built on the relief engine: the desk break, the knee-care floor routine and the two coached
- * hand routines, one for stiff fingers and one for hands that cut, style and groom all day. */
-internal enum class ReliefProgram { DESK, KNEE, HAND, BARBER }
+/** The guided sessions built on the relief engine: the desk break, the knee-care floor routine, the two coached
+ * hand routines, one for stiff fingers and one for hands that cut, style and groom all day, and the care sessions for a
+ * neck disc, a lower-back disc and leg veins. */
+internal enum class ReliefProgram(
+    /** Done lying, sitting or side-on, where the camera reads the body differently and pauses are for getting into place. */
+    val onFloor: Boolean = false,
+    val mood: MusicMood = MusicMood.ENERGY,
+) {
+    DESK, KNEE(onFloor = true), HAND, BARBER,
+    NECK(onFloor = true, mood = MusicMood.CALM),
+    DISC(onFloor = true, mood = MusicMood.CALM),
+    VEINS(onFloor = true);
+
+    /** Whole rounds of a fixed set of moves, as many as the settings ask for. */
+    val inRounds: Boolean get() = this == NECK || this == DISC || this == VEINS
+}
 
 internal enum class DeskReliefPhase(
     private val enTitle: String,
@@ -55,12 +70,32 @@ internal enum class DeskReliefPhase(
     WORKING_HANDS(
         "Working Hands", "دست‌های پرکار",
         0xFFFBBF24.toInt(), ReliefProgram.BARBER,
+    ),
+    NECK_CARE(
+        "Neck & Upper Back", "گردن و بالای کمر",
+        0xFF38BDF8.toInt(), ReliefProgram.NECK,
+    ),
+    DISC_UNLOAD(
+        "Take the Load Off", "برداشتن فشار از کمر",
+        0xFF2DD4BF.toInt(), ReliefProgram.DISC,
+    ),
+    DISC_PRESS(
+        "Open the Back", "باز کردن کمر",
+        0xFFA78BFA.toInt(), ReliefProgram.DISC,
+    ),
+    VEIN_PUMP(
+        "Calf Pump", "پمپ ساق پا",
+        0xFFF472B6.toInt(), ReliefProgram.VEINS,
+    ),
+    VEIN_LYING(
+        "Legs Up", "پاها بالا",
+        0xFF60A5FA.toInt(), ReliefProgram.VEINS,
     );
 
     val title: String get() = tr(enTitle, faTitle)
 
-    /** Every phase keeps the same upbeat playlist, so the music runs on across phase changes. */
-    val mood: MusicMood get() = MusicMood.ENERGY
+    /** Every phase of a session keeps the same playlist, so the music runs on across phase changes. */
+    val mood: MusicMood get() = program.mood
 }
 
 internal enum class DeskTrackingKind {
@@ -101,10 +136,22 @@ internal enum class DeskTrackingKind {
 
     /** Sitting with both legs straight along the floor, held: the quad set. */
     LEGS_LONG,
+
+    /** Held while the body is where [DeskExercise.care] asks. */
+    CARE_HOLD,
+
+    /** Counted each time the body goes from the first pose of [DeskExercise.care] to the second. */
+    CARE_REPS,
+
+    /** Counted each time the other leg takes its turn, as [DeskExercise.care] reads them. */
+    CARE_TURNS,
+
+    /** Too small for the camera: nothing is counted, and nothing is claimed. */
+    FOLLOW,
     HOLD_RELEASE;
 
     /** Timed as a hold rather than counted in reps. */
-    val holds: Boolean get() = this == HOLD_RELEASE || this == LEGS_LONG
+    val holds: Boolean get() = this == HOLD_RELEASE || this == LEGS_LONG || this == CARE_HOLD
 
     /** Counted from the hand's own points, so it needs finger tracking. */
     val readsFingers: Boolean get() = this == FINGER_FOLD || this == FINGER_CURL || this == FINGER_PINCH || this == HAND_RISE || this == HAND_SWING
@@ -131,6 +178,12 @@ internal enum class DeskExercise(
     val closeUp: HandCloseUp? = null,
     /** What to do in each pose, shown under the demonstration in step with it. */
     val steps: MoveSteps? = null,
+    /** The move worked out at every moment, for one that two poses cannot describe. */
+    val solved: CareMove? = null,
+    /** How long the demonstration stays in the second pose. */
+    val demoHoldMs: Long = DemoCycle.POSE_HOLD_MS,
+    /** What the camera looks for in a care move. */
+    val care: CareCheck? = null,
 ) {
     MEDIAN_NERVE_GLIDE(
         "Median Nerve & Forearm Glide", "آزادسازی عصب و ساعد دست",
@@ -552,6 +605,360 @@ internal enum class DeskExercise(
         closeUp = HandCloseUp.screenRight(-55f),
         steps = MoveSteps("Reach, palm away", "دراز کن، کف دست رو به بیرون", "Draw back, hand loose", "عقب بکش، مچ رها"),
     ),
+    NERVE_FLOSS_LEFT(
+        "Left Arm Nerve Glide", "حرکت عصب دست چپ",
+        DeskReliefPhase.NECK_CARE, DeskTrackingKind.CARE_HOLD,
+        CareGuides.NERVE_FLOSS.start, CareGuides.NERVE_FLOSS.end, 2400L,
+        "Left Arm Nerve", "عصب دست چپ",
+        "Lets the nerve from the neck to the hand slide freely",
+        "به عصبی که از گردن تا دست می‌رود کمک می‌کند آزاد حرکت کند",
+        "Left arm out, palm up. Fingers down as your head comes toward the arm, fingers up as it leans away",
+        "دست چپ به پهلو، کف دست رو به بالا. انگشت‌ها پایین و سر به طرف دست، انگشت‌ها بالا و سر به طرف دیگر",
+        "FINGERS DOWN ↔ UP", "انگشت‌ها پایین ↔ بالا",
+        solved = CareGuides.NERVE_FLOSS,
+        care = CareCheck.ARM_OUT,
+    ),
+    NERVE_FLOSS_RIGHT(
+        "Right Arm Nerve Glide", "حرکت عصب دست راست",
+        DeskReliefPhase.NECK_CARE, DeskTrackingKind.CARE_HOLD,
+        CareGuides.NERVE_FLOSS_MIRRORED.start, CareGuides.NERVE_FLOSS_MIRRORED.end, 2400L,
+        "Right Arm Nerve", "عصب دست راست",
+        "Lets the nerve from the neck to the hand slide freely",
+        "به عصبی که از گردن تا دست می‌رود کمک می‌کند آزاد حرکت کند",
+        "Right arm out, palm up. Fingers down as your head comes toward the arm, fingers up as it leans away",
+        "دست راست به پهلو، کف دست رو به بالا. انگشت‌ها پایین و سر به طرف دست، انگشت‌ها بالا و سر به طرف دیگر",
+        "FINGERS DOWN ↔ UP", "انگشت‌ها پایین ↔ بالا",
+        solved = CareGuides.NERVE_FLOSS_MIRRORED,
+        care = CareCheck.ARM_OUT,
+    ),
+    BACK_ANGELS(
+        "Lying Angels", "فرشته‌ی خوابیده",
+        DeskReliefPhase.NECK_CARE, DeskTrackingKind.CARE_REPS,
+        CareGuides.BACK_ANGELS.start, CareGuides.BACK_ANGELS.end, 2600L,
+        "Chest & Upper Back", "سینه و بالای کمر",
+        "Opens the chest so the neck carries less",
+        "سینه را باز می‌کند تا بار کمتری روی گردن باشد",
+        "On your back, sweep your arms along the floor from your hips to over your head",
+        "به پشت دراز بکش و دست‌ها را روی زمین از کنار لگن تا بالای سر ببر",
+        "HIPS ↔ OVERHEAD", "کنار لگن ↔ بالای سر",
+        solved = CareGuides.BACK_ANGELS,
+        care = CareCheck.ARMS_OVERHEAD,
+    ),
+    MID_BACK_ROLL(
+        "Upper-Back Roller", "غلتک بالای کمر",
+        DeskReliefPhase.NECK_CARE, DeskTrackingKind.CARE_HOLD,
+        CareGuides.MID_BACK_ROLL.start, CareGuides.MID_BACK_ROLL.end, 3200L,
+        "Upper Back", "بالای کمر",
+        "Frees a stiff upper back that makes the neck work harder",
+        "خشکی بالای کمر را که گردن را خسته می‌کند باز می‌کند",
+        "Head in your hands, hips up, roll slowly from the middle of your back to the base of your neck",
+        "سر را با دست‌ها نگه دار، لگن بالا، آرام از وسط کمر تا پایین گردن غلت بزن",
+        "MID-BACK ↔ SHOULDERS", "وسط کمر ↔ شانه‌ها",
+        solved = CareGuides.MID_BACK_ROLL,
+        care = CareCheck.HIPS_UP,
+    ),
+    CHIN_TUCK_HOLD(
+        "Deep Neck Hold", "نگه‌داشتن عمقی گردن",
+        DeskReliefPhase.NECK_CARE, DeskTrackingKind.FOLLOW,
+        CareGuides.CHIN_TUCK_HOLD.start, CareGuides.CHIN_TUCK_HOLD.end, 1500L,
+        "Deep Neck Muscles", "عضلات عمقی گردن",
+        "Trains the small muscles that hold your head up",
+        "عضلات کوچکی را که سر را نگه می‌دارند قوی می‌کند",
+        "Tuck your chin, float your head just off the floor, and hold",
+        "چانه را جمع کن، سر را فقط کمی از زمین بلند کن و نگه دار",
+        "TUCK · FLOAT · HOLD", "چانه جمع · سر کمی بالا",
+        workScale = 0.6f,
+        solved = CareGuides.CHIN_TUCK_HOLD,
+        demoHoldMs = 5000L,
+    ),
+    BED_RELEASE(
+        "Bed-Edge Release", "رهاسازی روی لبه‌ی تخت",
+        DeskReliefPhase.DISC_UNLOAD, DeskTrackingKind.CARE_HOLD,
+        CareGuides.BED_RELEASE.start, CareGuides.BED_RELEASE.end, 1600L,
+        "Lower Back", "پایین کمر",
+        "Takes your weight off the lower back",
+        "وزن بدن را از روی پایین کمر برمی‌دارد",
+        "Chest on a pillow on the bed, hips off the edge, knees soft, toes on the floor",
+        "سینه روی بالش روی تخت، لگن بیرون از لبه، زانوها شل، پنجه‌ها روی زمین",
+        "LET YOUR HIPS HANG", "لگن را رها کن",
+        workScale = 1.5f,
+        solved = CareGuides.BED_RELEASE,
+        care = CareCheck.TRUNK_LEVEL,
+    ),
+    CHAIR_RELEASE(
+        "Two-Chair Release", "رهاسازی بین دو صندلی",
+        DeskReliefPhase.DISC_UNLOAD, DeskTrackingKind.CARE_HOLD,
+        CareGuides.CHAIR_RELEASE.start, CareGuides.CHAIR_RELEASE.end, 1800L,
+        "Lower Back", "پایین کمر",
+        "Your arms carry you, so the spine can lengthen",
+        "دست‌ها وزنت را می‌گیرند تا ستون فقرات کشیده شود",
+        "Press down on two chair backs with straight arms, and let your legs go loose behind you",
+        "با دست‌های صاف به پشتی دو صندلی فشار بده و پاها را پشت سرت شل کن",
+        "ARMS STRAIGHT · LEGS LOOSE", "دست‌ها صاف · پاها شل",
+        solved = CareGuides.CHAIR_RELEASE,
+        demoHoldMs = 5000L,
+        care = CareCheck.ON_HANDS,
+    ),
+    BAR_HANG(
+        "Bar Hang", "آویزان شدن از بارفیکس",
+        DeskReliefPhase.DISC_UNLOAD, DeskTrackingKind.CARE_HOLD,
+        CareGuides.BAR_HANG.start, CareGuides.BAR_HANG.end, 1800L,
+        "Lower Back & Shoulders", "پایین کمر و شانه",
+        "Lets your own weight lengthen the spine",
+        "وزن خودت ستون فقرات را آرام می‌کشد",
+        "Hold the bar, bend your knees and hang, toes light on the floor",
+        "میله را بگیر، زانوها را خم کن و آویزان شو، پنجه‌ها سبک روی زمین",
+        "HANG LOOSE", "آویزان و رها",
+        solved = CareGuides.BAR_HANG,
+        demoHoldMs = 5000L,
+        care = CareCheck.HANGING,
+    ),
+    SIDE_SHIFT_LEFT(
+        "Hip Glide, Left Wall", "سُر دادن لگن به چپ",
+        DeskReliefPhase.DISC_UNLOAD, DeskTrackingKind.CARE_REPS,
+        CareGuides.SIDE_SHIFT.start, CareGuides.SIDE_SHIFT.end, 2000L,
+        "Lower Back", "پایین کمر",
+        "Brings a leaning back into the middle again",
+        "کمری را که کج ایستاده دوباره به وسط می‌آورد",
+        "Left forearm on the wall. Slide your hips to the wall, then come back",
+        "ساعد چپ روی دیوار. لگن را به طرف دیوار سُر بده و برگرد",
+        "HIPS TO THE WALL ↔ BACK", "لگن به دیوار ↔ برگشت",
+        solved = CareGuides.SIDE_SHIFT,
+        demoHoldMs = 2500L,
+        care = CareCheck.HIPS_ASIDE,
+    ),
+    SIDE_SHIFT_RIGHT(
+        "Hip Glide, Right Wall", "سُر دادن لگن به راست",
+        DeskReliefPhase.DISC_UNLOAD, DeskTrackingKind.CARE_REPS,
+        CareGuides.SIDE_SHIFT_MIRRORED.start, CareGuides.SIDE_SHIFT_MIRRORED.end, 2000L,
+        "Lower Back", "پایین کمر",
+        "Brings a leaning back into the middle again",
+        "کمری را که کج ایستاده دوباره به وسط می‌آورد",
+        "Right forearm on the wall. Slide your hips to the wall, then come back",
+        "ساعد راست روی دیوار. لگن را به طرف دیوار سُر بده و برگرد",
+        "HIPS TO THE WALL ↔ BACK", "لگن به دیوار ↔ برگشت",
+        solved = CareGuides.SIDE_SHIFT_MIRRORED,
+        demoHoldMs = 2500L,
+        care = CareCheck.HIPS_ASIDE,
+    ),
+    PRONE_PILLOW(
+        "Lie Over a Pillow", "خوابیدن روی بالش",
+        DeskReliefPhase.DISC_PRESS, DeskTrackingKind.CARE_HOLD,
+        CareGuides.PRONE_PILLOW.start, CareGuides.PRONE_PILLOW.end, 1600L,
+        "Lower Back", "پایین کمر",
+        "The gentlest way to start opening the back",
+        "آرام‌ترین شروع برای باز کردن کمر",
+        "Lie face down with a pillow under your hips, and breathe slowly",
+        "روی شکم دراز بکش، یک بالش زیر لگن، و آرام نفس بکش",
+        "LET GO", "رها کن",
+        solved = CareGuides.PRONE_PILLOW,
+        care = CareCheck.LYING,
+    ),
+    PRONE_REST(
+        "Lie Flat", "خوابیدن صاف روی شکم",
+        DeskReliefPhase.DISC_PRESS, DeskTrackingKind.CARE_HOLD,
+        CareGuides.PRONE_REST.start, CareGuides.PRONE_REST.end, 1600L,
+        "Lower Back", "پایین کمر",
+        "Gives the lower back its natural curve back",
+        "قوس طبیعی کمر را برمی‌گرداند",
+        "Take the pillow away and lie flat on your front",
+        "بالش را بردار و صاف روی شکم دراز بکش",
+        "LET GO", "رها کن",
+        solved = CareGuides.PRONE_REST,
+        care = CareCheck.LYING,
+    ),
+    PRONE_ELBOWS(
+        "Prop on Elbows", "تکیه روی آرنج",
+        DeskReliefPhase.DISC_PRESS, DeskTrackingKind.CARE_HOLD,
+        CareGuides.PRONE_ELBOWS.start, CareGuides.PRONE_ELBOWS.end, 1900L,
+        "Lower Back", "پایین کمر",
+        "Opens the lower back a little further",
+        "پایین کمر را کمی بیشتر باز می‌کند",
+        "Elbows under your shoulders, chest up, hips heavy on the floor",
+        "آرنج‌ها زیر شانه، سینه بالا، لگن سنگین روی زمین",
+        "CHEST UP · HIPS DOWN", "سینه بالا · لگن پایین",
+        solved = CareGuides.PRONE_ELBOWS,
+        demoHoldMs = 6000L,
+        care = CareCheck.CHEST_UP,
+    ),
+    HALF_PRESS_UP(
+        "Half Press-Up", "نیم پرس کمر",
+        DeskReliefPhase.DISC_PRESS, DeskTrackingKind.CARE_REPS,
+        CareGuides.HALF_PRESS_UP.start, CareGuides.HALF_PRESS_UP.end, 2200L,
+        "Lower Back", "پایین کمر",
+        "Moves the back toward fully open, step by step",
+        "کمر را قدم به قدم به باز شدن کامل می‌رساند",
+        "Press your chest halfway up, keep your hips down, and hold",
+        "سینه را تا نیمه بالا ببر، لگن روی زمین بماند، و نگه دار",
+        "HALF UP · HOLD ↕ DOWN", "نیمه بالا · نگه دار ↕ پایین",
+        solved = CareGuides.HALF_PRESS_UP,
+        demoHoldMs = 5000L,
+        care = CareCheck.CHEST_LIFTS,
+    ),
+    FULL_PRESS_UP(
+        "Full Press-Up", "پرس کامل کمر",
+        DeskReliefPhase.DISC_PRESS, DeskTrackingKind.CARE_REPS,
+        CareGuides.FULL_PRESS_UP.start, CareGuides.FULL_PRESS_UP.end, 2600L,
+        "Lower Back", "پایین کمر",
+        "The full stretch that eases many disc bulges",
+        "کشش کاملی که خیلی از بیرون‌زدگی‌های دیسک را آرام می‌کند",
+        "Straighten your elbows, let your back and hips sag, and hold",
+        "آرنج‌ها را صاف کن، کمر و لگن را شل کن و نگه دار",
+        "ELBOWS STRAIGHT ↕ DOWN", "آرنج صاف ↕ پایین",
+        solved = CareGuides.FULL_PRESS_UP,
+        demoHoldMs = 5000L,
+        care = CareCheck.CHEST_LIFTS,
+    ),
+    ANKLE_PUMP_RIGHT(
+        "Right Ankle Pump", "پمپ مچ پای راست",
+        DeskReliefPhase.VEIN_PUMP, DeskTrackingKind.CARE_HOLD,
+        CareGuides.ANKLE_PUMP.start, CareGuides.ANKLE_PUMP.end, 900L,
+        "Right Calf", "ساق راست",
+        "Your calf squeezes the blood back up toward your heart",
+        "ساق پا خون را به طرف قلب بالا می‌فرستد",
+        "Lift your right leg out straight, pull the toes to you, then push them away",
+        "پای راست را صاف بالا بیاور، پنجه را به طرف خودت بکش، بعد دور کن",
+        "TOES IN ↔ AWAY", "پنجه نزدیک ↔ دور",
+        workScale = 0.6f,
+        solved = CareGuides.ANKLE_PUMP,
+        care = CareCheck.LEG_OUT,
+    ),
+    ANKLE_PUMP_LEFT(
+        "Left Ankle Pump", "پمپ مچ پای چپ",
+        DeskReliefPhase.VEIN_PUMP, DeskTrackingKind.CARE_HOLD,
+        CareGuides.ANKLE_PUMP_MIRRORED.start, CareGuides.ANKLE_PUMP_MIRRORED.end, 900L,
+        "Left Calf", "ساق چپ",
+        "Your calf squeezes the blood back up toward your heart",
+        "ساق پا خون را به طرف قلب بالا می‌فرستد",
+        "Lift your left leg out straight, pull the toes to you, then push them away",
+        "پای چپ را صاف بالا بیاور، پنجه را به طرف خودت بکش، بعد دور کن",
+        "TOES IN ↔ AWAY", "پنجه نزدیک ↔ دور",
+        workScale = 0.6f,
+        solved = CareGuides.ANKLE_PUMP_MIRRORED,
+        care = CareCheck.LEG_OUT,
+    ),
+    ANKLE_CIRCLE_RIGHT(
+        "Right Ankle Circles", "چرخش مچ پای راست",
+        DeskReliefPhase.VEIN_PUMP, DeskTrackingKind.CARE_HOLD,
+        CareGuides.ANKLE_CIRCLE.start, CareGuides.ANKLE_CIRCLE.end, 3600L,
+        "Right Ankle & Calf", "مچ و ساق راست",
+        "Keeps the ankle loose, so the calf can pump well",
+        "مچ را نرم نگه می‌دارد تا ساق خوب پمپ کند",
+        "Hold your right leg out and draw slow circles with your foot, then change direction",
+        "پای راست را صاف نگه دار و با پنجه آرام دایره بکش، بعد جهت را عوض کن",
+        "CIRCLE ↻ THEN ↺", "چرخش ↻ بعد ↺",
+        workScale = 0.6f,
+        solved = CareGuides.ANKLE_CIRCLE,
+        care = CareCheck.LEG_OUT,
+    ),
+    ANKLE_CIRCLE_LEFT(
+        "Left Ankle Circles", "چرخش مچ پای چپ",
+        DeskReliefPhase.VEIN_PUMP, DeskTrackingKind.CARE_HOLD,
+        CareGuides.ANKLE_CIRCLE_MIRRORED.start, CareGuides.ANKLE_CIRCLE_MIRRORED.end, 3600L,
+        "Left Ankle & Calf", "مچ و ساق چپ",
+        "Keeps the ankle loose, so the calf can pump well",
+        "مچ را نرم نگه می‌دارد تا ساق خوب پمپ کند",
+        "Hold your left leg out and draw slow circles with your foot, then change direction",
+        "پای چپ را صاف نگه دار و با پنجه آرام دایره بکش، بعد جهت را عوض کن",
+        "CIRCLE ↻ THEN ↺", "چرخش ↻ بعد ↺",
+        workScale = 0.6f,
+        solved = CareGuides.ANKLE_CIRCLE_MIRRORED,
+        care = CareCheck.LEG_OUT,
+    ),
+    SEATED_MARCH(
+        "Seated March", "راه رفتن نشسته",
+        DeskReliefPhase.VEIN_PUMP, DeskTrackingKind.CARE_TURNS,
+        CareGuides.SEATED_MARCH.start, CareGuides.SEATED_MARCH.end, 1300L,
+        "Hips, Thighs & Calves", "لگن، ران و ساق",
+        "Gets the blood moving without standing up",
+        "بدون ایستادن خون را به حرکت می‌اندازد",
+        "Sit tall and lift one knee, then the other",
+        "صاف بنشین و زانوها را یکی‌درمیان بالا بیاور",
+        "ONE KNEE ↔ THE OTHER", "یک زانو ↔ زانوی دیگر",
+        solved = CareGuides.SEATED_MARCH,
+        care = CareCheck.KNEES_TAKE_TURNS,
+    ),
+    CALF_RAISE(
+        "Calf Raise", "بالا رفتن روی پنجه",
+        DeskReliefPhase.VEIN_PUMP, DeskTrackingKind.CARE_REPS,
+        CareGuides.CALF_RAISE.start, CareGuides.CALF_RAISE.end, 1300L,
+        "Calves", "ساق پا",
+        "The strongest pump for the blood in your legs",
+        "قوی‌ترین پمپ برای خون پاها",
+        "Hold a chair, rise onto your toes, pause, and lower slowly",
+        "صندلی را بگیر، روی پنجه بالا برو، مکث کن و آرام پایین بیا",
+        "UP ON YOUR TOES ↕ DOWN", "روی پنجه ↕ پایین",
+        solved = CareGuides.CALF_RAISE,
+        demoHoldMs = 1200L,
+        care = CareCheck.HEELS_RISE,
+    ),
+    WALL_SIT(
+        "Wall Sit", "نشستن به دیوار",
+        DeskReliefPhase.VEIN_PUMP, DeskTrackingKind.CARE_HOLD,
+        CareGuides.WALL_SIT.start, CareGuides.WALL_SIT.end, 1800L,
+        "Thighs & Glutes", "ران و باسن",
+        "Strong thighs press the deep veins empty",
+        "ران قوی رگ‌های عمقی را خالی می‌کند",
+        "Back on the wall, slide down as far as feels fine, and hold",
+        "پشت به دیوار، تا جایی که راحت است پایین سُر بخور و نگه دار",
+        "SLIDE DOWN · HOLD", "پایین برو · نگه دار",
+        solved = CareGuides.WALL_SIT,
+        demoHoldMs = 6000L,
+        care = CareCheck.SITTING_ON_AIR,
+    ),
+    LYING_LEG_RAISE_RIGHT(
+        "Right Lying Leg Raise", "بالا بردن پای راست",
+        DeskReliefPhase.VEIN_LYING, DeskTrackingKind.LEG_RAISE,
+        CareGuides.LYING_LEG_RAISE.start, CareGuides.LYING_LEG_RAISE.end, 1700L,
+        "Right Thigh", "ران راست",
+        "A raised leg empties its veins while the thigh works",
+        "پای بالا رگ‌هایش را خالی می‌کند و ران هم کار می‌کند",
+        "On your back with the left knee bent, lift your straight right leg and lower it slowly",
+        "به پشت دراز بکش، زانوی چپ خم، پای صاف راست را بالا ببر و آرام پایین بیاور",
+        "LIFT ↕ LOWER", "بالا ↕ پایین",
+        workScale = 0.75f,
+        solved = CareGuides.LYING_LEG_RAISE,
+    ),
+    LYING_LEG_RAISE_LEFT(
+        "Left Lying Leg Raise", "بالا بردن پای چپ",
+        DeskReliefPhase.VEIN_LYING, DeskTrackingKind.LEG_RAISE,
+        CareGuides.LYING_LEG_RAISE_MIRRORED.start, CareGuides.LYING_LEG_RAISE_MIRRORED.end, 1700L,
+        "Left Thigh", "ران چپ",
+        "A raised leg empties its veins while the thigh works",
+        "پای بالا رگ‌هایش را خالی می‌کند و ران هم کار می‌کند",
+        "On your back with the right knee bent, lift your straight left leg and lower it slowly",
+        "به پشت دراز بکش، زانوی راست خم، پای صاف چپ را بالا ببر و آرام پایین بیاور",
+        "LIFT ↕ LOWER", "بالا ↕ پایین",
+        workScale = 0.75f,
+        solved = CareGuides.LYING_LEG_RAISE_MIRRORED,
+    ),
+    BICYCLE_LEGS(
+        "Bicycle Legs", "دوچرخه با پا",
+        DeskReliefPhase.VEIN_LYING, DeskTrackingKind.CARE_TURNS,
+        CareGuides.BICYCLE.start, CareGuides.BICYCLE.end, 3600L,
+        "Hips, Thighs & Abs", "لگن، ران و شکم",
+        "Works every leg pump with the legs up high",
+        "همه‌ی پمپ‌های پا را با پاهای بالا به کار می‌اندازد",
+        "On your back, pedal slowly in the air, then pedal backward",
+        "به پشت دراز بکش و در هوا آرام پدال بزن، بعد برعکس",
+        "PEDAL FORWARD, THEN BACK", "پدال به جلو، بعد به عقب",
+        solved = CareGuides.BICYCLE,
+        care = CareCheck.LEGS_TAKE_TURNS,
+    ),
+    LEGS_UP_WALL(
+        "Legs Up the Wall", "پاها روی دیوار",
+        DeskReliefPhase.VEIN_LYING, DeskTrackingKind.CARE_HOLD,
+        CareGuides.LEGS_UP_WALL.start, CareGuides.LEGS_UP_WALL.end, 1600L,
+        "Leg Veins", "رگ‌های پا",
+        "Gravity drains tired, swollen legs",
+        "جاذبه پاهای خسته و ورم‌کرده را سبک می‌کند",
+        "Hips near the wall, legs resting up on it, knees soft. Breathe and let go",
+        "لگن نزدیک دیوار، پاها بالا روی دیوار، زانوها شل. نفس بکش و رها کن",
+        "REST · BREATHE", "استراحت · نفس",
+        workScale = 3f,
+        solved = CareGuides.LEGS_UP_WALL,
+        care = CareCheck.LEGS_UP,
+    ),
     ;
 
     val title: String get() = tr(enTitle, faTitle)
@@ -559,6 +966,16 @@ internal enum class DeskExercise(
     val whyItHelps: String get() = tr(enWhy, faWhy)
     val cue: String get() = tr(enCue, faCue)
     val motionHint: String get() = tr(enMotionHint, faMotionHint)
+
+    /** Where the demonstration is [ms] in: a still hold stays on its first pose. */
+    fun cycleAt(ms: Long): DemoFrame = if (guideA == guideB) DemoFrame(0f) else DemoCycle.at(ms, tempoMs, endHoldMs = demoHoldMs)
+
+    /** This move's pose [blend] of the way from its first to its second. */
+    fun poseAt(blend: Float): PoseGuide = when {
+        solved != null -> solved.at(blend)
+        guideA == guideB -> guideA
+        else -> guideA.lerp(guideB, blend)
+    }
 }
 
 internal class DeskExerciseDetector(
@@ -569,6 +986,7 @@ internal class DeskExerciseDetector(
     private var lastSide = 0
     private var cooldownMs = 0L
     private val squat = SquatMeter(squatDepth)
+    private val heels = HeelMeter()
 
     fun reset(next: DeskExercise) {
         exercise = next
@@ -576,6 +994,7 @@ internal class DeskExerciseDetector(
         lastSide = 0
         cooldownMs = 0L
         squat.reset()
+        heels.reset()
     }
 
     /**
@@ -591,7 +1010,9 @@ internal class DeskExerciseDetector(
     ): TrackUpdate {
         if (cooldownMs > 0L) cooldownMs = (cooldownMs - dtMs).coerceAtLeast(0L)
         if (pose == null || pose.torsoHeight <= 1f) {
-            val cue = if (exercise.phase.program == ReliefProgram.KNEE) {
+            val cue = if (exercise.phase.program.inRounds) {
+                tr("Move until your whole body is in view", "جابه‌جا شو تا تمام بدنت دیده شود")
+            } else if (exercise.phase.program == ReliefProgram.KNEE) {
                 tr("Lie side-on to the camera with your whole body in view", "به پهلو نسبت به دوربین دراز بکش تا تمام بدنت دیده شود")
             } else {
                 tr("Step into view so your upper body is visible", "در کادر بایست تا بالاتنه دیده شود")
@@ -599,6 +1020,7 @@ internal class DeskExerciseDetector(
             return TrackUpdate(false, false, cue)
         }
         if (exercise.trackingKind == DeskTrackingKind.LEGS_LONG) return legsLong(pose, angleTolerance)
+        exercise.care?.let { return care(it, dtMs, pose, tolerance) }
 
         if (exercise.trackingKind == DeskTrackingKind.HOLD_RELEASE) {
             val status = exercise.guideA.evaluateStretch(pose, tolerance, seated = false)
@@ -895,8 +1317,40 @@ internal class DeskExerciseDetector(
             DeskTrackingKind.LEGS_LONG, DeskTrackingKind.HOLD_RELEASE -> {
                 cue = tr("Hold steady", "ثابت نگه دار")
             }
+
+            DeskTrackingKind.FOLLOW, DeskTrackingKind.CARE_HOLD, DeskTrackingKind.CARE_REPS, DeskTrackingKind.CARE_TURNS -> cue = exercise.cue
         }
         return TrackUpdate(rep, false, cue, repSide = if (rep) lastSide else 0, fault = fault)
+    }
+
+    /** A move of the care sessions, read by its [check] and compared with the demonstration's own two poses. */
+    private fun care(check: CareCheck, dtMs: Long, pose: MotionPose, tolerance: Float): TrackUpdate {
+        val body = if (check == CareCheck.HEELS_RISE) heels.update(dtMs, pose) else check.of(pose)
+        val value = body ?: return TrackUpdate(false, false, tr("Keep your whole body in the picture", "تمام بدنت را در تصویر نگه دار"))
+        val from = check.shown(exercise.guideA)
+        val to = check.shown(exercise.guideB)
+        val band = repBand(tolerance)
+        if (exercise.trackingKind == DeskTrackingKind.CARE_HOLD) {
+            val held = check.holds(value, to, band)
+            return TrackUpdate(false, held, if (held) tr("Good. Breathe and hold", "خوب است. نفس بکش و نگه دار") else exercise.cue)
+        }
+        val progress = if (to == from) 0f else (value - from) / (to - from)
+        var rep = false
+        if (exercise.trackingKind == DeskTrackingKind.CARE_TURNS) {
+            val side = if (progress <= band) -1 else if (progress >= 1f - band) 1 else 0
+            if (side != 0 && side != lastSide && cooldownMs == 0L) {
+                // The first leg up starts the count.
+                rep = true
+                lastSide = side
+            }
+        } else if (progress <= band) {
+            primed = true
+        } else if (primed && progress >= 1f - band && cooldownMs == 0L) {
+            rep = true
+            primed = false
+        }
+        if (rep) cooldownMs = REP_COOLDOWN_MS
+        return TrackUpdate(rep, false, exercise.cue)
     }
 
     /** The quad set: held while both legs lie straight along the floor. */
@@ -1010,6 +1464,75 @@ internal object DeskReliefPlanner {
         DeskExercise.CHAIR_GLIDE,
     )
 
+    /** For a bulging disc in the neck: free the nerves, open the upper back, and then train the deep neck muscles. */
+    private val neckSet = listOf(
+        DeskExercise.NERVE_FLOSS_LEFT,
+        DeskExercise.NERVE_FLOSS_RIGHT,
+        DeskExercise.BACK_ANGELS,
+        DeskExercise.MID_BACK_ROLL,
+        DeskExercise.CHIN_TUCK_HOLD,
+    )
+
+    /** For a bulging disc in the lower back, each step opening it a little further than the one before. */
+    private val discPresses = listOf(
+        DeskExercise.PRONE_PILLOW,
+        DeskExercise.PRONE_REST,
+        DeskExercise.PRONE_ELBOWS,
+        DeskExercise.HALF_PRESS_UP,
+        DeskExercise.FULL_PRESS_UP,
+    )
+
+    /** For varicose veins: seated, then standing, then lying with the legs up. */
+    private val veinSet = listOf(
+        DeskExercise.ANKLE_PUMP_RIGHT,
+        DeskExercise.ANKLE_PUMP_LEFT,
+        DeskExercise.ANKLE_CIRCLE_RIGHT,
+        DeskExercise.ANKLE_CIRCLE_LEFT,
+        DeskExercise.SEATED_MARCH,
+        DeskExercise.CALF_RAISE,
+        DeskExercise.WALL_SIT,
+        DeskExercise.LYING_LEG_RAISE_RIGHT,
+        DeskExercise.LYING_LEG_RAISE_LEFT,
+        DeskExercise.BICYCLE_LEGS,
+    )
+
+    /** The moves of a care session in order: its whole rounds, with what opens and closes them only once. */
+    fun careMoves(program: ReliefProgram, settings: AppSettings): List<DeskExercise> {
+        fun rounds(count: Int, moves: List<DeskExercise>) = List(count.coerceAtLeast(1)) { moves }.flatten()
+        return when (program) {
+            ReliefProgram.NECK -> rounds(settings.neckCareRounds, neckSet)
+            ReliefProgram.DISC -> {
+                val release = when (settings.discRelease) {
+                    DiscRelease.BED -> DeskExercise.BED_RELEASE
+                    DiscRelease.CHAIRS -> DeskExercise.CHAIR_RELEASE
+                    DiscRelease.BAR -> DeskExercise.BAR_HANG
+                }
+                val shift = when (settings.discLean) {
+                    DiscLean.NONE -> null
+                    DiscLean.LEFT -> DeskExercise.SIDE_SHIFT_LEFT
+                    DiscLean.RIGHT -> DeskExercise.SIDE_SHIFT_RIGHT
+                }
+                rounds(settings.discCareRounds, listOfNotNull(release, shift) + discPresses)
+            }
+            ReliefProgram.VEINS -> rounds(settings.veinCareRounds, veinSet) + DeskExercise.LEGS_UP_WALL
+            ReliefProgram.DESK, ReliefProgram.KNEE, ReliefProgram.HAND, ReliefProgram.BARBER -> error("$program has no rounds")
+        }
+    }
+
+    /** A care session: every move for its own share of the work time, with a pause to get into it. */
+    fun careSchedule(program: ReliefProgram, settings: AppSettings): List<ScheduledDeskStep> =
+        careMoves(program, settings).mapIndexed { i, ex ->
+            ScheduledDeskStep(
+                index = i,
+                exercise = ex,
+                workMs = scaledWorkMs(ex, settings.careWorkSeconds * SECOND_MS),
+                restMs = if (i == 0) 0L else settings.careRestSeconds * SECOND_MS,
+            )
+        }
+
+    /** How long a care session is, for the menu; explaining a move the first time takes longer. */
+    fun careMinutes(program: ReliefProgram, settings: AppSettings): Int = wholeMinutes(careSchedule(program, settings).sumOf { it.totalMs })
+
     /** A hand routine: each of its [moves] once for [workSeconds], after the [introMs] the coach takes to explain it. */
     fun handSchedule(moves: List<DeskExercise>, workSeconds: Int, introMs: (index: Int, DeskExercise) -> Long): List<ScheduledDeskStep> =
         moves.mapIndexed { i, ex -> ScheduledDeskStep(i, ex, workSeconds * SECOND_MS, introMs(i, ex)) }
@@ -1046,6 +1569,7 @@ internal object DeskReliefPlanner {
             ReliefProgram.DESK -> if (quick) quickBreakSequence else fullCurriculum
             ReliefProgram.KNEE -> if (totalSeconds <= 600) kneeSet else kneeFull
             ReliefProgram.HAND, ReliefProgram.BARBER -> error("handSchedule plans the hand routines")
+            ReliefProgram.NECK, ReliefProgram.DISC, ReliefProgram.VEINS -> error("careSchedule plans the care sessions")
         }.map { it to if (quick) 0 else it.phase.ordinal }
 
         fun steps(): List<ScheduledDeskStep> = sequence.mapIndexed { idx, (ex, section) ->

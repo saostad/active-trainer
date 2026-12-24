@@ -35,6 +35,10 @@ internal enum class BodyRegion {
     /** The knee and shin of the figure's side on the screen's left or right. */
     LEFT_KNEE,
     RIGHT_KNEE,
+
+    /** The foot and ankle of one side. */
+    LEFT_FOOT,
+    RIGHT_FOOT,
     FEET,
 }
 
@@ -89,7 +93,8 @@ internal object CoachDemos {
         val near = if (start.workingLeg(peak) == 0) BodyRegion.LEFT_KNEE else BodyRegion.RIGHT_KNEE
         val closeUp = when (family) {
             "quad_set", "short_arc" -> near
-            "shoulder_drop", "neck_release", "circle_crunch", "heel_touch", "posture_reset" -> BodyRegion.NECK
+            "shoulder_drop", "neck_release", "circle_crunch", "heel_touch", "posture_reset", "chin_tuck" -> BodyRegion.NECK
+            "ankle_pump", "ankle_circle" -> if (near == BodyRegion.LEFT_KNEE) BodyRegion.LEFT_FOOT else BodyRegion.RIGHT_FOOT
             "rows" -> BodyRegion.UPPER_BODY
             "reverse_crunch" -> BodyRegion.HIPS
             "squat_calf" -> BodyRegion.FEET
@@ -121,23 +126,25 @@ internal object MoveMistakes {
         all(Kind.FRONT_KNEE_BENDS, "triangle")
         all(Kind.LEGS_OVER_HEAD, "reverse_crunch")
         all(
-            Kind.KNEES_IN, "squat", "chair", "goddess", "squat_calf", "side_step_squat", "squat_reach", "sumo_squat", "reverse_lunge",
+            Kind.KNEES_IN, "squat", "chair", "goddess", "squat_calf", "side_step_squat", "squat_reach", "sumo_squat", "reverse_lunge", "hoop_shot",
         )
         all(
             Kind.FOLDS_FORWARD, "rows", "hip_march", "side_stretch", "crescent", "high_knees", "side_crunch", "run", "bounce_squat",
             "side_squat", "pull_knee", "hamstring_curl", "march", "lunge_press", "quad_stretch", "side_reach", "seated_side",
+            "cross_reach", "knee_chop", "wide_narrow", "cross_step",
         )
         all(Kind.SLUMPS, "mountain", "front_kick", "side_steps", "woodchop", "butterfly")
         all(
             Kind.SHRUGS, "nerve_glide", "prayer_press", "shoulder_drop", "neck_release", "heart_center", "arms_open", "punches", "sunrise",
+            "nerve_floss", "chair_release", "front_side_punches",
         )
-        all(Kind.ELBOWS_BENT, "overhead_unwind", "upward_salute", "dip_reach", "reach_up", "sky_press")
-        all(Kind.ARMS_LOW, "goalpost", "open_book", "star", "warrior_two", "jumping_jack", "stars", "hook_knee")
+        all(Kind.ELBOWS_BENT, "overhead_unwind", "upward_salute", "dip_reach", "reach_up", "sky_press", "swing_up")
+        all(Kind.ARMS_LOW, "goalpost", "open_book", "star", "warrior_two", "jumping_jack", "stars", "hook_knee", "victory_march")
         all(Kind.ARMS_WIDE, "jump_rope")
         all(Kind.HEAD_FORWARD, "wall_angels", "posture_reset")
-        all(Kind.HEAD_DOWN, "circle_crunch", "squat_knee_elbow", "cross_crunch", "heel_touch", "straddle")
-        all(Kind.HEAD_BACK, "swimmer", "back_extension", "forward_fold")
-        all(Kind.TIPS_SIDEWAYS, "crane", "side_kick")
+        all(Kind.HEAD_DOWN, "circle_crunch", "squat_knee_elbow", "cross_crunch", "heel_touch", "straddle", "chin_tuck")
+        all(Kind.HEAD_BACK, "swimmer", "back_extension", "forward_fold", "back_roll", "prone_pillow", "prone_rest")
+        all(Kind.TIPS_SIDEWAYS, "crane", "side_kick", "side_shift")
         all(Kind.FOOT_ON_KNEE, "tree")
     }
 
@@ -150,9 +157,15 @@ internal object MoveMistakes {
     /** Far enough round to see the back bend, near enough to know the pose. */
     private const val SIDE_ON = 58f
 
-    val families: Set<String> get() = kinds.keys
+    val families: Set<String> get() = kinds.keys + CareGuides.MISTAKES.keys
 
     fun of(family: String, poses: List<PoseGuide>, peak: PoseGuide): MistakeDemo? {
+        CareGuides.MISTAKES[family]?.let { care ->
+            // The other side of a side-on move faces the other way.
+            val turned = poses.first().view == GuideView.FACING_LEFT
+            fun PoseGuide.sided() = if (turned) mirrored() else this
+            return MistakeDemo(care.right.sided(), care.wrong.sided(), care.parts, region = null, yaw = care.yaw)
+        }
         val kind = kinds[family] ?: return null
         val start = poses.first()
         val scored = when (kind) {

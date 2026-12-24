@@ -11,13 +11,26 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /** World directions and ankle pitch for a leg whose depth cannot be inferred from a front view. */
-internal data class LegMotion(val thigh: Vec3, val shin: Vec3, val ankle: Float) {
+internal data class LegMotion(
+    val thigh: Vec3,
+    val shin: Vec3,
+    val ankle: Float,
+    /** Degrees the toes swing sideways around the shin, toward the screen's right. */
+    val swing: Float = 0f,
+) {
+    /** The leg as a side view draws it, from the hips, facing the screen's right. */
+    fun profile(): GuideLimb {
+        fun way(v: Vec3) = Vec3(0f, v.y, v.z).normalized()
+        val knee = Point(way(thigh).z * 0.86f, -way(thigh).y * 0.86f)
+        return GuideLimb(Point(0f, 0f), knee, Point(knee.x + way(shin).z * 0.86f, knee.y - way(shin).y * 0.86f))
+    }
+
     fun project(hip: Point): GuideLimb {
         val knee = Point(hip.x + thigh.x * 0.86f, hip.y - thigh.y * 0.86f)
         return GuideLimb(hip, knee, Point(knee.x + shin.x * 0.86f, knee.y - shin.y * 0.86f))
     }
 
-    fun mirrored() = LegMotion(thigh.copy(x = -thigh.x), shin.copy(x = -shin.x), ankle)
+    fun mirrored() = LegMotion(thigh.copy(x = -thigh.x), shin.copy(x = -shin.x), ankle, -swing)
 
     companion object {
         /** Two-link inverse kinematics in the sagittal plane. Lengths are the athlete's bind offsets in metres. */

@@ -438,7 +438,7 @@ class MainActivity : ComponentActivity() {
     /** Six weeks of made-up sessions for every profile, to look at the charts with. */
     private fun seedHistory(app: ActiveTrainerApp) {
         val now = System.currentTimeMillis()
-        val kinds = listOf(GameKind.KNEE_CARE, GameKind.DESK_RELIEF, GameKind.HAND_CARE, GameKind.BARBER_HANDS)
+        val kinds = listOf(GameKind.KNEE_CARE, GameKind.DESK_RELIEF, GameKind.HAND_CARE, GameKind.BARBER_HANDS, GameKind.NECK_CARE, GameKind.VEIN_CARE)
         for (profile in app.trainer.repository.profiles.value) for (n in 0 until 14) {
             val kind = kinds[n % kinds.size]
             val at = now - (n * 3L + n % 2) * 24 * 3_600_000L

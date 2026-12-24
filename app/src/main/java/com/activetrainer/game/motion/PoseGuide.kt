@@ -173,6 +173,10 @@ internal data class PoseGuide(
     val prop: StageProp? = null,
     /** Degrees the spine bends sideways over still hips, positive toward the screen-right arm. For poses drawn side-on. */
     val sideBend: Float = 0f,
+    /** Degrees the camera looks down from higher up, for arms and legs that move along the floor. */
+    val above: Float = 0f,
+    /** Seen from the side but upright, so it needs a standing body's room. */
+    val upright: Boolean = false,
 ) {
     fun mirrored() = PoseGuide(
         rightArm.mirrored(), leftArm.mirrored(), rightLeg.mirrored(), leftLeg.mirrored(),
@@ -187,8 +191,10 @@ internal data class PoseGuide(
         leftFoot = rightFoot,
         rightFoot = leftFoot,
         motion = motion?.mirrored(),
-        prop = prop,
+        prop = prop?.mirrored(),
         sideBend = -sideBend,
+        above = above,
+        upright = upright,
     )
 
     fun lerp(to: PoseGuide, t: Float): PoseGuide = PoseGuide(
@@ -211,6 +217,8 @@ internal data class PoseGuide(
         rightFoot = if (t < 0.5f) rightFoot else to.rightFoot,
         prop = prop ?: to.prop,
         sideBend = sideBend + (to.sideBend - sideBend) * t,
+        above = above + (to.above - above) * t,
+        upright = upright || to.upright,
     )
 
     /**
@@ -353,8 +361,7 @@ internal data class PoseGuide(
         muscles: ExerciseMuscles? = null,
         yawOverrideDegrees: Float? = null,
     ) {
-        // A pose on the floor is long and low, so it is drawn larger, still resting on the same floor line.
-        val size = if (onFloor) scale * FLOOR_ZOOM else scale
+        val size = zoomed(scale)
         val musclePulse = 0.5f + 0.5f * sin(pulsePhase)
         GuideFigure.draw(canvas, this, x - centreShift * size, y + FLOOR * (scale - size), size, color, status, pulsePhase, clip, clipCycles, muscles, musclePulse, yawOverrideDegrees)
     }
@@ -382,8 +389,7 @@ internal data class PoseGuide(
         arrows: Boolean = false,
     ) {
         val t = blend.coerceIn(0f, 1f)
-        val floor = onFloor || to.onFloor
-        val size = if (floor) scale * FLOOR_ZOOM else scale
+        val size = zoomed(scale, to)
         val shift = centreShift + (to.centreShift - centreShift) * t
         val musclePulse = 0.5f + 0.5f * sin(pulsePhase)
         GuideFigure.drawBlend(
@@ -395,10 +401,14 @@ internal data class PoseGuide(
 
     /** Points out where the figure of [drawBlend] goes next, [done] of the way to [to]. */
     fun drawArrows(canvas: Canvas, to: PoseGuide, done: Float, x: Float, y: Float, scale: Float, yaw: Float?) {
-        val size = if (onFloor || to.onFloor) scale * FLOOR_ZOOM else scale
+        val size = zoomed(scale, to)
         val shift = centreShift + (to.centreShift - centreShift) * done
         DemoFigure.drawArrows(canvas, this, to, done, x - shift * size, y + FLOOR * (scale - size), size, yaw)
     }
+
+    /** A pose on the floor is long and low, so it is drawn larger, still resting on the same floor line. */
+    private fun zoomed(scale: Float, to: PoseGuide = this) =
+        if ((onFloor || to.onFloor) && !(upright || to.upright)) scale * FLOOR_ZOOM else scale
 
     /** Seated stretches, side views and poses with the trunk closer to level than upright. */
     val onFloor: Boolean
@@ -432,7 +442,7 @@ internal data class PoseGuide(
     /** How far the 3D figure of [draw] reaches left and right of its x at [scale], or null without a 3D figure. */
     fun reachAt(scale: Float): ClosedFloatingPointRange<Float>? {
         val extent = DemoFigure.extentOf(this, null) ?: return null
-        val size = if (onFloor) scale * FLOOR_ZOOM else scale
+        val size = zoomed(scale)
         return (extent.left * FigureRenderer.FIT - centreShift) * size..(extent.right * FigureRenderer.FIT - centreShift) * size
     }
 

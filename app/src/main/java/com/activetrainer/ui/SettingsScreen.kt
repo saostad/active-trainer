@@ -52,6 +52,8 @@ import com.activetrainer.settings.AnalysisResolution
 import com.activetrainer.settings.AppSettings
 import com.activetrainer.settings.CameraChoice
 import com.activetrainer.settings.DeskReliefDuration
+import com.activetrainer.settings.DiscLean
+import com.activetrainer.settings.DiscRelease
 import com.activetrainer.settings.FigureAnatomyStyle
 import com.activetrainer.settings.KneeCareDuration
 import com.activetrainer.settings.MusicStyle
@@ -464,7 +466,7 @@ fun SettingsScreen(repo: SettingsRepository, playStats: PlayStatsRepository, onB
                         SwitchRow(
                             tr("Pain check", "پرسش درد"),
                             s.painCheck,
-                            tr("Asks how much it hurts before and after knee, back and hand sessions.", "قبل و بعد از تمرین زانو، کمر و دست، میزان درد را می‌پرسد."),
+                            tr("Asks how much it hurts before and after knee, back, neck, leg and hand sessions.", "قبل و بعد از تمرین زانو، کمر، گردن، پا و دست، میزان درد را می‌پرسد."),
                         ) { v -> update { it.copy(painCheck = v) } }
                     }
                     if (s.painCheck) SettingSpecs.painCheck.forEach { spec -> item(spec.key) { NumberRow(spec, s, update) } }
@@ -493,8 +495,16 @@ fun SettingsScreen(repo: SettingsRepository, playStats: PlayStatsRepository, onB
                     item { Section(tr("Low-Impact Cardio", "هوازی کم‌فشار")) }
                     SettingSpecs.lowImpactCardio.forEach { spec -> item(spec.key) { NumberRow(spec, s, update) } }
 
+                    item { Section(tr("Heart Health Cardio", "هوازی سلامت قلب")) }
+                    SettingSpecs.heartHealth.forEach { spec -> item(spec.key) { NumberRow(spec, s, update) } }
+
                     item { Section(tr("Back Pain Core", "تقویت مرکز بدن برای کمردرد")) }
                     SettingSpecs.backCore.forEach { spec -> item(spec.key) { NumberRow(spec, s, update) } }
+
+                    item { Section(tr("Neck, lower back & leg veins", "گردن، کمر و رگ‌های پا")) }
+                    item { ChoiceRow(tr("Relieve the back on", "رهاسازی کمر روی"), DiscRelease.entries, s.discRelease, { it.label }) { v -> update { it.copy(discRelease = v) } } }
+                    item { ChoiceRow(tr("My body leans", "بدنم کج می‌شود"), DiscLean.entries, s.discLean, { it.label }) { v -> update { it.copy(discLean = v) } } }
+                    SettingSpecs.care.forEach { spec -> item(spec.key) { NumberRow(spec, s, update) } }
                 }
                 if (category == SettingsCategory.DISPLAY) {
                     item("language_display_picker") {

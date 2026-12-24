@@ -13,23 +13,41 @@ import kotlin.math.sqrt
 
 /**
  * Something the figure leans on, [z] metres ahead of the hips' resting point and [top] metres high: a [Kind.WALL] with its face
- * there, a [Kind.BENCH] from there on, or a rolled towel, [Kind.ROLL], lying across under the screen-left knee.
+ * there, a [Kind.BENCH] from there on, or a [Kind.ROLL] lying [across] under the body: a towel under the screen-left knee, or a
+ * foam roller under the back. [Kind.BLOCKS] is anything else, built of [blocks] from the farthest to the nearest.
  */
-internal data class StageProp(val kind: Kind, val z: Float, val top: Float) {
-    enum class Kind { WALL, BENCH, ROLL }
+internal data class StageProp(
+    val kind: Kind,
+    val z: Float,
+    val top: Float,
+    /** How far a roll reaches from the body's middle, away from the viewer and toward them. */
+    val across: Pair<Float, Float> = 0.02f to 0.25f,
+    val blocks: List<StageBlock> = emptyList(),
+) {
+    enum class Kind { WALL, BENCH, ROLL, BLOCKS }
+
+    /** The same prop on the other side of a figure facing the viewer. */
+    fun mirrored() = copy(blocks = blocks.map { it.copy(left = -it.right, right = -it.left) })
 }
+
+/** A plain block in metres: [left] to [right] of the body's middle on the screen, over the floor, and ahead of the hips' resting point. */
+internal data class StageBlock(
+    val left: Float, val right: Float, val bottom: Float, val top: Float, val back: Float, val front: Float,
+    /** A pillow or a mattress, lighter than wood and walls. */
+    val soft: Boolean = false,
+)
 
 // Moves carried on the hands, worked out in metres on the figure's own limb lengths, side-on: z ahead, y up. Whatever
 // holds the body, hands, toes or knees, stays exactly where it is while the rest moves over it.
 
-private const val TRUNK = 0.4748f
+internal const val TRUNK = 0.4748f
 private const val LEG = 0.446f + 0.466f
 private const val THIGH = 0.446f
 private const val UPPER_ARM = 0.2535f
 private const val FOREARM = 0.2656f
 
 /** The wrist's height over a flat palm. */
-private const val WRIST = 0.077f
+internal const val WRIST = 0.077f
 
 /** The shoulders' height over straight arms, the slope of a plank down to the toes, and how far behind the hands these are. */
 private const val ON_HANDS = 0.592f
@@ -39,13 +57,13 @@ private const val PLANK_REACH = 1.297f
 /** The knee joint's height when it rests on the mat. */
 private const val KNEE = 0.062f
 
-private class At(val z: Float, val y: Float) {
+internal class At(val z: Float, val y: Float) {
     operator fun plus(o: At) = At(z + o.z, y + o.y)
     operator fun minus(o: At) = At(z - o.z, y - o.y)
     val length get() = hypot(z, y)
 }
 
-private fun toward(degrees: Float, length: Float): At {
+internal fun toward(degrees: Float, length: Float): At {
     val r = degrees * PI.toFloat() / 180f
     return At(length * cos(r), length * sin(r))
 }
@@ -53,10 +71,10 @@ private fun toward(degrees: Float, length: Float): At {
 private fun degrees(radians: Float) = radians * 180f / PI.toFloat()
 
 /** The ankle above and behind the toes it stands on, with the heel raised [pitch] degrees. */
-private fun ankleOver(toes: At, pitch: Float) = toes + toward(180f - 25.2f - pitch, 0.1485f)
+internal fun ankleOver(toes: At, pitch: Float) = toes + toward(180f - 25.2f - pitch, 0.1485f)
 
 /** A body on its hands: the guide's arms and trunk, and the leg directions, from where its joints are. */
-private fun PoseGuide.carried(hips: At, shoulder: At, hand: At, legs: BodyMotion, fingers: Float, elbowBack: Boolean): PoseGuide {
+internal fun PoseGuide.carried(hips: At, shoulder: At, hand: At, legs: BodyMotion, fingers: Float, elbowBack: Boolean): PoseGuide {
     fun Float.units() = this / TRUNK
     fun point(p: At) = Point((p.z - hips.z).units(), -(p.y - hips.y).units())
     val reach = hand - shoulder
@@ -149,7 +167,7 @@ internal fun plankWalkIn(base: PoseGuide, t: Float): PoseGuide {
 }
 
 /** The two directions of a limb of lengths [upper] and [lower] reaching along [way], bending toward [bend]. */
-private fun bent(way: Vec3, upper: Float, lower: Float, bend: Vec3): Pair<Vec3, Vec3> {
+internal fun bent(way: Vec3, upper: Float, lower: Float, bend: Vec3): Pair<Vec3, Vec3> {
     val d = way.length.coerceAtMost((upper + lower) * 0.998f)
     val axis = way.normalized()
     val aside = (bend - axis * bend.dot(axis)).normalized()

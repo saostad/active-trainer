@@ -304,6 +304,84 @@ internal object CircuitPoses {
     val HAMSTRING_PUNCH = front(armGuard, armPunch.m(), legHeelUp, legHipWidth.m())
         .copy(leftHand = GuideHand.FIST_FRONT, rightHand = GuideHand.FIST_DOWN, torsoYaw = -20f, headYaw = -6f, leftFoot = FootPose.POINTED)
 
+    // Heart health.
+
+    private val legPlantedWide = GuideLimb(hip, Point(-0.48f, 0.76f), Point(-0.74f, 1.52f))
+    private val legClose = GuideLimb(hip, Point(-0.30f, 0.80f), Point(-0.24f, 1.60f))
+    private val legSteppedWide = GuideLimb(hip, Point(-0.46f, 0.761f), Point(-0.68f, 1.533f))
+    private val armRunForwardLow = GuideLimb(shoulder, Point(-0.50f, -0.58f), Point(-0.30f, -0.78f))
+
+    /** Feet wide, the chest turned as the screen-left hand sweeps across at shoulder height and the other arm goes back. */
+    val REACH_ACROSS = front(
+        GuideLimb(shoulder, Point(0.06f, -0.94f), Point(0.52f, -0.98f), aim = ArmAim.Along(Vec3(-0.62f, 0f, 0.78f), Vec3(-0.92f, 0.04f, 0.40f))),
+        GuideLimb(shoulder.mirrored(), Point(0.68f, -0.62f), Point(0.92f, -0.24f), upperBack = true, lowerBack = true),
+        legPlantedWide, legPlantedWide.m(),
+    ).withHands(GuideHand.OPEN.copy(palm = GuideHand.DOWN)).copy(torsoYaw = 34f, headYaw = 10f)
+    val WIDE_STANCE = front(armDown, armDown.m(), legPlantedWide, legPlantedWide.m())
+
+    /** Both hands clasped, up over the screen-right shoulder. */
+    val CHOP_HIGH = front(
+        GuideLimb(shoulder, Point(0.00f, -1.30f), Point(0.34f, -1.58f), aim = ArmAim.Along(Vec3(-0.70f, 0.50f, 0.52f), Vec3(-0.66f, 0.72f, 0.16f))),
+        GuideLimb(shoulder.mirrored(), Point(0.62f, -1.40f), Point(0.44f, -1.62f), aim = ArmAim.Along(Vec3(0.42f, 0.72f, 0.50f), Vec3(-0.50f, 0.76f, 0.10f))),
+        legStand, legStand.m(),
+    ).withHands(GuideHand.FIST_IN).copy(torsoYaw = 16f, headYaw = 6f)
+
+    /** The clasped hands chopped down past the screen-left knee as it comes up. */
+    val CHOP_KNEE = front(
+        armPullDown.copy(aim = ArmAim.Holding(Hold.SAME_KNEE, Vec3(0.17f, 0.05f, 0.04f), Vec3(1f, -0.2f, -0.2f))),
+        GuideLimb(shoulder.mirrored(), Point(0.10f, -0.66f), Point(-0.30f, -0.34f), aim = ArmAim.Holding(Hold.OTHER_KNEE, Vec3(-0.10f, 0.12f, 0.05f), Vec3(1f, -0.4f, 0f))),
+        legKneeUp, legStand.m(),
+    ).withHands(GuideHand.FIST_IN).copy(leftFoot = FootPose.POINTED, torsoPitch = 12f, torsoYaw = -18f)
+
+    /** The hips sent back over soft knees, the trunk tipped forward and both arms swung back. */
+    val SWING_LOW = front(
+        GuideLimb(shoulder, Point(-0.46f, -0.62f), Point(-0.50f, -0.22f), upperBack = true, lowerBack = true, aim = ArmAim.Along(Vec3(0.16f, -0.42f, -0.90f), Vec3(0.10f, -0.20f, -0.98f))),
+        GuideLimb(shoulder.mirrored(), Point(0.46f, -0.62f), Point(0.50f, -0.22f), upperBack = true, lowerBack = true, aim = ArmAim.Along(Vec3(0.16f, -0.42f, -0.90f), Vec3(0.10f, -0.20f, -0.98f))),
+        legHalfSquat, legHalfSquat.m(),
+    ).withHands(GuideHand.RELAXED_IN).copy(torsoPitch = 52f, headPitch = -20f)
+
+    /** Swung up tall onto the toes, the arms overhead. */
+    val SWING_HIGH = front(armOverhead, armOverhead.m(), legHipWidth, legHipWidth.m()).withHands(GuideHand.OPEN.copy(palm = GuideHand.SCREEN_RIGHT)).withFeet(FootPose.TIPTOE)
+
+    /** Running arms over feet stepped close, one wide, both wide. */
+    val STEPS_IN = front(armRunBack, armRunForwardLow.m(), legClose, legClose.m()).withHands(GuideHand.FIST_IN).copy(torsoPitch = 8f)
+    val STEP_ONE_WIDE = front(armRunForwardLow, armRunForwardLow.m(), legSteppedWide, legClose.m()).withHands(GuideHand.FIST_IN).copy(torsoPitch = 8f)
+    val STEPS_WIDE = front(armRunForwardLow, armRunBack.m(), legSteppedWide, legSteppedWide.m()).withHands(GuideHand.FIST_IN).copy(torsoPitch = 8f)
+    val STEP_ONE_IN = front(armRunForwardLow, armRunForwardLow.m(), legClose, legSteppedWide.m()).withHands(GuideHand.FIST_IN).copy(torsoPitch = 8f)
+
+    private val armPunchSide = limb(shoulder, -92f, UPPER_ARM, -90f, FOREARM)
+
+    /** Punches from a wide stance: the screen-left fist straight ahead, and out to its own side. */
+    val PUNCH_AHEAD = PUNCH.copy(leftLeg = legPlantedWide, rightLeg = legPlantedWide.m())
+    val PUNCH_SIDE = front(armPunchSide, armGuard.m(), legPlantedWide, legPlantedWide.m())
+        .copy(leftHand = GuideHand.FIST_DOWN, rightHand = GuideHand.FIST_FRONT, torsoYaw = -10f, headYaw = -26f)
+    val WIDE_GUARD = GUARD.copy(leftLeg = legPlantedWide, rightLeg = legPlantedWide.m())
+
+    /** A squat with the screen-right foot stepped out, both hands low between the knees as if holding a ball. */
+    val HOOP_LOW = front(
+        GuideLimb(shoulder, Point(-0.46f, -0.54f), Point(-0.20f, -0.16f)), GuideLimb(shoulder.mirrored(), Point(0.46f, -0.54f), Point(0.20f, -0.16f)),
+        legStepSquatPlanted, legStepSquatOut,
+    ).withHands(GuideHand.OPEN.copy(palm = GuideHand.SCREEN_RIGHT)).withFeet(FootPose.TURNED_OUT).copy(torsoPitch = 26f, headPitch = -10f)
+
+    /** The shot: feet together, up on the toes, hands high. */
+    val HOOP_HIGH = front(armOverhead, armOverhead.m(), legStand, legStand.m())
+        .withHands(GuideHand.OPEN.copy(palm = GuideHand.FRONT, bend = 30f)).withFeet(FootPose.TIPTOE)
+
+    /** The screen-left foot stepped across in front of the other, both knees soft. */
+    val CROSS_STEP = front(
+        armRunBack, armRunForwardLow.m(),
+        GuideLimb(hip, Point(-0.02f, 0.74f), Point(0.20f, 1.50f)), GuideLimb(hip.mirrored(), Point(0.15f, 0.82f), Point(0.02f, 1.62f)),
+    ).withHands(GuideHand.FIST_IN).copy(torsoPitch = 10f)
+
+    /** Standing on the leg that stepped across, the screen-right knee driven up. */
+    val CROSS_KNEE = front(armRunForward, armRunBack.m(), legStand, legKneeUp.m())
+        .withHands(GuideHand.FIST_IN).copy(rightFoot = FootPose.POINTED)
+
+    /** Marching with the arms thrown up in a V, and gathered at the shoulders between. */
+    val VICTORY_UP = front(armOverheadV, armOverheadV.m(), legKneeJog, legStand.m())
+        .withHands(GuideHand.OPEN.copy(spread = 0.25f, palm = GuideHand.FRONT)).copy(leftFoot = FootPose.POINTED)
+    val VICTORY_DOWN = front(armRack, armRack.m(), legStand, legStand.m()).withHands(GuideHand.FIST_FRONT)
+
     /** The screen-left leg stepped out to the side, arms up in a V. */
     val STAR_STEP = front(armOverheadV, armOverheadV.m(), legStepOut, legStand.m())
         .withHands(GuideHand.OPEN.copy(spread = 0.25f, palm = GuideHand.FRONT))

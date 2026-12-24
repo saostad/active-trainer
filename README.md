@@ -17,8 +17,14 @@ Tracks bodies locally on the device using MediaPipe BlazePose or YOLO26-Pose Lit
 - **Full-Body Burn**: 25-minute no-equipment interval workout: five rounds of five moves, 40 s on and 20 s rest, from jumping jacks, burpees and squat variations to plank walks, donkey kicks, bridges and back extensions. Standing and floor moves mix, and floor moves are shown side-on.
 - **Low-Impact Cardio**: 27-minute standing cardio class with no jumping: a warm-up, five short circuits of moves like hook and knee, shoulder raise lunges, punches and side-step squats with a march between moves and a water break halfway, a burnout of runs, punches and stars, and a stretching cool-down.
 - **Back Pain Core**: 10-minute floor routine for lower-back pain: single-leg bridges, side plank hip lifts, bird dog, plank, upper circle crunch, reverse crunch, tabletop toe taps and swimmer, on a mat side-on to the camera.
+- **Heart Health Cardio**: 13-minute standing cardio with no jumping: ten moves of a minute each (step jacks, heel kicks, cross reaches, knee chops, swing-ups, out-out-in-in steps, front and side punches, squat and shoot, a cross step with a knee, and a victory march), a short march between them and a cool-down.
+- **Neck Disc Care**: 8-minute routine for a bulging disc in the neck: a nerve floss for each arm, lying back angels, an upper-back roller and a chin-tuck hold.
+- **Lower-Back Disc Care**: 6 to 7-minute routine for a bulging disc in the lower back: take the load off (over a bed, between two chairs or hanging from a bar), then open the back step by step, from lying over a pillow to a full press-up. A back that leans to one side gets a side shift at the wall first; pick the side, and what to relieve the back on, in Settings.
+- **Leg Vein Care**: 10-minute routine for heavy legs and varicose veins: ankle pumps and circles, a seated march, calf raises, a wall sit, lying leg raises, bicycle legs and a rest with the legs up the wall.
 
-Rounds, work, rest and break lengths for the last three are under Settings. Reps count only when the body moves through a move's key poses, so holding still or doing a different move scores nothing; planks and stretches count held time.
+In the three care sessions the coach says when to stop, and what to do if a move hurts. They are exercise guides and do not replace a doctor or physiotherapist.
+
+Rounds, work, rest and break lengths for the interval, cardio, core and care sessions are under Settings. Reps count only when the body moves through a move's key poses, so holding still or doing a different move scores nothing; planks and stretches count held time.
 
 ## The coach
 
@@ -31,7 +37,7 @@ of small movements, and the mistake beside the right way. Later it only names th
 correction that matters most, once it lasts, and says so when it is put right. How often, how soon and how much it says is
 in Settings → "Voice coach".
 
-Knee Care, Back Pain Core and the two hand routines ask a signed-in person how much it hurts, 0 to 10, before and after; hold a
+Knee Care, Back Pain Core, the three care sessions and the two hand routines ask a signed-in person how much it hurts, 0 to 10, before and after; hold a
 raised hand over a number or tap it. The dashboard charts training per week, pain before and after each session, and the best
 set of every move. All of it stays on the device.
 

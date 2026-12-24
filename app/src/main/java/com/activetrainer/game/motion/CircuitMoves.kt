@@ -442,6 +442,82 @@ internal enum class CircuitMove(
         moveMs = 0L,
     ),
 
+    // ---- Heart Health Cardio ----
+
+    CROSS_REACH(
+        "Cross-Body Reach", "کشش ضربدری دست", CircuitCount.REPS,
+        listOf(key(CircuitPoses.REACH_ACROSS, 0), key(CircuitPoses.REACH_ACROSS.mirrored(), 1)),
+        listOf(say("Sweep one arm across", "یک دست را از جلوی بدن رد کن"), say("Now the other", "حالا دست دیگر")),
+        "Turn your chest with the arm", "سینه را همراه دست بچرخان",
+        moveMs = 700L, holdMs = 200L, repKeys = setOf(0, 1),
+    ),
+    KNEE_CHOP(
+        "Knee Chop", "تبر زدن با زانو", CircuitCount.REPS,
+        listOf(
+            key(CircuitPoses.CHOP_HIGH, 0), key(CircuitPoses.CHOP_KNEE, 1),
+            key(CircuitPoses.CHOP_HIGH.mirrored(), 0), key(CircuitPoses.CHOP_KNEE.mirrored(), 1),
+        ),
+        listOf(say("Clasped hands up over one shoulder", "دست‌های قفل‌شده بالای یک شانه"), say("Chop down across the rising knee", "پایین بیاور و از روی زانو رد کن")),
+        "Press your palms together and pull the knee up to meet the chop", "کف دست‌ها را به هم فشار بده و زانو را بالا بیاور",
+        moveMs = 520L, holdMs = 180L, repKeys = setOf(1, 3),
+    ),
+    SWING_UP(
+        "Sit Back, Swing Up", "عقب برو، بالا تاب بده", CircuitCount.REPS,
+        listOf(key(CircuitPoses.SWING_LOW, 0), key(CircuitPoses.SWING_HIGH, 1)),
+        listOf(say("Hips back, arms behind you", "لگن عقب، دست‌ها پشت سر"), say("Swing up onto your toes", "تا روی پنجه بالا تاب بده")),
+        "Send your hips back, then rise tall onto your toes", "لگن را عقب ببر، بعد روی پنجه بلند شو",
+        moveMs = 700L, holdMs = 200L, form = ExerciseForm(reps = peak(CommonTargets.armsOverhead)),
+    ),
+    WIDE_NARROW(
+        "Wide & Narrow Steps", "گام باز و بسته", CircuitCount.REPS,
+        listOf(
+            key(CircuitPoses.STEPS_IN, 0), key(CircuitPoses.STEPS_WIDE, 1),
+        ),
+        listOf(say("In, in", "تو، تو"), say("Out, out", "بیرون، بیرون")),
+        "Out, out, in, in, and pump your arms", "بیرون، بیرون، تو، تو، و دست‌ها را تاب بده",
+        moveMs = 700L, holdMs = 100L,
+    ),
+    FRONT_SIDE_PUNCHES(
+        "Two Front, Two Side", "دو مشت جلو، دو مشت پهلو", CircuitCount.REPS,
+        listOf(
+            key(CircuitPoses.PUNCH_AHEAD, 0), key(CircuitPoses.PUNCH_AHEAD.mirrored(), 0),
+            key(CircuitPoses.PUNCH_SIDE, 1), key(CircuitPoses.PUNCH_SIDE.mirrored(), 1),
+        ),
+        listOf(say("Two punches to the front", "دو مشت به جلو"), say("Two out to the sides", "دو مشت به پهلوها")),
+        "Push from your legs, shoulders low", "از پاها نیرو بگیر، شانه‌ها پایین",
+        moveMs = 380L, holdMs = 160L, repKeys = setOf(0, 1, 2, 3),
+    ),
+    HOOP_SHOT(
+        "Squat & Shoot", "اسکوات و پرتاب به حلقه", CircuitCount.REPS,
+        listOf(
+            key(CircuitPoses.HOOP_LOW, 0), key(CircuitPoses.HOOP_HIGH, 1),
+            key(CircuitPoses.HOOP_LOW.mirrored(), 0), key(CircuitPoses.HOOP_HIGH, 1),
+        ),
+        listOf(say("Step out and squat", "قدم به پهلو و اسکوات"), say("Step in and shoot up high", "پا را بیاور و تا بالا پرتاب کن")),
+        "Sit back low, then reach for the hoop", "پایین بنشین، بعد تا حلقه بکش",
+        moveMs = 620L, holdMs = 200L, repKeys = setOf(1, 3), form = ExerciseForm(reps = peak(CommonTargets.armsOverhead)),
+    ),
+    CROSS_STEP_KNEE(
+        "Cross Step & Knee", "گام ضربدری و زانو", CircuitCount.REPS,
+        listOf(
+            key(CircuitPoses.CROSS_STEP, 0), key(CircuitPoses.CROSS_KNEE, 1), key(CircuitPoses.STAND, 2),
+            key(CircuitPoses.CROSS_STEP.mirrored(), 0), key(CircuitPoses.CROSS_KNEE.mirrored(), 1), key(CircuitPoses.STAND, 2),
+        ),
+        listOf(say("Step one foot across", "یک پا را ضربدری جلو بگذار"), say("Drive the other knee up", "زانوی دیگر را بالا بیاور"), say("Step back to the middle", "به وسط برگرد")),
+        "Pump your arms and drive the knee to the ceiling", "دست‌ها را تاب بده و زانو را تا سقف بالا ببر",
+        moveMs = 420L, holdMs = 100L, repKeys = setOf(1, 4),
+    ),
+    VICTORY_MARCH(
+        "Victory March", "رژه‌ی پیروزی", CircuitCount.REPS,
+        listOf(
+            key(CircuitPoses.VICTORY_UP, 0), key(CircuitPoses.VICTORY_DOWN, 1),
+            key(CircuitPoses.VICTORY_UP.mirrored(), 0), key(CircuitPoses.VICTORY_DOWN, 1),
+        ),
+        listOf(say("Knee up, arms up in a V", "زانو بالا، دست‌ها بالا و باز"), say("Hands back to your shoulders", "دست‌ها تا شانه پایین")),
+        "Throw your arms up with every knee", "با هر زانو دست‌ها را بالا بینداز",
+        moveMs = 380L, holdMs = 140L, repKeys = setOf(0, 2), form = ExerciseForm(reps = peak(shouldersUp)),
+    ),
+
     // ---- Back Pain Core ----
 
     SINGLE_LEG_BRIDGE_LEFT(

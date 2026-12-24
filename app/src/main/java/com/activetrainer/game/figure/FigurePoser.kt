@@ -445,7 +445,10 @@ internal object FigurePoser {
                     val side = skeleton.foot.indexOf(b)
                     val leg = legMotion(side)
                     if (leg == null) poseFoot(base, skeleton, side, feet[side], footFlat[side])
-                    else Quat.axisAngle(Vec3(1f, 0f, 0f), radians(leg.ankle)) * skeleton.restRotation[b]
+                    else {
+                        val pitched = Quat.axisAngle(Vec3(1f, 0f, 0f), radians(leg.ankle)) * skeleton.restRotation[b]
+                        if (leg.swing == 0f) pitched else (Quat.axisAngle(leg.shin.normalized(), radians(-leg.swing)) * pitched).normalized()
+                    }
                 }
                 b == skeleton.ball[0] || b == skeleton.ball[1] -> {
                     val side = skeleton.ball.indexOf(b)

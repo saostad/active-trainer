@@ -94,6 +94,29 @@ internal object ExerciseMusclesLibrary {
         DeskExercise.SINGLE_LEG_BRIDGE_LEFT -> sided(FAR_OR_RIGHT, listOf(GLUTES, HAMSTRINGS), bothSecondary = listOf(ABS, LOWER_BACK))
         DeskExercise.SIDE_LYING_ABDUCTION_RIGHT -> sided(NEAR_OR_LEFT, listOf(OUTER_HIPS, GLUTES), bothSecondary = listOf(OBLIQUES))
         DeskExercise.SIDE_LYING_ABDUCTION_LEFT -> sided(FAR_OR_RIGHT, listOf(OUTER_HIPS, GLUTES), bothSecondary = listOf(OBLIQUES))
+        // Neck Disc Care
+        DeskExercise.NERVE_FLOSS_LEFT -> sided(NEAR_OR_LEFT, listOf(FOREARMS, HANDS_WRISTS), secondary = listOf(NECK_TRAPS))
+        DeskExercise.NERVE_FLOSS_RIGHT -> sided(FAR_OR_RIGHT, listOf(FOREARMS, HANDS_WRISTS), secondary = listOf(NECK_TRAPS))
+        DeskExercise.BACK_ANGELS -> m(CHEST, SHOULDERS, secondary = listOf(UPPER_BACK, LATS))
+        DeskExercise.MID_BACK_ROLL -> m(UPPER_BACK, secondary = listOf(GLUTES, ABS))
+        DeskExercise.CHIN_TUCK_HOLD -> m(NECK_TRAPS)
+        // Lower-Back Disc Care
+        DeskExercise.BED_RELEASE, DeskExercise.PRONE_PILLOW, DeskExercise.PRONE_REST -> m(LOWER_BACK)
+        DeskExercise.CHAIR_RELEASE -> m(LOWER_BACK, secondary = listOf(TRICEPS, SHOULDERS))
+        DeskExercise.BAR_HANG -> m(LOWER_BACK, LATS, secondary = listOf(FOREARMS, SHOULDERS))
+        DeskExercise.SIDE_SHIFT_LEFT, DeskExercise.SIDE_SHIFT_RIGHT -> m(LOWER_BACK, secondary = listOf(OBLIQUES, OUTER_HIPS))
+        DeskExercise.PRONE_ELBOWS -> m(LOWER_BACK, secondary = listOf(ABS, UPPER_BACK))
+        DeskExercise.HALF_PRESS_UP, DeskExercise.FULL_PRESS_UP -> m(LOWER_BACK, TRICEPS, secondary = listOf(ABS, SHOULDERS))
+        // Leg Vein Care
+        DeskExercise.ANKLE_PUMP_RIGHT, DeskExercise.ANKLE_CIRCLE_RIGHT -> sided(NEAR_OR_LEFT, listOf(CALVES), secondary = listOf(QUADS))
+        DeskExercise.ANKLE_PUMP_LEFT, DeskExercise.ANKLE_CIRCLE_LEFT -> sided(FAR_OR_RIGHT, listOf(CALVES), secondary = listOf(QUADS))
+        DeskExercise.SEATED_MARCH -> m(HIP_FLEXORS, QUADS, secondary = listOf(ABS))
+        DeskExercise.CALF_RAISE -> m(CALVES)
+        DeskExercise.WALL_SIT -> m(QUADS, GLUTES, secondary = listOf(HAMSTRINGS, CALVES))
+        DeskExercise.LYING_LEG_RAISE_RIGHT -> sided(NEAR_OR_LEFT, listOf(QUADS, HIP_FLEXORS), bothSecondary = listOf(ABS))
+        DeskExercise.LYING_LEG_RAISE_LEFT -> sided(FAR_OR_RIGHT, listOf(QUADS, HIP_FLEXORS), bothSecondary = listOf(ABS))
+        DeskExercise.BICYCLE_LEGS -> m(HIP_FLEXORS, QUADS, ABS, secondary = listOf(HAMSTRINGS))
+        DeskExercise.LEGS_UP_WALL -> m(CALVES, HAMSTRINGS)
     }
 
     fun forWorkout(exercise: MorningExercise): ExerciseMuscles = when (exercise) {
@@ -209,6 +232,15 @@ internal object ExerciseMusclesLibrary {
         CircuitMove.OBLIQUE_CRUNCH -> m(OBLIQUES, HIP_FLEXORS, secondary = listOf(ABS))
         CircuitMove.RUN -> m(CALVES, QUADS, HIP_FLEXORS, secondary = listOf(HAMSTRINGS, ABS))
         CircuitMove.STARS -> m(SHOULDERS, OUTER_HIPS, secondary = listOf(QUADS, CALVES, ABS))
+        // Heart Health Cardio
+        CircuitMove.CROSS_REACH -> m(OBLIQUES, SHOULDERS, secondary = listOf(CHEST, OUTER_HIPS))
+        CircuitMove.KNEE_CHOP -> m(ABS, OBLIQUES, HIP_FLEXORS, secondary = listOf(SHOULDERS, GLUTES))
+        CircuitMove.SWING_UP -> m(GLUTES, SHOULDERS, secondary = listOf(HAMSTRINGS, CALVES, QUADS))
+        CircuitMove.WIDE_NARROW -> m(QUADS, OUTER_HIPS, secondary = listOf(CALVES, SHOULDERS))
+        CircuitMove.FRONT_SIDE_PUNCHES -> m(SHOULDERS, TRICEPS, secondary = listOf(OBLIQUES, CHEST, QUADS))
+        CircuitMove.HOOP_SHOT -> m(QUADS, GLUTES, SHOULDERS, secondary = listOf(CALVES, TRICEPS))
+        CircuitMove.CROSS_STEP_KNEE -> m(HIP_FLEXORS, QUADS, secondary = listOf(GLUTES, CALVES, ABS))
+        CircuitMove.VICTORY_MARCH -> m(SHOULDERS, HIP_FLEXORS, secondary = listOf(QUADS, UPPER_BACK))
         CircuitMove.SIDE_STEPS -> m(OUTER_HIPS, CALVES, secondary = listOf(QUADS, GLUTES))
         CircuitMove.OPEN_ARMS -> m(CHEST, UPPER_BACK, secondary = listOf(SHOULDERS))
         CircuitMove.QUAD_STRETCH_RIGHT -> sided(FAR_OR_RIGHT, listOf(QUADS, HIP_FLEXORS))

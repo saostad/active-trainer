@@ -41,6 +41,8 @@ class SettingsRepository internal constructor(private val prefs: SharedPreferenc
             workoutDuration = readEnum(KEY_WORKOUT_DURATION, AppSettings().workoutDuration),
             deskReliefDuration = readEnum(KEY_DESK_RELIEF_DURATION, AppSettings().deskReliefDuration),
             kneeCareDuration = readEnum(KEY_KNEE_CARE_DURATION, AppSettings().kneeCareDuration),
+            discRelease = readEnum(KEY_DISC_RELEASE, AppSettings().discRelease),
+            discLean = readEnum(KEY_DISC_LEAN, AppSettings().discLean),
             showCameraPicture = readBool(KEY_CAMERA_PICTURE, AppSettings().showCameraPicture),
             showSkeleton = readBool(KEY_SKELETON, AppSettings().showSkeleton),
             showJointAngles = readBool(KEY_SHOW_JOINT_ANGLES, AppSettings().showJointAngles),
@@ -122,6 +124,8 @@ class SettingsRepository internal constructor(private val prefs: SharedPreferenc
             .putString(KEY_WORKOUT_DURATION, s.workoutDuration.name)
             .putString(KEY_DESK_RELIEF_DURATION, s.deskReliefDuration.name)
             .putString(KEY_KNEE_CARE_DURATION, s.kneeCareDuration.name)
+            .putString(KEY_DISC_RELEASE, s.discRelease.name)
+            .putString(KEY_DISC_LEAN, s.discLean.name)
             .putBoolean(KEY_CAMERA_PICTURE, s.showCameraPicture)
             .putBoolean(KEY_SKELETON, s.showSkeleton)
             .putBoolean(KEY_SHOW_JOINT_ANGLES, s.showJointAngles)
@@ -212,6 +216,8 @@ class SettingsRepository internal constructor(private val prefs: SharedPreferenc
         const val KEY_WORKOUT_DURATION = "workoutDuration"
         const val KEY_DESK_RELIEF_DURATION = "deskReliefDuration"
         const val KEY_KNEE_CARE_DURATION = "kneeCareDuration"
+        const val KEY_DISC_RELEASE = "discRelease"
+        const val KEY_DISC_LEAN = "discLean"
         const val KEY_CAMERA_PICTURE = "showCameraPicture"
         const val KEY_SKELETON = "showSkeleton"
         const val KEY_SHOW_JOINT_ANGLES = "showJointAngles"

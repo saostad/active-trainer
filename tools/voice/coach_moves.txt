@@ -127,6 +127,239 @@ wrong | Don't throw your head back. Look at the floor and keep your neck long. |
 pain | If your back hurts, lift only the arms, or rest with your forehead on your hands. | اگر کمر درد گرفت، فقط دست‌ها را بلند کن، یا پیشانی را روی دست‌ها بگذار و استراحت کن.
 brief | Swimmer. Opposite arm and leg, low and long. | شناگر. دست و پای مخالف، کوتاه و کشیده.
 
+# ---------------------------------------------------------------- Neck Disc Care
+
+[nerve_floss] desk:NERVE_FLOSS_LEFT=left desk:NERVE_FLOSS_RIGHT=right
+why | Arm nerve glide. It lets the nerve from your neck to your hand slide without getting stuck. | حرکت عصب دست. کمک می‌کند عصبی که از گردن تا دست می‌رود، آزاد و بدون گیر حرکت کند.
+start.left | Sit tall. Stretch your left arm out to the side at shoulder height, with the palm up. | صاف بنشین. دست چپ را هم‌سطح شانه به پهلو دراز کن، کف دست رو به بالا.
+start.right | Sit tall. Stretch your right arm out to the side at shoulder height, with the palm up. | صاف بنشین. دست راست را هم‌سطح شانه به پهلو دراز کن، کف دست رو به بالا.
+do | Let the fingers drop back as your head comes toward that arm. Then lift the fingers as your head leans away. | وقتی سرت به طرف آن دست می‌آید، انگشت‌ها را پایین ببر. وقتی سرت دور می‌شود، انگشت‌ها را بالا بیاور.
+wrong | Don't pull your shoulder up to your ear. Keep it low, and move gently, like a swing. | شانه را به طرف گوش بالا نکش. شانه پایین بماند و حرکت مثل تاب، نرم باشد.
+pain | A light stretch is fine. If it tingles, make the move smaller. If the tingling stays, stop. | کشش سبک اشکالی ندارد. اگر گزگز کرد، حرکت را کوچک‌تر کن. اگر گزگز ماند، ادامه نده.
+brief.left | Left arm nerve glide. Fingers down, head toward the arm. Fingers up, head away. | حرکت عصب دست چپ. انگشت‌ها پایین، سر به طرف دست. انگشت‌ها بالا، سر به طرف دیگر.
+brief.right | Right arm nerve glide. Fingers down, head toward the arm. Fingers up, head away. | حرکت عصب دست راست. انگشت‌ها پایین، سر به طرف دست. انگشت‌ها بالا، سر به طرف دیگر.
+
+[back_angels] desk:BACK_ANGELS
+why | Lying angels. They open a tight chest, so your neck has less to carry. | فرشته‌ی خوابیده. سینه‌ی گرفته را باز می‌کند تا بار کمتری روی گردنت باشد.
+start | Lie on your back with your side to the camera and your knees bent. Rest your arms by your sides, palms up. | پهلو به دوربین به پشت دراز بکش و زانوها را خم کن. دست‌ها را کنار بدن بگذار، کف دست رو به بالا.
+do | Slide your arms along the floor, out and up over your head. Then slide them slowly back down. | دست‌ها را روی زمین سُر بده و از پهلو تا بالای سر ببر. بعد آهسته تا کنار بدن برگردان.
+wrong | Don't let your arms lift off the floor. If they do, that is far enough for today. | نگذار دست‌ها از زمین بلند شوند. اگر بلند شدند، برای امروز تا همان‌جا کافی است.
+pain | If your shoulder or neck hurts, stop lower, and keep your elbows a little bent. | اگر شانه یا گردنت درد گرفت، کمتر بالا برو و آرنج‌ها را کمی خم نگه دار.
+brief | Lying angels. Slide your arms up over your head, and slowly back. | فرشته‌ی خوابیده. دست‌ها را تا بالای سر سُر بده و آهسته برگردان.
+
+[back_roll] desk:MID_BACK_ROLL
+why | Upper back roller. A stiff upper back makes your neck work too hard, and this loosens it. | غلتک بالای کمر. خشک بودن بالای کمر، گردن را خسته می‌کند. این حرکت آن را نرم می‌کند.
+start | Put the roller across the middle of your back. Hold your head in both hands and lift your hips a little. | غلتک را زیر وسط کمر بگذار. سرت را با هر دو دست نگه دار و لگن را کمی بالا بیاور.
+do | Walk your feet, and roll slowly from the middle of your back to the base of your neck, and back again. | با پاها آرام از وسط کمر تا پایین گردن غلت بزن و دوباره برگرد.
+wrong | Don't let your head hang back. Your hands carry its whole weight. | نگذار سرت به عقب آویزان شود. همه‌ی وزن سر باید روی دست‌ها باشد.
+pain | Never roll onto the neck or the lower back. If it hurts, put your hips down and just rest there. | هیچ‌وقت روی خود گردن یا پایین کمر غلت نزن. اگر درد گرفت، لگن را زمین بگذار و همان‌جا استراحت کن.
+brief | Upper back roller. Head in your hands, hips up, and roll slowly. | غلتک بالای کمر. سر در دست‌ها، لگن بالا، و آرام غلت بزن.
+
+[chin_tuck] desk:CHIN_TUCK_HOLD
+why | Deep neck hold. It trains the small muscles that should be holding up your head. | نگه داشتن عمقی گردن. عضله‌های کوچکی را قوی می‌کند که باید سرت را نگه دارند.
+start | Lie on your back with your knees bent and your arms by your sides. | به پشت دراز بکش، زانوها خم و دست‌ها کنار بدن.
+do | Pull your chin in, as if making a double chin. Float your head just off the floor, hold for two breaths, and rest. | چانه را به طرف گلو جمع کن. سرت را فقط کمی از زمین بلند کن، دو نفس نگه دار، و بعد استراحت کن.
+wrong | Don't lift your head high, and don't let the chin poke out. A finger's height is enough. | سر را زیاد بالا نیاور و نگذار چانه بیرون بزند. به اندازه‌ی یک انگشت کافی است.
+pain | If your pain is new and strong, keep your head down and only tuck the chin. Leave the lift for another week. | اگر دردت تازه و شدید است، سر را زمین بگذار و فقط چانه را جمع کن. بلند کردن سر بماند برای هفته‌های بعد.
+brief | Deep neck hold. Chin in, head just off the floor, and hold. | نگه داشتن عمقی گردن. چانه جمع، سر کمی بالا، و نگه دار.
+
+# ---------------------------------------------------------------- Lower-Back Disc Care
+
+[bed_release] desk:BED_RELEASE
+why | Bed edge release. The bed carries your upper body, so your lower back can let go. | رهاسازی روی تخت. تخت وزن بالاتنه را می‌گیرد تا پایین کمرت رها شود.
+start | Fold a pillow on the edge of the bed. Lie over it on your chest and forearms, with your hips off the edge. | یک بالش را لبه‌ی تخت بگذار. با سینه و ساعد روی آن دراز بکش و لگن را بیرون از لبه نگه دار.
+do | Bend your knees softly, toes on the floor. Let your hips hang heavy, and breathe slowly. | زانوها را کمی خم کن، پنجه‌ها روی زمین. بگذار لگن سنگین آویزان شود و آرام نفس بکش.
+wrong | Don't lock your knees and stand on your legs. The bed does the work. | زانوها را قفل نکن و روی پاها نایست. وزنت باید روی تخت باشد.
+pain | If your back or leg hurts more, move a little further onto the bed. If it still hurts, stop. | اگر کمر یا پایت بیشتر درد گرفت، کمی جلوتر روی تخت برو. اگر باز هم درد داشت، ادامه نده.
+brief | Bed edge release. Chest on the pillow, hips hanging, knees soft. | رهاسازی روی تخت. سینه روی بالش، لگن آویزان، زانوها رها.
+
+[chair_release] desk:CHAIR_RELEASE
+why | Two chair release. Your arms carry you for a moment, and your spine gets longer. | رهاسازی بین دو صندلی. دست‌ها وزنت را می‌گیرند و ستون فقرات کشیده می‌شود.
+start | Stand between the backs of two sturdy chairs, and put one hand on each. | بین پشتی دو صندلی محکم بایست و هر دست را روی یکی بگذار.
+do | Press down until your elbows are straight. Let your legs go loose behind you, toes just touching the floor. | فشار بده تا آرنج‌ها صاف شوند. پاها را پشت سرت شل کن، نوک پنجه فقط زمین را لمس کند.
+wrong | Don't sink between your shoulders. Push down, and keep your neck long. | نگذار بدنت بین شانه‌ها فرو برود. به پایین فشار بده و گردنت را کشیده نگه دار.
+pain | If your shoulders or wrists hurt, leave more weight on your feet. | اگر شانه یا مچ دستت درد گرفت، وزن بیشتری روی پاها بگذار.
+brief | Two chair release. Elbows straight, legs loose, toes light. | رهاسازی بین دو صندلی. آرنج‌ها صاف، پاها رها، پنجه‌ها روی زمین.
+
+[bar_hang] desk:BAR_HANG
+why | Bar hang. Your own weight gently stretches your spine. | آویزان شدن از بارفیکس. وزن خودت ستون فقرات را آرام می‌کشد.
+start | Hold the bar with both hands, a little wider than your shoulders. | میله را با هر دو دست، کمی بازتر از شانه، بگیر.
+do | Bend your knees and hang, with your toes light on the floor behind you. Let your back get long. | زانوها را خم کن و از میله آویزان بمان، پنجه‌ها پشت سرت سبک روی زمین. بگذار کمرت کشیده شود.
+wrong | Don't pull yourself up. Your arms stay long, and your body just hangs. | خودت را بالا نکش. دست‌ها صاف می‌مانند و بدن فقط آویزان است.
+pain | If your shoulders hurt, keep more weight on your feet, or come down and rest. | اگر شانه‌ات درد گرفت، وزن بیشتری روی پاها بگذار، یا پایین بیا و استراحت کن.
+brief | Bar hang. Arms long, knees bent, toes light on the floor. | آویزان شدن. دست‌ها صاف، زانوها خم، پنجه‌ها سبک روی زمین.
+
+[side_shift] desk:SIDE_SHIFT_LEFT=left desk:SIDE_SHIFT_RIGHT=right
+why | Hip glide. When pain makes you lean to one side, this brings your back to the middle again. | سُر دادن لگن. وقتی درد بدنت را کج می‌کند، این حرکت کمر را دوباره به وسط برمی‌گرداند.
+start.left | Stand with your left forearm and shoulder on a wall. Put your right hand on your hip. | کنار دیوار بایست، ساعد و شانه‌ی چپ روی دیوار. دست راست را روی لگن بگذار.
+start.right | Stand with your right forearm and shoulder on a wall. Put your left hand on your hip. | کنار دیوار بایست، ساعد و شانه‌ی راست روی دیوار. دست چپ را روی لگن بگذار.
+do | Push your hips slowly toward the wall. Hold for a breath, then come back. Go a little further each time. | لگن را آهسته به طرف دیوار هل بده. یک نفس نگه دار، بعد برگرد. هر بار کمی بیشتر برو.
+wrong | Don't tip your shoulders. Only your hips slide sideways. | شانه‌ها را کج نکن. فقط لگن به پهلو سُر می‌خورد.
+pain | Some pressure in the back is fine. If pain goes down your leg, stop. | کمی فشار در کمر اشکالی ندارد. اگر درد به پا رفت، ادامه نده.
+brief | Hip glide. Hips to the wall, hold for a breath, and back. | سُر دادن لگن. لگن به طرف دیوار، یک نفس نگه دار، و برگرد.
+
+[prone_pillow] desk:PRONE_PILLOW
+why | Resting over a pillow. It is the gentlest first step to open your lower back. | خوابیدن روی بالش. آرام‌ترین قدم اول برای باز کردن پایین کمر است.
+start | Put a pillow on the mat. Lie face down with your hips on it, your side to the camera. | یک بالش روی زیرانداز بگذار. پهلو به دوربین روی شکم دراز بکش، لگن روی بالش.
+do | Rest your forehead on your hands. Let your legs and your back go heavy, and breathe slowly. | پیشانی را روی دست‌ها بگذار. پاها و کمر را سنگین و رها کن و آرام نفس بکش.
+wrong | Don't hold your head up. Let your hands carry it. | سرت را بالا نگه ندار. بگذار روی دست‌ها استراحت کند.
+pain | If lying like this hurts, use a thicker pillow. If it still hurts, stop here for today. | اگر این حالت درد داشت، بالش ضخیم‌تری بگذار. اگر باز هم درد داشت، امروز همین‌جا تمامش کن.
+brief | Rest over the pillow. Forehead on your hands, back heavy. | روی بالش استراحت کن. پیشانی روی دست‌ها، کمر رها.
+
+[prone_rest] desk:PRONE_REST
+why | Lying flat. Your lower back gets its natural curve back. | خوابیدن صاف. قوس طبیعی کمرت برمی‌گردد.
+start | Take the pillow away, and lie flat on your front. | بالش را بردار و صاف روی شکم دراز بکش.
+do | Rest your forehead on your hands. With every breath out, let your hips sink into the mat. | پیشانی را روی دست‌ها بگذار. با هر بازدم، بگذار لگن بیشتر روی زمین سنگین شود.
+wrong | Don't look up at the screen. Keep your neck long, and just listen to me. | سرت را برای دیدن صفحه بالا نیاور. گردن کشیده بماند و فقط به من گوش بده.
+pain | If this hurts more than the pillow did, go back to the pillow and stay there today. | اگر این حالت بیشتر از قبل درد داشت، دوباره بالش را بگذار و امروز همان‌جا بمان.
+brief | Lie flat. Forehead on your hands, hips heavy. | صاف بخواب. پیشانی روی دست‌ها، لگن سنگین.
+
+[prone_elbows] desk:PRONE_ELBOWS
+why | Propping on your elbows. It opens your lower back a little more. | تکیه روی آرنج. پایین کمر را کمی بیشتر باز می‌کند.
+start | Lie on your front, and put your elbows right under your shoulders. | روی شکم بمان و آرنج‌ها را درست زیر شانه‌ها بگذار.
+do | Lift your chest onto your elbows, and let your belly hang. Hold for two slow breaths, then go down and rest. | سینه را روی آرنج‌ها بالا بیاور و شکم را رها کن. دو نفس آهسته نگه دار، بعد پایین برو و استراحت کن.
+wrong | Don't lift your hips. They stay heavy on the floor. | لگن را بلند نکن. لگن باید سنگین روی زمین بماند.
+pain | Pressure in the middle of your back is fine. If pain goes down your leg, lie flat again. | فشار در وسط کمر اشکالی ندارد. اگر درد به پا رفت، دوباره صاف بخواب.
+brief | Up on your elbows. Chest up, hips heavy, and breathe. | روی آرنج‌ها بیا. سینه بالا، لگن سنگین، و نفس بکش.
+
+[half_press_up] desk:HALF_PRESS_UP
+why | Half press up. Your arms lift you, and your back only bends. | نیم پرس کمر. دست‌ها تو را بالا می‌برند و کمر فقط خم می‌شود.
+start | Lie on your front, with your hands on the floor beside your shoulders. | روی شکم بمان و کف دست‌ها را کنار شانه‌ها روی زمین بگذار.
+do | Press your chest halfway up, with your back loose. Hold for two slow breaths, then go down. | با کمر رها، سینه را تا نیمه بالا ببر. دو نفس آهسته نگه دار، بعد پایین برو.
+wrong | Don't push your hips up. They stay heavy on the floor. | لگن را بالا نبر. لگن باید سنگین روی زمین بماند.
+pain | If pain goes down your leg, go back to your elbows. If it stays in the back, press a little less. | اگر درد به پا رفت، به تکیه روی آرنج برگرد. اگر فقط در کمر بود، کمی کمتر بالا برو.
+brief | Half press up. Chest halfway up, hips heavy, hold, and down. | نیم پرس کمر. سینه تا نیمه بالا، لگن سنگین، نگه دار، و پایین.
+
+[full_press_up] desk:FULL_PRESS_UP
+why | Full press up. It is the last step, and it eases many disc bulges. | پرس کامل کمر. قدم آخر است و خیلی از دیسک‌های بیرون‌زده را آرام می‌کند.
+start | Stay on your front, with your hands beside your shoulders. | روی شکم بمان، دست‌ها کنار شانه‌ها.
+do | Press up until your elbows are straight, and let your hips sag to the floor. Hold for two slow breaths, then go down. | آن‌قدر بالا برو که آرنج‌ها صاف شوند و لگن را روی زمین رها کن. دو نفس آهسته نگه دار، بعد پایین برو.
+wrong | Don't lift your hips with you. If they come up, press a little lower. | لگن را همراه خودت بلند نکن. اگر بلند شد، کمی کمتر بالا برو.
+pain | Only go as high as feels easy. If pain goes down your leg, stay with the half press up. | فقط تا جایی بالا برو که راحت است. اگر درد به پا رفت، همان نیم پرس را ادامه بده.
+brief | Full press up. Elbows straight, hips heavy, hold, and down. | پرس کامل کمر. آرنج‌ها صاف، لگن سنگین، نگه دار، و پایین.
+
+# ---------------------------------------------------------------- Leg Vein Care
+
+[ankle_pump] desk:ANKLE_PUMP_RIGHT=right desk:ANKLE_PUMP_LEFT=left
+why | Ankle pumps. Each time your foot moves, the calf squeezes blood back up. | پمپ مچ پا. با هر حرکت پا، عضله‌ی ساق خون را به بالا فشار می‌دهد.
+start.right | Sit tall on the chair, and lift your right leg out straight in front of you. | روی صندلی صاف بنشین و پای راست را صاف جلوی خودت بالا بیاور.
+start.left | Sit tall on the chair, and lift your left leg out straight in front of you. | روی صندلی صاف بنشین و پای چپ را صاف جلوی خودت بالا بیاور.
+do | Pull your toes toward you, then push them far away. Keep a steady beat. | پنجه را به طرف خودت بکش، بعد تا جایی که می‌شود دور کن. یکنواخت ادامه بده.
+wrong | Don't let the knee bend and the leg drop. Keep it long. | نگذار زانو خم شود و پا پایین بیفتد. پا باید کشیده بماند.
+pain | If your thigh gets tired, rest your heel on the floor and keep pumping. | اگر ران خسته شد، پاشنه را روی زمین بگذار و همان‌طور ادامه بده.
+brief.right | Right ankle pumps. Toes toward you, then far away. | پمپ مچ پای راست. پنجه به طرف خودت، بعد دور.
+brief.left | Left ankle pumps. Toes toward you, then far away. | پمپ مچ پای چپ. پنجه به طرف خودت، بعد دور.
+
+[ankle_circle] desk:ANKLE_CIRCLE_RIGHT=right desk:ANKLE_CIRCLE_LEFT=left
+why | Ankle circles. A loose ankle lets your calf pump better. | چرخش مچ پا. مچ نرم کمک می‌کند ساق بهتر خون را پمپ کند.
+start.right | Lift your right leg out straight again. | دوباره پای راست را صاف بالا بیاور.
+start.left | Lift your left leg out straight again. | دوباره پای چپ را صاف بالا بیاور.
+do | Draw big slow circles with your toes. After five circles, go the other way. | با نوک پنجه دایره‌های بزرگ و آهسته بکش. بعد از پنج دور، جهت را عوض کن.
+wrong | Don't swing the whole leg. Only the foot goes around. | کل پا را تاب نده. فقط کف پا می‌چرخد.
+pain | If your ankle hurts, make the circles smaller. | اگر مچ پایت درد گرفت، دایره‌ها را کوچک‌تر کن.
+brief.right | Right ankle circles. Slow and big, then the other way. | چرخش مچ پای راست. آهسته و بزرگ، بعد برعکس.
+brief.left | Left ankle circles. Slow and big, then the other way. | چرخش مچ پای چپ. آهسته و بزرگ، بعد برعکس.
+
+[seated_march] desk:SEATED_MARCH
+why | Seated march. It wakes up your hips and thighs, and gets the blood moving. | راه رفتن نشسته. لگن و ران را بیدار می‌کند و خون را به حرکت می‌اندازد.
+start | Sit tall with both feet on the floor, and hold the sides of the chair. | صاف بنشین، کف هر دو پا روی زمین، و لبه‌های صندلی را بگیر.
+do | Lift one knee, put it down, and lift the other. Keep a steady walking pace. | یک زانو را بالا بیاور، زمین بگذار، و بعد زانوی دیگر. مثل راه رفتن، یکنواخت ادامه بده.
+wrong | Don't lean back. Your back stays tall, and only your knees move. | به عقب خم نشو. کمر صاف می‌ماند و فقط زانوها حرکت می‌کنند.
+pain | If your hip or back hurts, lift your knees less. | اگر لگن یا کمرت درد گرفت، زانوها را کمتر بالا بیاور.
+brief | Seated march. Sit tall, one knee up, then the other. | راه رفتن نشسته. صاف بنشین، یک زانو بالا، بعد زانوی دیگر.
+
+[calf_raise] desk:CALF_RAISE
+why | Calf raise. This is the strongest pump you have for your legs. | بالا رفتن روی پنجه. این قوی‌ترین پمپ پاهای توست.
+start | Stand behind the chair, and hold its back lightly. | پشت صندلی بایست و پشتی آن را سبک بگیر.
+do | Rise up onto your toes, pause for a moment, and lower your heels slowly. | روی پنجه بالا برو، کمی مکث کن، و پاشنه‌ها را آهسته پایین بیاور.
+wrong | Don't lean on the chair. Go straight up, like a lift. | روی صندلی خم نشو. صاف بالا برو، مثل آسانسور.
+pain | If your calves cramp, rise lower and rest between. | اگر ساق پایت گرفت، کمتر بالا برو و بین تکرارها استراحت کن.
+brief | Calf raise. Up on your toes, pause, and slowly down. | بالا رفتن روی پنجه. بالا، مکث، و آهسته پایین.
+
+[wall_sit] desk:WALL_SIT
+why | Wall sit. Strong thighs squeeze the deep veins and help the blood go up. | نشستن به دیوار. ران قوی به رگ‌های عمقی فشار می‌دهد و خون را بالا می‌فرستد.
+start | Stand with your side to the camera and your back on a wall. Put your feet one step forward. | پهلو به دوربین، پشتت را به دیوار بگذار و پاها را یک قدم جلو ببر.
+do | Slide down as far as feels fine. Count to ten, then slide up and rest. | تا جایی که راحتی پایین سُر بخور. تا ده بشمار، بعد بالا بیا و استراحت کن.
+wrong | Don't keep your feet close to the wall. Your knees should stay over your heels. | پاها را نزدیک دیوار نگذار. زانوها باید بالای پاشنه‌ها بمانند.
+pain | If your knees hurt, slide down less. | اگر زانوهایت درد گرفت، کمتر پایین برو.
+brief | The wall sit. Slide down, count to ten, and come up. | نشستن به دیوار. پایین سُر بخور، تا ده بشمار، و بالا بیا.
+
+[lying_leg_raise] desk:LYING_LEG_RAISE_RIGHT=right desk:LYING_LEG_RAISE_LEFT=left
+why | Lying leg raise. The blood runs out of the leg while your thigh works. | بالا بردن پا در حالت خوابیده. خون از پا پایین می‌آید و ران هم کار می‌کند.
+start.right | Lie on your back with your side to the camera. Bend your left knee, and keep your right leg straight. | پهلو به دوربین به پشت دراز بکش. زانوی چپ را خم کن و پای راست را صاف نگه دار.
+start.left | Stay on your back. Bend your right knee, and keep your left leg straight. | همان‌طور به پشت بمان. زانوی راست را خم کن و پای چپ را صاف نگه دار.
+do | Lift the straight leg slowly, as high as your other knee. Then lower it slowly. | پای صاف را آهسته تا بلندی زانوی دیگر بالا ببر. بعد آهسته پایین بیاور.
+wrong | Don't let the knee bend. Lift less, and keep the leg long. | نگذار زانو خم شود. کمتر بالا ببر ولی پا صاف بماند.
+pain | If your back hurts, press it into the floor and lift lower. | اگر کمرت درد گرفت، آن را به زمین بچسبان و پا را کمتر بالا ببر.
+brief.right | Right leg raise. Straight leg up, and slowly down. | پای راست. صاف بالا ببر، و آهسته پایین بیاور.
+brief.left | Left leg raise. Straight leg up, and slowly down. | پای چپ. صاف بالا ببر، و آهسته پایین بیاور.
+
+[bicycle] desk:BICYCLE_LEGS
+why | Bicycle legs. All the muscles of your legs pump while your feet are up high. | دوچرخه با پا. وقتی پاها بالا هستند، همه‌ی عضله‌های پا خون را پمپ می‌کنند.
+start | Stay on your back, and lift both legs with your knees bent. | به پشت بمان و هر دو پا را با زانوی خم بالا بیاور.
+do | Pedal slowly in the air, as if riding a bicycle. Halfway through, pedal backward. | آرام در هوا پدال بزن، مثل دوچرخه‌سواری. وسط کار، برعکس پدال بزن.
+wrong | Don't let your legs go down near the floor. Keep them high, so your back stays flat. | نگذار پاها نزدیک زمین بیایند. پاها بالا باشند تا کمر صاف روی زمین بماند.
+pain | If your back hurts, make smaller circles, with your knees closer to you. | اگر کمرت درد گرفت، دایره‌ها را کوچک‌تر کن و زانوها را نزدیک‌تر بیاور.
+brief | Bicycle legs. Pedal slowly, and then backward. | دوچرخه با پا. آرام پدال بزن، بعد برعکس.
+
+[legs_up_wall] desk:LEGS_UP_WALL
+why | Legs up the wall. Now gravity does the work, and empties your tired legs. | پاها روی دیوار. حالا جاذبه کار می‌کند و پاهای خسته را سبک می‌کند.
+start | Lie on your back with your hips near a wall, and rest your legs up on it. | به پشت دراز بکش، لگن نزدیک دیوار، و پاها را بالا روی دیوار بگذار.
+do | Keep your knees soft, let your arms rest, and breathe slowly. You can stay here for ten minutes. | زانوها را شل نگه دار، دست‌ها را رها کن و آرام نفس بکش. می‌توانی تا ده دقیقه همین‌جا بمانی.
+wrong | Don't let your hips lift off the floor. If they do, move back from the wall a little. | نگذار لگن از زمین بلند شود. اگر بلند شد، کمی از دیوار فاصله بگیر.
+pain | If your legs go numb, bend your knees and rest them on your chest for a while. | اگر پاهایت بی‌حس شد، زانوها را خم کن و کمی روی سینه نگه دار.
+brief | Legs up the wall. Knees soft, arms loose, and just breathe. | پاها روی دیوار. زانوها شل، دست‌ها رها، و فقط نفس بکش.
+
+# ---------------------------------------------------------------- Heart Health Cardio
+
+[cross_reach] circuit:CROSS_REACH
+why | Cross-body reach. It wakes up your waist, and keeps your heart working. | کشش ضربدری دست. پهلوها را بیدار می‌کند و قلب را فعال نگه می‌دارد.
+do | Stand wide. Sweep one arm across your body and turn your chest. Then the other arm. | پاها را باز بگذار. یک دست را از جلوی بدن رد کن و سینه را بچرخان. بعد دست دیگر.
+wrong | Don't bend forward. Stay tall, and turn. | به جلو خم نشو. صاف بمان و فقط بچرخ.
+brief | Cross-body reach. Big sweep, turn your chest. | کشش ضربدری دست. دست را بلند رد کن، سینه را بچرخان.
+
+[knee_chop] circuit:KNEE_CHOP
+why | Knee chop. Your belly and your hips do the work here. | تبر زدن با زانو. اینجا شکم و لگن کار می‌کنند.
+do | Clasp your hands up over one shoulder. Chop down across the other knee as it comes up. Then switch sides. | دست‌ها را بالای یک شانه قفل کن. زانوی مخالف را بالا بیاور و دست‌ها را از روی آن پایین بزن. بعد طرف دیگر.
+wrong | Don't fold down to the knee. Stand tall, and bring the knee up. | روی زانو خم نشو. صاف بایست و زانو را بالا بیاور.
+brief | Knee chop. Hands high, chop across the knee. | تبر زدن با زانو. دست‌ها بالا، بعد از روی زانو پایین.
+
+[swing_up] circuit:SWING_UP
+why | Sit back, swing up. The big muscles of your hips get your blood moving. | عقب برو و بالا تاب بده. عضله‌های بزرگ لگن خون را به حرکت می‌اندازند.
+do | Send your hips back and swing your arms behind you. Then swing up tall, onto your toes. | لگن را عقب ببر و دست‌ها را پشت سرت تاب بده. بعد دست‌ها را بالا بینداز و روی پنجه بلند شو.
+wrong | Don't stop with bent elbows. Reach all the way up. | بالا که رفتی آرنج‌ها خم نماند. تا آخر بکش.
+brief | Hips back, then swing up onto your toes. | لگن عقب، بعد تا روی پنجه بالا تاب بده.
+
+[wide_narrow] circuit:WIDE_NARROW
+why | Wide and narrow steps. Quick feet are quick work for your heart. | گام باز و بسته. پای سریع، قلب را خوب به کار می‌اندازد.
+do | Step out, out, and then in, in. Pump your arms as if you are running. | یک پا بیرون، پای دیگر بیرون. بعد یکی تو، و دیگری تو. دست‌ها را مثل دویدن حرکت بده.
+wrong | Don't look down and bend over. Chest up, knees soft. | به پایین نگاه نکن و خم نشو. سینه بالا، زانوها نرم.
+brief | Out, out, in, in. Pump your arms. | بیرون، بیرون، تو، تو. دست‌ها را هم بزن.
+
+[front_side_punches] circuit:FRONT_SIDE_PUNCHES
+why | Two front, two side. Punches lift your heart rate fast. | دو مشت جلو، دو مشت پهلو. مشت زدن ضربان قلب را سریع بالا می‌برد.
+do | Stand wide. Punch twice to the front, then once out to each side. Push from your legs. | پاها را باز بگذار. دو مشت به جلو بزن، بعد یک مشت به هر پهلو. از پاهایت نیرو بگیر.
+wrong | Don't let your shoulders climb to your ears. Keep them low. | نگذار شانه‌ها تا گوش بالا بیایند. شانه‌ها پایین بمانند.
+brief | Two to the front, two to the sides. | دو مشت به جلو، دو مشت به پهلوها.
+
+[hoop_shot] circuit:HOOP_SHOT
+why | Squat and shoot. Big legs and high arms make your heart strong. | اسکوات و پرتاب. پاهای قوی و دست‌های بالا، قلب را قوی می‌کنند.
+do | Step to the side and squat. Then step in, and shoot your hands up, as if to a basketball hoop. | یک قدم به پهلو برو و پایین بنشین. بعد پاها را جمع کن و دست‌ها را بالا بینداز، انگار توپ را به حلقه می‌زنی.
+wrong | Don't let your knees fall in. Push them out over your feet. | نگذار زانوها به داخل بیفتند. زانوها را روی پاها نگه دار.
+brief | Step out, squat, step in, and shoot. | قدم به پهلو، پایین، جمع شو، و پرتاب کن.
+
+[cross_step] circuit:CROSS_STEP_KNEE
+why | Cross step and knee. It works your balance and your heart together. | گام ضربدری و زانو. تعادل و قلب را با هم تمرین می‌دهد.
+do | Step one foot across the other. Then drive the back knee up high, and pump your arms. Now the other way. | یک پا را از جلوی پای دیگر رد کن. بعد زانوی عقب را محکم بالا بیاور و دست‌ها را تاب بده. حالا طرف دیگر.
+wrong | Don't lean over your knee. Lift your chest as the knee comes up. | روی زانو خم نشو. وقتی زانو بالا می‌آید، سینه را هم بالا نگه دار.
+brief | Step across, and drive the knee up. | ضربدری قدم بردار، و زانو را بالا بیاور.
+
+[victory_march] circuit:VICTORY_MARCH
+why | Victory march. This is the last one. Finish strong. | رژه‌ی پیروزی. این آخری است. محکم تمامش کن.
+do | March, and throw your arms up into a big V with every knee. | رژه برو، و با هر زانو دست‌ها را بالا و باز بینداز.
+wrong | Don't stop your arms halfway. All the way up. | دست‌ها را نصفه نگه ندار. کامل بالا ببر.
+brief | Knee up, arms up in a V. | زانو بالا، دست‌ها بالا و باز.
+
 # ---------------------------------------------------------------- Desk and mouse relief
 
 [nerve_glide] desk:MEDIAN_NERVE_GLIDE

@@ -81,7 +81,18 @@ abduction. Only the movements were used; nothing from the video ships. A knee be
 cannot show its bend from the front, so the side-lying demo stacks both legs and the text offers the
 bent bottom knee for balance.
 
-Three circuit sessions follow the order and timing of these classes. Only the movements were used;
+The three care sessions follow these routines. Only the movements were used, and the coach's words are our own; nothing
+from the videos ships. [CareGuides](../app/src/main/java/com/activetrainer/game/motion/CareGuides.kt) solves their poses
+in metres against what they lean on (bed, chairs, bar, wall, roller, pillow), and `CareCheck.kt` reads them from the camera.
+
+- **Neck Disc Care:** [Rehab Science's neck disc exercises](https://www.youtube.com/watch?v=_1CQhEjBI5c): median nerve
+  floss, back angels, upper-back roller and a deep neck flexor hold.
+- **Lower-Back Disc Care:** [Tone and Tighten's lower-back disc exercises](https://www.youtube.com/watch?v=oCZKt4jWmpg):
+  decompression, side shift, and the steps from lying face down to a full press-up.
+- **Leg Vein Care:** [Dr Sumit Kapadia's varicose vein exercises](https://www.youtube.com/watch?v=jfK6OFg1Vnk): ankle pumps
+  and circles, seated march, calf raise, wall sit, leg raise, bicycle and legs up the wall.
+
+Four circuit sessions follow the order and timing of these classes. Only the movements were used;
 nothing from the videos ships.
 
 - **Full-Body Burn:** [Jae-ho's "25 Min Full Body Workout at Home"](https://www.youtube.com/watch?v=3EKcdVsYdk4),
@@ -90,6 +101,8 @@ nothing from the videos ships.
   warm-up, five circuits with a march between moves, a water break, a burnout and a cool-down.
 - **Back Pain Core:** [Tone and Tighten's "10-Minute Core Workout For Lower Back Pain Relief"](https://www.youtube.com/watch?v=WO1a3pWJiz0),
   ten floor moves, 40 s each.
+- **Heart Health Cardio:** [Caroline Jordan's "10-Minute Heart Health Workout"](https://www.youtube.com/watch?v=aiB9wQY1GkQ),
+  ten standing moves, a minute each; the marches between them and the cool-down are ours.
 
 Each circuit move (`CircuitMove`) supplies the poses used for tracking. Most demonstrations ease
 between keys. For continuous steps and jumps, [BodyMotion](../app/src/main/java/com/activetrainer/game/motion/BodyMotion.kt)

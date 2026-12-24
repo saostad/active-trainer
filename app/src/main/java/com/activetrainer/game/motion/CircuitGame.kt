@@ -171,7 +171,7 @@ internal class CircuitLogic(
     }
 }
 
-/** A follow-along circuit session: Full-Body Burn, Low-Impact Cardio or Back Pain Core. */
+/** A follow-along circuit session: Full-Body Burn, Low-Impact Cardio, Heart Health Cardio or Back Pain Core. */
 internal class CircuitGame(
     settings: AppSettings,
     private val sound: SoundFx,
@@ -183,6 +183,7 @@ internal class CircuitGame(
         CircuitProgram.FULL_BODY_BURN -> GameKind.FULL_BODY_BURN
         CircuitProgram.LOW_IMPACT_CARDIO -> GameKind.LOW_IMPACT_CARDIO
         CircuitProgram.BACK_CORE -> GameKind.BACK_CORE
+        CircuitProgram.HEART_HEALTH -> GameKind.HEART_HEALTH
     }
 
     private val planned = CircuitPlanner.build(program, settings)
@@ -202,7 +203,11 @@ internal class CircuitGame(
                 onFloor = step.move.onFloor || step.move.sideOn,
             )
         },
-        style = if (program == CircuitProgram.BACK_CORE) CoachStyle.BACK else CoachStyle.WORKOUT,
+        style = when (program) {
+            CircuitProgram.BACK_CORE -> CoachStyle.BACK
+            CircuitProgram.HEART_HEALTH -> CoachStyle.HEART
+            CircuitProgram.FULL_BODY_BURN, CircuitProgram.LOW_IMPACT_CARDIO -> CoachStyle.WORKOUT
+        },
         config = SpokenCoachConfig.from(settings),
         memory = memory,
         out = SoundCoachOutput(sound),
@@ -326,7 +331,11 @@ internal class CircuitGame(
         }
     }
 
-    override val closingLine: VoiceClip = if (program == CircuitProgram.BACK_CORE) VoiceCue.DONE_BACK else VoiceCue.WORKOUT_COMPLETE
+    override val closingLine: VoiceClip = when (program) {
+        CircuitProgram.BACK_CORE -> VoiceCue.DONE_BACK
+        CircuitProgram.HEART_HEALTH -> VoiceCue.DONE_HEART
+        CircuitProgram.FULL_BODY_BURN, CircuitProgram.LOW_IMPACT_CARDIO -> VoiceCue.WORKOUT_COMPLETE
+    }
 
     override fun waitForPerson(dtMs: Long, settings: AppSettings) {
         voice.configure(settings)
@@ -554,7 +563,7 @@ internal class CircuitGame(
                 "Stand facing the camera with your whole body in view",
                 "رو به دوربین بایست تا تمام بدنت دیده شود",
             )
-            CircuitProgram.LOW_IMPACT_CARDIO -> tr("Standing, no jumping", "ایستاده، بدون پرش") to tr(
+            CircuitProgram.LOW_IMPACT_CARDIO, CircuitProgram.HEART_HEALTH -> tr("Standing, no jumping", "ایستاده، بدون پرش") to tr(
                 "Stand facing the camera with your whole body in view",
                 "رو به دوربین بایست تا تمام بدنت دیده شود",
             )

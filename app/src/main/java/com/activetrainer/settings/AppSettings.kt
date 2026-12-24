@@ -79,6 +79,26 @@ enum class KneeCareDuration(private val enLabel: String, private val faLabel: St
     val label: String get() = tr(enLabel, faLabel)
 }
 
+/** Where the lower back is relieved of the body's weight, by what is at hand. */
+enum class DiscRelease(private val enLabel: String, private val faLabel: String) {
+    BED("Bed", "تخت"),
+    CHAIRS("Two chairs", "دو صندلی"),
+    BAR("Pull-up bar", "بارفیکس"),
+    ;
+
+    val label: String get() = tr(enLabel, faLabel)
+}
+
+/** The side the shoulders lean to when a disc pushes the body out of line; only then does the hip glide help. */
+enum class DiscLean(private val enLabel: String, private val faLabel: String) {
+    NONE("Straight", "صاف"),
+    LEFT("To the left", "به چپ"),
+    RIGHT("To the right", "به راست"),
+    ;
+
+    val label: String get() = tr(enLabel, faLabel)
+}
+
 /** Which background music plays: each session's own choice, or one mood for every session. */
 enum class MusicStyle(private val enLabel: String, private val faLabel: String) {
     MATCH_SESSION("Match session", "متناسب با تمرین"),
@@ -191,6 +211,17 @@ data class AppSettings(
     val backCoreRounds: Int = 1,
     val backCoreWorkSeconds: Int = 40,
     val backCoreRestSeconds: Int = 20,
+    val heartHealthWorkSeconds: Int = 60,
+    val heartHealthMarchSeconds: Int = 10,
+    val neckCareRounds: Int = 2,
+    val discCareRounds: Int = 1,
+    val veinCareRounds: Int = 1,
+    val careWorkSeconds: Int = 40,
+    val careRestSeconds: Int = 15,
+    /** How Lower-Back Disc Care takes the weight off the spine. */
+    val discRelease: DiscRelease = DiscRelease.BED,
+    /** The side a sore back makes the person lean to. */
+    val discLean: DiscLean = DiscLean.NONE,
     /** Minimum good-form rep share required before the personal trainer raises reps or steps up a progression. */
     val trainerGoodFormThresholdPercent: Int = 75,
     /** Rest between sets of the same exercise in a personal trainer session. */
@@ -898,6 +929,53 @@ object SettingSpecs {
             read = { it.backCoreRestSeconds.toFloat() }, write = { s, v -> s.copy(backCoreRestSeconds = v.roundToInt()) },
         ),
     )
+    val heartHealth = listOf(
+        NumberSpec(
+            "heartHealthWorkSeconds", "Work time", "Seconds on each Heart Health Cardio move; the cool-down moves take half of it.",
+            20f, 60f, 5f, enUnit = " s",
+            faLabel = "زمان تمرین", faHelp = "مدت هر حرکت هوازی سلامت قلب؛ حرکت‌های سردکردن نصف این زمان طول می‌کشند.",
+            read = { it.heartHealthWorkSeconds.toFloat() }, write = { s, v -> s.copy(heartHealthWorkSeconds = v.roundToInt()) },
+        ),
+        NumberSpec(
+            "heartHealthMarchSeconds", "March between moves", "Seconds of marching on the spot between moves. The coach takes longer to explain a new one.",
+            10f, 40f, 5f, enUnit = " s",
+            faLabel = "رژه بین حرکت‌ها", faHelp = "مدت رژه‌ی درجا بین حرکت‌ها. توضیح حرکت تازه بیشتر طول می‌کشد.",
+            read = { it.heartHealthMarchSeconds.toFloat() }, write = { s, v -> s.copy(heartHealthMarchSeconds = v.roundToInt()) },
+        ),
+    )
+    /** The neck, lower-back and leg-vein sessions. */
+    val care = listOf(
+        NumberSpec(
+            "neckCareRounds", "Neck rounds", "Times through the Neck Disc Care moves.",
+            1f, 3f, 1f,
+            faLabel = "دورهای گردن", faHelp = "تعداد دفعات انجام حرکت‌های مراقبت از دیسک گردن.",
+            read = { it.neckCareRounds.toFloat() }, write = { s, v -> s.copy(neckCareRounds = v.roundToInt()) },
+        ),
+        NumberSpec(
+            "discCareRounds", "Lower-back rounds", "Times through the Lower-Back Disc Care moves.",
+            1f, 3f, 1f,
+            faLabel = "دورهای کمر", faHelp = "تعداد دفعات انجام حرکت‌های مراقبت از دیسک کمر.",
+            read = { it.discCareRounds.toFloat() }, write = { s, v -> s.copy(discCareRounds = v.roundToInt()) },
+        ),
+        NumberSpec(
+            "veinCareRounds", "Leg rounds", "Times through the Leg Vein Care moves, before the last rest with the legs up.",
+            1f, 3f, 1f,
+            faLabel = "دورهای پا", faHelp = "تعداد دفعات انجام حرکت‌های مراقبت از رگ‌های پا، قبل از استراحت آخر با پاهای بالا.",
+            read = { it.veinCareRounds.toFloat() }, write = { s, v -> s.copy(veinCareRounds = v.roundToInt()) },
+        ),
+        NumberSpec(
+            "careWorkSeconds", "Work time", "Seconds on each neck, lower-back and leg-vein move. Small moves take less, resting ones more.",
+            20f, 60f, 5f, enUnit = " s",
+            faLabel = "زمان تمرین", faHelp = "مدت هر حرکت گردن، کمر و رگ پا. حرکت‌های کوچک کمتر و حالت‌های استراحت بیشتر طول می‌کشند.",
+            read = { it.careWorkSeconds.toFloat() }, write = { s, v -> s.copy(careWorkSeconds = v.roundToInt()) },
+        ),
+        NumberSpec(
+            "careRestSeconds", "Rest time", "Seconds to get into position for the next move.",
+            5f, 40f, 5f, enUnit = " s",
+            faLabel = "زمان استراحت", faHelp = "فرصت قرار گرفتن در وضعیت حرکت بعدی.",
+            read = { it.careRestSeconds.toFloat() }, write = { s, v -> s.copy(careRestSeconds = v.roundToInt()) },
+        ),
+    )
     val trainer = listOf(
         NumberSpec(
             "trainerGoodFormThresholdPercent",
@@ -961,7 +1039,7 @@ object SettingSpecs {
         write = { s, v -> s.copy(idleAutoCloseMinutes = v.roundToInt()) },
     )
     val power = listOf(idleAutoCloseMinutes)
-    val all = playZone + playerLossToleranceList + tracking + fingers + round + yogaSessions + morningWorkout + deskRelief + voiceCoach + painCheck + corrections + handCare + kneeCare + fullBodyBurn + lowImpactCardio + backCore + trainer + progress + gestureMenu + display + audio + power
+    val all = playZone + playerLossToleranceList + tracking + fingers + round + yogaSessions + morningWorkout + deskRelief + voiceCoach + painCheck + corrections + handCare + kneeCare + fullBodyBurn + lowImpactCardio + backCore + care + trainer + progress + gestureMenu + display + audio + power
 }
 
 /** All validation problems, or an empty list when the settings are usable. */

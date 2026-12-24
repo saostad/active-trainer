@@ -11,7 +11,7 @@ internal class DemoReel(val name: String, val durationMs: Long, val at: (Long) -
         fun lengthOf(move: MorningExercise, holdMs: Long): Long = 2 * (move.tempoMs + if (move.demoClip == null) holdMs else 0)
 
         fun lengthOf(move: DeskExercise, handHoldMs: Long): Long =
-            HandDemos.of(move, handHoldMs)?.cycleMs ?: (2 * (move.tempoMs + DemoCycle.POSE_HOLD_MS))
+            HandDemos.of(move, handHoldMs)?.cycleMs ?: (2 * move.tempoMs + DemoCycle.POSE_HOLD_MS + move.demoHoldMs)
 
         val all: List<DemoReel> by lazy {
             val settings = AppSettings()
