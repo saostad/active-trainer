@@ -129,19 +129,19 @@ enum class HandCoachLine(private val en: Spoken, private val fa: Spoken) : Voice
     ),
     GLIDE_TIP_ARMS(
         Spoken("If your arms get tired, rest your elbows on the table.", 3008L),
-        Spoken("اگر بازوهایت خسته شد، آرنج‌ها را روی میز بگذار.", 4022L),
+        Spoken("اگر بازوهایت خسته شد، آرنج‌ها را روی میز بگذار.", 3439L),
     ),
     TABLE_WHY(
         Spoken("Hook stretch on the table. It stretches the small muscles inside your hand. On a hard table, a towel feels better.", 7089L),
-        Spoken("کشش قلاب روی میز. این حرکت عضله‌های کوچک داخل دست را می‌کشد. اگر میز سفت است، یک حوله زیر دستت بگذار.", 8607L),
+        Spoken("کشش قلاب روی میز. این حرکت عضله‌های کوچک داخل دست را می‌کشد. اگر میز سفت است، یک حوله زیر دستت بگذار.", 7812L),
     ),
     TABLE_START(
         Spoken("Lay both hands flat on the table, with your fingers a little apart.", 3911L),
-        Spoken("هر دو دست را صاف روی میز بگذار، با کمی فاصله بین انگشت‌ها.", 4546L),
+        Spoken("هر دو دست را صاف روی میز بگذار، با کمی فاصله بین انگشت‌ها.", 4050L),
     ),
     TABLE_MOVE(
         Spoken("Curl your fingers into a hook, then push down lightly on the bent fingers, and hold for a moment.", 5938L, 1 to 0.000f, 2 to 0.371f),
-        Spoken("انگشت‌ها را مثل قلاب جمع کن، بعد آرام روی انگشت‌های خم‌شده فشار بده و کمی نگه دار.", 6405L, 1 to 0.000f, 2 to 0.402f),
+        Spoken("انگشت‌ها را مثل قلاب جمع کن، بعد آرام روی انگشت‌های خم‌شده فشار بده و کمی نگه دار.", 6013L, 1 to 0.000f, 2 to 0.402f),
     ),
     TABLE_BACK(
         Spoken("Then let go, and slide your fingers back out to flat.", 2966L, 3 to 0.321f),
@@ -237,7 +237,7 @@ enum class HandCoachLine(private val en: Spoken, private val fa: Spoken) : Voice
     ),
     CLASP_TIP_SINK(
         Spoken("Let your fingers sink in between each other, like a small massage.", 4051L),
-        Spoken("بگذار انگشت‌ها آرام بین هم فرو بروند، مثل یک ماساژ کوچک.", 4763L),
+        Spoken("بگذار انگشت‌ها آرام بین هم فرو بروند، مثل یک ماساژ کوچک.", 4261L),
     ),
     CLASP_TIP_SOFT(
         Spoken("Keep your hands soft while they're clasped.", 2138L),
@@ -245,7 +245,7 @@ enum class HandCoachLine(private val en: Spoken, private val fa: Spoken) : Voice
     ),
     CLASP_TIP_REST(
         Spoken("You can rest your hands on the table while you hold.", 3249L),
-        Spoken("موقع نگه داشتن می‌توانی دست‌ها را روی میز بگذاری.", 3807L),
+        Spoken("موقع نگه داشتن می‌توانی دست‌ها را روی میز بگذاری.", 3403L),
     ),
     BARBER_WELCOME(
         Spoken("Welcome. This routine is for hands that hold scissors, clippers, and brushes all day. Five moves, and nothing to read. Just watch me, listen, and follow along.", 10140L),
@@ -269,7 +269,7 @@ enum class HandCoachLine(private val en: Spoken, private val fa: Spoken) : Voice
     ),
     SWING_MOVE(
         Spoken("Roll your hands out to the sides and all the way down, then in and back up, in one smooth circle.", 6085L, 1 to 0.000f, 2 to 0.619f),
-        Spoken("دست‌ها را به طرف بیرون بچرخان تا کامل پایین بیایند، بعد از داخل دوباره بالا ببر، مثل یک دایره‌ی نرم.", 6907L, 1 to 0.000f, 2 to 0.560f),
+        Spoken("دست‌ها را به طرف بیرون بچرخان تا کامل پایین بیایند، بعد از داخل دوباره بالا ببر، مثل یک دایره‌ی نرم.", 6894L, 1 to 0.000f, 2 to 0.560f),
     ),
     SWING_FEEL(
         Spoken("Your elbows stay straight, and your arms stay still. Only your wrists turn.", 4820L),
@@ -345,7 +345,7 @@ enum class HandCoachLine(private val en: Spoken, private val fa: Spoken) : Voice
     ),
     SWAY_MOVE(
         Spoken("Swing them open, away from each other, then close them again, like a pair of little doors.", 5392L, 1 to 0.000f, 2 to 0.489f),
-        Spoken("حالا دست‌ها را به بیرون باز کن، بعد دوباره به داخل ببند، مثل دو لنگه‌ی یک در کوچک.", 5267L, 1 to 0.000f, 2 to 0.439f),
+        Spoken("حالا دست‌ها را به بیرون باز کن، بعد دوباره به داخل ببند، مثل دو لنگه‌ی یک در کوچک.", 5220L, 1 to 0.000f, 2 to 0.439f),
     ),
     SWAY_IN(
         Spoken("Close.", 570L),
@@ -405,7 +405,7 @@ enum class HandCoachLine(private val en: Spoken, private val fa: Spoken) : Voice
     ),
     PLUCK_TIP_PACE(
         Spoken("Find a pace you can keep up without hurrying.", 2407L),
-        Spoken("سرعتی را انتخاب کن که بدون عجله بتوانی ادامه بدهی.", 3842L),
+        Spoken("سرعتی را انتخاب کن که بدون عجله بتوانی ادامه بدهی.", 3905L),
     ),
     REACH_WHY(
         Spoken("The chair glide. One arm at a time, it moves your shoulder, your elbow, and your wrist together.", 5870L),
@@ -413,7 +413,7 @@ enum class HandCoachLine(private val en: Spoken, private val fa: Spoken) : Voice
     ),
     REACH_START(
         Spoken("Reach one arm straight out, and push your palm away, fingers up. Let the other hand rest in your lap.", 5927L),
-        Spoken("یک دست را صاف به جلو دراز کن و کف دست را به بیرون فشار بده، انگشت‌ها رو به بالا. بگذار دست دیگر روی پاهایت استراحت کند.", 8670L),
+        Spoken("یک دست را صاف به جلو دراز کن و کف دست را به بیرون فشار بده، انگشت‌ها رو به بالا. بگذار دست دیگر روی پاهایت استراحت کند.", 8590L),
     ),
     REACH_MOVE(
         Spoken("Draw the arm back, with a soft elbow, and let the hand hang down. Reach out again, palm away, and back.", 6301L, 1 to 0.000f, 2 to 0.641f, 3 to 0.951f),
@@ -441,7 +441,7 @@ enum class HandCoachLine(private val en: Spoken, private val fa: Spoken) : Voice
     ),
     REACH_TIP_SMOOTH(
         Spoken("Let it flow, like a slow wave.", 1494L),
-        Spoken("بگذار حرکت روان باشد، مثل یک موج آرام.", 3080L),
+        Spoken("بگذار حرکت روان باشد، مثل یک موج آرام.", 3029L),
     ),
     REACH_TIP_TINGLE(
         Spoken("If your fingers tingle, don't reach so far.", 2288L),
