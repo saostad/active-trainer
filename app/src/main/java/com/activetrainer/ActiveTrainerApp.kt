@@ -37,7 +37,7 @@ class ActiveTrainerApp : Application() {
         DemoFigure.load(this, notices)
         settings = SettingsRepository(this, notices)
         progress = GameProgressRepository(this)
-        playStats = PlayStatsRepository(this)
+        playStats = PlayStatsRepository(this, notices)
         trainer = TrainerService(TrainerRepository(SqliteTrainerPersistence(this, notices)))
         sound = SoundFx(this, notices)
         engine = GameEngine(settings, sound, notices, progress, playStats, trainer)

@@ -45,7 +45,7 @@ The words are in `tools/voice/`; see [docs/voice-credits.md](docs/voice-credits.
 
 ## Build and test
 
-Requirements: the Android SDK at `~/Android/Sdk` and JDK 21 (pinned in `mise.toml`; run `mise install`).
+Requirements: the Android SDK at `~/Android/Sdk` and JDK 25 (pinned in `mise.toml`; run `mise install`).
 
 ```sh
 ./gradlew testDebugUnitTest

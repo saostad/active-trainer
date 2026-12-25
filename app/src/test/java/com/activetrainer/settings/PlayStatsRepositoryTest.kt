@@ -1,5 +1,7 @@
 package com.activetrainer.settings
 
+import com.activetrainer.core.NoticeCenter
+import com.activetrainer.core.NoticeLevel
 import com.activetrainer.game.GameKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -38,6 +40,19 @@ class PlayStatsRepositoryTest {
         reloaded.clearAll()
         assertTrue(reloaded.sessions.value.isEmpty())
         assertTrue(PlayStatsRepository(file).sessions.value.isEmpty())
+    }
+
+    @Test
+    fun `tells the user when a session cannot be saved or the history cannot be read`() {
+        val notices = NoticeCenter()
+        val blocked = File(tempFolder.newFile("not-a-folder"), "play_sessions.tsv")
+        PlayStatsRepository(blocked, notices).recordSession(GameKind.YOGA_FLOW, 0L, 180_000L)
+        assertEquals(listOf(NoticeLevel.ERROR), notices.items.value.map { it.level })
+
+        val unreadable = NoticeCenter()
+        val repo = PlayStatsRepository(tempFolder.newFolder("history.tsv"), unreadable)
+        assertTrue(repo.sessions.value.isEmpty())
+        assertEquals(listOf(NoticeLevel.ERROR), unreadable.items.value.map { it.level })
     }
 
     @Test

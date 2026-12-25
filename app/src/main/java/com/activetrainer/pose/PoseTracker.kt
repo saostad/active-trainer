@@ -162,12 +162,12 @@ class PoseTracker(
     }
 
     private fun closeYoloResources() {
-        yoloInputs.forEach { runCatching { it.close() } }
-        yoloOutputs.forEach { runCatching { it.close() } }
+        yoloInputs.forEach { release("input buffer", it) }
+        yoloOutputs.forEach { release("output buffer", it) }
         yoloInputs = emptyList()
         yoloOutputs = emptyList()
-        runCatching { yoloModel?.close() }
-        runCatching { yoloEnv?.close() }
+        release("model", yoloModel)
+        release("environment", yoloEnv)
         yoloModel = null
         yoloEnv = null
     }
@@ -293,7 +293,7 @@ class PoseTracker(
             return
         }
         if (pending != null) {
-            runCatching {
+            try {
                 val callbackBmp = BitmapExtractor.extract(input)
                 if (
                     callbackBmp !== bitmap &&
@@ -303,6 +303,8 @@ class PoseTracker(
                 ) {
                     callbackBmp.recycle()
                 }
+            } catch (e: IllegalArgumentException) {
+                reportDetectError("could not release frame bitmap", e)
             }
         }
         // MediaPipe PoseLandmarker projects landmarks back into the unrotated input bitmap space;
@@ -385,11 +387,11 @@ class PoseTracker(
     }
 
     private fun closeYoloResourcesKeepEnv() {
-        yoloInputs.forEach { runCatching { it.close() } }
-        yoloOutputs.forEach { runCatching { it.close() } }
+        yoloInputs.forEach { release("input buffer", it) }
+        yoloOutputs.forEach { release("output buffer", it) }
         yoloInputs = emptyList()
         yoloOutputs = emptyList()
-        runCatching { yoloModel?.close() }
+        release("model", yoloModel)
         yoloModel = null
     }
 
@@ -460,6 +462,19 @@ class PoseTracker(
         _status.value = Status(failed = true)
     }
 
+    private fun release(what: String, resource: AutoCloseable?) {
+        try {
+            resource?.close()
+        } catch (e: Exception) {
+            notices.error(
+                KEY_RELEASE,
+                tr("Body tracking didn't close cleanly. Restart the app if it slows down.",
+                    "ردیابی بدن درست بسته نشد. اگر برنامه کند شد، دوباره بازش کنید."),
+                "pose", "could not close LiteRT $what", e,
+            )
+        }
+    }
+
     /** Reported once per failure streak so a broken frame loop doesn't flood the log. */
     private fun reportDetectError(detail: String, e: Throwable) {
         if (detectErrorReported) return
@@ -475,6 +490,7 @@ class PoseTracker(
         private const val KEY_PROCESSOR = "tracker-processor"
         private const val KEY_START = "tracker-start"
         private const val KEY_DETECT = "tracker-detect"
+        private const val KEY_RELEASE = "tracker-release"
         private const val YOLO_ASSET = "yolo26n_pose.tflite"
         private const val YOLO_INPUT_SIZE = LetterboxInfo.DEFAULT_INPUT_SIZE
         private const val IN_FLIGHT_TIMEOUT_MS = 350L

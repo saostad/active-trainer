@@ -1,6 +1,7 @@
 package com.activetrainer.settings
 
 import android.content.Context
+import com.activetrainer.core.NoticeCenter
 import com.activetrainer.game.GameKind
 import com.activetrainer.i18n.AppLocale
 import com.activetrainer.i18n.tr
@@ -8,6 +9,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.io.File
+import java.io.IOException
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -45,9 +47,9 @@ data class GamePlaySummary(
  * exact play counts, total time played, and average session length over any preset
  * period (1 week, 2 weeks, 1 month, etc.) or custom date range.
  */
-class PlayStatsRepository(private val file: File? = null) {
+class PlayStatsRepository(private val file: File? = null, private val notices: NoticeCenter? = null) {
 
-    constructor(context: Context) : this(File(context.filesDir, FILE_NAME))
+    constructor(context: Context, notices: NoticeCenter) : this(File(context.filesDir, FILE_NAME), notices)
 
     private val lock = Any()
     private val _sessions = MutableStateFlow(loadFromDisk())
@@ -60,9 +62,11 @@ class PlayStatsRepository(private val file: File? = null) {
             val next = _sessions.value + session
             _sessions.value = next
             file?.let { f ->
-                runCatching {
+                try {
                     f.parentFile?.mkdirs()
                     f.appendText("${session.gameName}\t${session.startedAtMs}\t${session.durationMs}\n")
+                } catch (e: IOException) {
+                    report(tr("This session couldn't be saved to your history.", "این تمرین در سابقه ذخیره نشد."), "could not save session", e)
                 }
             }
         }
@@ -71,14 +75,18 @@ class PlayStatsRepository(private val file: File? = null) {
     fun clearAll() {
         synchronized(lock) {
             _sessions.value = emptyList()
-            file?.let { f -> runCatching { if (f.exists()) f.delete() } }
+            file?.let { f ->
+                if (f.exists() && !f.delete()) {
+                    report(tr("Your history couldn't be cleared.", "سابقه پاک نشد."), "could not delete history file")
+                }
+            }
         }
     }
 
     private fun loadFromDisk(): List<PlaySession> {
         val f = file ?: return emptyList()
         if (!f.exists()) return emptyList()
-        return runCatching {
+        return try {
             f.readLines().mapNotNull { line ->
                 val parts = line.split('\t')
                 if (parts.size < 3) return@mapNotNull null
@@ -87,11 +95,19 @@ class PlayStatsRepository(private val file: File? = null) {
                 val dur = parts[2].toLongOrNull() ?: return@mapNotNull null
                 if (name.isEmpty() || dur <= 0L) null else PlaySession(name, start, dur)
             }
-        }.getOrDefault(emptyList())
+        } catch (e: IOException) {
+            report(tr("Your history couldn't be read.", "سابقه تمرین‌ها خوانده نشد."), "could not read history file", e)
+            emptyList()
+        }
+    }
+
+    private fun report(userMessage: String, detail: String, error: IOException? = null) {
+        notices?.error(NOTICE_KEY, userMessage, "stats", detail, error)
     }
 
     companion object {
         private const val FILE_NAME = "play_sessions.tsv"
+        private const val NOTICE_KEY = "play-stats"
         const val MIN_SESSION_MS = 2_000L
 
         /**

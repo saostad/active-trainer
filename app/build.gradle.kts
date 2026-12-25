@@ -62,9 +62,11 @@ android {
     namespace = "com.activetrainer"
     compileSdk {
         version = release(37) {
-            minorApiLevel = 1
+            minorApiLevel = 2
         }
     }
+
+    ndkVersion = "30.0.16248370"
 
     defaultConfig {
         applicationId = "com.activetrainer"
@@ -81,6 +83,7 @@ android {
     externalNativeBuild {
         cmake {
             path = file("src/main/cpp/CMakeLists.txt")
+            version = "4.4.5"
         }
     }
 
@@ -113,13 +116,13 @@ androidComponents {
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
 
 dependencies {
-    val composeBom = platform("androidx.compose:compose-bom:2026.11.01")
+    val composeBom = platform("androidx.compose:compose-bom:2026.12.00")
     implementation(composeBom)
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.material3:material3")
-    implementation("androidx.activity:activity-compose:1.13.0")
-    implementation("androidx.fragment:fragment-ktx:1.9.1")
-    implementation("androidx.core:core-ktx:1.19.1")
+    implementation("androidx.activity:activity-compose:1.13.1")
+    implementation("androidx.fragment:fragment-ktx:1.9.2")
+    implementation("androidx.core:core-ktx:1.20.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.11.1")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
 
@@ -128,9 +131,9 @@ dependencies {
     implementation("androidx.camera:camera-camera2:$camerax")
     implementation("androidx.camera:camera-lifecycle:$camerax")
 
-    implementation("com.google.mediapipe:tasks-vision:1.2.3")
+    implementation("com.google.mediapipe:tasks-vision:1.5.0")
 
-    val litert = "2.4.0"
+    val litert = "2.5.0"
     implementation("com.google.ai.edge.litert:litert:$litert")
     implementation("com.google.ai.edge.litert:litert-gpu:$litert")
     implementation("com.google.ai.edge.litert:litert-npu-runtime-google-tensor:$litert")

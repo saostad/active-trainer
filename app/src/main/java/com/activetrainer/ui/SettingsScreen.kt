@@ -26,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -624,12 +625,12 @@ private fun NumberRow(spec: NumberSpec, s: AppSettings, update: ((AppSettings) -
             Text(spec.display(dragging), color = SettingsAccent, fontWeight = FontWeight.SemiBold)
         }
         Text(spec.help, color = SettingsHelp, style = MaterialTheme.typography.bodyMedium)
+        val slider = remember(spec) { SliderState(dragging, spec.sliderSteps.coerceAtLeast(0), spec.min..spec.max) }
+        slider.value = dragging
         Slider(
-            value = dragging,
+            state = slider,
             onValueChange = { dragging = spec.snap(it) },
             onValueChangeFinished = { update { cur -> spec.write(cur, dragging) } },
-            valueRange = spec.min..spec.max,
-            steps = spec.sliderSteps.coerceAtLeast(0),
             colors = SliderDefaults.colors(
                 thumbColor = SettingsAccent,
                 activeTrackColor = SettingsAccent,

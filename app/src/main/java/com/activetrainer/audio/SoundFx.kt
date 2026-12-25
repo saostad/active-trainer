@@ -228,7 +228,12 @@ class SoundFx(context: Context, private val notices: NoticeCenter) {
         if (voiceGain <= 0f) {
             stopVoice()
         } else if (voiceSpeaking) {
-            voicePlayer?.let { runCatching { it.setVolume(voiceGain, voiceGain) } }
+            try {
+                voicePlayer?.setVolume(voiceGain, voiceGain)
+            } catch (e: IllegalStateException) {
+                stopVoice()
+                reportVoiceError("Could not set voice volume", e)
+            }
         }
         cues.keys.toList().forEach { cue ->
             useCue(cue) { track ->
@@ -240,11 +245,11 @@ class SoundFx(context: Context, private val notices: NoticeCenter) {
         if (trackVol <= 0f) {
             pauseAssetTrack()
         } else if (assetTrackPrepared) {
-            assetTrackPlayer?.let {
-                runCatching {
-                    it.setVolume(trackVol, trackVol)
-                    assetTrackLastVol = trackVol
-                }
+            try {
+                assetTrackPlayer?.setVolume(trackVol, trackVol)
+                assetTrackLastVol = trackVol
+            } catch (e: IllegalStateException) {
+                failAssetTrack("Could not set song volume", e)
             }
         }
         if (musicGain == 0f) pauseMusic() else {
@@ -465,10 +470,7 @@ class SoundFx(context: Context, private val notices: NoticeCenter) {
                 }
                 player.start()
                 if (kotlin.math.abs(desiredSpeed - assetTrackSpeed) > 0.01f) {
-                    runCatching {
-                        player.playbackParams = player.playbackParams.setSpeed(desiredSpeed)
-                        assetTrackSpeed = desiredSpeed
-                    }
+                    setAssetTrackSpeed(player, desiredSpeed)
                 }
                 assetTrackRunning = true
                 assetTrackLastSampleMs = nowMs
@@ -478,10 +480,7 @@ class SoundFx(context: Context, private val notices: NoticeCenter) {
             }
 
             if (kotlin.math.abs(desiredSpeed - assetTrackSpeed) > 0.01f) {
-                runCatching {
-                    player.playbackParams = player.playbackParams.setSpeed(desiredSpeed)
-                    assetTrackSpeed = desiredSpeed
-                }
+                setAssetTrackSpeed(player, desiredSpeed)
             }
 
             // Never call seekTo() for drift while playing! Only sample MediaPlayer position at 4 Hz
@@ -512,11 +511,32 @@ class SoundFx(context: Context, private val notices: NoticeCenter) {
             val extrapolated = basePos + ((nowMs - assetTrackLastSampleMs) * desiredSpeed).toLong()
             return extrapolated.coerceAtMost(assetTrackDurationMs)
         } catch (e: Exception) {
-            disposeAssetTrack()
-            assetTrackFailed = true
-            notices.error(ASSET_TRACK_ERROR, tr("Could not play song audio.", "پخش صدای آهنگ ممکن نشد."), "audio", "syncExternalTrack $fullKey failed", e)
+            failAssetTrack("syncExternalTrack $fullKey failed", e)
             return null
         }
+    }
+
+    private fun failAssetTrack(detail: String, error: Exception) {
+        disposeAssetTrack()
+        assetTrackFailed = true
+        notices.error(ASSET_TRACK_ERROR, tr("Could not play song audio.", "پخش صدای آهنگ ممکن نشد."), "audio", detail, error)
+    }
+
+    private fun setAssetTrackSpeed(player: MediaPlayer, speed: Float) {
+        try {
+            player.playbackParams = player.playbackParams.setSpeed(speed)
+        } catch (e: IllegalArgumentException) {
+            notices.fallback(
+                key = ASSET_TRACK_SPEED,
+                userMessage = tr("Song speed couldn't change.", "سرعت آهنگ تغییر نکرد."),
+                area = "audio",
+                attempted = "song speed $speed",
+                reason = e.message ?: e.javaClass.simpleName,
+                fallback = "previous speed",
+            )
+        }
+        // Recorded on failure too, so an unsupported speed isn't retried on every frame.
+        assetTrackSpeed = speed
     }
 
     fun setBackgroundPlaylist(playlist: List<Music>) {
@@ -752,7 +772,11 @@ class SoundFx(context: Context, private val notices: NoticeCenter) {
 
     private fun pauseAssetTrack() {
         if (assetTrackRunning) {
-            assetTrackPlayer?.let { runCatching { if (it.isPlaying) it.pause() } }
+            try {
+                assetTrackPlayer?.let { if (it.isPlaying) it.pause() }
+            } catch (e: IllegalStateException) {
+                failAssetTrack("Could not pause song", e)
+            }
         }
         assetTrackRunning = false
     }
@@ -799,6 +823,7 @@ class SoundFx(context: Context, private val notices: NoticeCenter) {
         const val MUSIC_ERROR = "background-music"
         const val FOCUS_NOTICE = "audio-focus"
         const val ASSET_TRACK_ERROR = "asset-track-audio"
+        const val ASSET_TRACK_SPEED = "asset-track-speed"
 
         fun attributes(contentType: Int) = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_GAME).setContentType(contentType).build()
