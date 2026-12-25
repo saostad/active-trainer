@@ -23,23 +23,15 @@ fun main(args: Array<String>) {
     val b = FigurePose(skeleton.boneCount)
     val pose = FigurePose(skeleton.boneCount)
     val globals = FloatArray(skeleton.boneCount * 16)
-    val skin = FloatArray(globals.size)
+    val skin = FigureSkin(asset)
+    val positions = FloatArray(asset.vertexCount * 3)
+    val normals = FloatArray(asset.vertexCount * 3)
 
     // The app grounds its posed mesh when drawing. Bake that vertical shift into the portable animation.
     fun lowestPoint(): Float {
         skeleton.globals(pose, globals)
-        for (i in asset.bones.indices) Mat4.multiply(skin, i * 16, globals, i * 16, asset.bones[i].inverseBind, 0)
-        val p = asset.positions
-        return (0 until asset.vertexCount).minOf { v ->
-            var height = 0f
-            for (k in 0..3) {
-                val influence = v * 4 + k
-                val m = asset.joints[influence] * 16
-                height += asset.weights[influence] * (skin[m + 1] * p[v * 3] + skin[m + 5] * p[v * 3 + 1] +
-                    skin[m + 9] * p[v * 3 + 2] + skin[m + 13])
-            }
-            height
-        }
+        skin.skin(globals, positions, normals, relax = false)
+        return (0 until asset.vertexCount).minOf { positions[it * 3 + 1] }
     }
 
     val output = File(args[0])

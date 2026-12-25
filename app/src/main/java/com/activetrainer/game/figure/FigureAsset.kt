@@ -26,28 +26,61 @@ internal class FigureClip(
 }
 
 /**
- * The demo figure: a skinned mannequin mesh and its motion clips, read from the binary that
- * tools/figure/build_athlete.py writes (little-endian; the layout is documented there).
+ * The demo figure: a skinned person and its motion clips, read from the binary that tools/figure/build_athlete.py
+ * writes (little-endian; the layout is documented there).
  */
 internal class FigureAsset(
     val bones: List<FigureBone>,
-    /** x, y, z per vertex. */
-    val positions: FloatArray,
-    val normals: FloatArray,
+    /** x, y, z per vertex, in the arms-down stance the body was sculpted in. The inverse bind matrices start here. */
+    val bindPositions: FloatArray,
+    val bindNormals: FloatArray,
+    /** Texture coordinate per vertex; on the shorts, metres across and up the standing body. */
+    val uv: FloatArray,
     /** Four bone indices per vertex. */
     val joints: IntArray,
     /** Four weights per vertex, summing to 1. */
     val weights: FloatArray,
-    /** Material ID per vertex: 0 = smooth mannequin skin, 1 = matte charcoal gym shorts, 2 = waistband accent. */
+    /** What each vertex is: [SKIN], [SHORTS], [EYE], [HAIR], [BROW] or [LASH]. */
     val material: ByteArray,
-    /** Pre-baked studio ambient occlusion & anatomical muscle-groove cavity factor (0..1) per vertex. */
+    /** Pre-baked openness to the room (0..1) per vertex. */
     val ao: FloatArray,
     /** Precomputed physiological muscle-fiber striation pattern (0..1) per vertex. */
     val fiber: FloatArray,
+    /** Each vertex's colour in its picture, 0xRRGGBB, for drawing without pictures. */
+    val flatColor: IntArray,
+    /** The first vertex at the same place: vertices split only for the picture move as one. */
+    val twin: IntArray,
+    /** How far skinning is relaxed at each vertex, 0..1. */
+    val relax: FloatArray,
+    /** The solid triangles: skin, shorts and eyes. */
     val indices: ShortArray,
+    /** The see-through ones: hair, brows and lashes. */
+    val hairIndices: ShortArray,
     val clips: Map<String, FigureClip>,
 ) {
-    val vertexCount: Int get() = positions.size / 3
+    /** The figure in its rest pose, arms out level: x, y, z per vertex. */
+    val positions = FloatArray(bindPositions.size)
+    val normals = FloatArray(bindNormals.size)
+
+    init {
+        val globals = FloatArray(bones.size * 16)
+        val done = BooleanArray(bones.size)
+        fun place(b: Int) {
+            if (done[b]) return
+            val bone = bones[b]
+            val local = FloatArray(16)
+            Mat4.compose(local, 0, bone.restTranslation, bone.restRotation, bone.restScale)
+            if (bone.parent < 0) local.copyInto(globals, b * 16) else {
+                place(bone.parent)
+                Mat4.multiply(globals, b * 16, globals, bone.parent * 16, local, 0)
+            }
+            done[b] = true
+        }
+        for (b in bones.indices) place(b)
+        FigureSkin(this).skin(globals, positions, normals)
+    }
+
+    val vertexCount: Int get() = bindPositions.size / 3
 
     fun bone(name: String): Int {
         val index = bones.indexOfFirst { it.name == name }
@@ -56,10 +89,13 @@ internal class FigureAsset(
     }
 
     companion object {
-        const val VERSION = 2
-        const val MATERIAL_SKIN: Byte = 0
-        const val MATERIAL_SHORTS: Byte = 1
-        const val MATERIAL_WAISTBAND: Byte = 2
+        const val VERSION = 3
+        const val SKIN: Byte = 0
+        const val SHORTS: Byte = 1
+        const val EYE: Byte = 2
+        const val HAIR: Byte = 3
+        const val BROW: Byte = 4
+        const val LASH: Byte = 5
         private const val MAGIC = 0x47465441 // "ATFG" read little-endian
 
         fun read(input: InputStream): FigureAsset = parse(ByteBuffer.wrap(input.readBytes()).order(ByteOrder.LITTLE_ENDIAN))
@@ -87,14 +123,19 @@ internal class FigureAsset(
             require(vertexCount in 3..Short.MAX_VALUE) { "bad vertex count $vertexCount" }
             val positions = FloatArray(vertexCount * 3)
             val normals = FloatArray(vertexCount * 3)
+            val uv = FloatArray(vertexCount * 2)
             val joints = IntArray(vertexCount * 4)
             val weights = FloatArray(vertexCount * 4)
             val material = ByteArray(vertexCount)
             val ao = FloatArray(vertexCount)
             val fiber = FloatArray(vertexCount)
+            val flatColor = IntArray(vertexCount)
+            val twin = IntArray(vertexCount)
+            val relax = FloatArray(vertexCount)
             for (v in 0 until vertexCount) {
                 for (k in 0 until 3) positions[v * 3 + k] = b.float
                 for (k in 0 until 3) normals[v * 3 + k] = b.float
+                for (k in 0 until 2) uv[v * 2 + k] = b.float
                 for (k in 0 until 4) {
                     val joint = b.get().toInt() and 0xFF
                     require(joint < boneCount) { "vertex $v uses missing bone $joint" }
@@ -102,17 +143,25 @@ internal class FigureAsset(
                 }
                 for (k in 0 until 4) weights[v * 4 + k] = b.float
                 material[v] = b.get()
+                require(material[v] in SKIN..LASH) { "vertex $v is of unknown material ${material[v]}" }
                 ao[v] = (b.get().toInt() and 0xFF) / 255f
                 fiber[v] = (b.get().toInt() and 0xFF) / 255f
+                repeat(3) { flatColor[v] = (flatColor[v] shl 8) or (b.get().toInt() and 0xFF) }
+                twin[v] = b.short.toInt() and 0xFFFF
+                require(twin[v] <= v && twin[twin[v]] == twin[v]) { "vertex $v has a bad twin ${twin[v]}" }
+                relax[v] = (b.get().toInt() and 0xFF) / 255f
             }
 
-            val indexCount = b.int
-            require(indexCount > 0 && indexCount % 3 == 0) { "bad index count $indexCount" }
-            val indices = ShortArray(indexCount) {
+            val solidCount = b.int
+            val hairCount = b.int
+            fun triangles(count: Int) = ShortArray(count) {
                 val index = b.short
                 require((index.toInt() and 0xFFFF) < vertexCount) { "index $index is past the last vertex" }
                 index
             }
+            require(solidCount > 0 && solidCount % 3 == 0 && hairCount >= 0 && hairCount % 3 == 0) { "bad index counts $solidCount and $hairCount" }
+            val indices = triangles(solidCount)
+            val hairIndices = triangles(hairCount)
 
             val clipCount = b.int
             require(clipCount in 0..64) { "bad clip count $clipCount" }
@@ -131,7 +180,7 @@ internal class FigureAsset(
                 clips[name] = FigureClip(name, fps, frames, pelvis, rotations)
             }
             require(!b.hasRemaining()) { "figure file has ${b.remaining()} unread bytes" }
-            return FigureAsset(bones, positions, normals, joints, weights, material, ao, fiber, indices, clips)
+            return FigureAsset(bones, positions, normals, uv, joints, weights, material, ao, fiber, flatColor, twin, relax, indices, hairIndices, clips)
         }
 
         private fun ByteBuffer.vec3() = Vec3(float, float, float)

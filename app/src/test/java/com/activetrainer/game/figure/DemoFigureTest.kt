@@ -66,7 +66,7 @@ class DemoFigureTest {
 
     @Test
     fun `asset holds a skinned mannequin with weights that sum to one`() {
-        assertEquals(70, asset.bones.size)
+        assertEquals(78, asset.bones.size)
         assertTrue(asset.vertexCount > 5000)
         for (v in 0 until asset.vertexCount) {
             val sum = (0 until 4).sumOf { asset.weights[v * 4 + it].toDouble() }
@@ -74,30 +74,59 @@ class DemoFigureTest {
         }
     }
 
-    @Test
-    fun `rest pose skins every vertex back onto its bind position`() {
-        val globals = FloatArray(skeleton.boneCount * 16)
-        skeleton.globals(skeleton.restPose, globals)
-        val skin = FloatArray(16)
-        for (v in 0 until asset.vertexCount step 7) {
-            val x = asset.positions[v * 3]
-            val y = asset.positions[v * 3 + 1]
-            val z = asset.positions[v * 3 + 2]
-            var px = 0f
-            var py = 0f
-            var pz = 0f
-            for (j in 0 until 4) {
-                val w = asset.weights[v * 4 + j]
-                val b = asset.joints[v * 4 + j]
-                Mat4.multiply(skin, 0, globals, b * 16, asset.bones[b].inverseBind, 0)
-                px += w * (skin[0] * x + skin[4] * y + skin[8] * z + skin[12])
-                py += w * (skin[1] * x + skin[5] * y + skin[9] * z + skin[13])
-                pz += w * (skin[2] * x + skin[6] * y + skin[10] * z + skin[14])
+    /** The globals of a figure standing as it was sculpted: each bone where its inverse bind matrix starts from, turned as one by [turn]. */
+    private fun sculpted(turn: Quat = Quat.IDENTITY, shift: Vec3 = Vec3.ZERO): FloatArray {
+        val out = FloatArray(asset.bones.size * 16)
+        val move = FloatArray(16)
+        Mat4.compose(move, 0, shift, turn, Vec3(1f, 1f, 1f))
+        for ((b, bone) in asset.bones.withIndex()) {
+            val m = bone.inverseBind
+            val back = FloatArray(16)
+            for (r in 0..2) {
+                for (c in 0..2) back[c * 4 + r] = m[r * 4 + c]
+                back[12 + r] = -(m[r * 4] * m[12] + m[r * 4 + 1] * m[13] + m[r * 4 + 2] * m[14])
             }
-            assertEquals("x of $v", x, px, 1e-3f)
-            assertEquals("y of $v", y, py, 1e-3f)
-            assertEquals("z of $v", z, pz, 1e-3f)
+            back[15] = 1f
+            Mat4.multiply(out, b * 16, move, 0, back, 0)
         }
+        return out
+    }
+
+    @Test
+    fun `skin moved as one keeps its sculpted shape`() {
+        val turn = Quat.axisAngle(Vec3(0.3f, 1f, -0.2f), 1.1f)
+        val shift = Vec3(0.4f, -0.2f, 0.7f)
+        val positions = FloatArray(asset.vertexCount * 3)
+        val normals = FloatArray(asset.vertexCount * 3)
+        FigureSkin(asset).skin(sculpted(turn, shift), positions, normals)
+        fun at(a: FloatArray, v: Int) = Vec3(a[v * 3], a[v * 3 + 1], a[v * 3 + 2])
+        for (v in 0 until asset.vertexCount) {
+            val moved = turn.rotate(at(asset.bindPositions, v)) + shift
+            assertEquals("place of $v", 0f, (moved - at(positions, v)).length, 1e-4f)
+            assertEquals("facing of $v", 1f, turn.rotate(at(asset.bindNormals, v)).dot(at(normals, v)), 1e-3f)
+        }
+    }
+
+    @Test
+    fun `a folded elbow keeps its flesh`() {
+        val pose = FigurePose(skeleton.boneCount).also { it.set(skeleton.restPose) }
+        val elbow = skeleton.lowerArm[1]
+        pose.rotations[elbow] = Quat.axisAngle(Vec3(0f, -1f, 0f), Math.toRadians(110.0).toFloat())
+        val globals = FloatArray(skeleton.boneCount * 16)
+        skeleton.globals(pose, globals)
+        val normals = FloatArray(asset.vertexCount * 3)
+        /** The space the skin holds: six times the volume between it and the origin. */
+        fun volume(p: FloatArray): Float {
+            fun at(i: Int) = (asset.indices[i].toInt() and 0xFFFF).let { Vec3(p[it * 3], p[it * 3 + 1], p[it * 3 + 2]) }
+            return (asset.indices.indices step 3).filter { asset.material[asset.indices[it].toInt() and 0xFFFF] == FigureAsset.SKIN }
+                .sumOf { at(it).dot(at(it + 1).cross(at(it + 2))).toDouble() }.toFloat()
+        }
+        fun lost(relax: Boolean): Float {
+            val p = FloatArray(asset.vertexCount * 3)
+            FigureSkin(asset).skin(globals, p, normals, relax)
+            return kotlin.math.abs(volume(p) - volume(asset.positions))
+        }
+        assertTrue("lost ${lost(true)} relaxed, ${lost(false)} pulled", lost(true) < lost(false) * 0.85f)
     }
 
     @Test
@@ -131,8 +160,10 @@ class DemoFigureTest {
                 if (guideLimb.aim != null) continue
                 val end = if (upper in skeleton.upperArm) skeleton.hand else skeleton.foot
                 val endBone = end[if (upper == skeleton.upperArm[0] || upper == skeleton.thigh[0]) 0 else 1]
-                assertSameDirection("$name $limbName upper", guideLimb.start, guideLimb.joint, at(upper), at(lower), guide.view)
-                assertSameDirection("$name $limbName lower", guideLimb.joint, guideLimb.end, at(lower), at(endBone), guide.view)
+                // A bent arm keeps its hand in place as its shoulder rises, which moves the elbow a little.
+                val within = if (upper in skeleton.upperArm) 9.0 else 3.0
+                assertSameDirection("$name $limbName upper", guideLimb.start, guideLimb.joint, at(upper), at(lower), guide.view, within)
+                assertSameDirection("$name $limbName lower", guideLimb.joint, guideLimb.end, at(lower), at(endBone), guide.view, within)
             }
         }
     }
@@ -397,6 +428,7 @@ class DemoFigureTest {
         a: Vec3,
         b: Vec3,
         view: GuideView = GuideView.FRONT,
+        within: Double = 3.0,
     ) {
         val gx = to.x - from.x
         val gy = -(to.y - from.y)
@@ -413,7 +445,7 @@ class DemoFigureTest {
         if (guideLength < 0.12f || modelLength < 0.02f) return
         val cos = ((gx * mx + gy * my) / (guideLength * modelLength)).coerceIn(-1f, 1f)
         val degrees = Math.toDegrees(acos(cos).toDouble())
-        assertTrue("$label is off by ${"%.1f".format(degrees)}°", degrees < 3.0)
+        assertTrue("$label is off by ${"%.1f".format(degrees)}°", degrees < within)
     }
 
     private companion object {

@@ -208,7 +208,7 @@ internal object CareGuides {
     private val legsBehind = LegMotion.stride(-85f, -92f, 163f)
 
     /** The forehead resting on the backs of the hands. */
-    private val underForehead = ArmAim.Along(Vec3(0.90f, -0.14f, 0.42f), Vec3(-0.86f, -0.10f, 0.50f))
+    private val underForehead = ArmAim.Along(Vec3(0.90f, -0.14f, 0.42f), Vec3(-0.86f, -0.115f, 0.50f))
 
     val PRONE_REST = CareMove { body(0f, legsBehind, arm = underForehead, hand = GuideHand.MAT_DOWN, shift = -0.35f) }
 

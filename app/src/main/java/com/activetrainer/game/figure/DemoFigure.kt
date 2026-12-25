@@ -9,6 +9,8 @@ import com.activetrainer.game.motion.HandFrame
 import com.activetrainer.game.motion.MoveDemo
 import com.activetrainer.game.motion.PoseGuide
 import com.activetrainer.settings.FigureAnatomyStyle
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.FutureTask
 
 /**
  * The 3D demo figure shared by every session. Loaded once at start-up; when it cannot load, the
@@ -56,6 +58,9 @@ internal object DemoFigure {
     /** Whether the GPU renderer has been tried; it is set up once, on the drawing thread. */
     private var gpuTried = false
 
+    /** The figure's pictures and shaders, read in the background while the app starts. */
+    private var look: FutureTask<FigureLook>? = null
+
     /** True when the 3D figure is drawn and hand close-ups are on, so a session can make room for one. */
     val showsHands: Boolean get() = renderer != null && enabled && handCloseUp
 
@@ -63,6 +68,7 @@ internal object DemoFigure {
         this.notices = notices
         renderer = try {
             val asset = context.assets.open(ASSET).use { FigureAsset.read(it) }
+            look = FutureTask { FigureLook.read(context.applicationContext.assets) }.also { Thread(it, "figure-look").start() }
             FigureRenderer(FigureSkeleton(asset)).also { effort = MuscleEffort(it.skeleton) }
         } catch (e: Exception) {
             notices.fallback(
@@ -244,16 +250,20 @@ internal object DemoFigure {
         gpuTried = true
         r.onGpuFailure = { e -> reportGpuFallback("draw on the GPU", e) }
         r.gpu = try {
-            FigureGl.create(r.skeleton.asset.indices, r.skeleton.asset.vertexCount).also {
+            FigureGl.create(r.skeleton.asset, checkNotNull(look) { "no pictures were asked for" }.get()).also {
                 android.util.Log.i(NoticeCenter.TAG, "[figure] drawing the 3D figure with OpenGL ES 3")
             }
+        } catch (e: ExecutionException) {
+            reportGpuFallback("read the figure's pictures", e.cause ?: e)
+            null
         } catch (e: RuntimeException) {
             reportGpuFallback("start OpenGL ES 3", e)
             null
         }
+        look = null
     }
 
-    private fun reportGpuFallback(attempted: String, e: RuntimeException) {
+    private fun reportGpuFallback(attempted: String, e: Throwable) {
         notices?.fallback(
             GPU_NOTICE_KEY,
             "Smooth 3D figure is unavailable on this device, so a simpler shading is shown.",

@@ -5,12 +5,22 @@ Licenses were checked on 2026-12-18; check them again before adding media.
 
 ## What the app ships
 
-- **Figure:** the MakeHuman hm08 base mesh (body and eyes) with its game-engine rig, skin weights and the
-  male, lean-muscle and ideal-proportion targets, from [MPFB2](https://github.com/makehumancommunity/mpfb2)
-  `src/mpfb/data`. The assets are CC0 1.0 (the MPFB2 code is GPL, but none of it ships). Copies are in
-  `tools/figure/source/mpfb/`; `blender --background --python tools/figure/build_athlete.py` builds
-  `mannequin.bin` from them: an athletic 1.83 m man in grey clay with black shorts, a 70-bone rig with
-  fingers, and baked ambient occlusion. The builder fits the mesh and arm joints together to a 1.86 m span.
+- **Figure:** the MakeHuman hm08 body with its game-engine rig, skin weights and the male, lean-muscle and
+  ideal-proportion targets, from [MPFB2](https://github.com/makehumancommunity/mpfb2) `src/mpfb/data`. The assets
+  are CC0 1.0 (the MPFB2 code is GPL, but none of it ships). `blender --background --python
+  tools/figure/build_athlete.py` builds `mannequin.bin` from them: an athletic 1.83 m man in cloth shorts, a 78-bone
+  rig with fingers and twist bones in the forearms, upper arms and thighs, and baked ambient occlusion. The body is
+  bound to its bones in the relaxed A-pose it was sculpted in, so hanging and raised arms keep the shape of a real
+  shoulder. The builder fits the mesh and arm joints together to a 1.86 m span.
+- **Skin, hair and eyes:** photographed skin, short hair, eyebrows, eyelashes and eyes from the MakeHuman system
+  assets, and a skin relief and shine map from Mindfront's Aksel skin, all CC0 1.0 (checked 2026-12-25).
+  `uv run --with pillow tools/figure/build_textures.py` packs them into `skin.webp`, `skin_normal.webp` and
+  `parts.webp`. `tools/figure/source/mpfb/README.md` says where each file comes from.
+- **Bending:** [FigureSkin](../app/src/main/java/com/activetrainer/game/figure/FigureSkin.kt) follows the bones and then
+  puts the sculpted relief back on the relaxed surface ("delta mush", Mancewicz et al. 2014), so folded elbows, knees
+  and hips keep their flesh. Dual quaternions were tried and swelled the raised shoulder.
+- **Drawing:** the shaders in `app/src/main/assets/figure/` light the figure: light that spreads under skin, shine from
+  the map, a shadow map for the key light, and see-through hair.
 - **Clips:** `jumping-jacks` from [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app)'s
   `static/assets/human/animations/` at commit `342da14956893dab0d2a4687588c2ce09f423e01`. CC0. Its mannequin
   (`tools/figure/source/mannequin.glb`) supplies the rig the clip is retargeted from. The builder

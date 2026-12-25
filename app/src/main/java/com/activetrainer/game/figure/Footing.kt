@@ -53,7 +53,12 @@ internal object Footing {
 
     /** A relaxed stance turns the toes out a little, a wide one more. */
     private const val TOES_OUT = 9f
+    private const val TOES_APART = 22f
     private const val TOES_WIDE = 28f
+
+    /** Metres between feet that stand under the hips, and that stand well apart. */
+    private const val FEET_CLOSE = 0.30f
+    private const val FEET_APART = 0.75f
 
     /** The share of a move by which the weight has shifted, and when the unloaded foot leaves the floor. */
     private const val SHIFTED_BY = 0.5f
@@ -88,10 +93,13 @@ internal object Footing {
             val low = minOf(ankle[0].y, ankle[1].y)
             val modes = arrayOf(guide.leftFoot, guide.rightFoot)
             for (s in 0..1) out.down[s] = ankle[s].y - low < LIFTED
+            // Feet that stay on the spots of their stance keep its turnout too.
+            val wide = abs(ankle[1].x - ankle[0].x)
+            val stood = home?.let { abs(it.balls[1].x - it.balls[0].x) }?.takeIf { abs(it - wide) < STEP * 1.4f } ?: wide
             for (s in 0..1) {
                 // Only a foot standing behind the other one: the leg that carries a kick keeps its heel down.
                 val behind = out.down[1 - s] && ankle[s].z - ankle[1 - s].z < -HEEL_UP_BEHIND
-                out.feet[s] = if (out.down[s]) planted(s, modes[s], behind) else global(pose, sk.foot[s])
+                out.feet[s] = if (out.down[s]) planted(s, modes[s], behind, stood) else global(pose, sk.foot[s])
                 out.knees[s] = bend(s)
                 out.balls[s] = if (out.down[s]) ankle[s] + out.feet[s].rotate(toBall[s]) else at(sk.ball[s])
             }
@@ -210,8 +218,9 @@ internal object Footing {
         private fun smooth(x: Float) = x.coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
 
         /** The way a planted foot faces, level with the floor unless it stands on its toes. */
-        private fun planted(s: Int, mode: FootPose, behind: Boolean): Quat {
-            val out = (if (mode == FootPose.TURNED_OUT) TOES_WIDE else TOES_OUT) * (if (s == 0) -1f else 1f)
+        private fun planted(s: Int, mode: FootPose, behind: Boolean, apart: Float): Quat {
+            val relaxed = TOES_OUT + (TOES_APART - TOES_OUT) * smooth((apart - FEET_CLOSE) / (FEET_APART - FEET_CLOSE))
+            val out = (if (mode == FootPose.TURNED_OUT) TOES_WIDE else relaxed) * (if (s == 0) -1f else 1f)
             val pitch = when {
                 mode == FootPose.TIPTOE -> TIPTOE
                 mode == FootPose.TUCKED_TOES || behind -> HEEL_UP
@@ -258,8 +267,12 @@ internal object Footing {
             val thighWay = (axis * along + out * aside).normalized()
             val shinWay = (axis * d - thighWay * upper).normalized()
             val parent = global(pose, sk.asset.bones[sk.thigh[s]].parent)
-            val thigh = aim(parent, sk.thigh[s], pose, sk.calf[s], thighWay)
-            val calf = aim(thigh, sk.calf[s], pose, sk.foot[s], shinWay)
+            val thigh = FigurePoser.hinged(aim(parent, sk.thigh[s], sk.calf[s], thighWay), FigurePoser.KNEE_HINGE, thighWay, shinWay, FigurePoser.THIGH_ROLL)
+            val calf = aim(thigh, sk.calf[s], sk.foot[s], shinWay)
+            pose.rotations[sk.thigh[s]] = (parent.conjugate() * thigh).normalized()
+            for (i in 1 until sk.thighChain[s].size) pose.rotations[sk.thighChain[s][i]] = Quat.IDENTITY
+            sk.shareTwist(pose, sk.thighChain[s])
+            pose.rotations[sk.calf[s]] = (thigh.conjugate() * calf).normalized()
             pose.rotations[sk.foot[s]] = (calf.conjugate() * foot).normalized()
             // The toes stay level on the floor under a raised heel; in the air they follow the foot.
             val level = (ball.y - floor).let { 1f - (it / 0.10f).coerceIn(0f, 1f) }
@@ -271,13 +284,10 @@ internal object Footing {
             pose.rotations[sk.ball[s]] = Quat.slerp(toes, flat, level)
         }
 
-        /** Points [bone] at [way], keeping its roll. Returns its new global rotation. */
-        private fun aim(parent: Quat, bone: Int, pose: FigurePose, child: Int, way: Vec3): Quat {
-            val now = (parent * pose.rotations[bone]).normalized()
-            val pointing = now.rotate(sk.asset.bones[child].restTranslation).normalized()
-            val turned = (Quat.fromTo(pointing, way) * now).normalized()
-            pose.rotations[bone] = (parent.conjugate() * turned).normalized()
-            return turned
+        /** The global turn of [bone], hung from [parent], that swings it from its rest straight to [way]. */
+        private fun aim(parent: Quat, bone: Int, child: Int, way: Vec3): Quat {
+            val base = (parent * sk.asset.bones[bone].restRotation).normalized()
+            return (Quat.fromTo(base.rotate(sk.asset.bones[child].restTranslation), way) * base).normalized()
         }
 
         private fun global(pose: FigurePose, bone: Int): Quat {

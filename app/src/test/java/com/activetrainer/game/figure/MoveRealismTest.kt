@@ -23,7 +23,9 @@ class MoveRealismTest {
     private val to = FigurePose(skeleton.boneCount)
     private val pose = FigurePose(skeleton.boneCount)
     private val globals = FloatArray(skeleton.boneCount * 16)
-    private val skin = FloatArray(globals.size)
+    private val skin = FigureSkin(asset)
+    private val positions = FloatArray(asset.vertexCount * 3)
+    private val normals = FloatArray(asset.vertexCount * 3)
     private var before: MuscleEffort? = null
 
     @Before
@@ -52,19 +54,8 @@ class MoveRealismTest {
     )
 
     private fun lowestSkin(): Float {
-        for (i in asset.bones.indices) Mat4.multiply(skin, i * 16, globals, i * 16, asset.bones[i].inverseBind, 0)
-        var lowest = Float.MAX_VALUE
-        for (v in 0 until asset.vertexCount) {
-            var y = 0f
-            for (k in v * 4 until v * 4 + 4) {
-                val w = asset.weights[k]
-                if (w == 0f) continue
-                val m = asset.joints[k] * 16
-                y += w * (skin[m + 1] * asset.positions[v * 3] + skin[m + 5] * asset.positions[v * 3 + 1] + skin[m + 9] * asset.positions[v * 3 + 2] + skin[m + 13])
-            }
-            lowest = minOf(lowest, y)
-        }
-        return lowest
+        skin.skin(globals, positions, normals, relax = false)
+        return (0 until asset.vertexCount).minOf { positions[it * 3 + 1] }
     }
 
     /** The body through one cycle, standing on the floor the way the stage draws it. */

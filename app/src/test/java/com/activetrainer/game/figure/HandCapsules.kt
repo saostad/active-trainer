@@ -36,9 +36,9 @@ internal class HandCapsules(private val skeleton: FigureSkeleton) {
     private val mainBone = IntArray(asset.vertexCount) { v ->
         var best = 0
         for (k in 1 until 4) if (asset.weights[v * 4 + k] > asset.weights[v * 4 + best]) best = k
-        // A forearm capsule spans all three roll bones from elbow to wrist.
+        // A capsule spans all three roll bones of its limb.
         val joint = asset.joints[v * 4 + best]
-        skeleton.forearmChain.firstOrNull { joint in it }?.first() ?: joint
+        (skeleton.forearmChain + skeleton.upperArmChain).firstOrNull { joint in it }?.first() ?: joint
     }
 
     private fun rest(bone: Int) = skeleton.restPosition[bone]
@@ -47,7 +47,7 @@ internal class HandCapsules(private val skeleton: FigureSkeleton) {
 
     /** The median distance from the vertices [bone] carries to the nearest of [segments], in the rest pose. */
     private fun thickness(bone: Int, segments: List<Pair<Int, Int>>): Float {
-        val d = (0 until asset.vertexCount).filter { mainBone[it] == bone }.map { v ->
+        val d = (0 until asset.vertexCount).filter { mainBone[it] == bone && asset.material[it] == FigureAsset.SKIN && asset.twin[it] == it }.map { v ->
             segments.minOf { (a, b) -> pointToSegment(vertex(v), rest(a), rest(b)) }
         }.sorted()
         return d[d.size / 2]
@@ -58,7 +58,7 @@ internal class HandCapsules(private val skeleton: FigureSkeleton) {
         val start = rest(a)
         val along = rest(b) - start
         val lengthSq = along.dot(along)
-        val d = (0 until asset.vertexCount).filter { mainBone[it] == bone }.mapNotNull { v ->
+        val d = (0 until asset.vertexCount).filter { mainBone[it] == bone && asset.material[it] == FigureAsset.SKIN && asset.twin[it] == it }.mapNotNull { v ->
             val t = (vertex(v) - start).dot(along) / lengthSq
             if (t < t0 || t > t1) null else pointToSegment(vertex(v), start + along * t0, start + along * t1)
         }.sorted()

@@ -8,7 +8,7 @@ Legacy ATFG v1 only. For the current app run build_athlete.py in Blender.
 Usage: uv run tools/figure/build_figure.py
 Reads tools/figure/source/mannequin.glb and tools/figure/source/clips/*.glb
 (clips decoded from meshopt first: `npx @gltf-transform/cli copy in.glb out.glb`).
-Writes build/figure/legacy-mannequin.bin. The app now reads ATFG v2.
+Writes build/figure/legacy-mannequin.bin. The app now reads ATFG v3.
 """
 
 import io

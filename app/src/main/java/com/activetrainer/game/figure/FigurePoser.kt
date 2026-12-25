@@ -61,10 +61,31 @@ internal class FigureSkeleton(val asset: FigureAsset) {
     val clavicle = intArrayOf(asset.bone("clavicle_r"), asset.bone("clavicle_l"))
     val upperArm = intArrayOf(asset.bone("upperarm_r"), asset.bone("upperarm_l"))
     val lowerArm = intArrayOf(asset.bone("lowerarm_r"), asset.bone("lowerarm_l"))
-    val forearmChain = Array(2) { side ->
+
+    /** Each limb bone is cut into lengths, from its joint down, that share the turn about its own axis as skin does. */
+    val forearmChain = twistChain("lowerarm")
+    val upperArmChain = twistChain("upperarm")
+    val thighChain = twistChain("thigh")
+    private val twistChains = (forearmChain + upperArmChain + thighChain).toList()
+
+    private fun twistChain(name: String) = Array(2) { side ->
         val suffix = if (side == 0) "r" else "l"
-        intArrayOf(lowerArm[side], asset.bone("lowerarm_twist1_$suffix"), asset.bone("lowerarm_twist2_$suffix"))
+        intArrayOf(asset.bone("${name}_$suffix"), asset.bone("${name}_twist1_$suffix"), asset.bone("${name}_twist2_$suffix"))
     }
+
+    /** Spreads the turn of every limb bone in [pose] about its own length evenly along it. The next joint stays as it was. */
+    fun shareTwist(pose: FigurePose) = twistChains.forEach { shareTwist(pose, it) }
+
+    fun shareTwist(pose: FigurePose, chain: IntArray) {
+        val turn = chain.fold(Quat.IDENTITY) { q, b -> q * pose.rotations[b] }.normalized()
+        val axis = asset.bones[chain[1]].restTranslation.normalized()
+        val projection = axis * (turn.x * axis.x + turn.y * axis.y + turn.z * axis.z)
+        val share = Quat(projection.x, projection.y, projection.z, turn.w).normalized().fraction(1f / chain.size)
+        // Two shares taken off the end leave the first length its own.
+        pose.rotations[chain[0]] = (turn * (share * share).conjugate()).normalized()
+        for (i in 1 until chain.size) pose.rotations[chain[i]] = share
+    }
+
     val hand = intArrayOf(asset.bone("hand_r"), asset.bone("hand_l"))
     val thigh = intArrayOf(asset.bone("thigh_r"), asset.bone("thigh_l"))
     val calf = intArrayOf(asset.bone("calf_r"), asset.bone("calf_l"))
@@ -112,6 +133,9 @@ internal class FigureSkeleton(val asset: FigureAsset) {
         }
         restRotation = rotations
     }
+
+    val upperArmLength: Float = (restPosition[lowerArm[0]] - restPosition[upperArm[0]]).length
+    val forearmLength: Float = (restPosition[hand[0]] - restPosition[lowerArm[0]]).length
 
     private fun mid(a: Vec3, b: Vec3) = (a + b) * 0.5f
 
@@ -255,7 +279,8 @@ internal object FigurePoser {
                 g[o + 2] * l.x + g[o + 6] * l.y + g[o + 10] * l.z,
             )
         }
-        val ways = Array(2) { s ->
+        // Each arm's way to its hold: from where its shoulder is, and, for how the hand lies on it, from where the shoulder was.
+        fun ways(risen: Boolean) = Array(2) { s ->
             val hold = holds[s] ?: return@Array null
             val outward = if (s == 0) -1f else 1f
             val offset = Vec3(hold.offset.x * outward, hold.offset.y, hold.offset.z)
@@ -267,9 +292,12 @@ internal object FigurePoser {
                 Hold.OTHER_FOOT -> at(skeleton.ball[1 - s]) + offset
                 Hold.HIPS -> at(skeleton.pelvis) + offset
             }
-            val shoulder = at(skeleton.upperArm[s])
-            val upper = (at(skeleton.lowerArm[s]) - shoulder).length
-            val lower = (at(skeleton.hand[s]) - at(skeleton.lowerArm[s])).length
+            val shoulder = if (risen) at(skeleton.upperArm[s]) else {
+                val square = poseClavicle(Quat.IDENTITY, Quat.IDENTITY, skeleton, s, guide.shoulderLift)
+                at(skeleton.clavicle[s]) + turned(skeleton.spine.last(), square.rotate(skeleton.asset.bones[skeleton.upperArm[s]].restTranslation))
+            }
+            val upper = skeleton.upperArmLength
+            val lower = skeleton.forearmLength
             val axis = (hand - shoulder).normalized()
             val d = (hand - shoulder).length.coerceIn(kotlin.math.abs(upper - lower) + 0.02f, (upper + lower) * 0.998f)
             val pole = turned(skeleton.spine.last(), Vec3(hold.elbow.x * outward, hold.elbow.y, hold.elbow.z))
@@ -279,8 +307,8 @@ internal object FigurePoser {
             ArmAim.Along(way, (axis * d - way * upper).normalized())
         }
         val held = FigurePose(skeleton.boneCount)
-        solve(skeleton, guide, held, ways)
-        for (s in 0..1) if (ways[s] != null) for (bone in skeleton.armBones[s]) pose.rotations[bone] = held.rotations[bone]
+        solve(skeleton, guide, held, HeldArms(ways(risen = true), ways(risen = false), pose))
+        for (s in 0..1) if (holds[s] != null) for (bone in skeleton.armBones[s]) pose.rotations[bone] = held.rotations[bone]
     }
 
     /** The pose [t] of the way from [from] to [to]; [a] and [b] are scratch. */
@@ -303,11 +331,11 @@ internal object FigurePoser {
         }
         val bend = 1f - (1f - up) * (1f - up)
         val turn = up * up
-        fun along(bone: Int, share: Float) {
-            out.rotations[bone] = Quat.slerp(a.rotations[bone], b.rotations[bone], if (from.hangs) share else 1f - share)
+        fun along(chain: IntArray, share: Float) {
+            for (bone in chain) out.rotations[bone] = Quat.slerp(a.rotations[bone], b.rotations[bone], if (from.hangs) share else 1f - share)
         }
-        along(skeleton.upperArm[s], turn)
-        along(skeleton.lowerArm[s], bend)
+        along(skeleton.upperArmChain[s], turn)
+        along(skeleton.forearmChain[s], bend)
     }
 
     private val GuideLimb.hangs get() = joint.y - start.y > 0.35f && end.y - joint.y > 0.35f
@@ -318,8 +346,14 @@ internal object FigurePoser {
     /** The limbs of [guide] around its hips, as drawn. */
     fun solve(skeleton: FigureSkeleton, guide: PoseGuide, out: FigurePose) = solve(skeleton, guide, out, null)
 
-    /** [ways] gives an arm's true directions in the figure's own space, by side. */
-    private fun solve(skeleton: FigureSkeleton, guide: PoseGuide, out: FigurePose, ways: Array<ArmAim.Along?>?) {
+    /**
+     * The arms that hold something: their true directions in the figure's own space, by side, from the shoulders of
+     * [pose]; and the directions they would have from square shoulders, which say how the hand lies.
+     */
+    private class HeldArms(val ways: Array<ArmAim.Along?>, val square: Array<ArmAim.Along?>, val pose: FigurePose)
+
+    private fun solve(skeleton: FigureSkeleton, guide: PoseGuide, out: FigurePose, held: HeldArms?) {
+        val ways = held?.ways
         val bones = skeleton.asset.bones
         val view = guide.view
         fun aim(dx: Float, dy: Float, flatLength: Float, forward: Float) = when (view) {
@@ -397,13 +431,21 @@ internal object FigurePoser {
 
         val hands = arrayOf(guide.leftHand, guide.rightHand)
         val feet = arrayOf(guide.leftFoot, guide.rightFoot)
+        // Where each forearm pointed before its shoulder moved: the hand keeps facing the way it did then.
+        val upperWas = Array(2) { held?.square?.get(it)?.upper ?: targets[skeleton.upperArm[it]]!! }
+        val forearmWas = Array(2) { held?.square?.get(it)?.lower ?: targets[skeleton.lowerArm[it]]!! }
+        val placed = placedHands(skeleton, guide, targets)
+        // Without a palm of its own, a hand faces where a plain swing of the arm turns it.
+        val palms = Array(2) { hands[it]?.palm }
         val curlAxes = Array(2) { arrayOfNulls<Vec3>(5) }
         val global = arrayOfNulls<Quat>(bones.size)
         val trunkAxis = trunk.normalized()
         for (b in skeleton.order) {
             val parent = bones[b].parent
             val parentRotation = if (parent < 0) Quat.IDENTITY else global[parent]!!
-            val base = (parentRotation * bones[b].restRotation).normalized()
+            val wrist = skeleton.hand.indexOf(b)
+            val straight = (parentRotation * bones[b].restRotation).normalized()
+            val base = if (wrist < 0) straight else (Quat.fromTo(targets[skeleton.lowerArm[wrist]]!!, forearmWas[wrist]) * straight).normalized()
             val target = targets[b]
             val role = skeleton.fingerRole[b]
             val spineIdx = skeleton.spine.indexOf(b)
@@ -425,14 +467,25 @@ internal object FigurePoser {
                 }
                 b == skeleton.clavicle[0] || b == skeleton.clavicle[1] -> {
                     val side = if (b == skeleton.clavicle[0]) 0 else 1
-                    poseClavicle(base, global[skeleton.spine.last()]!!, skeleton, side, guide.shoulderLift)
+                    val unmoved = poseClavicle(base, global[skeleton.spine.last()]!!, skeleton, side, guide.shoulderLift)
+                    if (palms[side] == null) {
+                        palms[side] = swungPalm(skeleton, side, unmoved, upperWas[side], forearmWas[side])
+                    }
+                    if (ways?.get(side) != null) (parentRotation * held.pose.rotations[b]).normalized()
+                    else shoulderRhythm(unmoved, global[skeleton.spine.last()]!!, skeleton, side, targets, placed[side])
                 }
                 target != null -> {
                     val pointing = base.rotate(bones[skeleton.childOf(b)].restTranslation)
                     val aimed = (Quat.fromTo(pointing, target) * base).normalized()
-                    val side = skeleton.lowerArm.indexOf(b)
-                    val palm = if (side >= 0) hands[side]?.palm else null
-                    if (palm == null) aimed else twist(aimed, skeleton.forearmPalm[side], target.normalized(), palm.normalized())
+                    val forearm = skeleton.lowerArm.indexOf(b)
+                    val upperArm = skeleton.upperArm.indexOf(b)
+                    val thigh = skeleton.thigh.indexOf(b)
+                    when {
+                        forearm >= 0 -> twist(aimed, skeleton.forearmPalm[forearm], target.normalized(), palms[forearm]!!.normalized())
+                        upperArm >= 0 -> turnUpperArm(aimed, skeleton, upperArm, target, targets[skeleton.lowerArm[upperArm]]!!, palms[upperArm]!!)
+                        thigh >= 0 -> hinged(aimed, KNEE_HINGE, target, targets[skeleton.calf[thigh]]!!, THIGH_ROLL)
+                        else -> aimed
+                    }
                 }
                 b == skeleton.hand[0] && hands[0] != null -> bendWrist(base, skeleton, 0, hands[0]!!)
                 b == skeleton.hand[1] && hands[1] != null -> bendWrist(base, skeleton, 1, hands[1]!!)
@@ -461,18 +514,8 @@ internal object FigurePoser {
             global[b] = rotation
             out.rotations[b] = (parentRotation.conjugate() * rotation).normalized()
         }
-        // The solve above needs the full palm orientation at the wrist. Split off
-        // only the axial twist afterwards. All three offsets lie on the same
-        // axis, so wrist position, palm orientation and finger contacts stay put.
-        for (chain in skeleton.forearmChain) {
-            val turn = out.rotations[chain[0]]
-            val axis = bones[chain[1]].restTranslation.normalized()
-            val projection = axis * (turn.x * axis.x + turn.y * axis.y + turn.z * axis.z)
-            val twist = Quat(projection.x, projection.y, projection.z, turn.w).normalized()
-            val share = twist.fraction(1f / chain.size)
-            out.rotations[chain[0]] = (turn * twist.conjugate() * share).normalized()
-            for (i in 1 until chain.size) out.rotations[chain[i]] = share
-        }
+        // The solve above puts each limb bone's whole turn at its joint. Spread along the bone, every joint after it stays put.
+        skeleton.shareTwist(out)
         out.pelvis = bones[skeleton.pelvis].restTranslation
         if (motion != null) out.pelvis += Vec3(motion.shift, 0f, motion.depth)
         out.clearance = motion?.clearance ?: 0f
@@ -545,21 +588,147 @@ internal object FigurePoser {
         return (Quat.axisAngle(forward, radians(liftDegrees * sign)) * base).normalized()
     }
 
+    /**
+     * A raised or reaching arm takes its shoulder with it: past the first stretch of the lift the collarbone rises about
+     * a third as fast as the arm, and it swings forward or back with it. An arm that props the body up off the floor
+     * leaves it square. The arm keeps its direction, unless its hand has to stay where it was ([placed], 0..1): then it is
+     * solved again in [targets].
+     */
+    private fun shoulderRhythm(clavicle: Quat, chest: Quat, skeleton: FigureSkeleton, side: Int, targets: HashMap<Int, Vec3>, placed: Float): Quat {
+        val upper = targets[skeleton.upperArm[side]]!!.normalized()
+        val lower = targets[skeleton.lowerArm[side]]!!.normalized()
+        val seen = chest.conjugate().rotate(upper)
+        val raised = Math.toDegrees(acos((-seen.y).coerceIn(-1f, 1f).toDouble())).toFloat()
+        val free = 1f - smooth((-upper.y - 0.5f) / 0.35f)
+        val lift = SHOULDER_RISE * free * smooth((raised - SHOULDER_RISES_FROM) / (180f - SHOULDER_RISES_FROM))
+        val swing = seen.z * free * (if (seen.z > 0f) SHOULDER_FORWARD else SHOULDER_BACK)
+        val outward = if (side == 0) -1f else 1f
+        val turn = Quat.axisAngle(chest.rotate(Vec3(0f, 0f, 1f)), radians(lift * outward)) *
+            Quat.axisAngle(chest.rotate(Vec3(0f, 1f, 0f)), radians(-swing * outward))
+        val moved = (turn * clavicle).normalized()
+
+        val hold = placed * smooth((bendDegrees(upper, lower) - STRAIGHT_ARM) / (BENT_ARM - STRAIGHT_ARM))
+        if (hold == 0f) return moved
+        val arm = skeleton.asset.bones[skeleton.upperArm[side]].restTranslation
+        val shift = (moved.rotate(arm) - clavicle.rotate(arm)) * hold
+        val a = skeleton.upperArmLength
+        val b = skeleton.forearmLength
+        val hand = upper * a + lower * b - shift
+        val d = hand.length.coerceIn(kotlin.math.abs(a - b) + 0.02f, (a + b) * 0.9995f)
+        val axis = hand.normalized()
+        val aside = upper - axis * upper.dot(axis)
+        if (aside.length < 1e-3f) return moved
+        val along = (a * a + d * d - b * b) / (2f * d)
+        val way = (axis * along + aside.normalized() * sqrt((a * a - along * along).coerceAtLeast(0f))).normalized()
+        targets[skeleton.upperArm[side]] = way
+        targets[skeleton.lowerArm[side]] = (axis * d - way * a).normalized()
+        return moved
+    }
+
+    /** How much each hand has to stay where the pose puts it, 0..1: one aimed at something does, and two that meet do. */
+    private fun placedHands(skeleton: FigureSkeleton, guide: PoseGuide, targets: Map<Int, Vec3>): FloatArray {
+        fun reach(side: Int) = skeleton.restPosition[skeleton.upperArm[side]] +
+            targets[skeleton.upperArm[side]]!!.normalized() * skeleton.upperArmLength + targets[skeleton.lowerArm[side]]!!.normalized() * skeleton.forearmLength
+        val meet = smooth((HANDS_APART - (reach(0) - reach(1)).length) / (HANDS_APART - HANDS_MEET))
+        return FloatArray(2) { if ((if (it == 0) guide.leftArm else guide.rightArm).aim != null) 1f else meet }
+    }
+
+    /** Which way the palm faces when the arm only swings into place, with no roll at the shoulder or the elbow. */
+    private fun swungPalm(skeleton: FigureSkeleton, side: Int, shoulder: Quat, upper: Vec3, lower: Vec3): Vec3 {
+        val bones = skeleton.asset.bones
+        fun swing(base: Quat, bone: Int, way: Vec3) = (Quat.fromTo(base.rotate(bones[skeleton.childOf(bone)].restTranslation), way) * base).normalized()
+        val arm = swing((shoulder * bones[skeleton.upperArm[side]].restRotation).normalized(), skeleton.upperArm[side], upper)
+        return swing((arm * bones[skeleton.lowerArm[side]].restRotation).normalized(), skeleton.lowerArm[side], lower).rotate(skeleton.forearmPalm[side])
+    }
+
+    /**
+     * Rolls the upper arm about its length so its elbow folds the way an elbow does. A straight arm has no such side:
+     * there the shoulder takes a share of the turn its palm asks of the forearm.
+     */
+    private fun turnUpperArm(aimed: Quat, skeleton: FigureSkeleton, side: Int, upper: Vec3, lower: Vec3, palm: Vec3): Quat {
+        val rolled = hinged(aimed, Vec3(0f, if (side == 0) 1f else -1f, 0f), upper, lower, ARM_ROLL)
+        val straight = 1f - foldOf(upper, lower)
+        if (straight == 0f) return rolled
+        val along = lower.normalized()
+        val forearm = (Quat.fromTo(rolled.rotate(skeleton.asset.bones[skeleton.childOf(skeleton.lowerArm[side])].restTranslation), along) * rolled).normalized()
+        val roll = rollTo(forearm, skeleton.forearmPalm[side], along, palm.normalized()) ?: return rolled
+        return (Quat.axisAngle(upper, roll * PALM_FROM_SHOULDER * straight) * rolled).normalized()
+    }
+
+    /**
+     * Rolls a limb's upper bone [rotation] about its length [upper] until its [hinge], in the bone's own frame, squarely
+     * crosses the fold between it and [lower]; by at most [limit] degrees, and less the straighter the limb.
+     */
+    fun hinged(rotation: Quat, hinge: Vec3, upper: Vec3, lower: Vec3, limit: Float): Quat {
+        val fold = foldOf(upper, lower)
+        if (fold == 0f) return rotation
+        val axis = upper.normalized()
+        val across = axis.cross(lower.normalized())
+        val roll = rollTo(rotation, hinge, axis, across.normalized()) ?: return rotation
+        return (Quat.axisAngle(axis, roll.coerceIn(radians(-limit), radians(limit)) * fold) * rotation).normalized()
+    }
+
+    /** How surely a limb is folded, 0..1: a nearly straight one gives no side its joint must face. */
+    private fun foldOf(upper: Vec3, lower: Vec3): Float {
+        val bend = bendDegrees(upper.normalized(), lower.normalized())
+        // Folded right back on itself, it gives none either.
+        return smooth((bend - FOLDS_FROM) / (FOLDS_BY - FOLDS_FROM)) * smooth((180f - bend) / 6f)
+    }
+
+    private fun bendDegrees(upper: Vec3, lower: Vec3) = Math.toDegrees(atan2(upper.cross(lower).length, upper.dot(lower)).toDouble()).toFloat()
+
+    private fun smooth(x: Float) = x.coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
+
+    /** Which way the inside of a knee's hinge lies in the thigh's frame. */
+    val KNEE_HINGE = Vec3(1f, 0f, 0f)
+
+    /** Degrees a thigh rolls in its hip, and an upper arm in its shoulder, from where a plain swing leaves it. */
+    const val THIGH_ROLL = 95f
+    private const val ARM_ROLL = 110f
+
+    /** Degrees of bend from which a knee or elbow starts to say which way it faces, and by which it has. */
+    private const val FOLDS_FROM = 6f
+    private const val FOLDS_BY = 32f
+
+    /** Degrees of bend under which an arm counts as straight, and over which its hand holds its place. */
+    private const val STRAIGHT_ARM = 25f
+    private const val BENT_ARM = 60f
+
+    /** Metres between two hands that are apart, and that meet. */
+    private const val HANDS_APART = 0.40f
+    private const val HANDS_MEET = 0.18f
+
+    /** The share of a palm's turn that a straight arm takes from the shoulder. */
+    private const val PALM_FROM_SHOULDER = 0.35f
+
+    /** Degrees the collarbone rises for an arm straight up, and the arm's angle from hanging where it begins to. */
+    private const val SHOULDER_RISE = 34f
+    private const val SHOULDER_RISES_FROM = 40f
+
+    /** Degrees it swings for an arm straight ahead, and straight back. */
+    private const val SHOULDER_FORWARD = 13f
+    private const val SHOULDER_BACK = 9f
+
     /** Poses one foot (ankle pitch and turnout) for [mode]. */
     private fun poseFoot(base: Quat, skeleton: FigureSkeleton, side: Int, mode: FootPose, flat: Float): Quat {
         val rest = skeleton.restRotation[skeleton.foot[side]]
         val footDelta = (base * rest.conjugate()).normalized()
         val footRight = footDelta.rotate(Vec3(1f, 0f, 0f))
+        // A foot on the floor points the way its knee does, as far as an ankle allows.
+        val ahead = footDelta.rotate(Vec3(0f, 0f, 1f))
+        val outward = if (side == 0) -1f else 1f
+        val heading = Math.toDegrees(atan2(ahead.x * outward, ahead.z).toDouble()).toFloat().coerceIn(-10f, 40f)
+        val level = (Quat.axisAngle(Vec3(0f, 1f, 0f), radians(heading * outward)) * rest).normalized()
         return when (mode) {
             FootPose.AUTO -> {
                 if (flat > 0.01f) {
-                    Quat.slerp(base, rest, flat)
+                    Quat.slerp(base, level, flat)
                 } else {
                     // Horizontal or lifted leg: relax the ankle slightly (~18 deg plantarflexion) instead of a rigid 90-deg boot.
                     (Quat.axisAngle(footRight, radians(18f)) * base).normalized()
                 }
             }
-            FootPose.FLAT -> rest
+            FootPose.FLAT -> level
             FootPose.POINTED -> (Quat.axisAngle(footRight, radians(42f)) * base).normalized()
             FootPose.TUCKED_TOES -> (Quat.axisAngle(footRight, radians(-28f)) * base).normalized()
             FootPose.TIPTOE -> (Quat.axisAngle(Vec3(1f, 0f, 0f), radians(40f)) * rest).normalized()
@@ -595,12 +764,17 @@ internal object FigurePoser {
      * close to [palm] as the forearm allows. A palm facing along the forearm leaves the turn as it is.
      */
     private fun twist(rotation: Quat, palmLocal: Vec3, axis: Vec3, palm: Vec3): Quat {
-        val current = rotation.rotate(palmLocal)
+        val roll = rollTo(rotation, palmLocal, axis, palm) ?: return rotation
+        return (Quat.axisAngle(axis, roll) * rotation).normalized()
+    }
+
+    /** The turn about [axis], in radians, that brings [local] of a bone at [rotation] closest to [toward]; null when either lies along the axis. */
+    private fun rollTo(rotation: Quat, local: Vec3, axis: Vec3, toward: Vec3): Float? {
+        val current = rotation.rotate(local)
         val from = current - axis * current.dot(axis)
-        val to = palm - axis * palm.dot(axis)
-        if (from.length < 0.2f || to.length < 0.2f) return rotation
-        val angle = atan2(axis.dot(from.cross(to)), from.dot(to))
-        return (Quat.axisAngle(axis, angle) * rotation).normalized()
+        val to = toward - axis * toward.dot(axis)
+        if (from.length < 0.2f || to.length < 0.2f) return null
+        return atan2(axis.dot(from.cross(to)), from.dot(to))
     }
 
     /**
@@ -688,6 +862,7 @@ internal object FigurePoser {
             clip.pelvis[p0 + 1] + (clip.pelvis[p1 + 1] - clip.pelvis[p0 + 1]) * t,
             clip.pelvis[p0 + 2] + (clip.pelvis[p1 + 2] - clip.pelvis[p0 + 2]) * t,
         )
+        skeleton.shareTwist(out)
     }
 
     private fun FigureClip.rotation(frame: Int, bone: Int, boneCount: Int): Quat {

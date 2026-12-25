@@ -36,6 +36,7 @@ internal class HandView(skeleton: FigureSkeleton, camera: HandCamera) {
 internal class HandLens(private val cx: Float, private val cy: Float, private val ox: Float, private val oy: Float, val scale: Float) {
     fun x(viewX: Float) = cx + (viewX - ox) * scale
     fun y(viewY: Float) = cy - (viewY - oy) * scale
+    val gl: FigureGl.Lens get() = FigureGl.Lens(cx - ox * scale, cy + oy * scale, scale)
 }
 
 /** The part of the view, in camera-space metres, that every pose of a hand demonstration stays inside. */
@@ -114,7 +115,7 @@ internal class HandTable(private val skeleton: FigureSkeleton) {
     }
 
     /** One frame's table top at [height]. */
-    class Top(val height: Float, val prop: FigureGl.Prop) {
+    class Top(val height: Float, val prop: FigureGl.Prop, private val lens: HandLens) {
         /** The table without the GPU: flat shaded triangles under the hands. */
         fun draw(canvas: Canvas, paint: Paint) {
             val v = prop.vertices
@@ -124,10 +125,11 @@ internal class HandTable(private val skeleton: FigureSkeleton) {
             val colors = IntArray(n * 2)
             for (i in 0 until n) {
                 val o = i * FigureGl.FLOATS_PER_VERTEX
-                points[i * 2] = v[o]
-                points[i * 2 + 1] = v[o + 1]
-                val light = v[o + AO] * FLAT_LIGHT * 255f
-                colors[i] = Color.rgb((v[o + RED] * light).toInt(), (v[o + RED + 1] * light).toInt(), (v[o + RED + 2] * light).toInt())
+                points[i * 2] = lens.x(v[o])
+                points[i * 2 + 1] = lens.y(v[o + 1])
+                val light = v[o + FigureGl.OPEN] * FLAT_LIGHT * 255f
+                val red = o + FigureGl.TINT
+                colors[i] = Color.rgb((v[red] * light).toInt(), (v[red + 1] * light).toInt(), (v[red + 2] * light).toInt())
             }
             canvas.drawVertices(Canvas.VertexMode.TRIANGLES, points.size, points, 0, null, 0, colors, 0, prop.indices, 0, prop.indices.size, paint)
         }
@@ -144,7 +146,6 @@ internal class HandTable(private val skeleton: FigureSkeleton) {
             val elbow = Mat4.translation(globals, skeleton.lowerArm[side] * 16)
             for (i in 0..FOREARM_STEPS) casters += wrist + (elbow - wrist) * (i.toFloat() / FOREARM_STEPS)
         }
-        var o = 0
         for (r in 0 until ROWS) for (c in 0 until COLUMNS) {
             val p = Vec3(
                 -HALF_WIDTH + 2f * HALF_WIDTH * c / (COLUMNS - 1),
@@ -161,19 +162,11 @@ internal class HandTable(private val skeleton: FigureSkeleton) {
                 if (d2 < 1f) light *= 1f - SHADOW_DEPTH * (1f - d2) * (1f - d2) * (SHADOW_REACH / reach)
             }
             val seen = view.place(p)
-            vertices[o++] = lens.x(seen.x)
-            vertices[o++] = lens.y(seen.y)
-            vertices[o++] = seen.z
-            vertices[o++] = up.x
-            vertices[o++] = up.y
-            vertices[o++] = up.z
-            for (channel in COLOR) vertices[o++] = channel
-            vertices[o++] = 0f
-            vertices[o++] = 0f
-            vertices[o++] = 0f
-            vertices[o++] = light
+            val o = (r * COLUMNS + c) * FigureGl.FLOATS_PER_VERTEX
+            floatArrayOf(seen.x, seen.y, seen.z, up.x, up.y, up.z, 0f, 0f, COLOR[0], COLOR[1], COLOR[2], 0f, light, 0f, FigureGl.PLAIN)
+                .copyInto(vertices, o)
         }
-        return Top(height, FigureGl.Prop(vertices, indices))
+        return Top(height, FigureGl.Prop(vertices, indices), lens)
     }
 
     private companion object {
@@ -193,9 +186,6 @@ internal class HandTable(private val skeleton: FigureSkeleton) {
         /** Warm grey, a little darker than the hands so they stand out. */
         val COLOR = floatArrayOf(0.36f, 0.33f, 0.31f)
 
-        /** Offsets of the colour and the light in a vertex. */
-        const val RED = 6
-        const val AO = 12
         const val FLAT_LIGHT = 0.95f
     }
 }

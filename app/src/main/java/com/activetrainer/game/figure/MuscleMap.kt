@@ -171,11 +171,13 @@ internal class FigureMuscleWeights(asset: FigureAsset) {
                 if (w > weights[i]) weights[i] = w
             }
         }
-        soften(asset.indices)
+        // Vertices split for the picture soften as one, so no edge shows along its seams.
+        soften(IntArray(asset.indices.size) { asset.twin[asset.indices[it].toInt() and 0xFFFF] })
+        for (m in 0 until muscleCount) for (v in 0 until vertexCount) weights[m * vertexCount + v] = weights[m * vertexCount + asset.twin[v]]
     }
 
     /** Averages each weight with its mesh neighbours a few times, so no highlight shows a stepped edge. */
-    private fun soften(indices: ShortArray) {
+    private fun soften(indices: IntArray) {
         val sum = FloatArray(vertexCount)
         val count = IntArray(vertexCount)
         for (pass in 0 until SOFTEN_PASSES) {
@@ -185,9 +187,9 @@ internal class FigureMuscleWeights(asset: FigureAsset) {
                 count.fill(0)
                 var t = 0
                 while (t + 2 < indices.size) {
-                    val a = indices[t].toInt() and 0xFFFF
-                    val b = indices[t + 1].toInt() and 0xFFFF
-                    val c = indices[t + 2].toInt() and 0xFFFF
+                    val a = indices[t]
+                    val b = indices[t + 1]
+                    val c = indices[t + 2]
                     val wa = weights[base + a]
                     val wb = weights[base + b]
                     val wc = weights[base + c]

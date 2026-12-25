@@ -5,8 +5,11 @@ import json
 import struct
 from pathlib import Path
 
+from athlete_parts import BROW, EYE, HAIR, LASH, SHORTS, SKIN
+
 ROOT = Path(__file__).resolve().parents[2]
 MODEL = ROOT / "app/src/main/assets/figure/mannequin.bin"
+PICTURES = MODEL.parent
 MOTIONS = ROOT / "app/build/figure/motions.bin"
 LIBRARY = ROOT / "models/athlete.glb"
 
@@ -44,8 +47,8 @@ class Library:
         return len(self.doc["accessors"]) - 1
 
     def mesh(self, stream):
-        if read(stream, "<4sI") != (b"ATFG", 2):
-            raise ValueError("Expected an ATFG v2 mannequin")
+        if read(stream, "<4sI") != (b"ATFG", 3):
+            raise ValueError("Expected an ATFG v3 mannequin")
         count, = read(stream, "<I")
         nodes = self.doc["nodes"]
         parents, inverse = [], []
@@ -63,22 +66,52 @@ class Library:
                                   inverseBindMatrices=self.accessor(inverse, "MAT4"))]
         self.doc["scenes"] = [dict(nodes=[root, count])]
         nodes.append(dict(name="Athlete", mesh=0, skin=0))
-        vertices = [read(stream, "<6f4B4f3B") for _ in range(read(stream, "<I")[0])]
-        # Linear vertex colors preserve the clothing and baked occlusion without external textures.
-        colors = [(0.57, 0.59, 0.62), (0.022, 0.026, 0.036), (0.07, 0.08, 0.11)]
+        vertices = [read(stream, "<8f4B4f3B3BHB") for _ in range(read(stream, "<I")[0])]
+        material = [v[16] for v in vertices]
         attrs = {
             "POSITION": self.accessor((v[:3] for v in vertices), "VEC3", bounds=True),
             "NORMAL": self.accessor((v[3:6] for v in vertices), "VEC3"),
-            "JOINTS_0": self.accessor((tuple(j if w else 0 for j, w in zip(v[6:10], v[10:14])) for v in vertices), "VEC4", 5121),
-            "WEIGHTS_0": self.accessor((v[10:14] for v in vertices), "VEC4"),
-            "COLOR_0": self.accessor((tuple(c * v[15] / 255 for c in colors[v[14]]) for v in vertices), "VEC3"),
+            # glTF counts a picture's rows from the top.
+            "TEXCOORD_0": self.accessor(((v[6], 1 - v[7]) for v in vertices), "VEC2"),
+            "JOINTS_0": self.accessor((tuple(j if w else 0 for j, w in zip(v[8:12], v[12:16])) for v in vertices), "VEC4", 5121),
+            "WEIGHTS_0": self.accessor((v[12:16] for v in vertices), "VEC4"),
         }
-        indices = self.accessor((read(stream, "<H") for _ in range(read(stream, "<I")[0])), "SCALAR", 5123)
         for index in attrs.values():
             self.doc["bufferViews"][self.doc["accessors"][index]["bufferView"]]["target"] = 34962
-        self.doc["bufferViews"][self.doc["accessors"][indices]["bufferView"]]["target"] = 34963
-        self.doc["materials"] = [dict(name="Studio", pbrMetallicRoughness=dict(metallicFactor=0, roughnessFactor=0.78))]
-        self.doc["meshes"] = [dict(primitives=[dict(attributes=attrs, indices=indices, material=0)])]
+        solid, hair = read(stream, "<2I")
+        corners = read(stream, f"<{solid + hair}H")
+        triangles = [corners[i:i + 3] for i in range(0, len(corners), 3)]
+        for name in ("skin", "parts"):
+            self.picture(PICTURES / f"{name}.webp")
+
+        def look(name, factors, picture=None, **more):
+            pbr = dict(metallicFactor=0, **factors)
+            if picture is not None:
+                pbr["baseColorTexture"] = dict(index=picture)
+            return dict(name=name, pbrMetallicRoughness=pbr, **more)
+
+        self.doc["materials"] = [
+            look("Skin", dict(roughnessFactor=0.55), 0),
+            look("Shorts", dict(roughnessFactor=0.9, baseColorFactor=[0.022, 0.026, 0.036, 1])),
+            look("Eyes", dict(roughnessFactor=0.15), 1),
+            look("Hair", dict(roughnessFactor=0.6), 1, alphaMode="BLEND", doubleSided=True),
+        ]
+        self.doc["meshes"] = [dict(primitives=[])]
+        for kinds, index in (((SKIN,), 0), ((SHORTS,), 1), ((EYE,), 2), ((HAIR, BROW, LASH), 3)):
+            part = self.accessor(((v,) for t in triangles if material[t[0]] in kinds for v in t), "SCALAR", 5123)
+            self.doc["bufferViews"][self.doc["accessors"][part]["bufferView"]]["target"] = 34963
+            self.doc["meshes"][0]["primitives"].append(dict(attributes=attrs, indices=part, material=index))
+
+    def picture(self, path):
+        data = path.read_bytes()
+        self.blob.extend(bytes(-len(self.blob) % 4))
+        view = dict(buffer=0, byteOffset=len(self.blob), byteLength=len(data))
+        self.doc["bufferViews"].append(view)
+        self.blob.extend(data)
+        images = self.doc.setdefault("images", [])
+        images.append(dict(name=path.stem, mimeType="image/webp", bufferView=len(self.doc["bufferViews"]) - 1))
+        self.doc["extensionsUsed"] = self.doc["extensionsRequired"] = ["EXT_texture_webp"]
+        self.doc.setdefault("textures", []).append(dict(extensions=dict(EXT_texture_webp=dict(source=len(images) - 1))))
 
     def motions(self, stream):
         nodes = self.doc["nodes"]
