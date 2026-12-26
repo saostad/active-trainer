@@ -78,6 +78,9 @@ class VirtualPoseDriver(private val engine: GameEngine) {
     /** Swings the screen-left shin around the knee by this many degrees, to show form feedback on a bent knee. */
     var leftKneeOffsetDegrees = 0f
 
+    /** Where the first player's right hand points in the menu, out and down from its shoulder in trunk heights; null lets it hang. */
+    internal var pointing: Point? = null
+
     fun setPlayerCount(count: Int) {
         // Zero lets the debug session exercise the real lost-tracking pause.
         playerCount = count.coerceIn(0, 2)
@@ -143,7 +146,9 @@ class VirtualPoseDriver(private val engine: GameEngine) {
             else -> {
                 val breathe = sin(t * 2f) * 8f
                 val lh = Point(baseCx - torso * 0.56f, baseHipY - torso * 0.05f + breathe)
-                val rh = Point(baseCx + torso * 0.56f, baseHipY - torso * 0.05f + breathe)
+                val aim = pointing.takeIf { slot == 0 }
+                val rh = if (aim == null) Point(baseCx + torso * 0.56f, baseHipY - torso * 0.05f + breathe)
+                else Point(baseCx + torso * (0.36f + aim.x), baseHipY - torso * (1f - aim.y))
                 buildStandingPose(baseCx, baseHipY, torso, lh, rh, mirror)
             }
         }

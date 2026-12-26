@@ -33,6 +33,7 @@ import com.activetrainer.app
 import com.activetrainer.debug.VirtualPoseDriver
 import com.activetrainer.display.TvDisplayController
 import com.activetrainer.game.GameKind
+import com.activetrainer.game.motion.Point
 import com.activetrainer.game.IdleTimeoutTracker
 import com.activetrainer.pose.CameraController
 import com.activetrainer.pose.HandTracker
@@ -242,6 +243,11 @@ class MainActivity : ComponentActivity() {
             // "curl,spread,wristBend" in degrees, e.g. "10,12,85" for open palms pushed away, or "off".
             val parts = intent.getStringExtra("sim_hands").orEmpty().split(',').mapNotNull { it.trim().toFloatOrNull() }
             sim.handShape = if (parts.size == 3) SyntheticHands.Shape(parts[0], parts[1], parts[2]) else null
+        }
+        if (intent.hasExtra("sim_point")) {
+            // "out,down" in trunk heights from the right shoulder, e.g. "0.3,-0.4" for the top right card, or "off".
+            val parts = intent.getStringExtra("sim_point").orEmpty().split(',').mapNotNull { it.trim().toFloatOrNull() }
+            sim.pointing = if (parts.size == 2) Point(parts[0], parts[1]) else null
         }
         if (intent.hasExtra("sim_knee_offset")) {
             sim.leftKneeOffsetDegrees = intent.getIntExtra("sim_knee_offset", 0).toFloat()

@@ -20,6 +20,7 @@ import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
 import androidx.core.graphics.ColorUtils
+import androidx.core.graphics.createBitmap
 import androidx.core.graphics.withClip
 import androidx.core.graphics.withSave
 import androidx.core.graphics.withTranslation
@@ -49,6 +50,7 @@ import com.activetrainer.i18n.tr
 import com.activetrainer.settings.AppSettings
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.exp
 import kotlin.math.floor
 import kotlin.math.hypot
@@ -197,14 +199,9 @@ internal class GameMenuOverlay(private val context: Context? = null) {
                 drawGridCard(this, engine, focused, card, focus = true, progress = pointer.progress)
             }
         }
-        if (focused != null) {
-            pointer.hand?.let { drawAimBeam(canvas, it, card, focused.accentColor, engine.settings.mirrorView, nowMs) }
-        } else if (activeScrollDir != 0) {
-            val arrowBounds = if (activeScrollDir < 0) MenuGrid.LEFT_ARROW else MenuGrid.RIGHT_ARROW
-            pointer.scrollHand?.let { drawAimBeam(canvas, it, arrowBounds, accent, engine.settings.mirrorView, nowMs) }
-        }
         drawGridArrows(canvas, nowMs, activeScrollDir, if (activeScrollDir != 0) pointer.scrollProgress else 0f)
         drawPageDots(canvas, engine.gridFirstColumn)
+        drawPointer(canvas, pointer, nowMs)
 
         val cue = gridStatusCue(engine.players.size, pointer.controller != null, pointer.armed, focused, activeScrollDir)
         // With more sessions than fit, the page dots take the space under the grid and the status line moves below them.
@@ -264,10 +261,8 @@ internal class GameMenuOverlay(private val context: Context? = null) {
                 Studio.text(this, meta, textX, card.bottom - 42f, 22f, Studio.TEXT_FAINT, Studio.Weight.REGULAR, Paint.Align.LEFT, maxWidth = maxW)
                 if (focused && pointer.progress > 0f) drawRing(this, card, accentCol, pointer.progress)
             }
-            if (focused) {
-                pointer.hand?.let { drawAimBeam(canvas, it, card, profile.avatarColor, engine.settings.mirrorView, nowMs) }
-            }
         }
+        drawPointer(canvas, pointer, nowMs)
 
         val hint = if (engine.players.isEmpty()) {
             MainMenuCue(
@@ -356,8 +351,37 @@ internal class GameMenuOverlay(private val context: Context? = null) {
         return tr("$minutes min", "${AppLocale.num(minutes)} دقیقه")
     }
 
-    /** The session's illustration: the demonstration figure in a signature pose on a quiet stage. */
+    /** The session's illustration. It stands still, so it is drawn once and then shown as a picture, until the coach's look changes. */
+    @Suppress("DEPRECATION")
     private fun drawIllustration(canvas: Canvas, kind: GameKind, dst: RectF, corner: Float) {
+        if (DemoFigure.loading) {
+            paintIllustration(canvas, kind, dst, corner)
+            return
+        }
+        canvas.getMatrix(pictureMatrix)
+        // In half steps, so a card that grows a little under the pointer keeps its picture.
+        val density = ceil(pictureMatrix.mapRadius(1f) * 2f - 0.01f).coerceIn(1f, 8f) / 2f
+        val key = Picture(kind, dst.width(), dst.height(), density, DemoFigure.look)
+        val picture = pictures.getOrPut(key) {
+            createBitmap(ceil(dst.width() * density).toInt(), ceil(dst.height() * density).toInt()).also { bitmap ->
+                val whole = RectF(0f, 0f, dst.width(), dst.height())
+                Canvas(bitmap).apply { scale(density, density) }.let { paintIllustration(it, kind, whole, corner) }
+            }
+        }
+        canvas.drawBitmap(picture, null, dst, picturePaint)
+    }
+
+    /** What an illustration depends on. */
+    private data class Picture(val kind: GameKind, val width: Float, val height: Float, val density: Float, val look: Any)
+
+    private val pictures = object : LinkedHashMap<Picture, Bitmap>(PICTURES, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Picture, Bitmap>) = size > PICTURES
+    }
+    private val pictureMatrix = Matrix()
+    private val picturePaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+
+    /** The demonstration figure in the session's signature pose on a quiet stage. */
+    private fun paintIllustration(canvas: Canvas, kind: GameKind, dst: RectF, corner: Float) {
         DemoFigure.shoes = kind.shoes
         Studio.roundRect(canvas, dst.left, dst.top, dst.right, dst.bottom, corner, 0x0DFFFFFF)
         // A whole figure would show the hands too small to tell what the session is about.
@@ -425,29 +449,26 @@ internal class GameMenuOverlay(private val context: Context? = null) {
         Studio.text(canvas, cue.text, 960f, baseline, 28f, Studio.TEXT_MUTED, Studio.Weight.MEDIUM, Paint.Align.CENTER)
     }
 
-    /**
-     * A dotted beam from the pointing hand to the card it picks, since aiming is by direction and the hand itself can be
-     * over a different card. The menu reads hands as a mirror image; an unmirrored picture flips the hand back.
-     */
-    private fun drawAimBeam(canvas: Canvas, menuHand: Point, target: RectF, color: Int, mirrored: Boolean, nowMs: Long) {
-        val hx = if (mirrored) menuHand.x else GameSpace.WIDTH - menuHand.x
-        val hy = menuHand.y
-        val tx = hx.coerceIn(target.left + 40f, target.right - 40f)
-        val ty = hy.coerceIn(target.top + 30f, target.bottom - 30f)
-        val length = hypot(tx - hx, ty - hy)
-        if (length < 24f) return
-        val step = 26f
-        val phase = (nowMs % 600L) / 600f * step
-        val dots = ((length - phase) / step).toInt()
-        paint.color = ColorUtils.blendARGB(color, Color.WHITE, 0.45f)
-        for (i in 0..dots) {
-            val d = phase + i * step
-            val f = d / length
-            paint.alpha = (90 + 140 * f).toInt().coerceAtMost(230)
-            canvas.drawCircle(hx + (tx - hx) * f, hy + (ty - hy) * f, 5f + 2f * f, paint)
-        }
-        paint.alpha = 255
-        canvas.drawCircle(tx, ty, 11f, paint)
+    /** Where the pointer is drawn: it glides to where the camera last saw the hand, which is seen less often than drawn. */
+    private var pointerAt: Point? = null
+    private var pointerMs = 0L
+
+    /** The hand's pointer; hollow until holding it still counts. */
+    private fun drawPointer(canvas: Canvas, pointer: MenuGridPointer, nowMs: Long) {
+        val target = pointer.cursor
+        val from = pointerAt
+        val glide = 1f - exp(-(nowMs - pointerMs).coerceIn(0L, 100L) / POINTER_EASE_MS)
+        val at = if (target == null || from == null) target else Point(from.x + (target.x - from.x) * glide, from.y + (target.y - from.y) * glide)
+        pointerAt = at
+        pointerMs = nowMs
+        if (at == null) return
+        paint.color = 0x66000000
+        canvas.drawCircle(at.x, at.y + 4f, 34f, paint)
+        paint.color = if (pointer.armed) Color.WHITE else 0x40FFFFFF
+        canvas.drawCircle(at.x, at.y, 28f, paint)
+        stroke.color = if (pointer.armed) accent else Color.WHITE
+        stroke.strokeWidth = 7f
+        canvas.drawCircle(at.x, at.y, 28f, stroke)
     }
 
     /** The hold ring: a bright line runs clockwise around the focused card as the point is held. */
@@ -606,7 +627,13 @@ internal class GameMenuOverlay(private val context: Context? = null) {
         const val ANIM_DURATION_MS = 260L
         /** How quickly the grid catches up with a swipe: the time constant of its ease, in ms. */
         const val SCROLL_EASE_MS = 90f
+
+        /** The same for the hand's pointer. */
+        const val POINTER_EASE_MS = 45f
         const val CARD_CORNER = 24f
+
+        /** Illustrations kept: every session on screen with its neighbours, and a session's own page. */
+        const val PICTURES = 16
         /** How much the focused card grows: 60% at once, the rest as the hold ring fills. */
         const val FOCUS_GROW = 0.07f
 
@@ -694,11 +721,11 @@ internal fun gridStatusCue(
         0xFFA9E5FF.toInt(), 0xFF38BDF8.toInt(),
     )
     pointing != null -> MainMenuCue(
-        tr("Keep pointing to open ${pointing.title}", "اشاره را نگه دارید تا «${pointing.title}» باز شود"),
+        tr("Hold still to open ${pointing.title}", "دست را نگه دارید تا «${pointing.title}» باز شود"),
         Color.WHITE, 0xFF4ADE80.toInt(),
     )
     else -> MainMenuCue(
-        tr("Point at a session and hold · Hold an arm out to the side to scroll", "به یک جلسه اشاره کنید و نگه دارید · برای ورق زدن یک دست را به کنار نگه دارید"),
+        tr("Raise a hand and hold the pointer on a session · Arm straight out to the side to scroll", "دست را بالا بیاورید و نشانگر را روی یک جلسه نگه دارید · برای ورق زدن، دست را صاف به کنار باز کنید"),
         Color.WHITE, 0xFF4ADE80.toInt(),
     )
 }

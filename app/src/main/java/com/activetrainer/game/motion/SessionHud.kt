@@ -152,10 +152,11 @@ internal class SessionHud {
         Studio.eyebrow(canvas, clockLabel, cx, 146f, size = 18f, align = Paint.Align.CENTER)
 
         var x = GameSpace.WIDTH - EDGE
-        // Laid out from the far edge inwards, so the first metric reads first.
+        // Laid out from the far edge inwards, so the first metric reads first. Every count has room for two digits, so
+        // the tenth rep does not push the others along.
         for (metric in metrics.asReversed()) {
             val width = maxOf(
-                Studio.measure(metric.value, 52f, Studio.Weight.DISPLAY, tabular = true),
+                Studio.measure(metric.value.replace(LONE_DIGIT, "00"), 52f, Studio.Weight.DISPLAY, tabular = true),
                 Studio.measure(if (rtl) metric.label else metric.label.uppercase(), 18f, Studio.Weight.SEMIBOLD, tracking = 0.12f),
             )
             Studio.text(canvas, metric.value, mx(x), 112f, 52f, metric.color, Studio.Weight.DISPLAY, end, tabular = true)
@@ -607,6 +608,7 @@ internal class SessionHud {
     }
 
     companion object {
+        private val LONE_DIGIT = Regex("(?<!\\p{Nd})\\p{Nd}(?!\\p{Nd})")
         const val EDGE = 64f
         const val PANEL_WIDTH = 600f
 

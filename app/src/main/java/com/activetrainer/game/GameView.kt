@@ -290,23 +290,21 @@ class GameView(
         val roundAlpha = s.skeletonOpacityPercent * 255 / 100
         val minVis = if (menuOverlay) minOf(s.landmarkVisibility, 0.35f) else s.landmarkVisibility
         val handVis = if (menuOverlay) minOf(s.landmarkVisibility, 0.30f) else s.landmarkVisibility
+        val pointing = engine.gridActive || engine.tvProfilePickerActive
         val controllerSlot = when {
             !menuOverlay -> null
-            engine.gridActive -> engine.gridPointer.controller
+            pointing -> engine.gridPointer.controller
             else -> engine.menuGestures.playerSlot
         }
-        val activeGesture = when {
-            !menuOverlay -> false
-            engine.gridActive -> engine.gridPointer.cell != null || engine.gridPointer.scrollDirection != 0
-            else -> engine.menuGestures.active != null && engine.menuGestures.active != MenuGesture.NEUTRAL
-        }
+        val activeGesture = menuOverlay && engine.menuGestures.active != null && engine.menuGestures.active != MenuGesture.NEUTRAL
 
         // During a live round these are the same enrolled poses the game receives, with roster slot numbers.
         // One person trains in a neutral white; player colours only appear when several people share the screen.
         val solo = engine.players.size <= 1
         for (p in engine.players) {
             val color = if (solo) Studio.FIGURE else Palette.player(p.slot)
-            val isMenuController = controllerSlot == null || p.trackId == controllerSlot
+            // Over the cards the body stays faint, with the pointer standing for the hand.
+            val isMenuController = !(menuOverlay && pointing) && (controllerSlot == null || p.trackId == controllerSlot)
             val isNamedController = menuOverlay && controllerSlot != null && p.trackId == controllerSlot
             boneAura.color = ColorUtils.setAlphaComponent(
                 color,
@@ -425,7 +423,7 @@ class GameView(
                     },
                 )
                 canvas.drawCircle(nx, ny, 10f, joint)
-                if (!inRound && (engine.players.size > 1 || isNamedController)) {
+                if (!inRound && (engine.players.size > 1 || isNamedController && !pointing)) {
                     val pillY = (ny - 44f).coerceIn(132f, GameSpace.HEIGHT - 60f)
                     val tagAlpha = when {
                         menuOverlay && isMenuController -> 215

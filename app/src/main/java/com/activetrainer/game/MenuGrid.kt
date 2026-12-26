@@ -9,8 +9,7 @@ import kotlin.math.abs
 import kotlin.math.floor
 
 /**
- * The session picker: displays all four sessions in a balanced 2×2 grid on screen at once
- * (Yoga Trainer, Yoga Flow, Morning Workout, Desk & Mouse Relief).
+ * The session picker: two rows of cards, two columns of them on the screen at once.
  */
 internal object MenuGrid {
     const val ROWS = 2
@@ -82,6 +81,33 @@ internal object MenuGrid {
         if (gridX - column * COLUMN_PITCH > CARD_WIDTH || gridY - row * ROW_PITCH > CARD_HEIGHT) return null
         return gameAt(column, row)
     }
+
+    val LEFT_ARROW_MIDDLE = Point(LEFT / 2f, (TOP + BOTTOM) / 2f)
+    val RIGHT_ARROW_MIDDLE = Point(GameSpace.WIDTH - LEFT / 2f, (TOP + BOTTOM) / 2f)
+
+    /** [cell], or the nearest one that holds a card when it is empty: first the other row, then the other column. */
+    fun nearestFilled(cell: Int, filled: Set<Int>): Int? = filled.minByOrNull {
+        2 * abs(it % VISIBLE_COLUMNS - cell % VISIBLE_COLUMNS) + abs(it / VISIBLE_COLUMNS - cell / VISIBLE_COLUMNS)
+    }
+
+    /**
+     * Where the pointer stands for a hand [across] from the middle of the body and [down] from the shoulders, in trunk
+     * heights, on the card in [cell]. An arm out as far as scrolling takes reaches the grid's edge, a hand about to rest
+     * its bottom, and the hand passes between the rows and columns where the card under it changes.
+     */
+    fun cursorAt(across: Float, down: Float, shoulder: Float, cell: Int, tuning: GridTuning): Point {
+        val perAcross = (GameSpace.WIDTH / 2f - LEFT) / (shoulder + tuning.scrollReachFraction).coerceAtLeast(0.1f)
+        val perDown = (BOTTOM - TOP) / 2f / (1f - tuning.rowFraction - tuning.rowSplitFraction).coerceAtLeast(0.1f)
+        val left = LEFT + cell % VISIBLE_COLUMNS * COLUMN_PITCH
+        val top = TOP + cell / VISIBLE_COLUMNS * ROW_PITCH
+        return Point(
+            (GameSpace.WIDTH / 2f + across * perAcross).coerceIn(left + CURSOR_INSET, left + CARD_WIDTH - CURSOR_INSET),
+            ((TOP + BOTTOM) / 2f + (down - tuning.rowSplitFraction) * perDown).coerceIn(top + CURSOR_INSET, top + CARD_HEIGHT - CURSOR_INSET),
+        )
+    }
+
+    /** The pointer keeps this far inside its card. */
+    private const val CURSOR_INSET = 34f
 }
 
 internal data class GridCandidate(val trackId: Int, val pose: MotionPose, val distanceFromCenter: Float)
@@ -91,6 +117,7 @@ internal sealed interface GridCommand {
     data class Scroll(val columns: Int) : GridCommand
 }
 
+/** Distances are shares of the trunk's height, so they fit any body at any distance. */
 internal data class GridTuning(
     val columnFraction: Float,
     val rowFraction: Float,
@@ -101,11 +128,19 @@ internal data class GridTuning(
     val scrollReachFraction: Float = 0.74f,
     val scrollHoldMs: Long = 750L,
     val scrollCooldownMs: Long = 450L,
-    val canScrollLeft: Boolean = false,
-    val canScrollRight: Boolean = false,
+    val canScroll: Boolean = false,
     val aimToleranceFraction: Float = AppSettings().menuGridAimTolerancePercent / 100f,
+    /** How far below the shoulder the hand goes over from the top row to the bottom one. */
+    val rowSplitFraction: Float = AppSettings().menuGridRowSplitPercent / 100f,
+    /** The cells that hold a card. */
+    val filled: Set<Int> = (0 until MenuGrid.CELLS).toSet(),
 )
 
+/**
+ * A pointer over the session cards that follows a raised hand. The comfortable reach of either arm, from hanging at the
+ * hip to over the head and from across the chest to out at the side, is stretched over the whole grid, and the card under
+ * the pointer is the one that opens. An arm straight out to the side is on the arrow there.
+ */
 internal class MenuGridPointer {
     var controller: Int? = null
         private set
@@ -113,24 +148,36 @@ internal class MenuGridPointer {
         private set
     var progress = 0f
         private set
+
+    /** Whether holding still counts: hands that were already up when the menu came do not open anything by themselves. */
     var armed = false
         private set
-    var hand: Point? = null
+
+    /** Where the pointer is on the screen; null while no hand points. */
+    var cursor: Point? = null
         private set
     var scrollDirection = 0
         private set
     var scrollProgress = 0f
         private set
-    var scrollHand: Point? = null
-        private set
 
     private var lastFrameMs: Long? = null
     private var controllerSeenMs = 0L
+    private var aimedMs: Long? = null
     private var pointingLeft: Boolean? = null
-    private var entryAim: Point? = null
+    private var entry: Point? = null
     private var entryCell: Int? = null
     private var heldMs = 0L
-    private var neutralHeldMs: Long? = null
+
+    /** The card left last, how long it had been held and until when: a hand that slips off and comes back goes on from there. */
+    private var leftCell: Int? = null
+    private var leftHeldMs = 0L
+    private var leftAtMs = 0L
+
+    /** Since when each person's hands have been down, and who has rested them long enough to point. */
+    private val downSince = HashMap<Int, Long>()
+    private val rested = HashSet<Int>()
+
     private var scrollHeldMs = 0L
     private var scrollCooldownUntilMs = 0L
     private var lastScrolledDir = 0
@@ -139,8 +186,44 @@ internal class MenuGridPointer {
         controller = null
         armed = false
         lastFrameMs = null
+        downSince.clear()
+        rested.clear()
         clearPoint()
         clearScroll(clearCooldown = true)
+    }
+
+    /** One hand that points: [dx], [dy] from its shoulder and [across] from the middle of the body, in trunk heights. */
+    private class Aim(val left: Boolean, val dx: Float, val dy: Float, val across: Float) {
+        val dir = if (left) -1 else 1
+
+        /** From the middle of the body to the shoulder. */
+        val shoulder = (across - dx) * dir
+        val outward = dx * dir
+    }
+
+    private fun aimOf(pose: MotionPose, left: Boolean, tuning: GridTuning): Aim? {
+        val arm = if (left) pose.left else pose.right
+        val wrist = arm.hand ?: return null
+        val torso = pose.torsoHeight
+        val aim = Aim(left, (wrist.x - arm.shoulder.x) / torso, (wrist.y - pose.shoulderCenter.y) / torso, (wrist.x - pose.shoulderCenter.x) / torso)
+        // A hanging arm rests. One held away from the body still points, at the bottom row, until it is at the hip.
+        val aside = aim.outward >= tuning.columnFraction + tuning.aimToleranceFraction
+        return aim.takeIf { it.dy < 1f - tuning.rowFraction || aside && it.dy < HIP }
+    }
+
+    /** The hand that points; null while both rest, are folded on the chest, or are both held out. */
+    private fun aimOf(pose: MotionPose, wasLeft: Boolean?, tuning: GridTuning): Aim? {
+        val left = aimOf(pose, left = true, tuning)
+        val right = aimOf(pose, left = false, tuning)
+        if (left == null || right == null) return left ?: right
+        fun folded(aim: Aim) = abs(aim.across) < FOLDED && aim.dy > 0f
+        if (folded(left) && folded(right)) return null
+        if (left.outward >= tuning.scrollReachFraction && right.outward >= tuning.scrollReachFraction) return null
+        return when (wasLeft) {
+            true -> left
+            false -> right
+            null -> if (left.dy <= right.dy) left else right
+        }
     }
 
     fun advance(candidates: List<GridCandidate>, frameMs: Long, tuning: GridTuning): GridCommand? {
@@ -149,97 +232,111 @@ internal class MenuGridPointer {
         if (controller != null && frameMs - controllerSeenMs > tuning.gapMs) reset()
         lastFrameMs = frameMs
 
-        val chosen = candidates.asSequence().filter {
-            (controller == null || it.trackId == controller) && it.distanceFromCenter <= tuning.centerRadius &&
-                (it.pose.left.hand != null || it.pose.right.hand != null)
-        }.minByOrNull { it.distanceFromCenter } ?: return null
-        val pose = chosen.pose
-        val torso = pose.torsoHeight
-        if (torso <= 0f) return null
-        val elapsed = if (controller != null && controllerSeenMs == last) frameMs - controllerSeenMs else 0L
-        controller = chosen.trackId
-        val restY = pose.hipCenter.y - tuning.rowFraction * torso
-        val left = pose.left.hand?.takeIf { it.y < restY }
-        val right = pose.right.hand?.takeIf { it.y < restY }
-        if (left == null && right == null) {
-            if ((pointingLeft == true || scrollDirection < 0) && pose.left.hand == null ||
-                (pointingLeft == false || scrollDirection > 0) && pose.right.hand == null
-            ) return null
+        val near = candidates.filter { it.distanceFromCenter <= tuning.centerRadius && it.pose.torsoHeight > 0f }
+        val aims = near.associate { it.trackId to aimOf(it.pose, pointingLeft.takeIf { _ -> it.trackId == controller }, tuning) }
+        rested.retainAll { it in aims || it == controller }
+        downSince.keys.retainAll { it in aims }
+        for ((id, aim) in aims) {
+            if (aim != null) downSince.remove(id)
+            else if (frameMs - downSince.getOrPut(id) { frameMs } >= tuning.neutralMs) rested += id
+        }
+
+        val chosen = choose(near, aims) ?: return null
+        val id = chosen.trackId
+        if (id != controller) {
+            clearPoint()
+            clearScroll(clearCooldown = true)
+            controller = id
+            armed = false
+        }
+        armed = armed || id in rested
+        val aim = aims.getValue(id)
+        if (aim == null) {
+            val hand = if (scrollDirection < 0 || pointingLeft == true) chosen.pose.left.hand else chosen.pose.right.hand
+            // The camera lost the pointing hand for a moment.
+            if (cursor != null && hand == null && frameMs - controllerSeenMs <= tuning.gapMs) return null
             controllerSeenMs = frameMs
-            val rested = neutralHeldMs?.plus(elapsed) ?: 0L
-            neutralHeldMs = rested
-            if (rested >= tuning.neutralMs) {
-                armed = true
+            if (frameMs - downSince.getValue(id) >= tuning.neutralMs) {
                 clearPoint()
                 clearScroll(clearCooldown = true)
             }
             return null
         }
-
         controllerSeenMs = frameMs
-        val heldDelta = if (neutralHeldMs == null) elapsed else 0L
-        neutralHeldMs = null
-        val useLeft = when {
-            left == null -> false
-            right == null -> true
-            else -> pointingLeft ?: (left.y <= right.y)
-        }
-        val arm = if (useLeft) pose.left else pose.right
-        val wrist = arm.hand ?: return null
-        val sameHand = pointingLeft == useLeft
-        val previous = cell.takeIf { sameHand }
-        val dx = (wrist.x - arm.shoulder.x) / torso
-        val dy = (wrist.y - arm.shoulder.y) / torso
-        val margin = tuning.aimToleranceFraction
-        val mid = (pose.shoulderCenter.x - arm.shoulder.x) / torso
-        val row = twoBand(dy, 0f, previous?.div(MenuGrid.VISIBLE_COLUMNS), margin)
-        val column = twoBand(dx, mid, previous?.rem(MenuGrid.VISIBLE_COLUMNS), margin)
-        val pointed = row * MenuGrid.VISIBLE_COLUMNS + column
+        val elapsed = if (last != null && aimedMs == last) frameMs - last else 0L
+        aimedMs = frameMs
 
-        val dir = if (useLeft) -1 else 1
-        val reach = maxOf(tuning.scrollReachFraction, tuning.columnFraction + margin)
-        val alreadyScrolling = scrollDirection == dir
-        val threshold = when {
-            alreadyScrolling -> reach - margin
-            previous == pointed -> reach + margin
-            else -> reach
-        }
-        val canScroll = if (useLeft) tuning.canScrollLeft else tuning.canScrollRight
-        val bothOut = left != null && right != null && pose.left.shoulder.x - left.x >= reach * torso &&
-            right.x - pose.right.shoulder.x >= reach * torso
-        if (bothOut) {
+        val scrolling = scrollDirection == aim.dir
+        val margin = tuning.aimToleranceFraction
+        val reach = tuning.scrollReachFraction
+        val level = abs(aim.dy) <= tuning.rowFraction + if (scrolling) margin else 0f
+        if (tuning.canScroll && level && aim.outward >= reach - if (scrolling) margin else 0f) {
+            leave(frameMs)
             clearPoint()
-            clearScroll(clearCooldown = true)
+            return scroll(aim.dir, frameMs, elapsed, tuning)
+        }
+        clearScroll(clearCooldown = false)
+        return point(aim, id, frameMs, elapsed, tuning)
+    }
+
+    /** Whoever points keeps the pointer; while they rest, another person who raises a hand takes it. */
+    private fun choose(near: List<GridCandidate>, aims: Map<Int, Aim?>): GridCandidate? {
+        val current = near.firstOrNull { it.trackId == controller }
+        if (current == null && controller != null) return null
+        if (current != null && (cursor != null || aims[current.trackId] != null)) return current
+        val raising = near.filter { it.trackId in rested && aims[it.trackId] != null }.minByOrNull { it.distanceFromCenter }
+        return raising ?: current ?: near.minByOrNull { it.distanceFromCenter }
+    }
+
+    private fun point(aim: Aim, trackId: Int, frameMs: Long, elapsed: Long, tuning: GridTuning): GridCommand? {
+        val sameHand = pointingLeft == aim.left
+        val previous = cell.takeIf { sameHand }
+        val margin = tuning.aimToleranceFraction
+        val column = twoBand(aim.across, 0f, previous?.rem(MenuGrid.VISIBLE_COLUMNS), margin)
+        val row = twoBand(aim.dy, tuning.rowSplitFraction, previous?.div(MenuGrid.VISIBLE_COLUMNS), margin)
+        val pointed = MenuGrid.nearestFilled(row * MenuGrid.VISIBLE_COLUMNS + column, tuning.filled)
+        if (pointed == null) {
+            clearPoint()
             return null
         }
-        val level = abs(dy) <= tuning.rowFraction + margin
-        if (canScroll && level && dx * dir >= threshold) {
-            clearPoint()
-            return scroll(dir, wrist, frameMs, heldDelta, tuning)
-        }
 
-        clearScroll(clearCooldown = false)
+        val here = Point(aim.dx, aim.dy)
         val wasArmed = armed
+        val origin = entry
         if (!armed) {
-            val origin = entryAim
             if (!sameHand || origin == null) {
-                entryAim = Point(dx, dy)
+                entry = here
                 entryCell = pointed
-            } else if (entryCell != pointed &&
-                (abs(dx - origin.x) >= tuning.columnFraction || abs(dy - origin.y) >= tuning.rowFraction)
-            ) {
+            } else if (entryCell != pointed && (abs(here.x - origin.x) >= tuning.columnFraction || abs(here.y - origin.y) >= tuning.rowFraction)) {
                 armed = true
             }
         }
-        pointingLeft = useLeft
+        if (previous != pointed) {
+            val cameBack = pointed == leftCell && frameMs - leftAtMs <= tuning.gapMs
+            val before = leftHeldMs
+            leave(frameMs)
+            heldMs = if (cameBack) before else 0L
+        } else if (wasArmed) {
+            heldMs += elapsed
+        }
+        pointingLeft = aim.left
         cell = pointed
-        hand = wrist
-        heldMs = if (wasArmed && previous == pointed) heldMs + heldDelta else 0L
+        cursor = MenuGrid.cursorAt(aim.across, aim.dy, aim.shoulder, pointed, tuning)
         progress = (heldMs.toFloat() / tuning.holdMs.coerceAtLeast(1L)).coerceIn(0f, 1f)
         if (progress < 1f) return null
         armed = false
+        rested -= trackId
+        leftCell = null
         clearPoint()
-        return GridCommand.Pick(pointed, chosen.trackId)
+        return GridCommand.Pick(pointed, trackId)
+    }
+
+    /** Remembers the card held until now. */
+    private fun leave(frameMs: Long) {
+        val held = cell ?: return
+        leftCell = held
+        leftHeldMs = heldMs
+        leftAtMs = frameMs
     }
 
     private fun twoBand(offset: Float, split: Float, previous: Int?, margin: Float): Int {
@@ -251,12 +348,12 @@ internal class MenuGridPointer {
         return if (offset < threshold) 0 else 1
     }
 
-    private fun scroll(dir: Int, wrist: Point, frameMs: Long, elapsed: Long, tuning: GridTuning): GridCommand? {
+    private fun scroll(dir: Int, frameMs: Long, elapsed: Long, tuning: GridTuning): GridCommand? {
         if (dir != lastScrolledDir) scrollCooldownUntilMs = 0L
         val continuing = scrollDirection == dir && armed && frameMs >= scrollCooldownUntilMs
         scrollHeldMs = if (continuing) scrollHeldMs + elapsed else 0L
         scrollDirection = dir
-        scrollHand = wrist
+        cursor = (if (dir < 0) MenuGrid.LEFT_ARROW_MIDDLE else MenuGrid.RIGHT_ARROW_MIDDLE)
         scrollProgress = (scrollHeldMs.toFloat() / tuning.scrollHoldMs.coerceAtLeast(1L)).coerceIn(0f, 1f)
         if (scrollProgress < 1f) return null
         lastScrolledDir = dir
@@ -268,23 +365,30 @@ internal class MenuGridPointer {
 
     fun clearPoint() {
         cell = null
-        hand = null
+        if (scrollDirection == 0) cursor = null
         pointingLeft = null
-        entryAim = null
+        entry = null
         entryCell = null
         heldMs = 0L
         progress = 0f
-        neutralHeldMs = null
     }
 
     private fun clearScroll(clearCooldown: Boolean) {
+        if (scrollDirection != 0) cursor = null
         scrollDirection = 0
         scrollProgress = 0f
-        scrollHand = null
         scrollHeldMs = 0L
         if (clearCooldown) {
             scrollCooldownUntilMs = 0L
             lastScrolledDir = 0
         }
+    }
+
+    private companion object {
+        /** The hip's height below the shoulders. */
+        const val HIP = 1f
+
+        /** Hands nearer the middle of the body than this, both at once, are folded, not pointing. */
+        const val FOLDED = 0.35f
     }
 }

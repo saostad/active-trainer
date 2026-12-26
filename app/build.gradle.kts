@@ -113,6 +113,12 @@ androidComponents {
     }
 }
 
+// The tests also build the native skin code and read the shipped figures.
+tasks.withType<Test>().configureEach {
+    inputs.file("src/main/cpp/figure_skin.c").withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir("src/main/assets/figure").withPathSensitivity(PathSensitivity.RELATIVE)
+}
+
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
 
 dependencies {

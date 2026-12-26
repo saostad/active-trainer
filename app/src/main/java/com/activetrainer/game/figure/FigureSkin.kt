@@ -7,7 +7,8 @@ import kotlin.math.sqrt
  * Bends the figure's skin to its bones. Every vertex first follows its bones in proportion to their weights, which
  * pinches the inside of a folded joint and hollows the outside. The result is then relaxed over the mesh, and the relief
  * the same relaxing takes off the sculpted body is put back on the bent surface ("delta mush", Mancewicz et al. 2014),
- * so shoulders, elbows, hips and knees keep their flesh. Not thread-safe: use from one thread.
+ * so shoulders, elbows, hips and knees keep their flesh. [FastSkin] does the same several times faster once it is on.
+ * Not thread-safe: use from one thread.
  */
 internal class FigureSkin(private val asset: FigureAsset) {
     private val count = asset.vertexCount
@@ -65,12 +66,28 @@ internal class FigureSkin(private val asset: FigureAsset) {
         }
     }
 
+    /** What [FastSkin] takes, in the order figure_skin.c names them; the last three are four floats per vertex of scratch. */
+    private val floats by lazy {
+        val scratch = Array(3) { FloatArray(count * 4) }
+        arrayOf(
+            matrices, asset.bindPositions, asset.bindNormals, asset.weights, asset.relax, relief, reliefNormal,
+            FloatArray(0), FloatArray(0), *scratch,
+        )
+    }
+    private val ints by lazy { arrayOf(asset.joints, asset.twin, own, copies, soft, firstOf, neighbours, triangles) }
+
     /**
      * The skin over the bones at [globals], into [positions] and [normals] (x, y, z per vertex). Without [relax] only
      * the bones' pull is worked out, which is enough to measure how far a pose reaches.
      */
     fun skin(globals: FloatArray, positions: FloatArray, normals: FloatArray, relax: Boolean = true) {
         for (b in asset.bones.indices) Mat4.multiply(matrices, b * 16, globals, b * 16, asset.bones[b].inverseBind, 0)
+        if (FastSkin.on) {
+            floats[POSITIONS] = positions
+            floats[NORMALS] = normals
+            check(FastSkin.bend(floats, ints, count, if (relax) ROUNDS else 0, STEP)) { "the skin's arrays could not be held in place" }
+            return
+        }
         follow(positions, normals)
         if (relax) {
             relaxed(positions)
@@ -227,5 +244,31 @@ internal class FigureSkin(private val asset: FigureAsset) {
         /** Rounds of relaxing, and how far each moves a vertex toward the middle of its neighbours. */
         const val ROUNDS = 10
         const val STEP = 0.5f
+
+        /** Where the caller's own arrays go in [floats]. */
+        const val POSITIONS = 7
+        const val NORMALS = 8
     }
+}
+
+/** [FigureSkin]'s work in native code, figure_skin.c. */
+internal object FastSkin {
+    /** Whether the native code is there to be used. */
+    @Volatile
+    var on = false
+        private set
+
+    /** Throws [UnsatisfiedLinkError] when the native code cannot be loaded; the skin is then bent in Kotlin. */
+    fun start(load: () -> Unit = { System.loadLibrary("figure_skin") }) {
+        load()
+        on = true
+    }
+
+    /** Back to Kotlin. */
+    fun stop() {
+        on = false
+    }
+
+    /** False when the arrays could not be reached and nothing was done. */
+    external fun bend(floats: Array<FloatArray>, ints: Array<IntArray>, vertices: Int, rounds: Int, step: Float): Boolean
 }

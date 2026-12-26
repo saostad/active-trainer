@@ -16,8 +16,8 @@ import java.util.concurrent.ExecutionException
 import java.util.concurrent.FutureTask
 
 /**
- * The 3D coach shared by every session. Read in the background at start-up and when another coach is chosen; when it
- * cannot load, the flat figure is drawn instead and a notice says so.
+ * The 3D coach shared by every session. Read in the background at start-up and when another coach is chosen; its place
+ * stays empty until then. When it cannot load, the flat figure is drawn instead and a notice says so.
  */
 internal object DemoFigure {
     private const val NOTICE_KEY = "figure-3d"
@@ -56,15 +56,16 @@ internal object DemoFigure {
     @Volatile
     var showMuscles: Boolean = true
 
-    /** One coach, read and dressed in every outfit off the drawing thread, which waits for it only on its first frame. */
+    /** One coach, read and dressed in every outfit off the drawing thread, which never waits for it. */
     private class Model(val coach: DemoCoach, assets: AssetManager) {
         private val figure = task("figure") { assets.open(assetOf(coach)).use(FigureAsset::read) }
         private val dressed = Outfit.entries.associateWith { outfit ->
             task("figure-${outfit.name}") { FigureRenderer(FigureSkeleton(figure.get().wearing(outfit))) }
         }
         val look = task("figure-look") { FigureLook.read(assets, coach.folder) }
-        val effort by lazy { MuscleEffort(FigureSkeleton(figure.get())) }
-        val ready: Boolean get() = look.isDone && dressed.values.all { it.isDone }
+        private val muscles = task("figure-muscles") { MuscleEffort(FigureSkeleton(figure.get())) }
+        val effort: MuscleEffort get() = muscles.get()
+        val ready: Boolean get() = look.isDone && muscles.isDone && dressed.values.all { it.isDone }
 
         fun wearing(outfit: Outfit): FigureRenderer = dressed.getValue(outfit).get()
         fun everyOutfit(): List<FigureRenderer> = dressed.values.map { it.get() }
@@ -92,6 +93,18 @@ internal object DemoFigure {
 
     fun load(context: Context, notices: NoticeCenter, coach: DemoCoach) {
         this.notices = notices
+        try {
+            FastSkin.start()
+        } catch (e: UnsatisfiedLinkError) {
+            notices.fallback(
+                SKIN_NOTICE_KEY,
+                tr("The 3D figure may move less smoothly on this device.", "حرکت آدمک سه‌بعدی روی این دستگاه ممکن است کمتر روان باشد."),
+                area = "figure",
+                attempted = "load the native skin code",
+                reason = e.message ?: e.javaClass.simpleName,
+                fallback = "Kotlin skin bending",
+            )
+        }
         assets = context.applicationContext.assets
         wanted = coach
         model = Model(coach, context.applicationContext.assets)
@@ -104,9 +117,19 @@ internal object DemoFigure {
         next = if (coach == model?.coach) null else assets?.let { Model(coach, it) }
     }
 
-    /** The coach in the outfit that is due; null when the flat figure should be drawn instead. */
+    /** Whether [model] has been read; it only changes between two frames, so one frame never mixes two layouts. */
+    @Volatile
+    private var onStage = false
+
+    /** Whether the coach is still being read: nothing is drawn in its place, so the flat figure does not flash by. */
+    val loading: Boolean get() = enabled && model != null && !onStage
+
+    /** What the drawn coach looks like: while this stays equal, a still picture of a pose stays right. */
+    val look: Any get() = listOf(model?.coach.takeIf { enabled }, anatomyStyle, showMuscles, handCloseUp, gpu != null)
+
+    /** The coach in the outfit that is due; null while it is [loading] and when the flat figure should be drawn instead. */
     private fun current(): FigureRenderer? {
-        val m = model?.takeIf { enabled } ?: return null
+        val m = model?.takeIf { enabled && onStage } ?: return null
         val outfit = when {
             showMuscles && anatomyStyle == FigureAnatomyStyle.FULL_ANATOMY -> Outfit.ANATOMY
             shoes -> Outfit.SHOD
@@ -183,7 +206,7 @@ internal object DemoFigure {
         yawOverrideDegrees: Float? = null,
         vitalityPhase: Float = 0f,
     ): Boolean {
-        val r = current() ?: return false
+        val r = current() ?: return loading
         ensureGpu(r)
         val style = effectiveStyle()
         r.drawGuide(
@@ -212,7 +235,7 @@ internal object DemoFigure {
         yawOverrideDegrees: Float? = null,
         vitalityPhase: Float = 0f,
     ): Boolean {
-        val r = current() ?: return false
+        val r = current() ?: return loading
         ensureGpu(r)
         val style = effectiveStyle()
         r.drawBlend(
@@ -264,7 +287,7 @@ internal object DemoFigure {
         musclePulse: Float = 0.5f,
         hasFormStatus: Boolean = false,
     ): Boolean {
-        val r = current() ?: return false
+        val r = current() ?: return loading
         ensureGpu(r)
         val style = effectiveStyle()
         r.drawHands(
@@ -296,7 +319,7 @@ internal object DemoFigure {
         musclePulse: Float = 0.5f,
         hasFormStatus: Boolean = false,
     ): Boolean {
-        val r = current() ?: return false
+        val r = current() ?: return loading
         ensureGpu(r)
         val style = effectiveStyle()
         r.drawClip(
@@ -309,6 +332,7 @@ internal object DemoFigure {
     /** Call once at the start of each frame, before any figure is drawn. */
     fun beginFrame() {
         changeCoach()
+        onStage = model?.ready == true
         gpu?.beginFrame()
     }
 
@@ -352,6 +376,7 @@ internal object DemoFigure {
     }
 
     private const val GPU_NOTICE_KEY = "figure-gpu"
+    private const val SKIN_NOTICE_KEY = "figure-skin"
 
     private fun effectiveStyle(): FigureAnatomyStyle =
         if (!showMuscles) FigureAnatomyStyle.OFF else anatomyStyle

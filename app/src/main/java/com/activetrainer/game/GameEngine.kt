@@ -834,8 +834,11 @@ class GameEngine(
             scrollReachFraction = settings.menuGridScrollReachPercent / 100f,
             scrollHoldMs = (settings.menuGridScrollHoldSeconds * 1000).toLong(),
             scrollCooldownMs = (settings.menuGridScrollCooldownSeconds * 1000).toLong(),
-            canScrollLeft = MenuGrid.canScroll(),
-            canScrollRight = MenuGrid.canScroll(),
+            canScroll = MenuGrid.canScroll() && !tvProfilePickerActive,
+            rowSplitFraction = settings.menuGridRowSplitPercent / 100f,
+            filled = (0 until MenuGrid.CELLS).filter {
+                if (tvProfilePickerActive) it < tvProfiles.size else MenuGrid.gameInCell(gridFirstColumn, it) != null
+            }.toSet(),
         )
         when (val command = gridPointer.advance(candidates, frame.timestampMs, tuning)) {
             is GridCommand.Pick -> {

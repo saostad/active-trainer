@@ -13,7 +13,6 @@ class MenuGridTest {
     private val tuning = GridTuning(
         columnFraction = 0.38f, rowFraction = 0.28f, holdMs = 1200L, neutralMs = 220L, gapMs = 450L, centerRadius = 384f,
         scrollReachFraction = 0.74f, scrollHoldMs = 750L, scrollCooldownMs = 450L,
-        canScrollLeft = false, canScrollRight = false,
     )
     private val pointer = MenuGridPointer()
 
@@ -102,6 +101,107 @@ class MenuGridTest {
             assertEquals(GridCommand.Pick(expectedCell, 7), command)
             assertTrue(t - 50L - 350L >= tuning.holdMs)
         }
+    }
+
+    /** A right hand [out] from its shoulder and [down] from it, in trunk heights; the other hangs. */
+    private fun right(out: Float, down: Float) = pose(Point(900f, 760f), Point(1020f + out * 300f, 400f + down * 300f))
+    private val scrolls = tuning.copy(canScroll = true)
+
+    /** Holds [pose] from [from] until something happens or [until]; returns it with its time. */
+    private fun hold(pose: MotionPose, from: Long, until: Long = from + 3000L, tuning: GridTuning = scrolls): Pair<GridCommand?, Long> {
+        for (t in from..until step 50L) frame(t, pose, customTuning = tuning)?.let { return it to t }
+        return null to until
+    }
+
+    @Test
+    fun aStraightArmPointsAtTheCardsAboveAndBelowTheArrow() {
+        // The arm fully out, 25 degrees up or down: on a card. Level: on the arrow.
+        val cases = listOf(right(0.95f, -0.45f) to GridCommand.Pick(1, 7), right(0.95f, 0.45f) to GridCommand.Pick(3, 7), right(1f, 0.05f) to GridCommand.Scroll(1))
+        for ((p, expected) in cases) {
+            pointer.reset()
+            arm()
+            assertEquals(expected, hold(p, 350L).first)
+        }
+    }
+
+    @Test
+    fun aLowHandHeldAwayFromTheBodyIsOnTheBottomRow() {
+        arm()
+        assertEquals(GridCommand.Pick(3, 7), hold(right(0.6f, 0.85f), 350L).first)
+        pointer.reset()
+        // Arms that hang a little away from the body still rest.
+        assertNull(hold(right(0.3f, 0.95f), 350L).first)
+        assertNull(pointer.cell)
+    }
+
+    @Test
+    fun thePointerIsOnTheCardThatOpens() {
+        arm()
+        var t = 350L
+        for (out in listOf(-0.7f, -0.3f, 0f, 0.3f, 0.6f)) for (down in listOf(-0.6f, -0.2f, 0.05f, 0.2f, 0.5f, 0.7f)) {
+            frame(t, right(out, down), customTuning = scrolls)
+            t += 50L
+            val at = pointer.cursor!!
+            val cell = pointer.cell!!
+            val left = MenuGrid.LEFT + cell % 2 * MenuGrid.COLUMN_PITCH
+            val top = MenuGrid.TOP + cell / 2 * MenuGrid.ROW_PITCH
+            assertTrue("$out $down", at.x in left..left + MenuGrid.CARD_WIDTH && at.y in top..top + MenuGrid.CARD_HEIGHT)
+        }
+    }
+
+    @Test
+    fun aHandThatSlipsOffForAMomentGoesOnWhereItWas() {
+        arm()
+        assertNull(hold(right(0.3f, -0.4f), 350L, until = 1350L).first)
+        assertEquals(1000f / 1200f, pointer.progress, 0.01f)
+        frame(1400L, right(0.3f, 0.5f))
+        assertEquals(3, pointer.cell)
+        frame(1450L, right(0.3f, -0.4f))
+        assertEquals(1000f / 1200f, pointer.progress, 0.01f)
+        // Away for longer, it starts again.
+        assertNull(hold(right(0.3f, 0.5f), 1500L, until = 2100L).first)
+        frame(2150L, right(0.3f, -0.4f))
+        assertEquals(0f, pointer.progress, 0.01f)
+    }
+
+    @Test
+    fun handsTheCameraCannotSeeCountAsDown() {
+        for (t in 0L..300L step 50L) assertNull(frame(t, pose(null, null)))
+        assertEquals(GridCommand.Pick(1, 7), hold(right(0.3f, -0.4f), 350L).first)
+    }
+
+    @Test
+    fun foldedArmsOpenNothing() {
+        arm()
+        assertNull(hold(pose(Point(1000f, 520f), Point(920f, 520f)), 350L).first)
+        assertNull(pointer.cell)
+    }
+
+    @Test
+    fun handsThatWereUpBeforeTheMenuOpenNothingByThemselves() {
+        assertNull(hold(right(0.3f, -0.4f), 0L).first)
+        assertFalse(pointer.armed)
+        // Once they have rested, they do.
+        assertNull(hold(handsDown, 3050L, until = 3350L).first)
+        assertEquals(GridCommand.Pick(1, 7), hold(right(0.3f, -0.4f), 3400L).first)
+    }
+
+    @Test
+    fun anotherPersonTakesThePointerWhileTheFirstRests() {
+        fun both(t: Long, second: MotionPose) = pointer.advance(listOf(GridCandidate(1, handsDown, 0f), GridCandidate(2, second, 200f)), t, tuning)
+        for (t in 0L..300L step 50L) both(t, handsDown)
+        assertEquals(1, pointer.controller)
+        val picked = (350L..3000L step 50L).firstNotNullOfOrNull { both(it, right(0.3f, -0.4f)) }
+        assertEquals(GridCommand.Pick(1, 2), picked)
+    }
+
+    @Test
+    fun anEmptyPlaceGivesTheCardBesideIt() {
+        arm()
+        assertEquals(GridCommand.Pick(1, 7), hold(right(0.3f, 0.5f), 350L, tuning = tuning.copy(filled = setOf(0, 1, 2))).first)
+        pointer.reset()
+        arm()
+        assertNull(hold(right(0.3f, 0.5f), 350L, tuning = tuning.copy(filled = emptySet())).first)
     }
 
     @Test
