@@ -2,15 +2,18 @@ package com.activetrainer.audio
 
 import com.activetrainer.i18n.AppLanguage
 
-/** One recorded sentence of the coach, with its words and length in each language. */
+/** One recorded sentence of the coach, with its words in each language and its length in each voice. */
 class CoachLine(
     override val clipId: String,
     private val en: String,
     private val enMs: Long,
+    private val enManMs: Long,
     private val fa: String,
     private val faMs: Long,
+    private val faManMs: Long,
 ) : VoiceClip {
-    override fun durationMs(language: AppLanguage): Long = if (language == AppLanguage.PERSIAN) faMs else enMs
+    override fun durationMs(language: AppLanguage): Long = 
+        if (language == AppLanguage.PERSIAN) CoachVoice.lasting(faMs, faManMs) else CoachVoice.lasting(enMs, enManMs)
 
     override fun text(language: AppLanguage): String = if (language == AppLanguage.PERSIAN) fa else en
 }

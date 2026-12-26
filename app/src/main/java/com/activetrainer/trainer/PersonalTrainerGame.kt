@@ -341,14 +341,15 @@ internal class PersonalTrainerGame(
                 move = move.moveKey,
                 restMs = step.restBeforeSeconds * 1000L,
                 workMs = step.mode.limitSeconds * 1000L,
-                opener = VoiceCue.REST_BREATHE,
+                opener = if (planned.heart) HeartPlan.opener(planned.steps, i) else VoiceCue.REST_BREATHE,
+                openerNeeded = planned.heart,
                 target = step.mode.spokenTarget,
                 again = i > 0 && planned.steps[i - 1].exercise.move == move,
                 onFloor = move.onFloor || move.sideOn,
                 mayAnnounce = if (i > 0) VoiceCue.GOAL_REACHED else null,
             )
         },
-        style = CoachStyle.WORKOUT,
+        style = if (planned.heart) CoachStyle.HEART_CARE else CoachStyle.WORKOUT,
         config = SpokenCoachConfig.from(settings),
         memory = memory,
         out = SoundCoachOutput(sound),
@@ -368,6 +369,9 @@ internal class PersonalTrainerGame(
 
     private val startedAtMs = System.currentTimeMillis()
     private val hasStarted: Boolean get() = voice.started
+
+    /** Started and not yet at its end. */
+    internal val underWay: Boolean get() = hasStarted && !logic.isComplete
     private val breathMs = (settings.breathCycleSeconds * 1000f).toLong()
     private var completedNotified = false
     private var ambientClockMs = 0L
@@ -447,7 +451,7 @@ internal class PersonalTrainerGame(
                 TrainerEvent.ENTER_REST -> if (playAudio) sound.play(SoundFx.Sfx.UNLOCK)
                 TrainerEvent.SESSION_COMPLETE -> {
                     if (playAudio) sound.play(SoundFx.Sfx.STAR_AWARD)
-                    voice.finish(VoiceCue.WORKOUT_COMPLETE)
+                    voice.finish(if (plan.heart) VoiceCue.HEART_DONE else VoiceCue.WORKOUT_COMPLETE)
                     if (!completedNotified) {
                         completedNotified = true
                         onSessionCompleted(logic.buildRecord(startedAtMs, System.currentTimeMillis()))
@@ -623,7 +627,11 @@ internal class PersonalTrainerGame(
             ringFraction = ringFraction,
             title = move.title,
             subtitle = null,
-            hint = if (isRest) tr("Catch your breath · Get ready", "نفس بگیر · آماده شو") else null,
+            hint = when {
+                !isRest -> null
+                plan.heart -> tr("Keep your legs moving", "پاهایت را حرکت بده")
+                else -> tr("Catch your breath · Get ready", "نفس بگیر · آماده شو")
+            },
             cue = if (isRest) move.cue else update?.cue ?: move.cue,
             cueColor = if (aligned) Studio.GOOD else Studio.TEXT,
             nextLabel = if (logic.nextStep != null) tr("Next", "بعدی") else tr("Final step", "مرحلهٔ آخر"),
@@ -673,7 +681,8 @@ internal class PersonalTrainerGame(
                 "حدود ${AppLocale.num(plan.estimatedMinutes)} دقیقه · ${AppLocale.num(logic.totalSteps)} گام · ${plan.focusSummary}",
             ),
             sections = sections,
-            instruction = tr(
+            instruction = if (plan.heart) tr("Stand facing the camera, with your whole body in view", "رو به دوربین بایست تا تمام بدنت دیده شود")
+            else tr(
                 "Step into full view facing the camera (turn side-on for floor & push-up moves)",
                 "کامل داخل کادر بایست (برای حرکات زمینی و پوش‌آپ به پهلو نسبت به دوربین قرار بگیر)",
             ),

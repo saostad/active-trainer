@@ -163,4 +163,14 @@ class SessionVoiceTest {
     private companion object {
         const val STEP_MS = 50L
     }
+
+    @Test
+    fun `a long line is captioned a few sentences at a time, in order and without losing a word`() {
+        val long = VoiceCue.WELCOME_HEART_CARE.text(AppLanguage.PERSIAN)
+        val pages = CaptionPages.split(long)
+        assertTrue(pages.size > 1)
+        assertEquals(long, pages.joinToString(" "))
+        assertEquals(pages, (0..100).map { CaptionPages.at(long, it / 100f) }.distinct())
+        assertEquals("Short lines stay whole", listOf("One. Two."), CaptionPages.split("One. Two."))
+    }
 }

@@ -126,10 +126,26 @@ class GameView(
                 MenuGrid.LEFT_ARROW.contains(gx, gy) -> engine.scrollGrid(-1)
                 MenuGrid.RIGHT_ARROW.contains(gx, gy) -> engine.scrollGrid(1)
                 else -> {
-                    val kind = menu.gameAtPoint(gx, gy, engine.gridFirstColumn) ?: return false
+                    val kind = menu.gameAtPoint(gx, gy, engine) ?: return false
                     engine.pickGame(kind)
                 }
             }
+            return true
+        }
+        if (engine.game == null && engine.menuView != MenuView.DETAIL) {
+            val asking = engine.menuView == MenuView.READY || engine.menuView == MenuView.STOPPED
+            val second = (if (asking) GameMenuOverlay.FEELING_WELL else GameMenuOverlay.PERSON_SECOND_CTRL).contains(gx, gy)
+            if (!second && !(if (asking) GameMenuOverlay.FEELING_BAD else GameMenuOverlay.PERSON_FIRST_CTRL).contains(gx, gy)) return false
+            when (engine.menuView) {
+                MenuView.HOME -> if (second) engine.startToday() else engine.showAllGames()
+                MenuView.READY, MenuView.STOPPED -> engine.answerFeeling(well = second)
+                else -> if (second) return false else engine.showHome()
+            }
+            return true
+        }
+        if (engine.game?.isPersonalSession == true) {
+            if (!GameMenuOverlay.DETAIL_START_CTRL.contains(gx, gy)) return false
+            engine.showHome()
             return true
         }
         when {
@@ -218,6 +234,8 @@ class GameView(
             null
         }
 
+        // A person's own pages are to be read, so nothing is drawn across them.
+        val personalPage = engine.game == null && engine.menuPage == ArcadePage.GAMES && engine.menuView !in setOf(MenuView.GRID, MenuView.DETAIL)
         val drawSkeletonOverMenu = engine.menuVisible && !calibrationPreview && engine.game?.roundFinished != true
         if (transform != null && s.showSkeleton && engine.menuVisible && !drawSkeletonOverMenu) {
             drawSkeletons(canvas, transform, menuOverlay = !calibrationPreview)
@@ -243,7 +261,7 @@ class GameView(
             }
             engine.menuVisible -> {
                 menu.draw(canvas, engine)
-                if (frame != null && transform != null && s.showSkeleton && drawSkeletonOverMenu) {
+                if (frame != null && transform != null && s.showSkeleton && drawSkeletonOverMenu && !personalPage) {
                     drawSkeletons(canvas, transform, menuOverlay = true)
                 }
                 if (engine.exitTracker.isOverlayVisible) drawExitOverlay(canvas, engine)
@@ -524,7 +542,7 @@ class GameView(
         )
         ArcadeArt.drawOutlinedText(canvas, "×", cx, cy - 12f, 44f, Studio.WARN, outlineWidth = 4f)
         val title = if (engine.menuVisible) {
-            tr("Back to sessions…", "بازگشت به تمرین‌ها…")
+            tr("Going back…", "بازگشت…")
         } else {
             tr("Leaving this session…", "خروج از این جلسه…")
         }

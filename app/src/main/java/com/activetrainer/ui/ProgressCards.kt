@@ -61,18 +61,13 @@ import com.activetrainer.trainer.PainPoint
 import com.activetrainer.trainer.PainScale
 import com.activetrainer.trainer.PainTrend
 import com.activetrainer.trainer.WeekTotals
-import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.time.temporal.WeekFields
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** The first day of the week where the user lives: Saturday in Persian, else as the device's region has it. */
-internal fun firstDayOfWeek(): DayOfWeek =
-    if (AppLocale.isPersian) DayOfWeek.SATURDAY else WeekFields.of(Locale.getDefault()).firstDayOfWeek
-
 internal fun shortDate(date: LocalDate): String =
     AppLocale.digits(date.format(DateTimeFormatter.ofPattern(if (AppLocale.isPersian) "MM/dd" else "MMM d", Locale.US)))
 

@@ -42,6 +42,17 @@ class TrainerRepository(
     val activeProfile: UserProfile?
         get() = (_sessionState.value as? ProfileSessionState.Active)?.profile
 
+    /** Hears at once who trains now, or null for a guest or nobody. */
+    var onActiveProfile: (UserProfile?) -> Unit = {}
+
+    /** Hears of a photo no profile uses any more. */
+    var onPhotoUnused: (String) -> Unit = {}
+
+    private fun enter(state: ProfileSessionState) {
+        _sessionState.value = state
+        onActiveProfile(activeProfile)
+    }
+
     fun selectProfile(profileId: String): Boolean = synchronized(lock) {
         val existing = _profiles.value.firstOrNull { it.id == profileId } ?: return false
         val touched = existing.copy(lastActiveAtMs = clock())
@@ -50,18 +61,18 @@ class TrainerRepository(
         _profiles.value = persistence.loadAllProfiles()
         _lastProfileId.value = touched.id
         _activeSessions.value = persistence.loadSessions(touched.id)
-        _sessionState.value = ProfileSessionState.Active(touched)
+        enter(ProfileSessionState.Active(touched))
         true
     }
 
     fun enterGuestMode() = synchronized(lock) {
         _activeSessions.value = emptyList()
-        _sessionState.value = ProfileSessionState.Guest
+        enter(ProfileSessionState.Guest)
     }
 
     fun showProfilePicker() = synchronized(lock) {
         _activeSessions.value = emptyList()
-        _sessionState.value = ProfileSessionState.Choosing
+        enter(ProfileSessionState.Choosing)
     }
 
     /** Creates or updates a profile after validating every field; returns null on success or an error message. */
@@ -71,28 +82,41 @@ class TrainerRepository(
             lastActiveAtMs = clock(),
         )
         ProfileValidator.validate(normalized, currentYear())?.let { return it }
+        val oldPhoto = _profiles.value.firstOrNull { it.id == normalized.id }?.photo
         if (!persistence.upsertProfile(normalized)) {
             return tr("Could not save profile to storage.", "ذخیره پروفایل در حافظه ممکن نشد.")
         }
+        if (oldPhoto != null && oldPhoto != normalized.photo) onPhotoUnused(oldPhoto)
         _profiles.value = persistence.loadAllProfiles()
         val currentActive = (_sessionState.value as? ProfileSessionState.Active)?.profile
         if (selectAfterSave || currentActive?.id == normalized.id) {
             persistence.saveActiveProfileId(normalized.id)
             _lastProfileId.value = normalized.id
             _activeSessions.value = persistence.loadSessions(normalized.id)
-            _sessionState.value = ProfileSessionState.Active(normalized)
+            enter(ProfileSessionState.Active(normalized))
         }
         null
     }
 
+    /** Stores the settings a person chose for themselves. */
+    fun saveStyle(profileId: String, style: Map<String, String>): Boolean = synchronized(lock) {
+        val next = _profiles.value.firstOrNull { it.id == profileId }?.copy(style = style) ?: return false
+        if (!persistence.upsertProfile(next)) return false
+        _profiles.value = persistence.loadAllProfiles()
+        if (activeProfile?.id == profileId) enter(ProfileSessionState.Active(next))
+        true
+    }
+
     fun deleteProfile(profileId: String): Boolean = synchronized(lock) {
+        val photo = _profiles.value.firstOrNull { it.id == profileId }?.photo
         if (!persistence.deleteProfile(profileId)) return false
+        photo?.let(onPhotoUnused)
         explained.remove(profileId)
         _profiles.value = persistence.loadAllProfiles()
         if (_lastProfileId.value == profileId) _lastProfileId.value = null
         if (activeProfile?.id == profileId) {
             _activeSessions.value = emptyList()
-            _sessionState.value = ProfileSessionState.Choosing
+            enter(ProfileSessionState.Choosing)
         }
         true
     }

@@ -8,6 +8,8 @@ import android.database.sqlite.SQLiteOpenHelper
 import com.activetrainer.game.GameKind
 import com.activetrainer.core.NoticeCenter
 import com.activetrainer.i18n.tr
+import java.time.YearMonth
+import java.time.format.DateTimeParseException
 
 /** Storage abstraction for personal-trainer profiles, goals, and workout history. */
 interface TrainerPersistence {
@@ -124,6 +126,15 @@ internal object EnumSetCodec {
     }
 }
 
+/** The settings a person chose, as `key=value` lines in one column. */
+internal object StyleCodec {
+    fun encode(style: Map<String, String>): String? =
+        style.entries.joinToString("\n") { "${it.key}=${it.value}" }.ifEmpty { null }
+
+    fun decode(raw: String?): Map<String, String> = raw.orEmpty().lines().filter { '=' in it }
+        .associate { it.substringBefore('=') to it.substringAfter('=') }
+}
+
 /** The changes to the database since its first version, each applied once, in place. */
 internal object TrainerSchema {
     fun upgrade(from: Int, to: Int, execute: (String) -> Unit) {
@@ -136,6 +147,14 @@ internal object TrainerSchema {
             "ALTER TABLE sessions ADD COLUMN pain_after INTEGER",
             "ALTER TABLE sessions ADD COLUMN game_kind TEXT",
             "CREATE TABLE coach_explained (profile_id TEXT NOT NULL, family TEXT NOT NULL, times INTEGER NOT NULL, PRIMARY KEY (profile_id, family))",
+        ),
+        3 to listOf(
+            "ALTER TABLE profiles ADD COLUMN photo TEXT",
+            "ALTER TABLE profiles ADD COLUMN style TEXT",
+            "ALTER TABLE profiles ADD COLUMN heart_surgery TEXT",
+            "ALTER TABLE profiles ADD COLUMN doctor_approved INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE profiles ADD COLUMN heart_level INTEGER NOT NULL DEFAULT 1",
+            "ALTER TABLE profiles ADD COLUMN emergency_phone TEXT",
         ),
     )
 }
@@ -357,6 +376,25 @@ class SqliteTrainerPersistence(
                 val birthIdx = c.getColumnIndexOrThrow("birth_year")
                 val heightIdx = c.getColumnIndexOrThrow("height_cm")
                 val weightIdx = c.getColumnIndexOrThrow("weight_kg")
+                val surgeryRaw = c.getString(c.getColumnIndexOrThrow("heart_surgery"))
+                val surgery = surgeryRaw?.let { raw ->
+                    try {
+                        YearMonth.parse(raw)
+                    } catch (e: DateTimeParseException) {
+                        notices.fallback(
+                            key = "trainer-heart-surgery",
+                            userMessage = tr(
+                                "The saved month of a heart surgery was unreadable. Please enter it again in the profile.",
+                                "ماه عمل قلب خوانا نبود. لطفاً دوباره در پروفایل واردش کنید.",
+                            ),
+                            area = "trainer-db",
+                            attempted = "parse heart_surgery",
+                            reason = e.message ?: "not a month",
+                            fallback = "treat the surgery as recent",
+                        )
+                        null
+                    }
+                }
                 val goals = goalsByProfile[id].orEmpty().ifEmpty { listOf(PersonalGoal(track = GoalTrack.GENERAL_FITNESS)) }
                 list += UserProfile(
                     id = id,
@@ -374,6 +412,12 @@ class SqliteTrainerPersistence(
                     baselineDone = c.getInt(c.getColumnIndexOrThrow("baseline_done")) != 0,
                     createdAtMs = c.getLong(c.getColumnIndexOrThrow("created_at_ms")),
                     lastActiveAtMs = c.getLong(c.getColumnIndexOrThrow("last_active_at_ms")),
+                    photo = c.getString(c.getColumnIndexOrThrow("photo")),
+                    style = StyleCodec.decode(c.getString(c.getColumnIndexOrThrow("style"))),
+                    heartSurgery = surgery,
+                    doctorApproved = c.getInt(c.getColumnIndexOrThrow("doctor_approved")) != 0,
+                    heartLevel = c.getInt(c.getColumnIndexOrThrow("heart_level")),
+                    emergencyPhone = c.getString(c.getColumnIndexOrThrow("emergency_phone")),
                 )
             }
         }
@@ -409,6 +453,12 @@ class SqliteTrainerPersistence(
                 put("baseline_done", if (profile.baselineDone) 1 else 0)
                 put("created_at_ms", profile.createdAtMs)
                 put("last_active_at_ms", profile.lastActiveAtMs)
+                put("photo", profile.photo)
+                put("style", StyleCodec.encode(profile.style))
+                put("heart_surgery", profile.heartSurgery?.toString())
+                put("doctor_approved", if (profile.doctorApproved) 1 else 0)
+                put("heart_level", profile.heartLevel)
+                put("emergency_phone", profile.emergencyPhone)
             }
             val updated = db.update("profiles", values, "id = ?", arrayOf(profile.id))
             if (updated == 0) {
@@ -693,7 +743,7 @@ class SqliteTrainerPersistence(
 
     companion object {
         const val DB_NAME = "active_trainer_profiles.db"
-        const val DB_VERSION = 2
+        const val DB_VERSION = 3
         private const val META_ACTIVE_PROFILE = "active_profile_id"
         private const val KEY_DB_ERROR = "trainer-db"
     }

@@ -4,6 +4,7 @@ import com.activetrainer.game.GameKind
 import com.activetrainer.i18n.AppLocale
 import com.activetrainer.i18n.tr
 import java.time.Year
+import java.time.YearMonth
 import java.util.UUID
 
 /** Optional biological sex used only for gentle baseline calibration when a camera test has not been run yet. */
@@ -37,7 +38,12 @@ enum class PhysicalLimitation(
     NECK_PAIN("Neck tension", "گرفتگی یا گردن‌درد", "Neck", "گردن"),
     WRIST_PAIN("Wrist sensitivity", "حساسیت یا درد مچ دست", "Wrists", "مچ دست"),
     NO_FLOOR("Standing only (no floor)", "فقط ایستاده (بدون زمین)", "No floor", "بدون زمین"),
-    NO_JUMPING("No jumping (low impact)", "بدون پرش (کم‌فشار)", "No jumping", "بدون پرش");
+    NO_JUMPING("No jumping (low impact)", "بدون پرش (کم‌فشار)", "No jumping", "بدون پرش"),
+
+    /** After heart surgery or with a heart condition: the person gets the heart programme of [HeartPlan] instead of the usual plan. */
+    HEART("Heart surgery or condition", "عمل یا بیماری قلب", "Heart", "قلب"),
+    HIGH_BLOOD_PRESSURE("High blood pressure", "فشار خون بالا", "Blood pressure", "فشار خون"),
+    POOR_BALANCE("Unsteady balance", "تعادل ضعیف", "Balance", "تعادل");
 
     val label: String get() = tr(enLabel, faLabel)
     val shortLabel: String get() = tr(enShort, faShort)
@@ -153,7 +159,24 @@ data class UserProfile(
     val baselineDone: Boolean = false,
     val createdAtMs: Long = System.currentTimeMillis(),
     val lastActiveAtMs: Long = createdAtMs,
+    /** The picture's file name among the [ProfilePhotos]; null shows the initials. */
+    val photo: String? = null,
+    /** The settings this person chose for themselves, by the key of their [com.activetrainer.settings.PersonalSetting]. */
+    val style: Map<String, String> = emptyMap(),
+    /** The month of the heart surgery; null when there was none or it was not said. */
+    val heartSurgery: YearMonth? = null,
+    /** A doctor or rehabilitation team allowed exercise at home. */
+    val doctorApproved: Boolean = false,
+    /** How far the heart programme has built up, from 1. */
+    val heartLevel: Int = 1,
+    /** Whom to call when something is wrong during exercise. */
+    val emergencyPhone: String? = null,
 ) {
+    val heartCare: Boolean get() = PhysicalLimitation.HEART in limitations
+
+    /** The heart programme waits for the doctor. */
+    val needsDoctor: Boolean get() = heartCare && !doctorApproved
+
     fun age(currentYear: Int = Year.now().value): Int? =
         birthYear?.let { (currentYear - it).coerceIn(5, 110) }
 
@@ -277,8 +300,9 @@ object ProfileValidator {
     const val MIN_WEIGHT_KG = 20f
     const val MAX_WEIGHT_KG = 250f
     val ALLOWED_DURATIONS = listOf(10, 15, 20, 30)
+    private val PHONE = Regex("\\+?[0-9*#]{3,20}")
 
-    fun validate(profile: UserProfile, currentYear: Int = Year.now().value): String? {
+    fun validate(profile: UserProfile, currentYear: Int = Year.now().value, currentMonth: YearMonth = YearMonth.now()): String? {
         val trimmed = profile.name.trim()
         if (trimmed.length < MIN_NAME_LENGTH) {
             return tr("Please enter a profile name.", "لطفاً نام پروفایل را وارد کنید.")
@@ -327,6 +351,12 @@ object ProfileValidator {
         }
         if (profile.preferredMinutes !in ALLOWED_DURATIONS) {
             return tr("Preferred session length must be 10, 15, 20, or 30 minutes.", "مدت جلسه باید ۱۰، ۱۵، ۲۰ یا ۳۰ دقیقه باشد.")
+        }
+        if (profile.heartSurgery?.isAfter(currentMonth) == true) {
+            return tr("The month of surgery cannot be in the future.", "ماه عمل نمی‌تواند در آینده باشد.")
+        }
+        if (profile.emergencyPhone?.matches(PHONE) == false) {
+            return tr("Enter a valid emergency phone number.", "شمارهٔ تماس اضطراری معتبر نیست.")
         }
         if (profile.daysPerWeek !in 1..7) {
             return tr("Training days per week must be between 1 and 7.", "تعداد روز تمرین در هفته باید بین ۱ تا ۷ باشد.")

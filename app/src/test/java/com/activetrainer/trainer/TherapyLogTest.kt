@@ -69,6 +69,9 @@ class TherapyLogTest {
         run.clear()
         TrainerSchema.upgrade(2, 2) { run += it }
         assertTrue(run.isEmpty())
+        TrainerSchema.upgrade(2, 3) { run += it }
+        for (name in listOf("photo", "style", "heart_surgery", "doctor_approved", "heart_level", "emergency_phone")) assertEquals(name, 1, run.count { " $name " in it })
+        assertEquals("Nothing from before comes again", 6, run.size)
     }
 
     @Test

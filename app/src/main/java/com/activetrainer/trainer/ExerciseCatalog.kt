@@ -38,17 +38,16 @@ internal data class CatalogExercise(
     val isHold: Boolean get() = move.count == CircuitCount.HOLD
     val isRepBased: Boolean get() = move.count == CircuitCount.REPS
 
-    fun isSafeFor(limitations: Set<PhysicalLimitation>): Boolean {
-        if (isFloor && PhysicalLimitation.NO_FLOOR in limitations) return false
-        if (isJumping && PhysicalLimitation.NO_JUMPING in limitations) return false
-        return contraindications.none { it in limitations }
-    }
+    fun isSafeFor(limitations: Set<PhysicalLimitation>): Boolean = blockingLimitations(limitations).isEmpty()
 
     fun blockingLimitations(limitations: Set<PhysicalLimitation>): Set<PhysicalLimitation> {
         val out = LinkedHashSet<PhysicalLimitation>()
         if (isFloor && PhysicalLimitation.NO_FLOOR in limitations) out += PhysicalLimitation.NO_FLOOR
         if (isJumping && PhysicalLimitation.NO_JUMPING in limitations) out += PhysicalLimitation.NO_JUMPING
         for (c in contraindications) if (c in limitations) out += c
+        if (PhysicalLimitation.HEART in limitations && id !in ExerciseCatalog.heartSafe) out += PhysicalLimitation.HEART
+        if (PhysicalLimitation.HIGH_BLOOD_PRESSURE in limitations && id in ExerciseCatalog.straining) out += PhysicalLimitation.HIGH_BLOOD_PRESSURE
+        if (PhysicalLimitation.POOR_BALANCE in limitations && id in ExerciseCatalog.onOneLeg) out += PhysicalLimitation.POOR_BALANCE
         return out
     }
 }
@@ -76,6 +75,20 @@ data class SafetySubstitution(
  * baseline assessment, and rep-target session engine.
  */
 internal object ExerciseCatalog {
+    /** Standing, unhurried moves without a long hold: all that a heart patient is ever given. */
+    val heartSafe = setOf(
+        "march", "side_steps", "arms_open", "open_arms", "hamstring_curls", "half_squat", "cross_reach", "knees_to_hands", "wall_push_up",
+    )
+
+    /** Long hard holds, a hanging head and burpees drive the blood pressure up. */
+    val straining = setOf("knee_plank", "core_plank", "plank_toe_in_out", "slow_burpee", "push_up", "jumping_jack", "forward_fold")
+
+    /** Moves that stay on one leg for a while, or are quick on the feet. */
+    val onOneLeg = setOf(
+        "hamstring_curls", "knees_to_hands", "standing_knee_to_elbow", "cross_knee_to_elbow", "squat_knee_to_elbow", "squat_calf_raise",
+        "jumping_jack", "slow_burpee",
+    )
+
     val all: List<CatalogExercise> = listOf(
         // ---- Push-Up Progression Ladder (4 tiers) ----
         CatalogExercise(
@@ -312,6 +325,18 @@ internal object ExerciseCatalog {
             isFloor = false,
             isJumping = false,
             defaultReps = 14,
+        ),
+        CatalogExercise(
+            id = "cross_reach",
+            move = CircuitMove.CROSS_REACH,
+            role = ExerciseRole.WARM_UP,
+            recoveryGroup = RecoveryGroup.MOBILITY,
+            difficulty = 1,
+            isFloor = false,
+            isJumping = false,
+            cautions = setOf(PhysicalLimitation.SHOULDER_PAIN, PhysicalLimitation.LOWER_BACK_PAIN),
+            safeSubstituteId = "march",
+            defaultReps = 12,
         ),
 
         // ---- Cardio & Conditioning ----

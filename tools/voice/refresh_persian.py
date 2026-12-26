@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import os
+import shutil
 import tempfile
 from pathlib import Path
 
@@ -56,9 +57,12 @@ def refresh(engine, core):
             if coach.ogg_ms(ogg) <= 0:
                 raise ValueError(f"Invalid recording for {name}")
             coach.measure(ogg)
+        # The man's Persian is made from the woman's.
+        coach.persian_man(changed, folder, woman=folder, man=folder / "man")
         # Do not replace any recording if synthesis or encoding failed.
         for name in changed:
-            (folder / f"{name}.ogg").replace(coach.ASSETS / "fa" / f"{name}.ogg")
+            shutil.move(folder / f"{name}.ogg", coach.ASSETS / "fa" / f"{name}.ogg")
+            shutil.move(folder / "man" / f"{name}.ogg", coach.ASSETS / "man/fa" / f"{name}.ogg")
         coach.run(["python3", str(Path(coach.__file__)), "--kotlin-only"])
         index.update(readings=current)
         for name in changed:

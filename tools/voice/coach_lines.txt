@@ -229,3 +229,14 @@ hold_110 | Hold for one hundred and ten seconds. | صد و ده ثانیه نگ�
 hold_115 | Hold for one hundred and fifteen seconds. | صد و پانزده ثانیه نگه دار.
 hold_120 | Hold for one hundred and twenty seconds. | صد و بیست ثانیه نگه دار.
 set_done | And stop. | و تمام.
+
+# A person's own start page, and the heart programme
+home_hello | Hello! Your exercise for today is ready. Raise one hand to start. | سلام! تمرین امروزت آماده است. هر وقت خواستی، با بالا بردن یک دست شروع کن.
+voice_sample | This is how I sound. We will train together. | صدای من این‌طور است. با هم تمرین می‌کنیم.
+heart_ready | How do you feel today? If you feel well, raise one hand. If you have chest pain, dizziness, or trouble breathing, hold your left arm out to the side. | امروز حالت چطور است؟ اگر خوبی، با بالا بردن یک دست شروع کن. اگر درد سینه، سرگیجه یا تنگی نفس داری، دست چپت را به کنار باز کن.
+heart_unwell | Then we rest today. Sit down, and tell someone how you feel. If your chest hurts, or you can't breathe well, call emergency now. | پس امروز استراحت می‌کنیم. بنشین و به کسی بگو چه حالی داری. اگر سینه‌ات درد می‌کند یا نفست تنگ است، همین حالا به اورژانس زنگ بزن.
+welcome_heart_care | Welcome. Today we train your heart, gently. Move at a pace where you can still talk. If your chest hurts, your heart races, or you feel dizzy, stop and sit down at once. | خوش آمدی. امروز قلبت را آرام تمرین می‌دهیم. طوری حرکت کن که هنوز بتوانی حرف بزنی. اگر سینه‌ات درد گرفت، قلبت تند یا نامنظم زد، یا سرت گیج رفت، فوری تمرین را قطع کن و بنشین.
+heart_talk | Can you still talk easily? If not, slow down. | هنوز راحت حرف می‌زنی؟ اگر نه، آرام‌تر حرکت کن.
+heart_breathe | Keep breathing. Never hold your breath. | نفس بکش و هیچ‌وقت نفست را حبس نکن.
+heart_cool_down | Now we slow down. Don't stop all at once. Let your heart settle. | حالا کم‌کم آرام می‌شویم. یک‌باره نایست. بگذار قلبت آرام شود.
+heart_done | Well done. That was good for your heart. Walk slowly for a minute, then sit down and rest. | آفرین. این تمرین برای قلبت خوب بود. یک دقیقه آهسته قدم بزن، بعد بنشین و استراحت کن.

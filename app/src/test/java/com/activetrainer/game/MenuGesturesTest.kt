@@ -287,6 +287,17 @@ class MenuGesturesTest {
     }
 
     @Test
+    fun oneCrossingOfTheArmsLeavesOnePage() {
+        val tracker = ExitGestureTracker()
+        fun hold(from: Long, to: Long) = (from..to step 100L).count { tracker.advance(0, it, 2500L) }
+        assertEquals(1, hold(0L, 2_600L))
+        tracker.reset() // as every new page does
+        assertEquals("Still crossed", 0, hold(2_700L, 9_000L))
+        for (t in 9_100L..9_600L step 100L) tracker.advance(null, t, 2500L)
+        assertEquals("Lowered and crossed again", 1, hold(9_700L, 12_300L))
+    }
+
+    @Test
     fun exitTrackerHidesOverlayDuringGraceWindowToleratesBriefDropoutAndCompletesHold() {
         val tracker = ExitGestureTracker()
         val holdMs = 2500L

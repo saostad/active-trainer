@@ -6,11 +6,13 @@
 
 The words live in coach_lines.txt (general lines), coach_moves.txt (what is said about each move) and hand_coach.json
 (the hand routines). English is ZONOS3-Mini (Apache-2.0), voice "savannah"; Persian is tiny-ava
-(CC BY 4.0, Mehdi Allahyari / OncillaAI). Both run on this computer through the smart-voices command. Its text
-normaliser may not be used commercially, so it stays off: write numbers as words.
+(CC BY 4.0, Mehdi Allahyari / OncillaAI). The coach's second, male voice is ZONOS3-Mini "wyatt" in English; in Persian
+it is the woman's recording, lowered by lower_voice.py (needs uv). All run on this computer, the voices through the
+smart-voices command. Its text normaliser may not be used commercially, so it stays off: write numbers as words.
 """
 import argparse
 import hashlib
+import itertools
 import json
 import math
 import re
@@ -29,6 +31,10 @@ AUDIO = ROOT / "app/src/main/java/com/activetrainer/audio"
 HAND_KOTLIN = AUDIO / "HandCoachLine.kt"
 LINES_KOTLIN = AUDIO / "CoachLineData.kt"
 LANGUAGES = ("en", "fa")
+# Each voice's folder among the assets, and what speaks it in each language.
+VOICES = {"woman": "", "man": "man"}
+ZONOS_VOICE = {"woman": "savannah", "man": "wyatt"}
+PERSIAN_VOICE = "tiny-ava"
 MOVE_LINES = ("why", "start", "do", "wrong", "pain", "brief")
 
 # Lines per generated function: one Kotlin function may only hold so much code.
@@ -90,12 +96,16 @@ def measure(path):
     return loudness, peak
 
 
-def record(text, language, wav, args):
+def recording(line, language, voice):
+    return ASSETS / VOICES[voice] / language / (line["id"] + ".ogg")
+
+
+def record(text, language, voice, wav, args):
     command = ["smart-voices", "synth", text, "--out", str(wav), "--set", "normalize_text", "false"]
     if language == "en":
-        command += ["--model", "zonos", "--set", "zonos.server_path", args.zonos_server]
+        command += ["--model", "zonos", "--set", "zonos.server_path", args.zonos_server, "--set", "zonos_voice", ZONOS_VOICE[voice]]
     else:
-        command += ["--persian-voice", "tiny-ava"]
+        command += ["--persian-voice", PERSIAN_VOICE]
     run(command)
 
 
@@ -112,6 +122,15 @@ def encode(wav, ogg):
     run(["ffmpeg", "-y", "-v", "error", "-i", str(trimmed), "-af", chain, "-ar", "48000", "-ac", "1", "-c:a", "libopus",
          "-b:a", BITRATE, "-application", "voip", "-map_metadata", "-1", str(ogg)])
     trimmed.unlink()
+
+
+def persian_man(ids, work, woman=ASSETS / "fa", man=ASSETS / "man/fa"):
+    """Makes the man's Persian recordings of [ids] out of the woman's."""
+    wavs = {line_id: work / f"man-fa-{line_id}.wav" for line_id in ids}
+    pairs = [[str(woman / f"{line_id}.ogg"), str(wav)] for line_id, wav in wavs.items()]
+    run(["uv", "run", str(Path(__file__).with_name("lower_voice.py"))], input=json.dumps(pairs))
+    for line_id, wav in wavs.items():
+        encode(wav, man / f"{line_id}.ogg")
 
 
 def fields(path, number, row, count):
@@ -161,10 +180,10 @@ def quote(text):
 
 def kotlin_lines(lines, moves):
     """The general and per-move lines, in parts small enough for one function each."""
-    def length(line, language):
-        return ogg_ms(ASSETS / language / (line["id"] + ".ogg"))
+    def lengths(line, language):
+        return ", ".join(f"{ogg_ms(recording(line, language, voice))}L" for voice in VOICES)
 
-    rows = [f"CoachLine({quote(l['id'])}, {quote(l['en'])}, {length(l, 'en')}L, {quote(l['fa'])}, {length(l, 'fa')}L)" for l in lines]
+    rows = [f"CoachLine({quote(l['id'])}, {quote(l['en'])}, {lengths(l, 'en')}, {quote(l['fa'])}, {lengths(l, 'fa')})" for l in lines]
     links = [f"MoveVoice({quote(key)}, {quote(family)}, {quote(variant) if variant else 'null'})" for key, family, variant in moves]
     out = [
         "package com.activetrainer.audio",
@@ -188,9 +207,9 @@ def kotlin_lines(lines, moves):
 
 
 def kotlin_hand(lines):
-    def spoken_kt(text, ms):
+    def spoken_kt(text, woman_ms, man_ms):
         cues = "".join(f", {stop} to {at:.3f}f" for stop, at in marks(text))
-        return f"Spoken({quote(spoken(text))}, {ms}L{cues})"
+        return f"Spoken({quote(spoken(text))}, {woman_ms}L, {man_ms}L{cues})"
 
     out = [
         "package com.activetrainer.audio",
@@ -206,16 +225,18 @@ def kotlin_hand(lines):
     for line in lines:
         out.append(f"    {line['id'].upper()}(")
         for language in LANGUAGES:
-            out.append(f"        {spoken_kt(line[language], ogg_ms(ASSETS / language / (line['id'] + '.ogg')))},")
+            out.append(f"        {spoken_kt(line[language], *(ogg_ms(recording(line, language, voice)) for voice in VOICES))},")
         out.append("    ),")
     out[-1] = "    );"
     out += [
         "",
         "    /**",
-        "     * The words in one language and how long the recording runs. [cues] says how far through it (0..1) the",
+        "     * The words in one language and how long the recording runs in each voice. [cues] says how far through it (0..1) the",
         "     * demonstration starts moving to which of its stops.",
         "     */",
-        "    class Spoken(val text: String, val durationMs: Long, vararg val cues: Pair<Int, Float>)",
+        "    class Spoken(val text: String, private val womanMs: Long, private val manMs: Long, vararg val cues: Pair<Int, Float>) {",
+        "        val durationMs: Long get() = CoachVoice.lasting(womanMs, manMs)",
+        "    }",
         "",
         "    override val clipId: String get() = name.lowercase()",
         "",
@@ -236,7 +257,9 @@ def main():
     parser.add_argument("--zonos-server", help="path to the zonos3-server program")
     parser.add_argument("--only", nargs="*", help="line ids to record again even if unchanged")
     parser.add_argument("--import", dest="imported", type=Path,
-                        help="folder of <language>-<id>.wav recordings of the current words, used instead of recording")
+                        help="folder of <language>-<id>.wav (man-<language>-<id>.wav for the man) recordings of the current words, "
+                             "used instead of recording")
+    parser.add_argument("--voices", nargs="+", choices=VOICES, default=list(VOICES), help="which of the coach's voices to record")
     parser.add_argument("--kotlin-only", action="store_true")
     parser.add_argument("--list", action="store_true", help="print every line as JSON, for recording elsewhere, and stop")
     args = parser.parse_args()
@@ -255,23 +278,29 @@ def main():
         if not args.work or not (args.zonos_server or args.imported):
             sys.exit("Recording needs --work, and --zonos-server or --import")
         args.work.mkdir(parents=True, exist_ok=True)
-        for line in lines:
-            for language in LANGUAGES:
-                text = spoken(line[language])
-                key = hashlib.sha256(text.encode()).hexdigest()[:10]
-                wav = args.work / f"{language}-{line['id']}-{key}.wav"
-                source = args.imported / f"{language}-{line['id']}.wav" if args.imported else None
-                if source and source.exists():
-                    shutil.copyfile(source, wav)
-                elif wav.exists() and args.imported:
-                    pass
-                elif args.imported:
-                    sys.exit(f"{source} is missing")
-                elif not wav.exists() or (args.only and line["id"] in args.only):
-                    record(text, language, wav, args)
-                encode(wav, ASSETS / language / f"{line['id']}.ogg")
-                print(f"{language} {line['id']}: {ogg_ms(ASSETS / language / (line['id'] + '.ogg'))} ms", flush=True)
-    stale = [p for language in LANGUAGES for p in (ASSETS / language).glob("*.ogg") if p.stem not in ids]
+        for voice, line, language in itertools.product(args.voices, lines, LANGUAGES):
+            if (voice, language) == ("man", "fa"):
+                continue
+            text = spoken(line[language])
+            key = hashlib.sha256(text.encode()).hexdigest()[:10]
+            name = "-".join(filter(None, (VOICES[voice], language, line["id"])))
+            wav = args.work / f"{name}-{key}.wav"
+            source = args.imported / f"{name}.wav" if args.imported else None
+            if source and source.exists():
+                shutil.copyfile(source, wav)
+            elif wav.exists() and args.imported:
+                pass
+            elif args.imported:
+                sys.exit(f"{source} is missing")
+            elif not wav.exists() or (args.only and line["id"] in args.only):
+                record(text, language, voice, wav, args)
+            ogg = recording(line, language, voice)
+            encode(wav, ogg)
+            print(f"{name}: {ogg_ms(ogg)} ms", flush=True)
+        if "man" in args.voices:
+            persian_man([line["id"] for line in lines], args.work)
+    folders = [ASSETS / voice / language for voice in VOICES.values() for language in LANGUAGES]
+    stale = [path for folder in folders for path in folder.glob("*.ogg") if path.stem not in ids]
     for path in stale:
         path.unlink()
         print(f"Removed {path.relative_to(ROOT)}: no line uses it")

@@ -7,10 +7,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import com.activetrainer.R
 import com.activetrainer.i18n.AppLanguage
@@ -71,9 +73,12 @@ private fun typographyWith(base: Typography, family: FontFamily): Typography = T
     labelSmall = base.labelSmall.copy(fontFamily = family),
 )
 
+private const val LARGE_TEXT_SCALE = 1.2f
+
 @Composable
 fun ActiveKidsTheme(
     language: AppLanguage = AppLanguage.ENGLISH,
+    largeText: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val defaultTypo = Typography()
@@ -81,7 +86,9 @@ fun ActiveKidsTheme(
         typographyWith(defaultTypo, if (language == AppLanguage.PERSIAN) VazirmatnFontFamily else InterFontFamily)
     }
     val direction = if (language.isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
-    CompositionLocalProvider(LocalLayoutDirection provides direction) {
+    val density = LocalDensity.current
+    val scaled = if (largeText) Density(density.density, density.fontScale * LARGE_TEXT_SCALE) else density
+    CompositionLocalProvider(LocalLayoutDirection provides direction, LocalDensity provides scaled) {
         MaterialTheme(colorScheme = Colors, typography = typography, content = content)
     }
 }

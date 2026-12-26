@@ -2,10 +2,12 @@ package com.activetrainer.settings
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.activetrainer.audio.CoachVoice
 import com.activetrainer.core.NoticeCenter
 import com.activetrainer.i18n.AppLanguage
 import com.activetrainer.i18n.AppLocale
 import com.activetrainer.i18n.tr
+import com.activetrainer.trainer.UserProfile
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -13,19 +15,80 @@ import kotlinx.coroutines.flow.StateFlow
 class SettingsRepository internal constructor(private val prefs: SharedPreferences, private val notices: NoticeCenter) {
     constructor(context: Context, notices: NoticeCenter) : this(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE), notices)
 
-    private val _settings = MutableStateFlow(load())
+    /** The settings stored on this device, for people without a profile. */
+    private var shared = load()
+    private var person: UserProfile? = null
+
+    private val _settings = MutableStateFlow(shared)
+
+    /** Everyone's settings, without anybody's own on top. */
+    val everyone: AppSettings get() = shared
+
+    /** The shared settings, with those of the person training now on top. */
     val settings: StateFlow<AppSettings> = _settings
 
+    /** Stores what the active person chose for themselves in their profile; false when it could not. */
+    var saveStyle: (UserProfile, Map<String, String>) -> Boolean = { _, _ -> false }
+
+    init {
+        publish()
+    }
+
+    /** From now on [profile] trains, or nobody in particular. */
+    fun usePerson(profile: UserProfile?) {
+        person = profile
+        publish()
+    }
+
     fun update(transform: (AppSettings) -> AppSettings): String? {
-        val next = transform(_settings.value)
+        val before = _settings.value
+        val next = transform(before)
         next.validationErrors().firstOrNull()?.let { return it }
-        if (!save(next)) return tr("Could not save settings. Try again.", "ذخیره تنظیمات ممکن نشد. دوباره تلاش کنید.")
-        AppLocale.set(next.language)
-        _settings.value = next
+        val profile = person ?: return store(next)
+        val style = PersonalSettings.choose(profile.style, before, next)
+        if (style != profile.style && !saveStyle(profile, style)) return notSaved()
+        val common = PersonalSettings.shared(next, shared)
+        return if (common == shared) null.also { publish() } else store(common)
+    }
+
+    fun resetToDefaults(): String? {
+        val profile = person
+        if (profile != null && profile.style.isNotEmpty() && !saveStyle(profile, emptyMap())) return notSaved()
+        return store(AppSettings(language = shared.language))
+    }
+
+    private fun store(next: AppSettings): String? {
+        if (!save(next)) return notSaved()
+        shared = next
+        publish()
         return null
     }
 
-    fun resetToDefaults(): String? = update { AppSettings(language = _settings.value.language) }
+    private fun notSaved() = tr("Could not save settings. Try again.", "ذخیره تنظیمات ممکن نشد. دوباره تلاش کنید.")
+
+    /** What [profile] trains with: what suits them, and what they chose on top. */
+    fun settingsOf(profile: UserProfile): AppSettings =
+        PersonalSettings.apply(PersonalSettings.suggested(profile, shared), profile.style) { key ->
+            notices.fallback(
+                key = "style-$key",
+                userMessage = tr("A personal setting ($key) of ${profile.name} was unreadable, so the suggested one is used.",
+                    "یکی از تنظیم‌های شخصی ${profile.name} ($key) خوانا نبود؛ مقدار پیشنهادی استفاده شد."),
+                area = "settings",
+                attempted = "read personal setting $key",
+                reason = "unusable value",
+                fallback = "suggested value",
+            )
+        }
+
+    /** Goes back to the voice of these settings after another one was tried out. */
+    fun restoreVoice() = _settings.value.let { CoachVoice.use(it.coachVoice, it.voiceSpeedPercent) }
+
+    private fun publish() {
+        val next = person?.let(::settingsOf) ?: shared
+        AppLocale.set(next.language)
+        CoachVoice.use(next.coachVoice, next.voiceSpeedPercent)
+        _settings.value = next
+    }
 
     private fun load(): AppSettings {
         val initialLanguage = readEnum(KEY_LANGUAGE, AppSettings().language)
@@ -49,6 +112,8 @@ class SettingsRepository internal constructor(private val prefs: SharedPreferenc
             figure3d = readBool(KEY_FIGURE_3D, AppSettings().figure3d),
             handCloseUp = readBool(KEY_HAND_CLOSE_UP, AppSettings().handCloseUp),
             coach = readEnum(KEY_COACH, AppSettings().coach),
+            coachVoice = readEnum(KEY_COACH_VOICE, AppSettings().coachVoice),
+            largeText = readBool(KEY_LARGE_TEXT, AppSettings().largeText),
             anatomyStyle = if (!prefs.contains(KEY_ANATOMY_STYLE) && !readBool(KEY_SHOW_MUSCLES, AppSettings().showMuscles)) {
                 FigureAnatomyStyle.OFF
             } else {
@@ -117,7 +182,7 @@ class SettingsRepository internal constructor(private val prefs: SharedPreferenc
 
     private fun save(s: AppSettings): Boolean {
         val editor = prefs.edit()
-        if (prefs.contains(KEY_LANGUAGE) || s.language != _settings.value.language) editor.putString(KEY_LANGUAGE, s.language.name)
+        if (prefs.contains(KEY_LANGUAGE) || s.language != shared.language) editor.putString(KEY_LANGUAGE, s.language.name)
         editor
             .putString(KEY_CAMERA, s.camera.name)
             .putString(KEY_RESOLUTION, s.resolution.name)
@@ -136,6 +201,8 @@ class SettingsRepository internal constructor(private val prefs: SharedPreferenc
             .putBoolean(KEY_FIGURE_3D, s.figure3d)
             .putBoolean(KEY_HAND_CLOSE_UP, s.handCloseUp)
             .putString(KEY_COACH, s.coach.name)
+            .putString(KEY_COACH_VOICE, s.coachVoice.name)
+            .putBoolean(KEY_LARGE_TEXT, s.largeText)
             .putString(KEY_ANATOMY_STYLE, s.anatomyStyle.name)
             .putBoolean(KEY_SHOW_MUSCLES, s.showMuscles)
             .putBoolean(KEY_FINGER_TRACKING, s.fingerTracking)
@@ -231,6 +298,8 @@ class SettingsRepository internal constructor(private val prefs: SharedPreferenc
         const val KEY_HAND_CLOSE_UP = "handCloseUp"
         const val KEY_SHOW_MUSCLES = "showMuscles"
         const val KEY_COACH = "coach"
+        const val KEY_COACH_VOICE = "coachVoice"
+        const val KEY_LARGE_TEXT = "largeText"
         const val KEY_ANATOMY_STYLE = "anatomyStyle"
         const val KEY_FINGER_TRACKING = "fingerTracking"
         const val KEY_PRIORITIZE_SMALLER_BODIES = "prioritizeSmallerBodies"

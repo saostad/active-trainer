@@ -52,6 +52,7 @@ import com.activetrainer.i18n.tr
 import com.activetrainer.settings.AnalysisResolution
 import com.activetrainer.settings.AppSettings
 import com.activetrainer.settings.CameraChoice
+import com.activetrainer.settings.CoachVoiceKind
 import com.activetrainer.settings.DeskReliefDuration
 import com.activetrainer.settings.DiscLean
 import com.activetrainer.settings.DiscRelease
@@ -215,6 +216,10 @@ fun SettingsScreen(repo: SettingsRepository, playStats: PlayStatsRepository, onB
                             ),
                         ) { v -> update { it.copy(trainerShowSafetySubstitutions = v) } }
                     }
+                    item { Section(tr("Heart programme", "برنامهٔ قلب")) }
+                    SettingSpecs.heartProgramme.forEach { spec -> item(spec.key) { NumberRow(spec, s, update) } }
+                    item { Section(tr("New profiles", "پروفایل‌های جدید")) }
+                    item(SettingSpecs.easierFromAge.key) { NumberRow(SettingSpecs.easierFromAge, s, update) }
                     item { Section(tr("Progress charts", "نمودارهای پیشرفت")) }
                     SettingSpecs.progress.forEach { spec -> item(spec.key) { NumberRow(spec, s, update) } }
                 }
@@ -440,7 +445,7 @@ fun SettingsScreen(repo: SettingsRepository, playStats: PlayStatsRepository, onB
                         ) { v -> update { it.copy(handCloseUp = v) } }
                     }
                     item {
-                        ChoiceRow(tr("Coach", "مربی"), DemoCoach.entries, s.coach, { it.label }) { v -> update { it.copy(coach = v) } }
+                        ChoiceRow(tr("Coach's look", "ظاهر مربی"), DemoCoach.entries, s.coach, { it.label }) { v -> update { it.copy(coach = v) } }
                     }
                     item {
                         ChoiceRow(
@@ -532,6 +537,7 @@ fun SettingsScreen(repo: SettingsRepository, playStats: PlayStatsRepository, onB
                             name = { it.nativeName },
                         ) { lang -> update { it.copy(language = lang) } }
                     }
+                    item { SwitchRow(tr("Large text", "نوشتهٔ درشت"), s.largeText) { v -> update { it.copy(largeText = v) } } }
                     item { SwitchRow(tr("Show camera picture", "نمایش تصویر دوربین"), s.showCameraPicture) { v -> update { it.copy(showCameraPicture = v) } } }
                     if (s.showCameraPicture) {
                         item(SettingSpecs.cameraBrightnessPercent.key) { NumberRow(SettingSpecs.cameraBrightnessPercent, s, update) }
@@ -571,11 +577,12 @@ fun SettingsScreen(repo: SettingsRepository, playStats: PlayStatsRepository, onB
                             tr("Voice coach (English & Persian)", "صدای مربی (فارسی و انگلیسی)"),
                             s.voiceCoachOn,
                             tr(
-                                "Persian voice: tiny-ava by Mehdi Allahyari (OncillaAI), CC BY 4.0.",
-                                "صدای فارسی: tiny-ava از مهدی اللهیاری (OncillaAI)، مجوز CC BY 4.0.",
+                                "Persian voice: tiny-ava by Mehdi Allahyari (OncillaAI), CC BY 4.0. The man's is the same voice, lowered.",
+                                "صدای فارسی: tiny-ava از مهدی اللهیاری (OncillaAI)، مجوز CC BY 4.0. صدای مرد همان صداست که بم‌تر شده.",
                             ),
                         ) { v -> update { it.copy(voiceCoachOn = v) } }
                     }
+                    item { ChoiceRow(tr("Coach's voice", "صدای مربی"), CoachVoiceKind.entries, s.coachVoice, { it.label }) { v -> update { it.copy(coachVoice = v) } } }
                     SettingSpecs.audio.forEach { spec -> item(spec.key) { NumberRow(spec, s, update) } }
                 }
             }

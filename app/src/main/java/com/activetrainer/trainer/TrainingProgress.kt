@@ -3,11 +3,14 @@ package com.activetrainer.trainer
 import com.activetrainer.game.GameKind
 import com.activetrainer.game.motion.MoveKeys
 import com.activetrainer.game.motion.moveKey
+import com.activetrainer.i18n.AppLocale
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
+import java.time.temporal.WeekFields
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -40,6 +43,9 @@ internal data class MoveHistory(val key: String, val measure: MoveMeasure, val p
 
 /** Turns the saved sessions into what the progress charts show. */
 internal object TrainingProgress {
+    fun firstDayOfWeek(): DayOfWeek =
+        if (AppLocale.isPersian) DayOfWeek.SATURDAY else WeekFields.of(Locale.getDefault()).firstDayOfWeek
+
     /** The last [count] weeks up to today, oldest first, with the empty ones in between. */
     fun weeks(
         history: List<WorkoutSessionRecord>,

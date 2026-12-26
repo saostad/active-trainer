@@ -19,7 +19,9 @@ import com.activetrainer.game.motion.spokenFault
 import com.activetrainer.i18n.AppLanguage
 import com.activetrainer.settings.AppSettings
 import com.activetrainer.settings.KneeCareDuration
+import com.activetrainer.settings.CoachVoiceKind
 import java.io.File
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
@@ -28,6 +30,9 @@ import org.junit.Test
 
 /** Every move can be explained aloud, and every sentence is recorded. */
 class CoachLinesTest {
+    @After
+    fun restoreVoice() = CoachVoice.use(CoachVoiceKind.WOMAN, 100)
+
     /** The finger moves have a coach of their own. */
     private val moves = DeskExercise.entries.filter { it !in DeskReliefPlanner.handSet + DeskReliefPlanner.barberSet }.map { it.moveKey } +
         CircuitMove.entries.map { it.moveKey } + MorningExercise.entries.map { it.moveKey } + YogaPose.entries.map { it.moveKey }
@@ -66,11 +71,30 @@ class CoachLinesTest {
 
     @Test
     fun `every line is recorded in both languages, as long as the coach expects`() {
-        for (line in CoachLines.all) for (language in AppLanguage.entries) {
-            val file = File("src/main/assets/${line.assetPath(language)}")
-            assertTrue("$file is missing", file.isFile)
-            assertEquals("$file", oggMs(file).toDouble(), line.durationMs(language).toDouble(), 5.0)
+        for (voice in CoachVoiceKind.entries) {
+            CoachVoice.use(voice, 100)
+            for (line in CoachLines.all) for (language in AppLanguage.entries) {
+                val file = File("src/main/assets/${line.assetPath(language)}")
+                assertTrue("$file is missing", file.isFile)
+                assertEquals("$file", oggMs(file).toDouble(), line.durationMs(language).toDouble(), 5.0)
+            }
         }
+    }
+
+    @Test
+    fun `no recording is used twice, neither by the other voice nor for other words`() {
+        val recordings = File("src/main/assets/voice").walkTopDown().filter { it.extension == "ogg" }.groupBy { it.readBytes().contentHashCode() }
+        val words = CoachLines.all.associate { it.clipId to AppLanguage.entries.map(it::text) }
+        val twice = recordings.values.filter { same -> same.size > 1 && (same.distinctBy { it.nameWithoutExtension }.size == 1 || same.distinctBy { words[it.nameWithoutExtension] }.size > 1) }
+        assertEquals(emptyList<List<File>>(), twice)
+    }
+
+    @Test
+    fun `a slower coach takes longer`() {
+        val line = CoachLines.all.first()
+        val usual = line.durationMs(AppLanguage.PERSIAN)
+        CoachVoice.use(CoachVoiceKind.WOMAN, 80)
+        assertEquals(usual * 1.25, line.durationMs(AppLanguage.PERSIAN).toDouble(), 2.0)
     }
 
     @Test

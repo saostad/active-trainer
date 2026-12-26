@@ -181,7 +181,6 @@ private fun ProfileCard(
     onSelect: () -> Unit,
     onEdit: () -> Unit,
 ) {
-    val accent = Color(profile.avatarColor)
     val borderColor = if (isRecent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
     Card(
         modifier = Modifier
@@ -198,16 +197,7 @@ private fun ProfileCard(
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(
-                    Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .background(accent.copy(alpha = 0.22f))
-                        .border(2.dp, accent, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(profile.initials, color = accent, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                }
+                ProfileAvatar(profile, if (profile.photo == null) 48.dp else 76.dp)
                 Column(Modifier.weight(1f)) {
                     Text(
                         profile.name,
@@ -218,7 +208,7 @@ private fun ProfileCard(
                     )
                     val meta = buildList {
                         profile.age()?.let { add(tr("$it yrs", "${AppLocale.num(it)} سال")) }
-                        add(profile.fitnessLevel.label)
+                        if (!profile.heartCare) add(profile.fitnessLevel.label)
                     }.joinToString(" · ")
                     Text(
                         meta,
@@ -239,7 +229,9 @@ private fun ProfileCard(
 
             val goal = profile.primaryGoal
             if (goal != null) {
-                val goalLine = if (goal.track.isNumeric) {
+                val goalLine = if (profile.heartCare) {
+                    tr("Heart programme", "برنامهٔ قلب")
+                } else if (goal.track.isNumeric) {
                     val rung = ExerciseCatalog.resolveLadderExercise(goal.track, goal.currentLadderStep, profile.limitations)?.first
                     val rungName = rung?.title ?: goal.track.title
                     tr(

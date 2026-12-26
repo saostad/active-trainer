@@ -2,11 +2,15 @@ package com.activetrainer.trainer
 
 import com.activetrainer.game.GameKind
 import com.activetrainer.game.motion.CoachMemory
+import com.activetrainer.i18n.tr
 import com.activetrainer.settings.AppSettings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.time.Instant
 import java.time.Year
+import java.time.YearMonth
+import java.time.ZoneId
 import kotlin.math.roundToInt
 
 /** Pending post-session check-in awaiting the user's 1-tap RPE / pain response. */
@@ -39,11 +43,22 @@ class TrainerService(
     private val _lastAdaptation = MutableStateFlow<AdaptationOutcome?>(null)
     val lastAdaptation: StateFlow<AdaptationOutcome?> = _lastAdaptation.asStateFlow()
 
-    /** Creates or updates a profile, calibrating new numeric goals safely before saving. */
-    fun saveProfile(profile: UserProfile, selectAfterSave: Boolean = true): String? {
+    /**
+     * Creates or updates a profile, calibrating new numeric goals safely before saving. [storePhoto] stores a newly
+     * picked picture and returns its name; it is only called for a profile that can be saved.
+     */
+    fun saveProfile(profile: UserProfile, selectAfterSave: Boolean = true, storePhoto: (() -> String?)? = null): String? {
         val calibrated = TrainerCoach.calibrateProfile(profile, currentYear())
-        return repository.saveProfile(calibrated, selectAfterSave = selectAfterSave)
+        if (storePhoto == null) return repository.saveProfile(calibrated, selectAfterSave = selectAfterSave)
+        ProfileValidator.validate(calibrated, currentYear())?.let { return it }
+        val photo = storePhoto() ?: return tr("The photo could not be saved.", "ذخیرهٔ عکس ممکن نشد.")
+        return repository.saveProfile(calibrated.copy(photo = photo), selectAfterSave = selectAfterSave)
+            ?.also { repository.onPhotoUnused(photo) }
     }
+
+    /** The free sessions [profile] can choose from. */
+    fun suitableSessions(profile: UserProfile, settings: AppSettings): List<GameKind> =
+        SuitableSessions.of(profile, settings, YearMonth.from(Instant.ofEpochMilli(clock()).atZone(ZoneId.systemDefault())))
 
     internal fun buildTodayPlan(profile: UserProfile, settings: AppSettings): PlannedWorkout {
         val history = repository.sessionsFor(profile.id)
@@ -69,6 +84,7 @@ class TrainerService(
             painAreas = emptySet(),
             settings = settings,
             nowMs = clock(),
+            history = repository.sessionsFor(profile.id),
         )
         val initialSaved = record.copy(
             adaptationNoteEn = preliminary.adaptationNoteEn,
@@ -101,6 +117,7 @@ class TrainerService(
             painAreas = painAreas,
             settings = settings,
             nowMs = clock(),
+            history = repository.sessionsFor(pending.profileId),
         )
         val finalProfile = if (addPainToProfileLimitations && painAreas.isNotEmpty()) {
             outcome.updatedProfile.copy(limitations = outcome.updatedProfile.limitations + painAreas)
@@ -125,7 +142,11 @@ class TrainerService(
     fun dismissCheckIn() {
         val pending = _pendingCheckIn.value ?: return
         if (pending.record.mode != TrainerSessionMode.BASELINE) {
-            repository.saveProfile(pending.preliminaryOutcome.updatedProfile, selectAfterSave = false)
+            val adapted = pending.preliminaryOutcome.updatedProfile
+            // The profile may have been edited since the session ended.
+            repository.profiles.value.firstOrNull { it.id == pending.profileId }?.let {
+                repository.saveProfile(it.copy(goals = adapted.goals, heartLevel = adapted.heartLevel), selectAfterSave = false)
+            }
             _lastAdaptation.value = pending.preliminaryOutcome
         }
         _pendingCheckIn.value = null

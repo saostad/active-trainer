@@ -867,7 +867,7 @@ wrong | Don't stop your arms halfway. Reach through your fingertips. | دست‌
 brief | Stars. Step out, reach high. | ستاره. قدم به کنار، دست‌ها بالا.
 
 [side_steps] circuit:SIDE_STEPS
-why | Side steps. They bring your heart rate down gently. | قدم به پهلو. ضربان قلب را آرام پایین می‌آورد.
+why | Side steps. They keep your body moving gently. | قدم به پهلو. بدن را آرام در حرکت نگه می‌دارد.
 do | Step out, tap your other foot in, and go back the other way. | یک قدم به کنار، پای دیگر را بیاور، و به طرف دیگر برگرد.
 wrong | Don't slump because you're tired. Lift your chest and breathe. | چون خسته‌ای قوز نکن. سینه را بالا بیاور و نفس بکش.
 brief | Side steps. Easy pace, slow breath. | قدم به پهلو. آرام، نفس آهسته.

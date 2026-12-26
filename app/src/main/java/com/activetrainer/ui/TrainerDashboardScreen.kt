@@ -67,6 +67,7 @@ import java.time.ZoneId
 internal fun TrainerDashboardScreen(
     profile: UserProfile,
     todayPlan: PlannedWorkout,
+    onBack: (() -> Unit)?,
     history: List<WorkoutSessionRecord>,
     lastAdaptation: AdaptationOutcome?,
     settings: AppSettings,
@@ -95,17 +96,12 @@ internal fun TrainerDashboardScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                val accent = Color(profile.avatarColor)
-                Box(
-                    Modifier
-                        .size(44.dp)
-                        .clip(CircleShape)
-                        .background(accent.copy(alpha = 0.22f))
-                        .border(2.dp, accent, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(profile.initials, color = accent, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                if (onBack != null) {
+                    OutlinedButton(onClick = onBack, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
+                        Text(tr("← Back", "→ بازگشت"), maxLines = 1)
+                    }
                 }
+                ProfileAvatar(profile, 52.dp)
                 Column(Modifier.weight(1f)) {
                     Text(
                         profile.name,
@@ -116,7 +112,7 @@ internal fun TrainerDashboardScreen(
                     )
                     val subtitle = buildList {
                         profile.age()?.let { add(tr("$it yrs", "${AppLocale.num(it)} سال")) }
-                        add(profile.fitnessLevel.label)
+                        if (!profile.heartCare) add(profile.fitnessLevel.label)
                         add(
                             when (history.size) {
                                 0 -> tr("No sessions yet", "هنوز جلسه‌ای ثبت نشده")
@@ -258,16 +254,21 @@ internal fun TrainerDashboardScreen(
                                 }
                             }
 
+                            if (profile.needsDoctor) Text(needsDoctorText(), color = WarningColor, style = MaterialTheme.typography.bodyMedium)
+
                             // Primary action row
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Button(
-                                    onClick = onStartToday,
+                                    onClick = if (profile.needsDoctor) onEditProfile else onStartToday,
                                     modifier = Modifier.weight(1.4f),
                                     contentPadding = PaddingValues(vertical = 12.dp),
                                 ) {
-                                    Text(tr("Start Workout", "شروع تمرین امروز"), maxLines = 1, fontWeight = FontWeight.Bold)
+                                    Text(
+                                        if (profile.needsDoctor) tr("Open profile", "باز کردن پروفایل") else tr("Start Workout", "شروع تمرین امروز"),
+                                        maxLines = 1, fontWeight = FontWeight.Bold,
+                                    )
                                 }
-                                OutlinedButton(
+                                if (!profile.heartCare) OutlinedButton(
                                     onClick = onStartBaseline,
                                     modifier = Modifier.weight(1f),
                                     contentPadding = PaddingValues(vertical = 12.dp),
@@ -372,13 +373,13 @@ internal fun TrainerDashboardScreen(
                     if (history.isNotEmpty()) {
                         WeeklyChartCard(
                             remember(history, today, settings.progressWeeks, AppLocale.isPersian) {
-                                TrainingProgress.weeks(history, settings.progressWeeks, today, firstDayOfWeek())
+                                TrainingProgress.weeks(history, settings.progressWeeks, today, TrainingProgress.firstDayOfWeek())
                             },
                             targetDays = profile.daysPerWeek,
                         )
                     }
                     PainChartCard(remember(history, settings.progressSessions) { TrainingProgress.pain(history, settings.progressSessions) })
-                    profile.goals.forEach { goal ->
+                    if (!profile.heartCare) profile.goals.forEach { goal ->
                         GoalProgressCard(profile = profile, goal = goal, history = history, sessions = settings.progressSessions)
                     }
                     MoveHistoryCard(remember(history, settings.progressSessions) { TrainingProgress.moves(history, settings.progressSessions) })

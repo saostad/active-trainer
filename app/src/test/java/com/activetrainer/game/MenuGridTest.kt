@@ -70,6 +70,16 @@ class MenuGridTest {
     }
 
     @Test
+    fun fewSuitableSessionsStandSideBySideAndDoNotScroll() {
+        val few = listOf(GameKind.DESK_RELIEF, GameKind.HAND_CARE, GameKind.BARBER_HANDS)
+        assertFalse(MenuGrid.canScroll(few.size))
+        assertEquals(few + null, (0 until MenuGrid.CELLS).map { MenuGrid.gameInCell(0, it, few) })
+        assertEquals(few[1], MenuGrid.gameAtPoint(0f, MenuGrid.LEFT + MenuGrid.COLUMN_PITCH + 20f, MenuGrid.TOP + 20f, few))
+        assertNull(MenuGrid.gameInCell(1, 1, few))
+        assertEquals(0, MenuGrid.firstColumnShowing(GameKind.BARBER_HANDS, 0, few))
+    }
+
+    @Test
     fun tapsLandOnEachOfTheFourCards() {
         val l = MenuGrid.LEFT
         assertEquals(GameKind.YOGA_TRAINER, MenuGrid.gameAtPoint(0f, l + 20f, MenuGrid.TOP + 20f))

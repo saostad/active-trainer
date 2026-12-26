@@ -27,6 +27,19 @@ In the three care sessions the coach says when to stop, and what to do if a move
 
 Rounds, work, rest and break lengths for the interval, cardio, core, care and stretch sessions are under Settings. Reps count only when the body moves through a move's key poses, so holding still or doing a different move scores nothing; planks and stretches count held time.
 
+## Everyone's own trainer
+
+A profile holds a person's photo, age, limitations and goals, and their own coach: a woman or a man, whose voice, how
+fast they talk, music, captions and text size. They come with the person, so nobody changes them for anybody else. From
+60 on, or with a heart condition or poor balance, a profile starts with large text, a slower voice, captions, calm music
+and longer rests. Whoever is chosen is greeted by a page of their own, on the phone and the TV, with today's plan and one
+way to start it: a big button, or a raised hand. Sessions that do not suit their limitations are left out. Photos and
+profiles stay on the device.
+
+After heart surgery or with a heart condition a person gets the [heart programme](docs/heart-programme.md): standing,
+gentle, with a long warm-up and cool-down. It starts once a doctor's approval is recorded and builds up only while
+sessions feel comfortable. It does not replace a doctor or a cardiac rehabilitation team.
+
 ## The coach
 
 The app speaks Persian until someone picks English, in Settings or with the language button.

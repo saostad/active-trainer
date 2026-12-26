@@ -44,6 +44,7 @@ internal enum class CoachStyle(
     DESK(VoiceCue.WAIT_STAND, VoiceCue.WELCOME_DESK, VoiceCue.SEE_STAND, VoiceCue.COUNT_GO),
     WORKOUT(VoiceCue.WAIT_STAND, VoiceCue.WELCOME_WORKOUT, VoiceCue.SEE_STAND, VoiceCue.WORKOUT_GO, callsHalfway = true),
     HEART(VoiceCue.WAIT_STAND, VoiceCue.WELCOME_HEART, VoiceCue.SEE_STAND, VoiceCue.WORKOUT_GO, callsHalfway = true),
+    HEART_CARE(VoiceCue.WAIT_STAND, VoiceCue.WELCOME_HEART_CARE, VoiceCue.SEE_STAND, VoiceCue.COUNT_GO, care = true),
     YOGA(VoiceCue.WAIT_STAND, VoiceCue.WELCOME_YOGA, VoiceCue.SEE_STAND, null, counts = false),
 
     /** The hand routine has its own coaching; only the seconds are ticked off. */
@@ -56,7 +57,7 @@ internal class SpokenStep(
     val move: String?,
     val restMs: Long,
     val workMs: Long,
-    /** What the pause before the move is, said first if there is room for it. */
+    /** What the pause before the move is, said first if there is room for it. Without a pause only a needed one is said, as the move starts. */
     val opener: VoiceCue? = null,
     /** The opener matters even in a short pause, as for a water break. */
     val openerNeeded: Boolean = false,
@@ -127,7 +128,8 @@ internal object SessionScript {
             } else {
                 listOf(brief)
             }
-            val early = choices.firstOrNull { it.isNotEmpty() && lengthOf(it) <= step.workMs * EARLY_SHARE }.orEmpty()
+            val opener = listOfNotNull(step.opener?.takeIf { step.openerNeeded }?.let { PlannedLine(it) })
+            val early = opener + choices.firstOrNull { it.isNotEmpty() && lengthOf(opener + it) <= step.workMs * EARLY_SHARE }.orEmpty()
             return StepScript(step, voice, full, emptyList(), early, later(full, careful, style, step, ::line), step.restMs)
         }
         val lead = when {
@@ -163,6 +165,30 @@ internal object SessionScript {
     private const val EARLY_SHARE = 0.55f
     private const val LATER_SHARE = 0.4f
     private const val LATER_MS = 12_000L
+}
+
+/** A long line's caption, a few whole sentences at a time as they are said, since the panel has room for three lines. */
+internal object CaptionPages {
+    private const val LONGEST = 90
+    private val sentenceEnd = Regex("(?<=[.!?؟])\\s+")
+    private var text = ""
+    private var pages = listOf("")
+
+    /** The part of [line] being said once [progress] (0..1) of it is over. */
+    @Synchronized
+    fun at(line: String, progress: Float): String {
+        if (line != text) {
+            text = line
+            pages = split(line)
+        }
+        var left = progress.coerceIn(0f, 1f) * pages.sumOf { it.length }
+        return pages.firstOrNull { page -> (left < page.length).also { left -= page.length } } ?: pages.last()
+    }
+
+    fun split(line: String): List<String> = line.split(sentenceEnd).fold(emptyList()) { pages, sentence ->
+        val last = pages.lastOrNull()
+        if (last != null && last.length + 1 + sentence.length <= LONGEST) pages.dropLast(1) + "$last $sentence" else pages + sentence
+    }
 }
 
 /** What the demonstration should show while the coach talks. */
@@ -258,7 +284,9 @@ internal class SessionVoice(
     var showingMs = 0L
         private set
 
-    val caption: String? get() = current?.takeIf { config.captions && it.clip !in UNWRITTEN }?.clip?.text(language())
+    val caption: String?
+        get() = current?.takeIf { config.captions && it.clip !in UNWRITTEN }?.clip?.text(language())
+            ?.let { CaptionPages.at(it, currentMs.toFloat() / currentLength.coerceAtLeast(1L)) }
     val captions: Boolean get() = config.captions
 
     val waitLine: VoiceClip? get() = style.wait

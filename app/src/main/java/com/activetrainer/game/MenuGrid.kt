@@ -9,7 +9,7 @@ import kotlin.math.abs
 import kotlin.math.floor
 
 /**
- * The session picker: two rows of cards, two columns of them on the screen at once.
+ * The session picker: two rows of cards, two columns of them on the screen at once. `games` are the sessions to pick from.
  */
 internal object MenuGrid {
     const val ROWS = 2
@@ -42,23 +42,22 @@ internal object MenuGrid {
         return if (count <= 0) 0 else column.mod(count)
     }
 
-    fun columnOf(kind: GameKind) = kind.ordinal / ROWS
+    /** With too few cards to scroll they fill the top row first, so that they stand side by side. */
+    private fun indexAt(column: Int, row: Int, total: Int): Int =
+        if (canScroll(total)) column.mod(columnCount(total)) * ROWS + row else row * VISIBLE_COLUMNS + column
 
-    fun gameAt(column: Int, row: Int): GameKind? {
-        if (row !in 0 until ROWS) return null
-        val count = columnCount()
-        if (count <= 0) return null
-        val resolved = if (canScroll()) column.mod(count) else column
-        return if (resolved !in 0 until count) null else GameKind.entries.getOrNull(resolved * ROWS + row)
+    fun gameAt(column: Int, row: Int, games: List<GameKind> = GameKind.entries): GameKind? {
+        if (row !in 0 until ROWS || !canScroll(games.size) && column !in 0 until VISIBLE_COLUMNS) return null
+        return games.getOrNull(indexAt(column, row, games.size))
     }
 
-    fun gameInCell(firstColumn: Int, cell: Int): GameKind? =
-        if (cell !in 0 until CELLS) null else gameAt(firstColumn + cell % VISIBLE_COLUMNS, cell / VISIBLE_COLUMNS)
+    fun gameInCell(firstColumn: Int, cell: Int, games: List<GameKind> = GameKind.entries): GameKind? =
+        if (cell !in 0 until CELLS) null else gameAt(firstColumn + cell % VISIBLE_COLUMNS, cell / VISIBLE_COLUMNS, games)
 
-    fun firstColumnShowing(kind: GameKind, current: Int): Int {
-        if (!canScroll()) return 0
-        val count = columnCount()
-        val offset = (columnOf(kind) - current).mod(count)
+    fun firstColumnShowing(kind: GameKind, current: Int, games: List<GameKind> = GameKind.entries): Int {
+        if (!canScroll(games.size)) return 0
+        val count = columnCount(games.size)
+        val offset = (games.indexOf(kind).coerceAtLeast(0) / ROWS - current).mod(count)
         if (offset < VISIBLE_COLUMNS) return current
         val stepsRight = offset - (VISIBLE_COLUMNS - 1)
         val stepsLeft = count - offset
@@ -72,14 +71,14 @@ internal object MenuGrid {
         return out
     }
 
-    fun gameAtPoint(scroll: Float, x: Float, y: Float): GameKind? {
+    fun gameAtPoint(scroll: Float, x: Float, y: Float, games: List<GameKind> = GameKind.entries): GameKind? {
         if (x < LEFT || x > GameSpace.WIDTH - LEFT || y < TOP || y > BOTTOM) return null
         val gridX = x - LEFT + scroll * COLUMN_PITCH
         val gridY = y - TOP
         val column = floor(gridX / COLUMN_PITCH).toInt()
         val row = floor(gridY / ROW_PITCH).toInt()
         if (gridX - column * COLUMN_PITCH > CARD_WIDTH || gridY - row * ROW_PITCH > CARD_HEIGHT) return null
-        return gameAt(column, row)
+        return gameAt(column, row, games)
     }
 
     val LEFT_ARROW_MIDDLE = Point(LEFT / 2f, (TOP + BOTTOM) / 2f)

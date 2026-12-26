@@ -48,6 +48,7 @@ import com.activetrainer.i18n.AppLanguage
 import com.activetrainer.i18n.AppLocale
 import com.activetrainer.i18n.tr
 import com.activetrainer.settings.AppSettings
+import com.activetrainer.trainer.UserProfile
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -104,8 +105,21 @@ internal class GameMenuOverlay(private val context: Context? = null) {
         val selected = engine.selectedGame
         val replay = engine.game?.roundFinished == true
         val gestures = engine.menuGestures
+        if (engine.game?.isPersonalSession == true) {
+            control(canvas, DETAIL_START_CTRL, tr("Done", "تمام"), tr("Raise one hand", "یک دست را بالا ببر"), MenuGesture.CONFIRM, gestures, engine.menuSuspended)
+            return
+        }
+        if (!replay && engine.menuView != MenuView.DETAIL) {
+            canvas.drawRect(0f, 0f, GameSpace.WIDTH, GameSpace.HEIGHT, gridBackdrop)
+            when (engine.menuView) {
+                MenuView.READY, MenuView.STOPPED -> drawFeeling(canvas, engine)
+                MenuView.UNWELL -> drawUnwell(canvas, engine)
+                else -> drawHome(canvas, engine)
+            }
+            return
+        }
 
-        val slideOffsetX = detailSlide(selected)
+        val slideOffsetX = detailSlide(selected, engine.sessions)
         if (!replay) {
             drawDetailBackdrop(canvas, engine)
             canvas.withTranslation(slideOffsetX, 0f) { drawGameDetail(this, engine, selected) }
@@ -119,15 +133,15 @@ internal class GameMenuOverlay(private val context: Context? = null) {
     }
 
     /** Slides the game page in from the side when the phone flips to the previous or next game. */
-    private fun detailSlide(selected: GameKind): Float {
+    private fun detailSlide(selected: GameKind, games: List<GameKind>): Float {
         val nowMs = SystemClock.uptimeMillis()
         val prevSelected = lastSelected
         if (prevSelected == null) {
             lastSelected = selected
         } else if (prevSelected != selected) {
-            animDir = when {
-                prevSelected.next == selected -> 1
-                prevSelected.previous == selected -> -1
+            animDir = when ((games.indexOf(selected) - games.indexOf(prevSelected)).mod(games.size)) {
+                1 -> 1
+                games.size - 1 -> -1
                 else -> 0
             }
             animStartMs = nowMs
@@ -158,12 +172,18 @@ internal class GameMenuOverlay(private val context: Context? = null) {
 
     // ---- Grid of all games ---------------------------------------------------------------------------------------
 
-    fun gameAtPoint(x: Float, y: Float, firstColumn: Int): GameKind? =
-        MenuGrid.gameAtPoint(if (gridScroll.isNaN()) firstColumn.toFloat() else gridScroll, x, y)
+    fun gameAtPoint(x: Float, y: Float, engine: GameEngine): GameKind? =
+        MenuGrid.gameAtPoint(if (gridScroll.isNaN()) engine.gridFirstColumn.toFloat() else gridScroll, x, y, engine.sessions)
 
     private fun drawGrid(canvas: Canvas, engine: GameEngine) {
         canvas.drawRect(0f, 0f, GameSpace.WIDTH, GameSpace.HEIGHT, gridBackdrop)
-        drawHeader(canvas, engine, tr("Choose a session", "یک جلسه انتخاب کنید"))
+        val games = engine.sessions
+        val person = engine.trainer?.repository?.activeProfile
+        drawHeader(
+            canvas, engine,
+            if (person == null || games.size == GameKind.entries.size) tr("Choose a session", "یک جلسه انتخاب کنید")
+            else tr("Sessions that suit ${person.name}", "جلسه‌های مناسب ${person.name}"),
+        )
 
         val target = engine.gridFirstColumn.toFloat()
         val nowMs = SystemClock.uptimeMillis()
@@ -180,14 +200,14 @@ internal class GameMenuOverlay(private val context: Context? = null) {
         val focusCell = pointer.cell
         val focusColumn = focusCell?.let { engine.gridFirstColumn + it % MenuGrid.VISIBLE_COLUMNS }
         val focusRow = focusCell?.let { it / MenuGrid.VISIBLE_COLUMNS }
-        val focused = focusCell?.let { MenuGrid.gameInCell(engine.gridFirstColumn, it) }
+        val focused = focusCell?.let { MenuGrid.gameInCell(engine.gridFirstColumn, it, games) }
         val firstDrawn = floor(gridScroll).toInt() - 1
         canvas.withSave {
             // Cards slide in and out under the side margins rather than over the arrows.
             clipRect(MenuGrid.LEFT - 30f, 0f, GameSpace.WIDTH - MenuGrid.LEFT + 30f, GameSpace.HEIGHT)
             for (column in firstDrawn..firstDrawn + MenuGrid.VISIBLE_COLUMNS + 1) {
                 for (row in 0 until MenuGrid.ROWS) {
-                    val kind = MenuGrid.gameAt(column, row) ?: continue
+                    val kind = MenuGrid.gameAt(column, row, games) ?: continue
                     if (focused != null && column == focusColumn && row == focusRow) continue
                     MenuGrid.cardRect(column - gridScroll, row, card)
                     drawGridCard(this, engine, kind, card, focus = false, progress = 0f)
@@ -199,13 +219,16 @@ internal class GameMenuOverlay(private val context: Context? = null) {
                 drawGridCard(this, engine, focused, card, focus = true, progress = pointer.progress)
             }
         }
-        drawGridArrows(canvas, nowMs, activeScrollDir, if (activeScrollDir != 0) pointer.scrollProgress else 0f)
-        drawPageDots(canvas, engine.gridFirstColumn)
+        val scrolls = MenuGrid.canScroll(games.size)
+        if (scrolls) {
+            drawGridArrows(canvas, nowMs, activeScrollDir, if (activeScrollDir != 0) pointer.scrollProgress else 0f)
+            drawPageDots(canvas, engine.gridFirstColumn, games.size)
+        }
         drawPointer(canvas, pointer, nowMs)
 
         val cue = gridStatusCue(engine.players.size, pointer.controller != null, pointer.armed, focused, activeScrollDir)
         // With more sessions than fit, the page dots take the space under the grid and the status line moves below them.
-        drawStatusLine(canvas, cue, if (MenuGrid.canScroll()) 1044f else 1008f)
+        drawStatusLine(canvas, cue, if (scrolls) 1044f else 1008f)
     }
 
     /** Hands-free TV profile selector using the same 2×2 pointing grid as sessions. */
@@ -229,34 +252,29 @@ internal class GameMenuOverlay(private val context: Context? = null) {
                     scale(grow, grow, card.centerX(), card.centerY())
                 }
                 val accentCol = profile.avatarColor
+                val withPhoto = profile.photo != null
                 Studio.panel(
                     this, card.left, card.top, card.right, card.bottom, CARD_CORNER,
                     color = if (focused) Studio.SURFACE_RAISED else Studio.SURFACE_SOLID,
                     border = if (focused) accentCol else Studio.HAIRLINE,
                     borderWidth = if (focused) 3.5f else 1.5f,
                 )
-                val cx = card.left + 120f
-                val cy = card.centerY()
-                paint.color = ColorUtils.setAlphaComponent(accentCol, 56)
-                drawCircle(cx, cy, 68f, paint)
-                stroke.color = accentCol
-                stroke.strokeWidth = 4f
-                drawCircle(cx, cy, 68f, stroke)
-                Studio.text(this, profile.initials, cx, cy + 16f, 44f, accentCol, Studio.Weight.DISPLAY, Paint.Align.CENTER)
+                val radius = if (withPhoto) 122f else 68f
+                drawPerson(this, profile, card.left + radius + 40f, card.centerY(), radius)
 
-                val textX = card.left + 220f
+                val textX = card.left + radius * 2f + 76f
                 val maxW = card.right - textX - 36f
                 Studio.text(this, profile.name, textX, card.top + 128f, Studio.fit(profile.name, maxW, 48f, 30f), Studio.TEXT, Studio.Weight.SEMIBOLD, Paint.Align.LEFT)
-                val goal = profile.primaryGoal
+                val goal = profile.primaryGoal.takeIf { !profile.heartCare }
                 val sub = if (goal != null && goal.track.isNumeric) {
                     tr("${goal.track.title} · ${goal.currentCapacity}/set → ${goal.targetValue}", "${goal.track.title} · ${AppLocale.num(goal.currentCapacity)} ← ${AppLocale.num(goal.targetValue)}")
                 } else {
-                    goal?.track?.title ?: profile.fitnessLevel.label
+                    goal?.track?.title ?: if (profile.heartCare) tr("Heart programme", "برنامهٔ قلب") else profile.fitnessLevel.label
                 }
                 Studio.text(this, sub, textX, card.top + 186f, 26f, Studio.TEXT_MUTED, Studio.Weight.MEDIUM, Paint.Align.LEFT, maxWidth = maxW)
                 val meta = buildList {
                     profile.age()?.let { add(tr("$it yrs", "${AppLocale.num(it)} سال")) }
-                    add(profile.fitnessLevel.label)
+                    if (!profile.heartCare) add(profile.fitnessLevel.label)
                 }.joinToString(" · ")
                 Studio.text(this, meta, textX, card.bottom - 42f, 22f, Studio.TEXT_FAINT, Studio.Weight.REGULAR, Paint.Align.LEFT, maxWidth = maxW)
                 if (focused && pointer.progress > 0f) drawRing(this, card, accentCol, pointer.progress)
@@ -490,7 +508,6 @@ internal class GameMenuOverlay(private val context: Context? = null) {
         activeScrollDir: Int = 0,
         scrollProgress: Float = 0f,
     ) {
-        if (!MenuGrid.canScroll()) return
         val pulse = 0.5f + 0.5f * sin((nowMs % 1600L) / 1600f * 2f * PI.toFloat())
         drawArrow(canvas, MenuGrid.LEFT_ARROW, -1, pulse, active = activeScrollDir < 0, progress = if (activeScrollDir < 0) scrollProgress else 0f)
         drawArrow(canvas, MenuGrid.RIGHT_ARROW, 1, pulse, active = activeScrollDir > 0, progress = if (activeScrollDir > 0) scrollProgress else 0f)
@@ -532,10 +549,9 @@ internal class GameMenuOverlay(private val context: Context? = null) {
         ArcadeArt.drawOutlinedText(canvas, armCaption, cx, cy + radius + 48f, 19f, Color.WHITE, outlineWidth = 3f)
     }
 
-    private fun drawPageDots(canvas: Canvas, firstColumn: Int) {
-        val count = MenuGrid.columnCount()
-        if (!MenuGrid.canScroll()) return
-        val activeStart = MenuGrid.wrappedColumn(firstColumn)
+    private fun drawPageDots(canvas: Canvas, firstColumn: Int, total: Int) {
+        val count = MenuGrid.columnCount(total)
+        val activeStart = MenuGrid.wrappedColumn(firstColumn, total)
         val gap = 32f
         val start = 960f - (count - 1) * gap / 2f
         val y = MenuGrid.BOTTOM + 30f
@@ -556,6 +572,133 @@ internal class GameMenuOverlay(private val context: Context? = null) {
                     canvas.drawCircle(x, y, 5.5f, paint)
                 }
             }
+        }
+    }
+
+    // ---- The person's own pages ----------------------------------------------------------------------------------
+
+    private val personPhoto = Path()
+    private val greetingNote = Studio.Paragraph(36f, Studio.Weight.REGULAR, 1.25f, 1.02f)
+    private val feelingText = Studio.Paragraph(52f, Studio.Weight.SEMIBOLD, 1.2f, 1f)
+    private val unwellText = Studio.Paragraph(60f, Studio.Weight.SEMIBOLD, 1.25f, 1.05f)
+
+    /** The person's photo in a round frame, or their initials. */
+    private fun drawPerson(canvas: Canvas, profile: UserProfile, cx: Float, cy: Float, radius: Float) {
+        val photo = context?.app?.photos?.load(profile.photo)
+        paint.color = ColorUtils.setAlphaComponent(profile.avatarColor, 56)
+        canvas.drawCircle(cx, cy, radius, paint)
+        if (photo != null) {
+            personPhoto.rewind()
+            personPhoto.addCircle(cx, cy, radius, Path.Direction.CW)
+            imageDst.set(cx - radius, cy - radius, cx + radius, cy + radius)
+            canvas.withClip(personPhoto) { drawBitmap(photo, null, imageDst, picturePaint) }
+        } else {
+            Studio.text(canvas, profile.initials, cx, cy + radius * 0.24f, radius * 0.65f, profile.avatarColor, Studio.Weight.DISPLAY, Paint.Align.CENTER)
+        }
+        stroke.color = profile.avatarColor
+        stroke.strokeWidth = maxOf(4f, radius * 0.03f)
+        canvas.drawCircle(cx, cy, radius, stroke)
+    }
+
+    /** The start page: who trains, what is planned for them today, and how to start. */
+    private fun drawHome(canvas: Canvas, engine: GameEngine) {
+        val person = engine.trainer?.repository?.activeProfile ?: return
+        val plan = engine.todayPlan ?: return
+        val rtl = AppLocale.isPersian
+        val align = if (rtl) Paint.Align.RIGHT else Paint.Align.LEFT
+        val radius = 260f
+        val photoX = if (rtl) GameSpace.WIDTH - 120f - radius else 120f + radius
+        drawPerson(canvas, person, photoX, 430f, radius)
+
+        val x = if (rtl) photoX - radius - 90f else photoX + radius + 90f
+        val left = if (rtl) 120f else x
+        val width = if (rtl) x - left else GameSpace.WIDTH - 120f - x
+        val hello = tr("Hello ${person.name}", "سلام ${person.name}")
+        Studio.text(canvas, hello, x, 250f, Studio.fit(hello, width, 104f, 60f, Studio.Weight.DISPLAY), Studio.TEXT, Studio.Weight.DISPLAY, align, maxWidth = width)
+        if (person.needsDoctor) {
+            greetingNote.draw(
+                canvas, tr("Your heart programme is ready. It starts once a doctor allows it; that is recorded in your profile on the phone.",
+                    "برنامهٔ قلبت آماده است. بعد از اجازهٔ پزشک شروع می‌شود؛ این اجازه در پروفایل تو روی گوشی ثبت می‌شود."),
+                left, 330f, width.toInt(), Studio.WARN,
+            )
+        } else {
+            val today = tr("Today: about ${plan.estimatedMinutes} min", "تمرین امروز: حدود ${AppLocale.num(plan.estimatedMinutes)} دقیقه")
+            Studio.text(canvas, today, x, 350f, Studio.fit(today, width, 60f, 40f), Studio.ACCENT, Studio.Weight.SEMIBOLD, align)
+            Studio.text(canvas, plan.focusSummary, x, 420f, Studio.fit(plan.focusSummary, width, 38f, 28f), Studio.TEXT, Studio.Weight.MEDIUM, align, maxWidth = width)
+            greetingNote.draw(canvas, plan.coachNotes.joinToString("\n"), left, 460f, width.toInt(), Studio.TEXT_MUTED, maxLines = 4)
+        }
+        val week = engine.daysThisWeek
+        val done = tr("This week: $week of ${person.daysPerWeek}", "این هفته: ${AppLocale.num(week)} از ${AppLocale.num(person.daysPerWeek)} جلسه")
+        Studio.chip(canvas, done, x, 690f, Studio.TEXT, 0x1FFFFFFF, 34f, 72f, if (week >= person.daysPerWeek) Studio.GOOD else Studio.ACCENT, alignEnd = rtl)
+
+        bigControl(canvas, PERSON_FIRST_CTRL, tr("‹  Other sessions", "‹  تمرین‌های دیگر"), tr("Left arm out", "دست چپ به کنار"), MenuGesture.PREVIOUS, engine)
+        if (!person.needsDoctor) {
+            bigControl(canvas, PERSON_SECOND_CTRL, tr("Start", "شروع"), tr("Raise one hand", "یک دست را بالا ببر"), MenuGesture.CONFIRM, engine, main = true)
+        }
+        drawGuidance(canvas, engine)
+    }
+
+    /** Asks how a heart patient feels; what they answer decides whether there is any exercise today. */
+    private fun drawFeeling(canvas: Canvas, engine: GameEngine) {
+        val question = tr("How do you feel?", "حالت چطور است؟")
+        Studio.text(canvas, question, 960f, 220f, 100f, Studio.TEXT, Studio.Weight.DISPLAY, Paint.Align.CENTER)
+        answer(
+            canvas, FEELING_BAD, tr("Not well", "خوب نیستم"), tr("Chest pain, a racing heart, dizziness or trouble breathing", "درد سینه، تپش قلب، سرگیجه یا تنگی نفس دارم"),
+            tr("Left arm out", "دست چپ به کنار"), MenuGesture.PREVIOUS, Studio.WARN, engine,
+        )
+        answer(canvas, FEELING_WELL, tr("Well", "خوبم"), null, tr("Raise one hand", "یک دست را بالا ببر"), MenuGesture.CONFIRM, Studio.GOOD, engine)
+        drawGuidance(canvas, engine)
+    }
+
+    private fun answer(canvas: Canvas, bounds: RectF, title: String, details: String?, instruction: String, command: MenuGesture, color: Int, engine: GameEngine) {
+        val gestures = engine.menuGestures
+        val active = gestures.active == command
+        Studio.panel(
+            canvas, bounds.left, bounds.top, bounds.right, bounds.bottom, Studio.RADIUS,
+            color = if (active) Studio.SURFACE_RAISED else Studio.SURFACE_SOLID, border = color, borderWidth = if (active) 8f else 4f,
+        )
+        Studio.text(canvas, title, bounds.centerX(), bounds.top + if (details == null) 300f else 170f, 110f, color, Studio.Weight.DISPLAY, Paint.Align.CENTER)
+        if (details != null) {
+            feelingText.draw(canvas, details, bounds.left + 50f, bounds.top + 250f, (bounds.width() - 100f).toInt(), Studio.TEXT, alignment = Layout.Alignment.ALIGN_CENTER)
+        }
+        Studio.text(canvas, instruction, bounds.centerX(), bounds.bottom - 80f, 46f, Studio.TEXT_MUTED, Studio.Weight.MEDIUM, Paint.Align.CENTER)
+        if (active && gestures.progress > 0f) {
+            Studio.bar(canvas, bounds.left + 32f, bounds.bottom - 36f, bounds.right - 32f, gestures.progress, color, 14f)
+        }
+    }
+
+    private fun drawUnwell(canvas: Canvas, engine: GameEngine) {
+        Studio.text(canvas, tr("Rest today", "امروز استراحت کن"), 960f, 220f, 100f, Studio.TEXT, Studio.Weight.DISPLAY, Paint.Align.CENTER)
+        val phone = engine.trainer?.repository?.activeProfile?.emergencyPhone
+        val advice = tr("Sit down and tell someone how you feel.\nIf your chest hurts or you can't breathe well, call emergency now.",
+            "بنشین و به کسی بگو چه حالی داری.\nاگر سینه‌ات درد می‌کند یا نفست تنگ است، همین حالا به اورژانس زنگ بزن.")
+        val bottom = unwellText.draw(canvas, advice, 180f, 300f, 1560, Studio.TEXT, alignment = Layout.Alignment.ALIGN_CENTER)
+        if (phone != null) Studio.text(canvas, phone, 960f, bottom + 150f, 130f, Studio.WARN, Studio.Weight.DISPLAY, Paint.Align.CENTER)
+        bigControl(canvas, PERSON_FIRST_CTRL, tr("‹  Back", "‹  بازگشت"), tr("Left arm out", "دست چپ به کنار"), MenuGesture.PREVIOUS, engine)
+    }
+
+    /** What keeps the person from being understood, if anything. */
+    private fun drawGuidance(canvas: Canvas, engine: GameEngine) {
+        val gestures = engine.menuGestures
+        val controller = engine.players.firstOrNull { it.trackId == gestures.playerSlot }?.slot
+        if (controller == null || !gestures.armed) drawStatusLine(canvas, mainMenuStatusCue(engine.players.size, controller, gestures.armed), 1056f)
+    }
+
+    /** A control to read from across the room; [main] is the one to go for. */
+    private fun bigControl(canvas: Canvas, bounds: RectF, action: String, instruction: String, command: MenuGesture, engine: GameEngine, main: Boolean = false) {
+        val gestures = engine.menuGestures
+        val active = gestures.active == command
+        Studio.panel(
+            canvas, bounds.left, bounds.top, bounds.right, bounds.bottom, Studio.RADIUS,
+            color = if (active) Studio.SURFACE_RAISED else Studio.SURFACE_SOLID,
+            border = if (active || main) Studio.ACCENT else Studio.HAIRLINE,
+            borderWidth = if (active) 6f else if (main) 4f else 1.5f,
+        )
+        val width = bounds.width() - 60f
+        label(canvas, action, bounds.centerX(), bounds.top + 88f, Studio.fit(action, width, 64f, 40f))
+        label(canvas, instruction, bounds.centerX(), bounds.top + 150f, Studio.fit(instruction, width, 38f, 28f), Studio.TEXT_MUTED)
+        if (active && gestures.progress > 0f) {
+            Studio.bar(canvas, bounds.left + 32f, bounds.bottom - 24f, bounds.right - 32f, gestures.progress, accent, 12f)
         }
     }
 
@@ -649,6 +792,12 @@ internal class GameMenuOverlay(private val context: Context? = null) {
         val NEXT_CARD = RectF(1590f, 210f, 1882f, 675f)
         val RESTART_CTRL = RectF(1588f, 48f, 1872f, 126f)
         val GAME_CARD = RectF(368f, 152f, 1552f, 746f)
+
+        /** The two answers on a person's own pages: with the left arm out, and with a raised hand. */
+        val FEELING_BAD = RectF(120f, 320f, 920f, 1000f)
+        val FEELING_WELL = RectF(1000f, 320f, 1800f, 1000f)
+        val PERSON_FIRST_CTRL = RectF(120f, 800f, 920f, 1000f)
+        val PERSON_SECOND_CTRL = RectF(1000f, 800f, 1800f, 1000f)
 
         val DETAIL_CARD = RectF(96f, 120f, 1824f, 790f)
         val DETAIL_PREVIEW = RectF(136f, 160f, 1036f, 666.25f)

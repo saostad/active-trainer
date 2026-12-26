@@ -1,6 +1,10 @@
 package com.activetrainer.ui
 
+import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -36,6 +40,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -43,16 +48,24 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.activetrainer.app
 import com.activetrainer.i18n.AppLocale
 import com.activetrainer.i18n.tr
+import com.activetrainer.settings.AppSettings
+import com.activetrainer.settings.CoachVoiceKind
+import com.activetrainer.settings.DemoCoach
+import com.activetrainer.settings.MusicStyle
+import com.activetrainer.settings.PersonalSettings
 import com.activetrainer.trainer.AvatarPalette
 import com.activetrainer.trainer.BiologicalSex
 import com.activetrainer.trainer.FitnessLevel
@@ -61,14 +74,25 @@ import com.activetrainer.trainer.PersonalGoal
 import com.activetrainer.trainer.PhysicalLimitation
 import com.activetrainer.trainer.ProfileValidator
 import com.activetrainer.trainer.UserProfile
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.IOException
 import java.time.Year
+import java.time.YearMonth
+import java.time.temporal.ChronoUnit
 
-/** Landscape-friendly studio screen for creating or editing a Personal Trainer profile. */
+/**
+ * Landscape-friendly studio screen for creating or editing a Personal Trainer profile. [everyone] are the settings
+ * without anybody's own on top; [onSave] gets a newly picked photo too, and [onTryVoice] lets a coach's voice be heard.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ProfileEditorScreen(
+internal fun ProfileEditorScreen(
     existing: UserProfile?,
-    onSave: (UserProfile) -> String?,
+    everyone: AppSettings,
+    onSave: (UserProfile, Bitmap?) -> String?,
+    onTryVoice: (AppSettings) -> Unit,
     onDelete: ((String) -> Unit)? = null,
     onCancel: () -> Unit,
 ) {
@@ -92,8 +116,33 @@ fun ProfileEditorScreen(
     }
     var preferredMinutes by remember(existing?.id) { mutableIntStateOf(existing?.preferredMinutes ?: 15) }
     var daysPerWeek by remember(existing?.id) { mutableIntStateOf(existing?.daysPerWeek ?: 3) }
+    var photo by remember(existing?.id) { mutableStateOf(existing?.photo) }
+    var picked by remember(existing?.id) { mutableStateOf<Bitmap?>(null) }
+    var cropping by remember { mutableStateOf<Pair<Bitmap, PhotoCrop>?>(null) }
+    var style by remember(existing?.id) { mutableStateOf(existing?.style.orEmpty()) }
+    val thisMonth = remember { YearMonth.now() }
+    var monthsText by remember(existing?.id) {
+        mutableStateOf(existing?.heartSurgery?.let { ChronoUnit.MONTHS.between(it, thisMonth).toString() }.orEmpty())
+    }
+    var doctorApproved by remember(existing?.id) { mutableStateOf(existing?.doctorApproved ?: false) }
+    var emergencyText by remember(existing?.id) { mutableStateOf(existing?.emergencyPhone.orEmpty()) }
     var confirmDelete by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    val heart = PhysicalLimitation.HEART in limitations
+
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) scope.launch {
+            try {
+                cropping = withContext(Dispatchers.Default) { readPicture(context.contentResolver, uri).let { it to faceCrop(context, it) } }
+                error = null
+            } catch (e: IOException) {
+                error = tr("This photo could not be opened. Choose another one.", "این عکس باز نشد. عکس دیگری انتخاب کنید.")
+                context.app.notices.error("profile-photo", error.orEmpty(), "profile", "photo could not be read", e)
+            }
+        }
+    }
 
     fun submit() {
         val parsedAge = ageText.trim().takeIf { it.isNotEmpty() }?.let {
@@ -120,7 +169,8 @@ fun ProfileEditorScreen(
             }
             v
         }
-        val goalsList = selectedGoals.values.toList()
+        val months = monthsText.trim().takeIf { it.isNotEmpty() }?.toLongOrNull()
+        val goalsList = if (heart && existing == null) listOf(PersonalGoal(track = GoalTrack.GENERAL_FITNESS)) else selectedGoals.values.toList()
         val draft = (existing ?: UserProfile(name = name)).copy(
             name = name.trim(),
             avatarColor = avatarColor,
@@ -133,8 +183,20 @@ fun ProfileEditorScreen(
             goals = goalsList,
             preferredMinutes = preferredMinutes,
             daysPerWeek = daysPerWeek,
+            photo = photo,
+            style = style,
+            // Kept as it was stored unless the number of months was changed.
+            heartSurgery = existing?.heartSurgery?.takeIf { ChronoUnit.MONTHS.between(it, thisMonth) == months }
+                ?: months?.let(thisMonth::minusMonths),
+            doctorApproved = heart && doctorApproved,
+            heartLevel = existing?.heartLevel?.takeIf { heart } ?: 1,
+            emergencyPhone = emergencyText.trim().takeIf { it.isNotEmpty() },
         )
-        error = onSave(draft)
+        error = onSave(draft, picked)
+    }
+
+    cropping?.let { (picture, start) ->
+        PhotoCropDialog(picture, start, onDone = { picked = it; cropping = null }, onCancel = { cropping = null })
     }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -203,6 +265,17 @@ fun ProfileEditorScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     EditorSectionCard(tr("Profile", "مشخصات فردی")) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            val shown = (existing ?: UserProfile(name = name)).copy(name = name, avatarColor = avatarColor, photo = photo)
+                            val choose = { pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+                            ProfileAvatar(shown, 84.dp, Modifier.clickable(onClickLabel = tr("Choose a photo", "انتخاب عکس"), onClick = choose), picked)
+                            OutlinedButton(onClick = choose) {
+                                Text(if (picked == null && photo == null) tr("Add photo", "افزودن عکس") else tr("Change photo", "تغییر عکس"), maxLines = 1)
+                            }
+                            if (picked != null || photo != null) {
+                                TextButton(onClick = { picked = null; photo = null }) { Text(tr("Remove", "حذف عکس"), maxLines = 1) }
+                            }
+                        }
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                             OutlinedTextField(
                                 value = name,
@@ -243,8 +316,8 @@ fun ProfileEditorScreen(
                             }
                         }
 
-                        Text(tr("Current level", "سطح فعلی آمادگی"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (!heart) Text(tr("Current level", "سطح فعلی آمادگی"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (!heart) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             FitnessLevel.entries.forEach { option ->
                                 TrainerChip(label = option.label, selected = level == option) { level = option }
                             }
@@ -291,13 +364,51 @@ fun ProfileEditorScreen(
                                     selectedColor = MaterialTheme.colorScheme.error.copy(alpha = 0.85f),
                                 ) {
                                     limitations = if (active) limitations - lim else limitations + lim
+                                    if (lim == PhysicalLimitation.HEART && !active && existing == null) {
+                                        preferredMinutes = 20
+                                        daysPerWeek = 5
+                                    }
                                 }
+                            }
+                        }
+                    }
+
+                    AnimatedVisibility(visible = heart) {
+                        EditorSectionCard(tr("Heart programme", "برنامهٔ قلب")) {
+                            Row(
+                                Modifier.fillMaxWidth().clickable { doctorApproved = !doctorApproved },
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Text(
+                                    tr("A doctor allowed exercise at home", "پزشک اجازهٔ ورزش در خانه داده است"),
+                                    fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f),
+                                )
+                                Switch(checked = doctorApproved, onCheckedChange = { doctorApproved = it })
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                OutlinedTextField(
+                                    value = monthsText,
+                                    onValueChange = { monthsText = it.filter(Char::isDigit).take(3) },
+                                    label = { Text(tr("Months since surgery", "ماه‌های بعد از عمل"), maxLines = 1) },
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    modifier = Modifier.weight(1f),
+                                )
+                                OutlinedTextField(
+                                    value = emergencyText,
+                                    onValueChange = { emergencyText = dialled(it) },
+                                    label = { Text(tr("Emergency phone", "تلفن اضطراری"), maxLines = 1) },
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                                    modifier = Modifier.weight(1f),
+                                )
                             }
                         }
                     }
                 }
 
-                // Right column: Goals, Milestone Targets & Schedule
+                // Right column: Goals, Milestone Targets, Coach & Schedule
                 Column(
                     Modifier
                         .weight(1f)
@@ -305,7 +416,7 @@ fun ProfileEditorScreen(
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    EditorSectionCard(tr("Training goals", "اهداف تمرینی")) {
+                    if (!heart) EditorSectionCard(tr("Training goals", "اهداف تمرینی")) {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             GoalTrack.entries.forEach { track ->
                                 val active = track in selectedGoals
@@ -376,6 +487,15 @@ fun ProfileEditorScreen(
                         }
                     }
 
+                    val draft = (existing ?: UserProfile(name = name)).copy(
+                        limitations = limitations, birthYear = ageText.toIntOrNull()?.let { currentYear - it },
+                    )
+                    MyCoachCard(
+                        settings = PersonalSettings.apply(PersonalSettings.suggested(draft, everyone), style),
+                        onChange = { before, after -> style = PersonalSettings.choose(style, before, after) },
+                        onTryVoice = onTryVoice,
+                    )
+
                     EditorSectionCard(tr("Schedule", "برنامهٔ زمانی")) {
                         Text(tr("Session length", "مدت هر جلسه"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -399,6 +519,51 @@ fun ProfileEditorScreen(
                 }
             }
         }
+    }
+}
+
+/** What can be dialled of [typed], with Persian digits as plain ones. */
+private fun dialled(typed: String): String =
+    typed.mapNotNull { c -> if (c.isDigit()) c.digitToInt().digitToChar() else c.takeIf { it in "+*#" } }.joinToString("").take(20)
+
+/** How the coach looks and sounds for this person, and how easy the app is to read. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MyCoachCard(settings: AppSettings, onChange: (AppSettings, AppSettings) -> Unit, onTryVoice: (AppSettings) -> Unit) {
+    val change = { after: AppSettings -> onChange(settings, after) }
+    val hear = { after: AppSettings -> change(after); onTryVoice(after) }
+
+    @Composable
+    fun <T> Choice(label: String, options: List<T>, selected: T, name: (T) -> String, onSelect: (T) -> Unit) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(label, modifier = Modifier.width(84.dp), style = MaterialTheme.typography.labelLarge)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                options.forEach { option -> TrainerChip(name(option), option == selected) { onSelect(option) } }
+            }
+        }
+    }
+
+    @Composable
+    fun Toggle(label: String, checked: Boolean, onSet: (Boolean) -> Unit) {
+        Row(Modifier.fillMaxWidth().clickable { onSet(!checked) }, verticalAlignment = Alignment.CenterVertically) {
+            Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+            Switch(checked = checked, onCheckedChange = onSet)
+        }
+    }
+
+    EditorSectionCard(tr("My coach", "مربی من")) {
+        Choice(tr("Look", "ظاهر"), DemoCoach.entries, settings.coach, { it.label }) { change(settings.copy(coach = it)) }
+        Choice(tr("Voice", "صدا"), CoachVoiceKind.entries, settings.coachVoice, { it.label }) { hear(settings.copy(coachVoice = it)) }
+        val speeds = listOf(75 to tr("Very slow", "خیلی آرام"), 85 to tr("Slow", "آرام"), 100 to tr("Normal", "معمولی"))
+        Choice(tr("Speed", "سرعت"), speeds, speeds.firstOrNull { it.first == settings.voiceSpeedPercent }, { it?.second.orEmpty() }) {
+            it?.let { (percent, _) -> hear(settings.copy(voiceSpeedPercent = percent)) }
+        }
+        Choice(tr("Music", "موسیقی"), listOf<MusicStyle?>(null) + MusicStyle.entries, settings.musicStyle.takeIf { settings.musicOn }, { it?.label ?: tr("Off", "خاموش") }) {
+            change(if (it == null) settings.copy(musicOn = false) else settings.copy(musicOn = true, musicStyle = it))
+        }
+        Toggle(tr("Large text", "نوشتهٔ درشت"), settings.largeText) { change(settings.copy(largeText = it)) }
+        Toggle(tr("Captions", "زیرنویس"), settings.handCoachCaptions) { change(settings.copy(handCoachCaptions = it)) }
+        Toggle(tr("Strict coach", "مربی سخت‌گیر"), settings.strictCoach) { change(settings.copy(strictCoach = it)) }
     }
 }
 

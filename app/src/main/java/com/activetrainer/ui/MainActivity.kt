@@ -103,7 +103,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val currentSettings by app.settings.settings.collectAsStateWithLifecycle()
-            ActiveKidsTheme(language = currentSettings.language) {
+            ActiveKidsTheme(currentSettings.language, currentSettings.largeText) {
                 AppRoot(
                     app = app,
                     permission = permission,
@@ -329,6 +329,16 @@ class MainActivity : ComponentActivity() {
                 )
             }
             app.trainer.repository.showProfilePicker()
+        }
+        if (intent.hasExtra("sim_seed_heart")) {
+            // true: a doctor already allowed exercise.
+            app.trainer.saveProfile(
+                UserProfile(
+                    id = "sim-heart", name = "پدربزرگ", birthYear = java.time.Year.now().value - 68, sex = BiologicalSex.MALE,
+                    limitations = setOf(PhysicalLimitation.HEART), preferredMinutes = 20, daysPerWeek = 5,
+                    heartSurgery = java.time.YearMonth.now().minusMonths(6), doctorApproved = intent.getBooleanExtra("sim_seed_heart", false), emergencyPhone = "115",
+                ),
+            )
         }
         if (intent.getBooleanExtra("sim_seed_history", false)) seedHistory(app)
         intent.getStringExtra("sim_select_profile")?.let { name ->

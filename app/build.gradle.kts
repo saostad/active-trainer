@@ -17,6 +17,9 @@ val poseModels = mapOf(
     // Finger tracking: palm detector plus 21-point hand landmarks (the current MediaPipe hand model, version 1).
     "hand_landmarker.task" to
         "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+    // Finds the face in a profile photo.
+    "blaze_face_short_range.tflite" to
+        "https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite",
 )
 val unsignedRelease = providers.gradleProperty("unsignedRelease").map(String::toBoolean).orElse(false)
 val emulatorBuild = providers.gradleProperty("emulatorBuild").map(String::toBoolean).orElse(false)

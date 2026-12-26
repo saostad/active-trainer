@@ -325,6 +325,7 @@ class SoundFx(context: Context, private val notices: NoticeCenter) {
             lastVoiceAtMs = now
             applyMusicVolume()
             mp.start()
+            if (CoachVoice.speed != 1f) mp.playbackParams = mp.playbackParams.setSpeed(CoachVoice.speed)
             notices.clear("voice-cue")
         } catch (e: Exception) {
             stopVoice()

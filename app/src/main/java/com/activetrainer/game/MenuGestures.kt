@@ -355,6 +355,11 @@ internal class ExitGestureTracker {
     private var lastMatchedMs = 0L
     private var lastSeenFrameMs = Long.MIN_VALUE
 
+    /** A hold went through, and the arms are not down yet: one hold leaves one page. */
+    private var spent = false
+    private var loweredMs: Long? = null
+
+    /** Forgets the hold in progress; arms still crossed from the one before do not start another. */
     fun reset() {
         playerSlot = null
         rawHolding = false
@@ -376,6 +381,13 @@ internal class ExitGestureTracker {
     ): Boolean {
         if (lastSeenFrameMs != Long.MIN_VALUE && frameMs <= lastSeenFrameMs) return false
         lastSeenFrameMs = frameMs
+
+        if (spent) {
+            val since = if (matchedSlot != null) null else loweredMs ?: frameMs
+            loweredMs = since
+            spent = since == null || frameMs - since <= gapMs
+            return false
+        }
 
         if (matchedSlot == null) {
             if (rawHolding && frameMs - lastMatchedMs <= gapMs) return false
@@ -405,6 +417,8 @@ internal class ExitGestureTracker {
         if (progress < 1f) return false
 
         reset()
+        spent = true
+        loweredMs = null
         lastSeenFrameMs = frameMs
         return true
     }

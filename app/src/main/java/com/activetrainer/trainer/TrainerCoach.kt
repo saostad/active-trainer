@@ -74,6 +74,8 @@ internal data class PlannedWorkout(
     val coachNotesFa: List<String> = emptyList(),
     val provenance: PlanProvenance = PlanProvenance(),
 ) {
+    /** The gentle programme for a heart patient. */
+    val heart: Boolean get() = provenance.engineId == HeartPlan.ENGINE
     val title: String get() = tr(titleEn, titleFa)
     val focusSummary: String get() = tr(focusSummaryEn, focusSummaryFa)
     val coachNotes: List<String> get() = if (AppLocale.isPersian) coachNotesFa else coachNotesEn
@@ -178,6 +180,7 @@ internal object TrainerCoach {
         settings: AppSettings,
         nowMs: Long = System.currentTimeMillis(),
     ): PlannedWorkout {
+        require(!profile.heartCare) { "A heart patient is never tested to the limit" }
         val steps = ArrayList<PlannedStep>()
         val subs = ArrayList<SafetySubstitution>()
         val restSec = settings.trainerExerciseRestSeconds.coerceIn(10, 40)
@@ -244,6 +247,7 @@ internal object TrainerCoach {
         nowMs: Long = System.currentTimeMillis(),
         currentYear: Int = Year.now().value,
     ): PlannedWorkout {
+        if (profile.heartCare) return HeartPlan.build(profile, history, settings, nowMs)
         val lim = profile.limitations
         val steps = ArrayList<PlannedStep>()
         val subs = ArrayList<SafetySubstitution>()
@@ -466,7 +470,9 @@ internal object TrainerCoach {
         painAreas: Set<PhysicalLimitation>,
         settings: AppSettings,
         nowMs: Long = System.currentTimeMillis(),
+        history: List<WorkoutSessionRecord> = emptyList(),
     ): AdaptationOutcome {
+        if (record.provenance.engineId == HeartPlan.ENGINE) return HeartPlan.evaluate(profile, record, rpe, painAreas, settings, nowMs, history)
         val formBar = settings.trainerGoodFormThresholdPercent / 100f
         val stepPct = settings.trainerProgressionStepPercent / 100f
         val updatedGoals = ArrayList<PersonalGoal>(profile.goals.size)

@@ -6,7 +6,9 @@ import android.view.Choreographer
 import com.activetrainer.audio.SoundFx
 import com.activetrainer.audio.VoiceClip
 import com.activetrainer.audio.VoiceCue
+import com.activetrainer.core.Notice
 import com.activetrainer.core.NoticeCenter
+import com.activetrainer.core.NoticeLevel
 import com.activetrainer.game.figure.DemoFigure
 import com.activetrainer.game.motion.CoachMemory
 import com.activetrainer.game.motion.DeskReliefGame
@@ -36,10 +38,12 @@ import com.activetrainer.trainer.PlannedWorkout
 import com.activetrainer.trainer.ProfileSessionState
 import com.activetrainer.trainer.TrainerService
 import com.activetrainer.trainer.TrainerStage
+import com.activetrainer.trainer.TrainingProgress
 import com.activetrainer.trainer.UserProfile
 import com.activetrainer.trainer.WorkoutSessionRecord
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import java.time.LocalDate
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.abs
 
@@ -60,6 +64,7 @@ data class EngineStatus(
     val canGoBackInMenu: Boolean = false,
     /** The question about pain is waiting for an answer, perhaps after the session is gone. */
     val askingPain: Boolean = false,
+    val menuView: MenuView = MenuView.GRID,
 )
 
 /**
@@ -182,6 +187,119 @@ class GameEngine(
     internal var gridFirstColumn = 0
         private set
     internal val gridPointer = MenuGridPointer()
+    /** Who trains now has a start page of their own. */
+    private val person: UserProfile? get() = trainer?.repository?.activeProfile
+    private var personId: String? = null
+
+    /** The sessions to choose from: for someone with a profile only those that suit them. */
+    internal val sessions: List<GameKind>
+        get() {
+            val person = person ?: return GameKind.entries
+            val settings = settingsRepo.settings.value
+            if (sessionsFor?.first !== person || sessionsFor?.second !== settings) {
+                sessionsFor = person to settings
+                suitable = trainer?.suitableSessions(person, settings) ?: GameKind.entries
+            }
+            return suitable
+        }
+    private var sessionsFor: Pair<UserProfile, AppSettings>? = null
+    private var suitable: List<GameKind> = GameKind.entries
+
+    /** Today's plan of the person training, for their start page; made again only when something in it may have changed. */
+    internal val todayPlan: PlannedWorkout?
+        get() {
+            val person = person ?: return null
+            val service = trainer ?: return null
+            val basis = listOf(person, service.repository.activeSessions.value, settingsRepo.settings.value, LocalDate.now())
+            if (basis != planBasis) {
+                planBasis = basis
+                plan = service.buildTodayPlan(person, settingsRepo.settings.value)
+                daysThisWeek = TrainingProgress.weeks(service.repository.activeSessions.value, 1, LocalDate.now(), TrainingProgress.firstDayOfWeek()).single().days
+            }
+            return plan
+        }
+    private var planBasis: List<Any> = emptyList()
+    private var plan: PlannedWorkout? = null
+
+    /** On how many days of this week the person trained, as of [todayPlan]. */
+    internal var daysThisWeek = 0
+        private set
+
+    /** [next] trains from now on, or nobody in particular: the menu opens on the page that is theirs. */
+    internal fun usePerson(next: UserProfile?) {
+        if (next?.id == personId) return
+        personId = next?.id
+        menuView = if (next == null) MenuView.GRID else MenuView.HOME
+        gridFirstColumn = 0
+        if (selectedGame !in sessions) selectedGame = sessions.first()
+        gridPointer.reset()
+        menuGestures.reset()
+        exitTracker.reset()
+        // The phone lies on the table then; the greeting is for the one standing in front of the TV.
+        if (next != null && !next.needsDoctor && game == null && views.any { it.isTvPresentation }) say(VoiceCue.HOME_HELLO)
+        publishStatus(_status.value.trackingFps)
+    }
+
+    private fun say(cue: VoiceCue) {
+        sound.configure(settings)
+        sound.speak(cue, interrupt = true)
+    }
+
+    /** Starts today's plan of the person training. A heart patient is asked how they feel first. */
+    internal fun startToday() {
+        val person = person ?: return
+        if (refuse(person)) return
+        trainer?.clearLastAdaptation()
+        if (person.heartCare) show(MenuView.READY, VoiceCue.HEART_READY) else beginToday()
+    }
+
+    private fun beginToday() {
+        todayPlan?.let(::startPersonalSession)
+    }
+
+    /** The heart programme waits for a doctor, whoever or whatever starts it. */
+    private fun refuse(person: UserProfile?): Boolean {
+        if (person?.needsDoctor != true) return false
+        sound.play(SoundFx.Sfx.WARNING)
+        notices.post(
+            Notice(
+                KEY_NEEDS_DOCTOR, NoticeLevel.WARNING,
+                tr("The heart programme starts once a doctor allows it. Record that in the profile.",
+                    "برنامهٔ قلب بعد از اجازهٔ پزشک شروع می‌شود. این اجازه را در پروفایل ثبت کنید."),
+            ),
+        )
+        return true
+    }
+
+    /** Someone with a heart condition does not feel well: no exercise now. */
+    internal fun restToday() = show(MenuView.UNWELL, VoiceCue.HEART_UNWELL)
+
+    /** The answer to how they feel, before the session or after stopping one. */
+    internal fun answerFeeling(well: Boolean) = when {
+        !well -> restToday()
+        menuView == MenuView.READY -> beginToday()
+        else -> showHome()
+    }
+
+    /** Leaves whatever is on the screen for the start page; a session of someone's own ends there anyway, or asks how they feel. */
+    internal fun showHome() {
+        val personal = game?.isPersonalSession == true
+        if (game != null) stopGame()
+        if (!personal) show(if (person == null) MenuView.GRID else MenuView.HOME, null)
+    }
+
+    private fun show(view: MenuView, cue: VoiceCue?) {
+        menuPage = ArcadePage.GAMES
+        menuView = view
+        gridPointer.reset()
+        menuGestures.reset()
+        exitTracker.reset()
+        touchInteraction()
+        sound.play(SoundFx.Sfx.BROWSE)
+        cue?.let(::say)
+        publishStatus(_status.value.trackingFps)
+    }
+
     internal val gridActive get() =
         menuPage == ArcadePage.GAMES && game == null && menuView == MenuView.GRID
     internal val tvProfilePickerActive: Boolean
@@ -308,6 +426,8 @@ class GameEngine(
         plan: PlannedWorkout,
         countdownOverride: Int? = null,
     ) {
+        if (refuse(trainer?.repository?.profiles?.value?.firstOrNull { it.id == plan.profileId })) return
+        notices.clear(KEY_NEEDS_DOCTOR)
         val effectiveSettings = settingsRepo.settings.value.let { base ->
             base.copy(
                 maxPlayers = 1,
@@ -447,7 +567,7 @@ class GameEngine(
         selectedGame = kind
         menuPage = ArcadePage.GAMES
         menuView = MenuView.DETAIL
-        gridFirstColumn = MenuGrid.firstColumnShowing(kind, gridFirstColumn)
+        gridFirstColumn = MenuGrid.firstColumnShowing(kind, gridFirstColumn, sessions)
         game = next
         beginPlaySession(kind)
         askBefore(kind, effectiveSettings)
@@ -458,8 +578,9 @@ class GameEngine(
 
     fun stopGame() {
         val stopped = flushPlaySession()
+        val left = game as? PersonalTrainerGame
         painCheck = null
-        menuView = MenuView.GRID
+        menuView = if (left != null && person != null) MenuView.HOME else MenuView.GRID
         gridPointer.reset()
         game?.release()
         roundSettingsOverride = null
@@ -474,6 +595,7 @@ class GameEngine(
         exitTracker.reset()
         // Someone who stops early may well be stopping because it hurts.
         if (stopped != null && painBefore != null) askAfter(stopped, null)
+        if (left?.plan?.heart == true && left.underWay && person != null) show(MenuView.STOPPED, VoiceCue.HEART_READY)
         publishStatus(_status.value.trackingFps)
     }
 
@@ -485,7 +607,7 @@ class GameEngine(
         menuPage = ArcadePage.GAMES
         menuView = MenuView.DETAIL
         selectedGame = kind
-        gridFirstColumn = MenuGrid.firstColumnShowing(kind, gridFirstColumn)
+        gridFirstColumn = MenuGrid.firstColumnShowing(kind, gridFirstColumn, sessions)
         if (game?.roundFinished == true) {
             game?.release()
             game = null
@@ -501,7 +623,7 @@ class GameEngine(
         if (game != null) stopGame()
         menuPage = ArcadePage.GAMES
         menuView = MenuView.GRID
-        gridFirstColumn = MenuGrid.firstColumnShowing(selectedGame, gridFirstColumn)
+        gridFirstColumn = MenuGrid.firstColumnShowing(selectedGame, gridFirstColumn, sessions)
         gridPointer.reset()
         menuGestures.reset()
         touchInteraction()
@@ -511,7 +633,7 @@ class GameEngine(
 
     internal fun scrollGrid(columns: Int) {
         touchInteraction()
-        if (columns == 0 || !MenuGrid.canScroll()) return
+        if (columns == 0 || !MenuGrid.canScroll(sessions.size)) return
         gridFirstColumn += columns
         gridPointer.clearPoint()
         sound.play(SoundFx.Sfx.BROWSE)
@@ -529,7 +651,11 @@ class GameEngine(
     internal fun goBackInMenu() {
         when {
             menuSuspended -> closeSettings()
+            game?.isPersonalSession == true -> showHome()
             game?.roundFinished == true || menuView == MenuView.DETAIL -> showAllGames()
+            person == null -> Unit
+            menuView == MenuView.HOME -> trainer?.repository?.showProfilePicker()
+            else -> showHome()
         }
     }
 
@@ -747,7 +873,7 @@ class GameEngine(
         }
         if (menuVisible) {
             if (!menuSuspended && asking == null) {
-                if (game?.roundFinished == true || menuView == MenuView.DETAIL) {
+                if (game?.roundFinished == true || menuView == MenuView.DETAIL || person != null) {
                     updateExitGesture(frame, freshFrame, now, s, fromMenu = true)
                 } else exitTracker.reset()
                 if (!exitTracker.isOverlayVisible) updateMenu(frame, freshFrame, now, s)
@@ -808,11 +934,21 @@ class GameEngine(
             centerRadius = GameSpace.WIDTH * settings.menuCenterWidthPercent / 200f,
         ) ?: return
         when (command) {
-            MenuGesture.CONFIRM -> when (menuPage) {
-                ArcadePage.GAMES -> requestStart(selectedGame, starterTrackId = slot)
-                ArcadePage.SETTINGS -> Unit
+            MenuGesture.CONFIRM -> when {
+                menuSuspended -> Unit
+                game?.isPersonalSession == true -> showHome()
+                else -> when (menuView) {
+                    MenuView.GRID, MenuView.DETAIL -> requestStart(selectedGame, starterTrackId = slot)
+                    MenuView.HOME -> startToday()
+                    MenuView.READY, MenuView.STOPPED -> answerFeeling(well = true)
+                    MenuView.UNWELL -> Unit
+                }
             }
-            MenuGesture.PREVIOUS -> showAllGames()
+            MenuGesture.PREVIOUS -> when {
+                game?.isPersonalSession == true || menuView == MenuView.UNWELL -> showHome()
+                menuView == MenuView.READY || menuView == MenuView.STOPPED -> answerFeeling(well = false)
+                else -> showAllGames()
+            }
             else -> Unit
         }
     }
@@ -834,10 +970,10 @@ class GameEngine(
             scrollReachFraction = settings.menuGridScrollReachPercent / 100f,
             scrollHoldMs = (settings.menuGridScrollHoldSeconds * 1000).toLong(),
             scrollCooldownMs = (settings.menuGridScrollCooldownSeconds * 1000).toLong(),
-            canScroll = MenuGrid.canScroll() && !tvProfilePickerActive,
+            canScroll = MenuGrid.canScroll(sessions.size) && !tvProfilePickerActive,
             rowSplitFraction = settings.menuGridRowSplitPercent / 100f,
             filled = (0 until MenuGrid.CELLS).filter {
-                if (tvProfilePickerActive) it < tvProfiles.size else MenuGrid.gameInCell(gridFirstColumn, it) != null
+                if (tvProfilePickerActive) it < tvProfiles.size else MenuGrid.gameInCell(gridFirstColumn, it, sessions) != null
             }.toSet(),
         )
         when (val command = gridPointer.advance(candidates, frame.timestampMs, tuning)) {
@@ -849,7 +985,7 @@ class GameEngine(
                         sound.play(SoundFx.Sfx.SELECT)
                     }
                 } else {
-                    MenuGrid.gameInCell(gridFirstColumn, command.cell)?.let(::pickGame)
+                    MenuGrid.gameInCell(gridFirstColumn, command.cell, sessions)?.let(::pickGame)
                 }
             }
             is GridCommand.Scroll -> if (!tvProfilePickerActive) scrollGrid(command.columns)
@@ -862,8 +998,9 @@ class GameEngine(
             scrollGrid(direction)
             return
         }
-        selectedGame = selectedGame.offset(direction)
-        gridFirstColumn = MenuGrid.firstColumnShowing(selectedGame, gridFirstColumn)
+        if (menuView != MenuView.DETAIL) return
+        selectedGame = sessions[(sessions.indexOf(selectedGame) + direction).mod(sessions.size)]
+        gridFirstColumn = MenuGrid.firstColumnShowing(selectedGame, gridFirstColumn, sessions)
         game?.release()
         game = null
         touchInteraction()
@@ -896,8 +1033,9 @@ class GameEngine(
             proximityPaused = proximity.isGamePaused,
             playerPaused = playerPaused,
             menuPage = menuPage,
-            canGoBackInMenu = menuVisible && menuView == MenuView.DETAIL,
+            canGoBackInMenu = menuVisible && (if (person == null) menuView == MenuView.DETAIL else menuView != MenuView.HOME),
             askingPain = painCheck != null,
+            menuView = menuView,
         )
     }
 
@@ -939,6 +1077,7 @@ class GameEngine(
         const val STATS_WINDOW_MS = 500L
         const val KEY_HANDS_UNSEEN = "hands-unseen"
         const val PAIN_AFTER_GAP_MS = 700L
+        const val KEY_NEEDS_DOCTOR = "needs-doctor"
     }
 }
 
@@ -952,4 +1091,20 @@ internal fun effectiveTrackerMaxSlots(settingsMaxPlayers: Int, activeGame: Game?
     return if (gameSlots > 0) minOf(kindLimit, gameSlots) else kindLimit
 }
 
-internal enum class MenuView { GRID, DETAIL }
+/** The menu's pages. */
+enum class MenuView {
+    /** All sessions. */
+    GRID,
+
+    /** One session. */
+    DETAIL,
+
+    /** The start page of the person training, with today's plan. */
+    HOME,
+
+    /** Asks a heart patient how they feel, before the session or after they stopped one. */
+    READY, STOPPED,
+
+    /** They do not feel well: what to do now. */
+    UNWELL,
+}

@@ -15,8 +15,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -33,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.activetrainer.i18n.AppLocale
 import com.activetrainer.i18n.tr
@@ -47,6 +51,7 @@ import com.activetrainer.trainer.TrainerSessionMode
 @Composable
 fun TrainerCheckInOverlay(
     pending: PendingCheckIn,
+    heartCare: Boolean,
     onSubmit: (rpe: SessionRpe, painAreas: Set<PhysicalLimitation>, addToLimitations: Boolean) -> Unit,
     onSkip: () -> Unit,
 ) {
@@ -78,7 +83,7 @@ fun TrainerCheckInOverlay(
                 .fillMaxWidth()
                 .border(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f), RoundedCornerShape(24.dp)),
         ) {
-            Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(
@@ -102,8 +107,8 @@ fun TrainerCheckInOverlay(
                     }
                 }
 
-                // Compact metrics strip
-                Row(
+                // Compact metrics strip; a heart patient's session is not about numbers.
+                if (!heartCare) Row(
                     Modifier
                         .fillMaxWidth()
                         .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(14.dp))
@@ -150,6 +155,15 @@ fun TrainerCheckInOverlay(
                         modifier = Modifier.weight(1f),
                         contentPadding = PaddingValues(vertical = 12.dp),
                     ) { Text(SessionRpe.PAIN.label, color = MaterialTheme.colorScheme.error, maxLines = 1) }
+                }
+
+                if (heartCare) {
+                    Button(
+                        onClick = { onSubmit(SessionRpe.PAIN, setOf(PhysicalLimitation.HEART), false) },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onPrimary),
+                        contentPadding = PaddingValues(vertical = 14.dp),
+                    ) { Text(tr("Chest pain, racing heart, dizziness or breathlessness", "درد سینه، تپش قلب، سرگیجه یا تنگی نفس داشتم"), textAlign = TextAlign.Center) }
                 }
 
                 AnimatedVisibility(visible = selectingPain) {

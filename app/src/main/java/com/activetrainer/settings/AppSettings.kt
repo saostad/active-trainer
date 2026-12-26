@@ -127,6 +127,14 @@ enum class DemoCoach(private val en: String, private val fa: String) {
     val folder: String get() = name.lowercase(Locale.ROOT)
 }
 
+/** Who the coach sounds like. */
+enum class CoachVoiceKind(private val en: String, private val fa: String) {
+    WOMAN("Woman", "زن"),
+    MAN("Man", "مرد");
+
+    val label: String get() = tr(en, fa)
+}
+
 /** How the 3D figure shows the muscles an exercise works. */
 enum class FigureAnatomyStyle(private val en: String, private val fa: String) {
     /** The dressed coach, with the working muscles in red. */
@@ -175,6 +183,11 @@ data class AppSettings(
     val handCloseUp: Boolean = true,
     /** Visual anatomy & active muscle display style on the 3D figure and body map. */
     val coach: DemoCoach = DemoCoach.MAN,
+    val coachVoice: CoachVoiceKind = CoachVoiceKind.WOMAN,
+    /** How fast the coach talks; the recordings themselves are at 100. */
+    val voiceSpeedPercent: Int = 100,
+    /** Bigger words on the phone, and a simpler start page for the person training. */
+    val largeText: Boolean = false,
     val anatomyStyle: FigureAnatomyStyle = FigureAnatomyStyle.STUDIO_PEARL,
     val fingerTracking: Boolean = true,
     val handCropScale: Float = 2.4f,
@@ -247,6 +260,19 @@ data class AppSettings(
     val trainerProgressionStepPercent: Int = 15,
     /** Days away before the personal trainer eases volume back gently on return. */
     val trainerDeloadAfterDays: Int = 7,
+    /** From this age on, a person's own settings start out easier to see, hear and follow. */
+    val easierFromAge: Int = 60,
+    /** The heart programme: how much of it warms up and cools down, and the pause in which the next effort is shown. */
+    val heartWarmUpPercent: Int = 30,
+    val heartCoolDownPercent: Int = 25,
+    val heartPauseSeconds: Int = 10,
+    /** The efforts of the heart programme: how long the first are, what a level adds, the longest, and the easy stepping after each. */
+    val heartStartWorkSeconds: Int = 30,
+    val heartWorkStepSeconds: Int = 10,
+    val heartMaxWorkSeconds: Int = 90,
+    val heartEasySeconds: Int = 30,
+    /** Months after heart surgery before arm moves come in. */
+    val heartArmsAfterMonths: Int = 3,
     /** Weeks in the weekly chart. */
     val progressWeeks: Int = 8,
     /** Latest sessions in the pain chart and in each move's chart. */
@@ -394,6 +420,7 @@ class NumberSpec(
             " ms" -> " میلی‌ثانیه"
             " min" -> " دقیقه"
             " d" -> " روز"
+            " mo" -> " ماه"
             else -> en
         }
     }
@@ -630,16 +657,22 @@ object SettingSpecs {
         read = { it.figurePulseMs.toFloat() }, write = { s, v -> s.copy(figurePulseMs = v.roundToInt()) },
     )
     val display = listOf(cameraBrightnessPercent, skeletonOpacityPercent, sceneryOpacityPercent, figurePulseMs)
+    val musicVolume = number("musicVolumePercent", "Music volume", "Background music during yoga and workouts.",
+        "صدای موسیقی", "میزان صدای موسیقی پس‌زمینه در یوگا و ورزش.",
+        0f..100f, 5f, " %", { it.musicVolumePercent }, { s, v -> s.copy(musicVolumePercent = v) })
+    val voiceVolume = number("voiceVolumePercent", "Voice coach volume", "Spoken Persian & English coaching for yoga breathing, workouts, countdowns, and safety alerts.",
+        "صدای مربی و گوینده", "صدای فارسی و انگلیسی مربی برای تنفس یوگا، ورزش، شمارش معکوس و هشدارهای ایمنی.",
+        0f..100f, 5f, " %", { it.voiceVolumePercent }, { s, v -> s.copy(voiceVolumePercent = v) })
+    val voiceSpeed = number("voiceSpeedPercent", "Voice coach speed", "Lower is slower and easier to follow.",
+        "سرعت حرف زدن مربی", "کمتر یعنی آهسته‌تر و واضح‌تر.",
+        70f..110f, 5f, " %", { it.voiceSpeedPercent.toFloat() }, { s, v -> s.copy(voiceSpeedPercent = v.roundToInt()) })
     val audio = listOf(
-        number("musicVolumePercent", "Music volume", "Background music during yoga and workouts.",
-            "صدای موسیقی", "میزان صدای موسیقی پس‌زمینه در یوگا و ورزش.",
-            0f..100f, 5f, " %", { it.musicVolumePercent }, { s, v -> s.copy(musicVolumePercent = v) }),
+        musicVolume,
         number("effectsVolumePercent", "Effects volume", "Countdown, rep chimes, and completion sounds.",
             "صدای افکت‌ها", "صدای شمارش معکوس، ثبت تکرار و پایان تمرین.",
             0f..100f, 5f, " %", { it.effectsVolumePercent }, { s, v -> s.copy(effectsVolumePercent = v) }),
-        number("voiceVolumePercent", "Voice coach volume", "Spoken Persian & English coaching for yoga breathing, workouts, countdowns, and safety alerts.",
-            "صدای مربی و گوینده", "صدای فارسی و انگلیسی مربی برای تنفس یوگا، ورزش، شمارش معکوس و هشدارهای ایمنی.",
-            0f..100f, 5f, " %", { it.voiceVolumePercent }, { s, v -> s.copy(voiceVolumePercent = v) }),
+        voiceVolume,
+        voiceSpeed,
     )
     val menuLeftReach = number(
         "menuLeftReachPercent",
@@ -1038,6 +1071,26 @@ object SettingSpecs {
             read = { it.stretchReadySeconds.toFloat() }, write = { s, v -> s.copy(stretchReadySeconds = v.roundToInt()) },
         ),
     )
+    val trainerSetRest = NumberSpec(
+        "trainerSetRestSeconds",
+        "Rest between sets",
+        "Recovery time between sets of the same exercise in Personal Trainer sessions.",
+        15f, 120f, 5f, enUnit = " s",
+        faLabel = "استراحت بین ست‌ها",
+        faHelp = "زمان استراحت بین ست‌های یک حرکت در جلسات مربی شخصی.",
+        read = { it.trainerSetRestSeconds.toFloat() },
+        write = { s, v -> s.copy(trainerSetRestSeconds = v.roundToInt()) },
+    )
+    val trainerExerciseRest = NumberSpec(
+        "trainerExerciseRestSeconds",
+        "Rest between exercises",
+        "Transition rest before starting the next exercise in Personal Trainer sessions.",
+        10f, 60f, 5f, enUnit = " s",
+        faLabel = "استراحت بین حرکات",
+        faHelp = "زمان استراحت هنگام رفتن به حرکت بعدی در جلسات مربی شخصی.",
+        read = { it.trainerExerciseRestSeconds.toFloat() },
+        write = { s, v -> s.copy(trainerExerciseRestSeconds = v.roundToInt()) },
+    )
     val trainer = listOf(
         NumberSpec(
             "trainerGoodFormThresholdPercent",
@@ -1049,26 +1102,8 @@ object SettingSpecs {
             read = { it.trainerGoodFormThresholdPercent.toFloat() },
             write = { s, v -> s.copy(trainerGoodFormThresholdPercent = v.roundToInt()) },
         ),
-        NumberSpec(
-            "trainerSetRestSeconds",
-            "Rest between sets",
-            "Recovery time between sets of the same exercise in Personal Trainer sessions.",
-            15f, 120f, 5f, enUnit = " s",
-            faLabel = "استراحت بین ست‌ها",
-            faHelp = "زمان استراحت بین ست‌های یک حرکت در جلسات مربی شخصی.",
-            read = { it.trainerSetRestSeconds.toFloat() },
-            write = { s, v -> s.copy(trainerSetRestSeconds = v.roundToInt()) },
-        ),
-        NumberSpec(
-            "trainerExerciseRestSeconds",
-            "Rest between exercises",
-            "Transition rest before starting the next exercise in Personal Trainer sessions.",
-            10f, 60f, 5f, enUnit = " s",
-            faLabel = "استراحت بین حرکات",
-            faHelp = "زمان استراحت هنگام رفتن به حرکت بعدی در جلسات مربی شخصی.",
-            read = { it.trainerExerciseRestSeconds.toFloat() },
-            write = { s, v -> s.copy(trainerExerciseRestSeconds = v.roundToInt()) },
-        ),
+        trainerSetRest,
+        trainerExerciseRest,
         NumberSpec(
             "trainerProgressionStepPercent",
             "Progression pace",
@@ -1090,6 +1125,35 @@ object SettingSpecs {
             write = { s, v -> s.copy(trainerDeloadAfterDays = v.roundToInt()) },
         ),
     )
+    val heartProgramme = listOf(
+        number("heartWarmUpPercent", "Warm-up", "Share of the session that warms the heart up slowly.",
+            "گرم‌کردن", "سهمی از جلسه که قلب را آرام‌آرام گرم می‌کند.",
+            20f..40f, 5f, " %", { it.heartWarmUpPercent.toFloat() }, { s, v -> s.copy(heartWarmUpPercent = v.roundToInt()) }),
+        number("heartCoolDownPercent", "Cool-down", "Share of the session that lets the heart settle again.",
+            "سردکردن", "سهمی از جلسه که قلب را دوباره آرام می‌کند.",
+            20f..40f, 5f, " %", { it.heartCoolDownPercent.toFloat() }, { s, v -> s.copy(heartCoolDownPercent = v.roundToInt()) }),
+        number("heartStartWorkSeconds", "First efforts", "How long each effort lasts at the start of the programme.",
+            "تلاش‌های اول", "مدت هر حرکت در شروع برنامه.",
+            15f..60f, 5f, " s", { it.heartStartWorkSeconds.toFloat() }, { s, v -> s.copy(heartStartWorkSeconds = v.roundToInt()) }),
+        number("heartWorkStepSeconds", "Added per level", "How much longer each effort gets when sessions feel comfortable.",
+            "افزایش در هر سطح", "وقتی جلسه‌ها راحت باشند، هر حرکت این‌قدر طولانی‌تر می‌شود.",
+            5f..30f, 5f, " s", { it.heartWorkStepSeconds.toFloat() }, { s, v -> s.copy(heartWorkStepSeconds = v.roundToInt()) }),
+        number("heartMaxWorkSeconds", "Longest effort", "Efforts never last longer than this.",
+            "بلندترین تلاش", "هیچ حرکتی از این طولانی‌تر نمی‌شود.",
+            60f..180f, 10f, " s", { it.heartMaxWorkSeconds.toFloat() }, { s, v -> s.copy(heartMaxWorkSeconds = v.roundToInt()) }),
+        number("heartEasySeconds", "Easy steps after each effort", "Slow side steps that keep the legs moving.",
+            "قدم آرام بعد از هر تلاش", "گام‌های آهسته که پاها را در حرکت نگه می‌دارند.",
+            20f..90f, 5f, " s", { it.heartEasySeconds.toFloat() }, { s, v -> s.copy(heartEasySeconds = v.roundToInt()) }),
+        number("heartPauseSeconds", "Pause before each effort", "The coach shows the move in this time.",
+            "مکث پیش از هر تلاش", "مربی در این زمان حرکت را نشان می‌دهد.",
+            5f..45f, 5f, " s", { it.heartPauseSeconds.toFloat() }, { s, v -> s.copy(heartPauseSeconds = v.roundToInt()) }),
+        number("heartArmsAfterMonths", "Arm moves after surgery", "Months the breastbone gets to heal before arm moves come in.",
+            "حرکت دست بعد از عمل", "ماه‌هایی که جناغ سینه برای جوش خوردن وقت دارد.",
+            3f..12f, 1f, " mo", { it.heartArmsAfterMonths.toFloat() }, { s, v -> s.copy(heartArmsAfterMonths = v.roundToInt()) }),
+    )
+    val easierFromAge = number("easierFromAge", "Easier settings from age", "From this age a new profile starts with large text, a slower voice, captions and longer rests.",
+        "تنظیم راحت‌تر از سن", "از این سن، پروفایل با نوشتهٔ درشت، صدای آهسته‌تر، زیرنویس و استراحت بیشتر شروع می‌شود.",
+        50f..90f, 5f, "", { it.easierFromAge.toFloat() }, { s, v -> s.copy(easierFromAge = v.roundToInt()) })
     val idleAutoCloseMinutes = NumberSpec(
         "idleAutoCloseMinutes",
         "Auto-close when idle",
@@ -1101,7 +1165,7 @@ object SettingSpecs {
         write = { s, v -> s.copy(idleAutoCloseMinutes = v.roundToInt()) },
     )
     val power = listOf(idleAutoCloseMinutes)
-    val all = playZone + playerLossToleranceList + tracking + fingers + round + yogaSessions + morningWorkout + deskRelief + voiceCoach + painCheck + corrections + strict + handCare + kneeCare + fullBodyBurn + lowImpactCardio + heartHealth + backCore + care + stretch + trainer + progress + gestureMenu + display + audio + power
+    val all = playZone + playerLossToleranceList + tracking + fingers + round + yogaSessions + morningWorkout + deskRelief + voiceCoach + painCheck + corrections + strict + handCare + kneeCare + fullBodyBurn + lowImpactCardio + heartHealth + backCore + care + stretch + trainer + heartProgramme + easierFromAge + progress + gestureMenu + display + audio + power
 }
 
 /** All validation problems, or an empty list when the settings are usable. */
