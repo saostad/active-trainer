@@ -22,7 +22,7 @@ import kotlin.math.sin
 
 /** The guided sessions built on the relief engine: the desk break, the knee-care floor routine, the two coached
  * hand routines, one for stiff fingers and one for hands that cut, style and groom all day, and the care sessions for a
- * neck disc, a lower-back disc and leg veins. */
+ * neck disc, a lower-back disc and leg veins, and a full-body stretch. */
 internal enum class ReliefProgram(
     /** Done lying, sitting or side-on, where the camera reads the body differently and pauses are for getting into place. */
     val onFloor: Boolean = false,
@@ -31,10 +31,11 @@ internal enum class ReliefProgram(
     DESK, KNEE(onFloor = true), HAND, BARBER,
     NECK(onFloor = true, mood = MusicMood.CALM),
     DISC(onFloor = true, mood = MusicMood.CALM),
-    VEINS(onFloor = true);
+    VEINS(onFloor = true),
+    STRETCH(onFloor = true, mood = MusicMood.CALM);
 
     /** Whole rounds of a fixed set of moves, as many as the settings ask for. */
-    val inRounds: Boolean get() = this == NECK || this == DISC || this == VEINS
+    val inRounds: Boolean get() = this == NECK || this == DISC || this == VEINS || this == STRETCH
 }
 
 internal enum class DeskReliefPhase(
@@ -90,6 +91,18 @@ internal enum class DeskReliefPhase(
     VEIN_LYING(
         "Legs Up", "پاها بالا",
         0xFF60A5FA.toInt(), ReliefProgram.VEINS,
+    ),
+    STRETCH_LYING(
+        "On Your Back", "خوابیده به پشت",
+        0xFF2DD4BF.toInt(), ReliefProgram.STRETCH,
+    ),
+    STRETCH_KNEELING(
+        "Kneeling", "روی زانو",
+        0xFFA78BFA.toInt(), ReliefProgram.STRETCH,
+    ),
+    STRETCH_SEATED(
+        "Sitting", "نشسته",
+        0xFFFBBF24.toInt(), ReliefProgram.STRETCH,
     );
 
     val title: String get() = tr(enTitle, faTitle)
@@ -959,6 +972,230 @@ internal enum class DeskExercise(
         solved = CareGuides.LEGS_UP_WALL,
         care = CareCheck.LEGS_UP,
     ),
+    LYING_TWIST_RIGHT(
+        "Right Knee Twist", "چرخش کمر با زانوی راست",
+        DeskReliefPhase.STRETCH_LYING, DeskTrackingKind.CARE_HOLD,
+        StretchGuides.LYING_TWIST.start, StretchGuides.LYING_TWIST.end, 2400L,
+        "Lower Back & Hip", "پایین کمر و لگن",
+        "Loosens a stiff lower back",
+        "خشکی پایین کمر را باز می‌کند",
+        "On your back, let your left hand draw the bent right knee across your body",
+        "به پشت دراز بکش و با دست چپ، زانوی خم راست را به آن طرف بدن بکش",
+        "KNEE ACROSS · SHOULDERS DOWN", "زانو به آن طرف · شانه‌ها روی زمین",
+        solved = StretchGuides.LYING_TWIST,
+        demoHoldMs = 6000L,
+        care = CareCheck.THIGH_UP,
+    ),
+    LYING_TWIST_LEFT(
+        "Left Knee Twist", "چرخش کمر با زانوی چپ",
+        DeskReliefPhase.STRETCH_LYING, DeskTrackingKind.CARE_HOLD,
+        StretchGuides.LYING_TWIST_LEFT.start, StretchGuides.LYING_TWIST_LEFT.end, 2400L,
+        "Lower Back & Hip", "پایین کمر و لگن",
+        "Loosens a stiff lower back",
+        "خشکی پایین کمر را باز می‌کند",
+        "On your back, let your right hand draw the bent left knee across your body",
+        "به پشت دراز بکش و با دست راست، زانوی خم چپ را به آن طرف بدن بکش",
+        "KNEE ACROSS · SHOULDERS DOWN", "زانو به آن طرف · شانه‌ها روی زمین",
+        solved = StretchGuides.LYING_TWIST_LEFT,
+        demoHoldMs = 6000L,
+        care = CareCheck.THIGH_UP,
+    ),
+    LYING_HAMSTRING_RIGHT(
+        "Right Hamstring Stretch", "کشش پشت ران راست",
+        DeskReliefPhase.STRETCH_LYING, DeskTrackingKind.CARE_HOLD,
+        StretchGuides.LYING_HAMSTRING.start, StretchGuides.LYING_HAMSTRING.end, 2400L,
+        "Right Hamstring", "پشت ران راست",
+        "Eases the tight thighs that pull on your back",
+        "پشت ران سفت را که کمر را می‌کشد نرم می‌کند",
+        "Hold behind your right thigh and straighten the knee toward the ceiling",
+        "پشت ران راست را بگیر و زانو را به طرف سقف صاف کن",
+        "KNEE STRAIGHTENS UP", "زانو به طرف سقف صاف",
+        solved = StretchGuides.LYING_HAMSTRING,
+        demoHoldMs = 6000L,
+        care = CareCheck.LEG_HIGH,
+    ),
+    LYING_HAMSTRING_LEFT(
+        "Left Hamstring Stretch", "کشش پشت ران چپ",
+        DeskReliefPhase.STRETCH_LYING, DeskTrackingKind.CARE_HOLD,
+        StretchGuides.LYING_HAMSTRING_LEFT.start, StretchGuides.LYING_HAMSTRING_LEFT.end, 2400L,
+        "Left Hamstring", "پشت ران چپ",
+        "Eases the tight thighs that pull on your back",
+        "پشت ران سفت را که کمر را می‌کشد نرم می‌کند",
+        "Hold behind your left thigh and straighten the knee toward the ceiling",
+        "پشت ران چپ را بگیر و زانو را به طرف سقف صاف کن",
+        "KNEE STRAIGHTENS UP", "زانو به طرف سقف صاف",
+        solved = StretchGuides.LYING_HAMSTRING_LEFT,
+        demoHoldMs = 6000L,
+        care = CareCheck.LEG_HIGH,
+    ),
+    FIGURE_FOUR_RIGHT(
+        "Right Glute Stretch", "کشش باسن راست",
+        DeskReliefPhase.STRETCH_LYING, DeskTrackingKind.CARE_HOLD,
+        StretchGuides.FIGURE_FOUR.start, StretchGuides.FIGURE_FOUR.end, 2400L,
+        "Right Glute & Deep Hip", "باسن و عمق لگن راست",
+        "Frees the deep hip muscle that sits on the sciatic nerve",
+        "عضله‌ی عمقی باسن را که روی عصب سیاتیک است آزاد می‌کند",
+        "Right ankle on the left thigh, then draw that thigh toward your chest",
+        "مچ پای راست روی ران چپ، بعد همان ران را به طرف سینه بکش",
+        "ANKLE ON THIGH · PULL IN", "مچ روی ران · به طرف سینه",
+        solved = StretchGuides.FIGURE_FOUR,
+        demoHoldMs = 6000L,
+        care = CareCheck.THIGH_UP,
+    ),
+    FIGURE_FOUR_LEFT(
+        "Left Glute Stretch", "کشش باسن چپ",
+        DeskReliefPhase.STRETCH_LYING, DeskTrackingKind.CARE_HOLD,
+        StretchGuides.FIGURE_FOUR_LEFT.start, StretchGuides.FIGURE_FOUR_LEFT.end, 2400L,
+        "Left Glute & Deep Hip", "باسن و عمق لگن چپ",
+        "Frees the deep hip muscle that sits on the sciatic nerve",
+        "عضله‌ی عمقی باسن را که روی عصب سیاتیک است آزاد می‌کند",
+        "Left ankle on the right thigh, then draw that thigh toward your chest",
+        "مچ پای چپ روی ران راست، بعد همان ران را به طرف سینه بکش",
+        "ANKLE ON THIGH · PULL IN", "مچ روی ران · به طرف سینه",
+        solved = StretchGuides.FIGURE_FOUR_LEFT,
+        demoHoldMs = 6000L,
+        care = CareCheck.THIGH_UP,
+    ),
+    KNEELING_LUNGE_RIGHT(
+        "Right Front Hip Stretch", "کشش جلوی لگن راست",
+        DeskReliefPhase.STRETCH_KNEELING, DeskTrackingKind.CARE_HOLD,
+        StretchGuides.KNEELING_LUNGE.start, StretchGuides.KNEELING_LUNGE.end, 2400L,
+        "Right Hip Flexor", "جلوی لگن راست",
+        "Opens the front of the hip after hours of sitting",
+        "جلوی لگن را بعد از ساعت‌ها نشستن باز می‌کند",
+        "Right knee down, left foot in front. Glide your hips forward and stay tall",
+        "زانوی راست روی زمین، پای چپ جلو. لگن را جلو ببر و صاف بمان",
+        "HIPS FORWARD · STAY TALL", "لگن جلو · بدن صاف",
+        solved = StretchGuides.KNEELING_LUNGE,
+        demoHoldMs = 6000L,
+        care = CareCheck.THIGHS_APART,
+    ),
+    KNEELING_HAMSTRING_LEFT(
+        "Left Kneeling Hamstring", "کشش پشت ران چپ روی زانو",
+        DeskReliefPhase.STRETCH_KNEELING, DeskTrackingKind.CARE_HOLD,
+        StretchGuides.KNEELING_HAMSTRING_LEFT.start, StretchGuides.KNEELING_HAMSTRING_LEFT.end, 2400L,
+        "Left Hamstring", "پشت ران چپ",
+        "Lengthens the back of the leg with the spine straight",
+        "پشت پا را با کمر صاف می‌کشد",
+        "Sit your hips back, left leg straight in front, and lean over it with a flat back",
+        "لگن را عقب ببر، پای چپ را جلو صاف کن و با کمر صاف روی آن خم شو",
+        "FLAT BACK · LEAN", "کمر صاف · خم شو",
+        solved = StretchGuides.KNEELING_HAMSTRING_LEFT,
+        demoHoldMs = 6000L,
+        care = CareCheck.HINGED,
+    ),
+    KNEELING_LUNGE_LEFT(
+        "Left Front Hip Stretch", "کشش جلوی لگن چپ",
+        DeskReliefPhase.STRETCH_KNEELING, DeskTrackingKind.CARE_HOLD,
+        StretchGuides.KNEELING_LUNGE_LEFT.start, StretchGuides.KNEELING_LUNGE_LEFT.end, 2400L,
+        "Left Hip Flexor", "جلوی لگن چپ",
+        "Opens the front of the hip after hours of sitting",
+        "جلوی لگن را بعد از ساعت‌ها نشستن باز می‌کند",
+        "Left knee down, right foot in front. Glide your hips forward and stay tall",
+        "زانوی چپ روی زمین، پای راست جلو. لگن را جلو ببر و صاف بمان",
+        "HIPS FORWARD · STAY TALL", "لگن جلو · بدن صاف",
+        solved = StretchGuides.KNEELING_LUNGE_LEFT,
+        demoHoldMs = 6000L,
+        care = CareCheck.THIGHS_APART,
+    ),
+    KNEELING_HAMSTRING_RIGHT(
+        "Right Kneeling Hamstring", "کشش پشت ران راست روی زانو",
+        DeskReliefPhase.STRETCH_KNEELING, DeskTrackingKind.CARE_HOLD,
+        StretchGuides.KNEELING_HAMSTRING.start, StretchGuides.KNEELING_HAMSTRING.end, 2400L,
+        "Right Hamstring", "پشت ران راست",
+        "Lengthens the back of the leg with the spine straight",
+        "پشت پا را با کمر صاف می‌کشد",
+        "Sit your hips back, right leg straight in front, and lean over it with a flat back",
+        "لگن را عقب ببر، پای راست را جلو صاف کن و با کمر صاف روی آن خم شو",
+        "FLAT BACK · LEAN", "کمر صاف · خم شو",
+        solved = StretchGuides.KNEELING_HAMSTRING,
+        demoHoldMs = 6000L,
+        care = CareCheck.HINGED,
+    ),
+    CHILDS_POSE(
+        "Child's Pose", "حالت کودک",
+        DeskReliefPhase.STRETCH_KNEELING, DeskTrackingKind.CARE_HOLD,
+        StretchGuides.CHILDS_POSE.start, StretchGuides.CHILDS_POSE.end, 2800L,
+        "Lower Back & Lats", "پایین کمر و زیربغل",
+        "Lets the whole back let go",
+        "کل کمر را رها می‌کند",
+        "From hands and knees, sit your hips back to your heels and leave your arms long",
+        "از حالت چهار دست و پا، لگن را روی پاشنه‌ها ببر و دست‌ها را کشیده جلو بگذار",
+        "HIPS TO HEELS", "لگن روی پاشنه‌ها",
+        solved = StretchGuides.CHILDS_POSE,
+        demoHoldMs = 6000L,
+        care = CareCheck.KNEES_FOLDED,
+    ),
+    SEATED_TURN_LEFT(
+        "Seated Turn, Left", "چرخش نشسته به چپ",
+        DeskReliefPhase.STRETCH_SEATED, DeskTrackingKind.CARE_HOLD,
+        StretchGuides.SEATED_TURN_LEFT.start, StretchGuides.SEATED_TURN_LEFT.end, 2400L,
+        "Middle Back & Outer Hip", "وسط کمر و کنار لگن",
+        "Gives your spine back its turn",
+        "چرخش ستون فقرات را برمی‌گرداند",
+        "Left foot over the right leg, right arm round that knee, and turn left",
+        "پای چپ آن طرف پای راست، دست راست دور همان زانو، و به چپ بچرخ",
+        "SIT TALL · TURN", "صاف بنشین · بچرخ",
+        solved = StretchGuides.SEATED_TURN_LEFT,
+        demoHoldMs = 6000L,
+        care = CareCheck.KNEE_UP_SITTING,
+    ),
+    SEATED_TURN_RIGHT(
+        "Seated Turn, Right", "چرخش نشسته به راست",
+        DeskReliefPhase.STRETCH_SEATED, DeskTrackingKind.CARE_HOLD,
+        StretchGuides.SEATED_TURN_RIGHT.start, StretchGuides.SEATED_TURN_RIGHT.end, 2400L,
+        "Middle Back & Outer Hip", "وسط کمر و کنار لگن",
+        "Gives your spine back its turn",
+        "چرخش ستون فقرات را برمی‌گرداند",
+        "Right foot over the left leg, left arm round that knee, and turn right",
+        "پای راست آن طرف پای چپ، دست چپ دور همان زانو، و به راست بچرخ",
+        "SIT TALL · TURN", "صاف بنشین · بچرخ",
+        solved = StretchGuides.SEATED_TURN_RIGHT,
+        demoHoldMs = 6000L,
+        care = CareCheck.KNEE_UP_SITTING,
+    ),
+    CHEST_OPENER(
+        "Upper-Back Opener", "باز کردن بالای کمر",
+        DeskReliefPhase.STRETCH_SEATED, DeskTrackingKind.CARE_REPS,
+        StretchGuides.CHEST_OPENER.start, StretchGuides.CHEST_OPENER.end, 3200L,
+        "Upper Back & Chest", "بالای کمر و سینه",
+        "Undoes the rounded back of screens and driving",
+        "قوز پشت صفحه و فرمان را باز می‌کند",
+        "Hands behind your head. Fold in with your elbows together, then open wide and look up",
+        "دست‌ها پشت سر. با آرنج‌های جمع خم شو، بعد باز کن و به بالا نگاه کن",
+        "FOLD IN ↔ OPEN UP", "جمع شو ↔ باز کن",
+        solved = StretchGuides.CHEST_OPENER,
+        demoHoldMs = 1500L,
+        care = CareCheck.CHEST_OPENS,
+    ),
+    NECK_PULL_RIGHT(
+        "Right Neck Stretch", "کشش سمت راست گردن",
+        DeskReliefPhase.STRETCH_SEATED, DeskTrackingKind.CARE_HOLD,
+        StretchGuides.NECK_PULL.start, StretchGuides.NECK_PULL.end, 2200L,
+        "Right Neck & Shoulder", "سمت راست گردن و شانه",
+        "Softens the muscle that carries your stress",
+        "عضله‌ای را که از خستگی و استرس سفت می‌شود نرم می‌کند",
+        "Left hand over your head, and let it bring the left ear toward the shoulder",
+        "دست چپ را روی سر بگذار و گوش چپ را آرام به طرف شانه بیاور",
+        "EAR TO SHOULDER", "گوش به طرف شانه",
+        solved = StretchGuides.NECK_PULL,
+        demoHoldMs = 6000L,
+        care = CareCheck.HAND_OVER_HEAD,
+    ),
+    NECK_PULL_LEFT(
+        "Left Neck Stretch", "کشش سمت چپ گردن",
+        DeskReliefPhase.STRETCH_SEATED, DeskTrackingKind.CARE_HOLD,
+        StretchGuides.NECK_PULL_LEFT.start, StretchGuides.NECK_PULL_LEFT.end, 2200L,
+        "Left Neck & Shoulder", "سمت چپ گردن و شانه",
+        "Softens the muscle that carries your stress",
+        "عضله‌ای را که از خستگی و استرس سفت می‌شود نرم می‌کند",
+        "Right hand over your head, and let it bring the right ear toward the shoulder",
+        "دست راست را روی سر بگذار و گوش راست را آرام به طرف شانه بیاور",
+        "EAR TO SHOULDER", "گوش به طرف شانه",
+        solved = StretchGuides.NECK_PULL_LEFT,
+        demoHoldMs = 6000L,
+        care = CareCheck.HAND_OVER_HEAD,
+    ),
     ;
 
     val title: String get() = tr(enTitle, faTitle)
@@ -1496,6 +1733,26 @@ internal object DeskReliefPlanner {
         DeskExercise.BICYCLE_LEGS,
     )
 
+    /** From head to toe for a stiff body: lying down, then kneeling, then sitting up. */
+    private val stretchSet = listOf(
+        DeskExercise.LYING_TWIST_RIGHT,
+        DeskExercise.LYING_TWIST_LEFT,
+        DeskExercise.LYING_HAMSTRING_RIGHT,
+        DeskExercise.LYING_HAMSTRING_LEFT,
+        DeskExercise.FIGURE_FOUR_RIGHT,
+        DeskExercise.FIGURE_FOUR_LEFT,
+        DeskExercise.KNEELING_LUNGE_RIGHT,
+        DeskExercise.KNEELING_HAMSTRING_LEFT,
+        DeskExercise.KNEELING_LUNGE_LEFT,
+        DeskExercise.KNEELING_HAMSTRING_RIGHT,
+        DeskExercise.SEATED_TURN_LEFT,
+        DeskExercise.SEATED_TURN_RIGHT,
+        DeskExercise.CHILDS_POSE,
+        DeskExercise.CHEST_OPENER,
+        DeskExercise.NECK_PULL_RIGHT,
+        DeskExercise.NECK_PULL_LEFT,
+    )
+
     /** The moves of a care session in order: its whole rounds, with what opens and closes them only once. */
     fun careMoves(program: ReliefProgram, settings: AppSettings): List<DeskExercise> {
         fun rounds(count: Int, moves: List<DeskExercise>) = List(count.coerceAtLeast(1)) { moves }.flatten()
@@ -1515,20 +1772,25 @@ internal object DeskReliefPlanner {
                 rounds(settings.discCareRounds, listOfNotNull(release, shift) + discPresses)
             }
             ReliefProgram.VEINS -> rounds(settings.veinCareRounds, veinSet) + DeskExercise.LEGS_UP_WALL
+            ReliefProgram.STRETCH -> rounds(settings.stretchRounds, stretchSet)
             ReliefProgram.DESK, ReliefProgram.KNEE, ReliefProgram.HAND, ReliefProgram.BARBER -> error("$program has no rounds")
         }
     }
 
     /** A care session: every move for its own share of the work time, with a pause to get into it. */
-    fun careSchedule(program: ReliefProgram, settings: AppSettings): List<ScheduledDeskStep> =
-        careMoves(program, settings).mapIndexed { i, ex ->
+    fun careSchedule(program: ReliefProgram, settings: AppSettings): List<ScheduledDeskStep> {
+        val stretch = program == ReliefProgram.STRETCH
+        val workSeconds = if (stretch) settings.stretchHoldSeconds else settings.careWorkSeconds
+        val restSeconds = if (stretch) settings.stretchReadySeconds else settings.careRestSeconds
+        return careMoves(program, settings).mapIndexed { i, ex ->
             ScheduledDeskStep(
                 index = i,
                 exercise = ex,
-                workMs = scaledWorkMs(ex, settings.careWorkSeconds * SECOND_MS),
-                restMs = if (i == 0) 0L else settings.careRestSeconds * SECOND_MS,
+                workMs = scaledWorkMs(ex, workSeconds * SECOND_MS),
+                restMs = if (i == 0) 0L else restSeconds * SECOND_MS,
             )
         }
+    }
 
     /** How long a care session is, for the menu; explaining a move the first time takes longer. */
     fun careMinutes(program: ReliefProgram, settings: AppSettings): Int = wholeMinutes(careSchedule(program, settings).sumOf { it.totalMs })
@@ -1569,7 +1831,7 @@ internal object DeskReliefPlanner {
             ReliefProgram.DESK -> if (quick) quickBreakSequence else fullCurriculum
             ReliefProgram.KNEE -> if (totalSeconds <= 600) kneeSet else kneeFull
             ReliefProgram.HAND, ReliefProgram.BARBER -> error("handSchedule plans the hand routines")
-            ReliefProgram.NECK, ReliefProgram.DISC, ReliefProgram.VEINS -> error("careSchedule plans the care sessions")
+            ReliefProgram.NECK, ReliefProgram.DISC, ReliefProgram.VEINS, ReliefProgram.STRETCH -> error("careSchedule plans the care sessions")
         }.map { it to if (quick) 0 else it.phase.ordinal }
 
         fun steps(): List<ScheduledDeskStep> = sequence.mapIndexed { idx, (ex, section) ->

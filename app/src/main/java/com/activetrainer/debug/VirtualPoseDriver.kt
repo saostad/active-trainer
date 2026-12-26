@@ -13,6 +13,7 @@ import com.activetrainer.game.Game
 import com.activetrainer.game.GameEngine
 import com.activetrainer.game.GameSpace
 import com.activetrainer.game.motion.CircuitGame
+import com.activetrainer.game.motion.DeskExercise
 import com.activetrainer.game.motion.DeskReliefGame
 import com.activetrainer.game.motion.MorningWorkoutGame
 import com.activetrainer.game.motion.Point
@@ -135,8 +136,9 @@ class VirtualPoseDriver(private val engine: GameEngine) {
             is YogaTrainerGame -> buildPoseFromGuide(baseCx, baseHipY, torso, game.currentYogaPose.guide, mirror)
             is YogaFlowGame -> buildPoseFromGuide(baseCx, baseHipY, torso, game.currentYogaPose.guide, mirror)
             is MorningWorkoutGame -> buildPoseFromGuide(baseCx, baseHipY, torso, game.activeGuide, mirror)
-            is DeskReliefGame -> buildPoseFromGuide(baseCx, baseHipY, torso, game.activeGuide, mirror)
-            is CircuitGame -> buildPoseFromGuide(baseCx, baseHipY, torso, game.activeGuide, mirror)
+            // Joining takes an upright body, so a session that opens lying down is waited for sitting on the mat, as the coach asks.
+            is DeskReliefGame -> buildPoseFromGuide(baseCx, baseHipY, torso, if (game.waitingForPlayer) SITTING else game.activeGuide, mirror)
+            is CircuitGame -> buildPoseFromGuide(baseCx, baseHipY, torso, if (game.waitingForPlayer) SITTING else game.activeGuide, mirror)
             is PersonalTrainerGame -> buildPoseFromGuide(baseCx, baseHipY, torso, game.activeGuide, mirror)
             else -> {
                 val breathe = sin(t * 2f) * 8f
@@ -255,6 +257,9 @@ class VirtualPoseDriver(private val engine: GameEngine) {
 
     private companion object {
         const val FRAME_INTERVAL_MS = 33L
+
+        /** Sitting on the mat, side-on to the camera. */
+        val SITTING = DeskExercise.QUAD_SET.guideA
 
         /** Feet below the hips, in trunk lengths, when standing, and anywhere from there to a deep squat. */
         const val STANDING_FEET = 1.70f

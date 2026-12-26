@@ -178,13 +178,19 @@ enum class GameKind(
         "Ten standing moves with no jumping that keep your heart working: step jacks, heel kicks, reaches, knee chops, swings, punches, squats and a victory march.",
         "ده حرکت ایستاده و بدون پرش که قلب را فعال نگه می‌دارند: ستاره، پاشنه به پشت، کشش ضربدری، تبر زدن با زانو، تاب دست، مشت، اسکوات و رژه‌ی پیروزی.",
         "Fitness", "تناسب اندام", 4, 0xFFFB7185.toInt(), 0xFFF97316.toInt(),
+    ),
+    BODY_STRETCH(
+        "Full-Body Stretch", "کشش کل بدن",
+        "Sixteen gentle stretches for stiff bodies, from the lower back and hips to the neck: lying down, kneeling, then sitting.",
+        "شانزده کشش آرام برای بدن‌های خشک، از کمر و لگن تا گردن: اول خوابیده، بعد روی زانو و بعد نشسته.",
+        "Mobility", "تحرک و اصلاح", 4, 0xFF2DD4BF.toInt(), 0xFFA78BFA.toInt(),
     );
 
     /** A therapy session, where it matters how much something hurts before and after. */
     val therapy: Boolean
         get() = when (this) {
             KNEE_CARE, BACK_CORE, HAND_CARE, BARBER_HANDS, NECK_CARE, DISC_CARE, VEIN_CARE -> true
-            YOGA_TRAINER, YOGA_FLOW, MORNING_WORKOUT, DESK_RELIEF, FULL_BODY_BURN, LOW_IMPACT_CARDIO, HEART_HEALTH -> false
+            YOGA_TRAINER, YOGA_FLOW, MORNING_WORKOUT, DESK_RELIEF, FULL_BODY_BURN, LOW_IMPACT_CARDIO, HEART_HEALTH, BODY_STRETCH -> false
         }
 
     val title: String get() = tr(enTitle, faTitle)
@@ -205,7 +211,7 @@ enum class GameKind(
 
     internal val musicMood: MusicMood
         get() = when (this) {
-            YOGA_TRAINER, YOGA_FLOW, HAND_CARE, BARBER_HANDS, NECK_CARE, DISC_CARE -> MusicMood.CALM
+            YOGA_TRAINER, YOGA_FLOW, HAND_CARE, BARBER_HANDS, NECK_CARE, DISC_CARE, BODY_STRETCH -> MusicMood.CALM
             MORNING_WORKOUT, DESK_RELIEF, KNEE_CARE, BACK_CORE, VEIN_CARE -> MusicMood.ENERGY
             FULL_BODY_BURN, LOW_IMPACT_CARDIO, HEART_HEALTH -> MusicMood.POWER
         }
@@ -232,6 +238,7 @@ enum class GameKind(
             NECK_CARE -> DeskReliefGame(limited, sound, progress, memory, ReliefProgram.NECK)
             DISC_CARE -> DeskReliefGame(limited, sound, progress, memory, ReliefProgram.DISC)
             VEIN_CARE -> DeskReliefGame(limited, sound, progress, memory, ReliefProgram.VEINS)
+            BODY_STRETCH -> DeskReliefGame(limited, sound, progress, memory, ReliefProgram.STRETCH)
         }
     }
 }

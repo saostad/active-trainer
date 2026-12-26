@@ -67,7 +67,8 @@ class MoveRealismTest {
         fun at(bone: Int) = Mat4.translation(globals, bone * 16).let { Vec3(it.x, it.y - lift, it.z) }
         Moment(
             joints.map { at(it.second) }, Footing.weightOf(skeleton, globals),
-            upright = (at(skeleton.neck) - at(skeleton.pelvis)).normalized().y > 0.7f,
+            // Sitting on the mat, the seat carries the weight.
+            upright = (at(skeleton.neck) - at(skeleton.pelvis)).normalized().y > 0.7f && at(skeleton.pelvis).y > SEATED,
         )
     }
 
@@ -217,6 +218,9 @@ class MoveRealismTest {
         /** How low (metres) the wrist or the ball of the foot is when the hand or foot is down. */
         const val PALM_DOWN = 0.095f
         const val BALL_DOWN = 0.05f
+
+        /** The pelvis (metres) at most this high: sitting on the mat. */
+        const val SEATED = 0.25f
 
         /** Lifted this much (metres), it is on its way. */
         const val PLANTED = 0.008f

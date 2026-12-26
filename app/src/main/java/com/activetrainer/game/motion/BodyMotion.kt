@@ -17,6 +17,8 @@ internal data class LegMotion(
     val ankle: Float,
     /** Degrees the toes swing sideways around the shin, toward the screen's right. */
     val swing: Float = 0f,
+    /** The foot rests in line with a shin that points across the body, where [ankle] cannot turn it. */
+    val loose: Boolean = false,
 ) {
     /** The leg as a side view draws it, from the hips, facing the screen's right. */
     fun profile(): GuideLimb {
@@ -30,7 +32,7 @@ internal data class LegMotion(
         return GuideLimb(hip, knee, Point(knee.x + shin.x * 0.86f, knee.y - shin.y * 0.86f))
     }
 
-    fun mirrored() = LegMotion(thigh.copy(x = -thigh.x), shin.copy(x = -shin.x), ankle, -swing)
+    fun mirrored() = LegMotion(thigh.copy(x = -thigh.x), shin.copy(x = -shin.x), ankle, -swing, loose)
 
     companion object {
         /** Two-link inverse kinematics in the sagittal plane. Lengths are the athlete's bind offsets in metres. */

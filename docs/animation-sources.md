@@ -91,7 +91,7 @@ abduction. Only the movements were used; nothing from the video ships. A knee be
 cannot show its bend from the front, so the side-lying demo stacks both legs and the text offers the
 bent bottom knee for balance.
 
-The three care sessions follow these routines. Only the movements were used, and the coach's words are our own; nothing
+The three care sessions and Full-Body Stretch follow these routines. Only the movements were used, and the coach's words are our own; nothing
 from the videos ships. [CareGuides](../app/src/main/java/com/activetrainer/game/motion/CareGuides.kt) solves their poses
 in metres against what they lean on (bed, chairs, bar, wall, roller, pillow), and `CareCheck.kt` reads them from the camera.
 
@@ -101,6 +101,9 @@ in metres against what they lean on (bed, chairs, bar, wall, roller, pillow), an
   decompression, side shift, and the steps from lying face down to a full press-up.
 - **Leg Vein Care:** [Dr Sumit Kapadia's varicose vein exercises](https://www.youtube.com/watch?v=jfK6OFg1Vnk): ankle pumps
   and circles, seated march, calf raise, wall sit, leg raise, bicycle and legs up the wall.
+- **Full-Body Stretch:** [Tone and Tighten's "8 Minute Stretching Routine For People Who AREN'T Flexible!"](https://www.youtube.com/watch?v=FI51zRzgIe4):
+  its nine stretches in the same order, 30 s each. The time to change position between them is ours.
+  [StretchGuides](../app/src/main/java/com/activetrainer/game/motion/StretchGuides.kt) holds the poses.
 
 Four circuit sessions follow the order and timing of these classes. Only the movements were used;
 nothing from the videos ships.

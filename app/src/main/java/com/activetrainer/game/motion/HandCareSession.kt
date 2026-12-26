@@ -17,7 +17,7 @@ internal enum class HandRoutine(val moves: List<DeskExercise>, val opening: List
         fun of(program: ReliefProgram): HandRoutine? = when (program) {
             ReliefProgram.HAND -> CARE
             ReliefProgram.BARBER -> BARBER
-            ReliefProgram.DESK, ReliefProgram.KNEE, ReliefProgram.NECK, ReliefProgram.DISC, ReliefProgram.VEINS -> null
+            ReliefProgram.DESK, ReliefProgram.KNEE, ReliefProgram.NECK, ReliefProgram.DISC, ReliefProgram.VEINS, ReliefProgram.STRETCH -> null
         }
     }
 }

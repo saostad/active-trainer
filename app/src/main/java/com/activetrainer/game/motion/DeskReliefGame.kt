@@ -210,6 +210,7 @@ internal class DeskReliefGame(
         ReliefProgram.NECK -> GameKind.NECK_CARE
         ReliefProgram.DISC -> GameKind.DISC_CARE
         ReliefProgram.VEINS -> GameKind.VEIN_CARE
+        ReliefProgram.STRETCH -> GameKind.BODY_STRETCH
     }
     private val onFloor = program.onFloor
     private val handRoutine = HandRoutine.of(program)
@@ -224,7 +225,7 @@ internal class DeskReliefGame(
         )
         ReliefProgram.KNEE -> DeskReliefPlanner.buildSchedule(settings.kneeCareDuration, settings.kneeCareWorkSeconds, settings.kneeCareRestSeconds)
         ReliefProgram.HAND, ReliefProgram.BARBER -> handSchedule(settings)
-        ReliefProgram.NECK, ReliefProgram.DISC, ReliefProgram.VEINS -> DeskReliefPlanner.careSchedule(program, settings)
+        ReliefProgram.NECK, ReliefProgram.DISC, ReliefProgram.VEINS, ReliefProgram.STRETCH -> DeskReliefPlanner.careSchedule(program, settings)
     }
 
     private fun handSchedule(settings: AppSettings) =
@@ -252,6 +253,7 @@ internal class DeskReliefGame(
             ReliefProgram.NECK -> CoachStyle.NECK
             ReliefProgram.DISC -> CoachStyle.DISC
             ReliefProgram.VEINS -> CoachStyle.VEINS
+            ReliefProgram.STRETCH -> CoachStyle.STRETCH
         },
         config = SpokenCoachConfig.from(settings),
         memory = memory,
@@ -317,6 +319,9 @@ internal class DeskReliefGame(
         }
 
     private val guideBlend: Float get() = demoFrame.blend
+
+    /** Nobody has joined yet. */
+    internal val waitingForPlayer: Boolean get() = voice.waiting
 
     /**
      * Smoothly animated pose guide between guideA and guideB, or breathing motion during REST. A hold whose two
@@ -431,6 +436,7 @@ internal class DeskReliefGame(
         ReliefProgram.NECK -> VoiceCue.DONE_NECK
         ReliefProgram.DISC -> VoiceCue.DONE_DISC
         ReliefProgram.VEINS -> VoiceCue.DONE_VEINS
+        ReliefProgram.STRETCH -> VoiceCue.DONE_STRETCH
     }
 
     private val waitLine: VoiceClip? get() = if (hand) HandCoachLine.HAND_WAIT else voice.waitLine
@@ -725,7 +731,7 @@ internal class DeskReliefGame(
         exercise.trackingKind != DeskTrackingKind.FOLLOW && (fingersTracked || !exercise.trackingKind.readsFingers)
 
     /** What held time is called: a quad set is a hold, not a stretch. */
-    private val holdLabel: String get() = if (onFloor) tr("Hold time", "زمان نگه‌داشتن") else tr("Stretch time", "زمان کشش")
+    private val holdLabel: String get() = if (onFloor && program != ReliefProgram.STRETCH) tr("Hold time", "زمان نگه‌داشتن") else tr("Stretch time", "زمان کشش")
 
     /** Good-form reps out of judged reps in this exercise, e.g. "7/9". */
     private fun goodFormMetric(slot: Int): HudMetric {
@@ -782,6 +788,7 @@ internal class DeskReliefGame(
                     },
                 )
                 ReliefProgram.VEINS -> careFacts(tr("A chair, a mat and a free wall", "صندلی، زیرانداز و یک دیوار خالی"))
+                ReliefProgram.STRETCH -> careFacts(tr("A mat", "زیرانداز"))
             },
             sections = if (hand) schedule.map { it.exercise.title to it.exercise.phase.accentColor } else phases.map { it.title to it.accentColor },
             instruction = when (program) {
@@ -791,6 +798,7 @@ internal class DeskReliefGame(
                 ReliefProgram.NECK -> tr("Sit on the mat facing the camera, with your whole body in view", "روی زیرانداز رو به دوربین بنشین تا تمام بدنت دیده شود")
                 ReliefProgram.DISC -> tr("Stand where the camera sees your whole body, with room to lie side-on", "جایی بایست که دوربین تمام بدنت را ببیند و بتوانی از پهلو دراز بکشی")
                 ReliefProgram.VEINS -> tr("Sit on the chair side-on to the camera, with your whole body in view", "روی صندلی پهلو به دوربین بنشین تا تمام بدنت دیده شود")
+                ReliefProgram.STRETCH -> tr("Sit on a mat side-on to the camera, with your whole body in view", "روی زیرانداز پهلو به دوربین بنشین تا تمام بدنت دیده شود")
             },
         )
     }
@@ -844,6 +852,10 @@ internal class DeskReliefGame(
                 ReliefProgram.VEINS -> tr(
                     "Do this every day. Exercise eases heavy legs but does not remove large veins: see a doctor for those, or if one leg suddenly swells or hurts.",
                     "هر روز انجامش بده. ورزش سنگینی پا را کم می‌کند ولی رگ‌های بزرگ را از بین نمی‌برد: برای آن‌ها، یا اگر یک پا ناگهان ورم کرد یا درد گرفت، به پزشک مراجعه کن.",
+                )
+                ReliefProgram.STRETCH -> tr(
+                    "Do this most days: a stiff body loosens over weeks, not in one session. Stretch to a gentle pull, never into pain.",
+                    "بیشتر روزها انجامش بده: بدن خشک در چند هفته نرم می‌شود، نه یک جلسه. تا جایی بکش که کشش ملایم حس کنی، نه درد.",
                 )
                 ReliefProgram.DESK -> tr(
                     "Repeat a short relief break every 2–3 hours of desk work to keep wrists, shoulders and back comfortable.",

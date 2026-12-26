@@ -37,11 +37,11 @@ class MenuGridTest {
     }
 
     @Test
-    fun fourteenSessionsScrollAcrossATwoByTwoGrid() {
+    fun fifteenSessionsScrollAcrossATwoByTwoGrid() {
         val sessions = GameKind.entries
-        assertEquals(14, sessions.size)
-        assertEquals(7, MenuGrid.columnCount())
-        assertEquals(5, MenuGrid.maxFirstColumn())
+        assertEquals(15, sessions.size)
+        assertEquals(8, MenuGrid.columnCount())
+        assertEquals(6, MenuGrid.maxFirstColumn())
         assertTrue(MenuGrid.canScroll())
         assertEquals(GameKind.YOGA_TRAINER, MenuGrid.gameInCell(0, 0))
         assertEquals(GameKind.MORNING_WORKOUT, MenuGrid.gameInCell(0, 1))
@@ -59,14 +59,15 @@ class MenuGridTest {
         assertEquals(GameKind.FULL_BODY_BURN, MenuGrid.gameInCell(3, 2))
         assertEquals(GameKind.BACK_CORE, MenuGrid.gameInCell(3, 3))
         assertEquals(2, MenuGrid.firstColumnShowing(GameKind.KNEE_CARE, 0))
-        // Scrolled to the end, the care sessions and the heart session come last.
+        // The care sessions and the heart session, and then the full-body stretch on its own.
         assertEquals(GameKind.NECK_CARE, MenuGrid.gameInCell(5, 0))
         assertEquals(GameKind.VEIN_CARE, MenuGrid.gameInCell(5, 1))
         assertEquals(GameKind.DISC_CARE, MenuGrid.gameInCell(5, 2))
         assertEquals(GameKind.HEART_HEALTH, MenuGrid.gameInCell(5, 3))
         // The grid wraps round, so the last column is one step to the left of the first.
-        assertEquals(-1, MenuGrid.firstColumnShowing(GameKind.VEIN_CARE, 0))
-        assertEquals(GameKind.VEIN_CARE, MenuGrid.gameInCell(-1, 0))
+        assertEquals(-1, MenuGrid.firstColumnShowing(GameKind.BODY_STRETCH, 0))
+        assertEquals(GameKind.BODY_STRETCH, MenuGrid.gameInCell(-1, 0))
+        assertNull(MenuGrid.gameInCell(-1, 2))
     }
 
     @Test

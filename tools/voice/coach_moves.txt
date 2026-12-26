@@ -310,6 +310,98 @@ wrong | Don't let your hips lift off the floor. If they do, move back from the w
 pain | If your legs go numb, bend your knees and rest them on your chest for a while. | اگر پاهایت بی‌حس شد، زانوها را خم کن و کمی روی سینه نگه دار.
 brief | Legs up the wall. Knees soft, arms loose, and just breathe. | پاها روی دیوار. زانوها شل، دست‌ها رها، و فقط نفس بکش.
 
+# ---------------------------------------------------------------- Full-Body Stretch
+
+[lying_twist] desk:LYING_TWIST_RIGHT=right desk:LYING_TWIST_LEFT=left
+why | Lying knee twist. It lets go of a stiff lower back. | چرخش کمر در حالت خوابیده. خشکی پایین کمر را رها می‌کند.
+start.right | Lie on your back with your side to the camera. Bend your right knee, and keep your left leg straight. | پهلو به دوربین به پشت دراز بکش. زانوی راست را خم کن و پای چپ را صاف نگه دار.
+start.left | Stay on your back. Now bend your left knee, and keep your right leg straight. | همان‌طور به پشت بمان. حالا زانوی چپ را خم کن و پای راست را صاف نگه دار.
+do.right | With your left hand, draw the right knee over to the left. Rest your right arm out to the side, and breathe. | با دست چپ، زانوی راست را به طرف چپ بکش. دست راست را به پهلو باز بگذار و نفس بکش.
+do.left | With your right hand, draw the left knee over to the right. Rest your left arm out to the side, and breathe. | با دست راست، زانوی چپ را به طرف راست بکش. دست چپ را به پهلو باز بگذار و نفس بکش.
+wrong | Don't let your shoulder lift. It is fine if the knee stays high, as long as both shoulders rest on the floor. | نگذار شانه از زمین بلند شود. زانو بالا بماند اشکالی ندارد، ولی هر دو شانه روی زمین باشند.
+pain | If your back hurts, let the knee come back a little. | اگر کمرت درد گرفت، زانو را کمی برگردان.
+brief.right | Right knee over to the left. Shoulders down, and breathe. | زانوی راست به طرف چپ. شانه‌ها روی زمین، و نفس بکش.
+brief.left | Left knee over to the right. Shoulders down, and breathe. | زانوی چپ به طرف راست. شانه‌ها روی زمین، و نفس بکش.
+
+[lying_hamstring] desk:LYING_HAMSTRING_RIGHT=right desk:LYING_HAMSTRING_LEFT=left
+why | Lying hamstring stretch. Tight thighs pull on your back, and this eases them. | کشش پشت ران در حالت خوابیده. ران سفت کمر را می‌کشد و این حرکت آن را نرم می‌کند.
+start.right | Keep your left leg long on the floor, and hold behind your right thigh with both hands. | پای چپ را روی زمین دراز نگه دار و با هر دو دست پشت ران راست را بگیر.
+start.left | Keep your right leg long on the floor, and hold behind your left thigh with both hands. | پای راست را روی زمین دراز نگه دار و با هر دو دست پشت ران چپ را بگیر.
+do | Slowly straighten the knee toward the ceiling, until you feel a gentle pull. Stay there and breathe. | زانو را آهسته به طرف سقف صاف کن تا یک کشش ملایم حس کنی. همان‌جا بمان و نفس بکش.
+wrong | Don't lift your head and shoulders to reach the leg. Rest your back, and let the knee stay a little bent. | برای رسیدن به پا سر و شانه را بلند نکن. کمر را رها کن و بگذار زانو کمی خم بماند.
+pain | If you feel tingling down the leg, bend the knee more. | اگر پایت گزگز کرد، زانو را بیشتر خم کن.
+brief.right | Right leg up. Straighten the knee gently, and breathe. | پای راست بالا. زانو را آرام صاف کن و نفس بکش.
+brief.left | Left leg up. Straighten the knee gently, and breathe. | پای چپ بالا. زانو را آرام صاف کن و نفس بکش.
+
+[figure_four] desk:FIGURE_FOUR_RIGHT=right desk:FIGURE_FOUR_LEFT=left
+why | Glute stretch. It frees a deep hip muscle that can press on the nerve of your leg. | کشش باسن. عضله‌ای در عمق لگن را آزاد می‌کند که می‌تواند به عصب پا فشار بیاورد.
+start.right | Bend both knees, and rest your right ankle on your left thigh. | هر دو زانو را خم کن و مچ پای راست را روی ران چپ بگذار.
+start.left | Bend both knees, and rest your left ankle on your right thigh. | هر دو زانو را خم کن و مچ پای چپ را روی ران راست بگذار.
+do.right | Hold behind your left thigh, and draw it toward your chest. Feel the stretch in your right hip. | پشت ران چپ را بگیر و به طرف سینه بکش. کشش را در باسن راست حس کن.
+do.left | Hold behind your right thigh, and draw it toward your chest. Feel the stretch in your left hip. | پشت ران راست را بگیر و به طرف سینه بکش. کشش را در باسن چپ حس کن.
+wrong | Don't curl your head and shoulders up. Let them rest, and only bring the leg closer. | سر و شانه را بلند نکن. بگذار روی زمین بمانند و فقط پا را نزدیک کن.
+pain | If your knee hurts, let the thigh go a little further away. | اگر زانویت درد گرفت، ران را کمی دورتر ببر.
+brief.right | Right ankle on the left thigh. Draw it in, and breathe. | مچ پای راست روی ران چپ. به طرف سینه بکش و نفس بکش.
+brief.left | Left ankle on the right thigh. Draw it in, and breathe. | مچ پای چپ روی ران راست. به طرف سینه بکش و نفس بکش.
+
+[kneeling_lunge] desk:KNEELING_LUNGE_RIGHT=right desk:KNEELING_LUNGE_LEFT=left
+why | Front hip stretch. Sitting all day makes this muscle short, and your back pays for it. | کشش جلوی لگن. نشستن زیاد این عضله را کوتاه می‌کند و کمرت خسته می‌شود.
+start.right | Come up onto your right knee, and put your left foot in front. Rest your hands on the front knee. | روی زانوی راست بیا و پای چپ را جلو بگذار. دست‌ها را روی زانوی جلو بگذار.
+start.left | Change legs. Left knee on the floor, right foot in front, hands on the front knee. | پاها را عوض کن. زانوی چپ روی زمین، پای راست جلو، دست‌ها روی زانوی جلو.
+do | Glide your hips forward, and stay tall. You should feel it at the front of the back leg. | لگن را آرام جلو ببر و صاف بمان. باید کشش را در جلوی ران پای عقب حس کنی.
+wrong | Don't lean over the front leg. Your chest stays up, and only your hips go forward. | روی پای جلو خم نشو. سینه بالا می‌ماند و فقط لگن جلو می‌رود.
+pain | If your knee hurts, put a folded towel under it. | اگر زانویت درد گرفت، یک حوله‌ی تاشده زیرش بگذار.
+brief.right | Right hip stretch. Hips forward, chest tall. | کشش جلوی لگن راست. لگن جلو، سینه بالا.
+brief.left | Left hip stretch. Hips forward, chest tall. | کشش جلوی لگن چپ. لگن جلو، سینه بالا.
+
+[kneeling_hamstring] desk:KNEELING_HAMSTRING_RIGHT=right desk:KNEELING_HAMSTRING_LEFT=left
+why | Kneeling hamstring stretch. It makes the back of your leg longer and looser. | کشش پشت ران روی زانو. پشت پا را بلندتر و نرم‌تر می‌کند.
+start.right | From here, sit your hips back over your left knee, and straighten your right leg in front, heel down. | از همین‌جا لگن را عقب، بالای زانوی چپ ببر، و پای راست را جلو صاف کن، پاشنه روی زمین.
+start.left | From here, sit your hips back over your right knee, and straighten your left leg in front, heel down. | از همین‌جا لگن را عقب، بالای زانوی راست ببر، و پای چپ را جلو صاف کن، پاشنه روی زمین.
+do | Keep your back flat, and lean forward from your hips. Stop at a gentle pull, and breathe. | کمر را صاف نگه دار و از لگن به جلو خم شو. وقتی کشش ملایم شد، بمان و نفس بکش.
+wrong | Don't round your back to get lower. A small lean with a flat back stretches more. | برای پایین‌تر رفتن قوز نکن. کمی خم شدن با کمر صاف، بیشتر می‌کشد.
+pain | If the back of your knee hurts, bend it a little. | اگر پشت زانویت درد گرفت، آن را کمی خم کن.
+brief.right | Right leg straight in front. Flat back, and lean. | پای راست صاف جلو. کمر صاف، و خم شو.
+brief.left | Left leg straight in front. Flat back, and lean. | پای چپ صاف جلو. کمر صاف، و خم شو.
+
+[seated_turn] desk:SEATED_TURN_LEFT=left desk:SEATED_TURN_RIGHT=right
+why | Seated turn. Your spine is made to turn, and this keeps it easy. | چرخش نشسته. ستون فقرات برای چرخیدن ساخته شده و این حرکت آن را روان نگه می‌دارد.
+start.left | Sit down with your right leg long. Put your left foot on the other side of it. | بنشین و پای راست را دراز کن. کف پای چپ را آن طرف پای راست بگذار.
+start.right | Change sides. Left leg long, and your right foot on the other side of it. | جهت را عوض کن. پای چپ دراز، و کف پای راست آن طرف پای چپ.
+do.left | Bring your right elbow outside the left knee, rest your left hand behind you, and turn to the left. | آرنج راست را بیرون زانوی چپ بگذار، دست چپ را پشت سرت روی زمین، و به چپ بچرخ.
+do.right | Bring your left elbow outside the right knee, rest your right hand behind you, and turn to the right. | آرنج چپ را بیرون زانوی راست بگذار، دست راست را پشت سرت روی زمین، و به راست بچرخ.
+wrong | Don't sink back and slouch. Sit tall first, and then turn. | به عقب ول نشو و قوز نکن. اول صاف بنشین، بعد بچرخ.
+pain | If your back hurts, turn less, and just hug the knee. | اگر کمرت درد گرفت، کمتر بچرخ و فقط زانو را بغل کن.
+brief.left | Turn to the left. Sit tall, and look behind you. | به چپ بچرخ. صاف بنشین و به پشت سرت نگاه کن.
+brief.right | Turn to the right. Sit tall, and look behind you. | به راست بچرخ. صاف بنشین و به پشت سرت نگاه کن.
+
+[childs_pose] desk:CHILDS_POSE
+why | Child's pose. Your whole back can let go here. | حالت کودک. اینجا کل کمر می‌تواند رها شود.
+start | Come onto your hands and knees, with your side to the camera. | چهار دست و پا بنشین، پهلو به دوربین.
+do | Sit your hips back toward your heels. Leave your arms long in front, tuck your chin, and breathe slowly. | لگن را به طرف پاشنه‌ها عقب ببر. دست‌ها جلو کشیده بمانند، چانه را جمع کن و آرام نفس بکش.
+wrong | Don't stop halfway with your weight on your arms. Let your hips sink back as far as they go. | وسط راه با وزن روی دست‌ها نمان. بگذار لگن تا جایی که می‌رود عقب بنشیند.
+pain | If your knees hurt, put a pillow between your hips and your heels. | اگر زانوهایت درد گرفت، یک بالش بین باسن و پاشنه‌ها بگذار.
+brief | Child's pose. Hips back, arms long, and breathe. | حالت کودک. لگن عقب، دست‌ها کشیده، و نفس بکش.
+
+[chest_opener] desk:CHEST_OPENER
+why | Upper back opener. It undoes the rounded back of screens and driving. | باز کردن بالای کمر. قوزِ نشستن پشت صفحه و فرمان را باز می‌کند.
+start | Sit with your legs in front of you, and put your fingertips behind your head. | بنشین، پاها جلو، و سر انگشت‌ها را پشت سر بگذار.
+do | Bring your elbows together and fold forward. Then open your elbows wide, lift your chest, and look up. | آرنج‌ها را به هم نزدیک کن و به جلو خم شو. بعد آرنج‌ها را باز کن، سینه را بالا بیاور و به بالا نگاه کن.
+wrong | Don't keep your elbows closed on the way up. Open them wide, so your chest can open too. | موقع بالا آمدن آرنج‌ها را بسته نگه ندار. کامل بازشان کن تا سینه هم باز شود.
+pain | If your neck hurts, don't pull on your head. Let your hands rest there lightly. | اگر گردنت درد گرفت، سر را نکش. دست‌ها فقط سبک پشت سر باشند.
+brief | Upper back. Fold in, and then open wide and look up. | بالای کمر. جمع شو، بعد باز کن و به بالا نگاه کن.
+
+[neck_pull] desk:NECK_PULL_RIGHT=right desk:NECK_PULL_LEFT=left
+why | Neck stretch. This muscle carries your stress, so let it rest. | کشش گردن. خستگی و استرس روی این عضله می‌نشیند. بگذار استراحت کند.
+start.right | Turn to face the camera and sit comfortably. Put your left hand over your head. | رو به دوربین بچرخ و راحت بنشین. دست چپ را از روی سر رد کن.
+start.left | Now the other side. Put your right hand over your head. | حالا طرف دیگر. دست راست را از روی سر رد کن.
+do.right | Let the hand bring your left ear toward your left shoulder. Feel the right side of your neck grow longer. | بگذار دست، گوش چپ را به طرف شانه‌ی چپ بیاورد. کشیده شدن سمت راست گردن را حس کن.
+do.left | Let the hand bring your right ear toward your right shoulder. Feel the left side of your neck grow longer. | بگذار دست، گوش راست را به طرف شانه‌ی راست بیاورد. کشیده شدن سمت چپ گردن را حس کن.
+wrong | Don't lift your shoulders. Let them drop, and only use the weight of your hand. | شانه‌ها را بالا نبر. رهایشان کن و فقط از وزن دست کمک بگیر.
+pain | If your neck hurts, take the hand away, and only tilt your head. | اگر گردنت درد گرفت، دست را بردار و فقط سر را خم کن.
+brief.right | Right side of the neck. Left ear down, shoulders loose. | سمت راست گردن. گوش چپ پایین، شانه‌ها رها.
+brief.left | Left side of the neck. Right ear down, shoulders loose. | سمت چپ گردن. گوش راست پایین، شانه‌ها رها.
+
 # ---------------------------------------------------------------- Heart Health Cardio
 
 [cross_reach] circuit:CROSS_REACH

@@ -12,6 +12,7 @@ import com.activetrainer.game.motion.MotionPose
 import com.activetrainer.game.motion.Point
 import com.activetrainer.game.motion.PoseGuide
 import com.activetrainer.game.motion.ReliefProgram
+import com.activetrainer.game.motion.StretchGuides
 import com.activetrainer.game.motion.toTestPose
 import com.activetrainer.settings.AppSettings
 import com.activetrainer.settings.DiscLean
@@ -24,7 +25,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CareSessionsTest {
-    private val programs = listOf(ReliefProgram.NECK, ReliefProgram.DISC, ReliefProgram.VEINS)
+    private val programs = listOf(ReliefProgram.NECK, ReliefProgram.DISC, ReliefProgram.VEINS, ReliefProgram.STRETCH)
     private val careMoves = DeskExercise.entries.filter { it.phase.program in programs }
     private val standing = PoseGuide.REST.toTestPose()
 
@@ -65,6 +66,46 @@ class CareSessionsTest {
         assertEquals(21, veins.size)
         assertEquals(1, veins.count { it == DeskExercise.LEGS_UP_WALL })
         assertEquals(DeskExercise.LEGS_UP_WALL, veins.last())
+
+        // Lying, then kneeling, then sitting; each side has its turn.
+        val stretch = DeskReliefPlanner.careMoves(ReliefProgram.STRETCH, AppSettings())
+        assertEquals(16, stretch.size)
+        assertEquals(stretch.size, stretch.toSet().size)
+        assertEquals(DeskExercise.LYING_TWIST_RIGHT, stretch.first())
+        assertEquals(DeskExercise.NECK_PULL_LEFT, stretch.last())
+        assertEquals(stretch + stretch, DeskReliefPlanner.careMoves(ReliefProgram.STRETCH, AppSettings(stretchRounds = 2)))
+    }
+
+    @Test
+    fun theStretchesHaveTheirOwnTimes() {
+        val settings = AppSettings(stretchHoldSeconds = 45, stretchReadySeconds = 15, careWorkSeconds = 20, careRestSeconds = 40)
+        val steps = DeskReliefPlanner.careSchedule(ReliefProgram.STRETCH, settings)
+        assertTrue(steps.all { it.workMs == 45_000L })
+        assertTrue(steps.drop(1).all { it.restMs == 15_000L })
+    }
+
+    @Test
+    fun theOtherSideIsTheMirrorImage() {
+        val sides = DeskExercise.entries.filter { it.phase.program == ReliefProgram.STRETCH }.associateBy { it.name }
+        val pairs = sides.values.mapNotNull { right -> sides[right.name.replace("_RIGHT", "_LEFT")]?.takeIf { it != right }?.let { right to it } }
+        assertEquals(7, pairs.size)
+        for ((right, left) in pairs) for ((a, b) in listOf(right.guideA to left.guideA, right.guideB to left.guideB)) assertEquals(right.name, a.toTestPose(), b.mirrored().toTestPose())
+    }
+
+    @Test
+    fun aStretchDoneTheUsualWrongWayIsNotHeld() {
+        // Leaning over the front leg in the lunge, stopping halfway in child's pose, standing upright over a straight leg.
+        val wrong = mapOf(
+            DeskExercise.KNEELING_LUNGE_RIGHT to StretchGuides.MISTAKES.getValue("kneeling_lunge").wrong,
+            DeskExercise.CHILDS_POSE to StretchGuides.CHILDS_POSE.start,
+            DeskExercise.KNEELING_HAMSTRING_RIGHT to StretchGuides.KNEELING_HAMSTRING.start,
+            DeskExercise.LYING_HAMSTRING_RIGHT to StretchGuides.LYING_TWIST.start,
+            DeskExercise.LYING_TWIST_RIGHT to StretchGuides.LYING_TWIST.start,
+            DeskExercise.FIGURE_FOUR_RIGHT to StretchGuides.LYING_TWIST.start,
+        )
+        for ((exercise, pose) in wrong) {
+            assertFalse(exercise.name, DeskExerciseDetector(exercise).update(400L, pose.toTestPose(), 0.30f).stretchAligned)
+        }
     }
 
     @Test
@@ -80,7 +121,7 @@ class CareSessionsTest {
     @Test
     fun everyMoveGetsItsWorkAndEveryMoveButTheFirstItsPause() {
         val settings = AppSettings(careWorkSeconds = 60, careRestSeconds = 20)
-        for (program in programs) {
+        for (program in programs - ReliefProgram.STRETCH) {
             val steps = DeskReliefPlanner.careSchedule(program, settings)
             assertEquals(steps.indices.toList(), steps.map { it.index })
             assertEquals(0L, steps.first().restMs)
@@ -178,7 +219,7 @@ class CareSessionsTest {
 
     @Test
     fun theCareSettingsReadBackWhatTheyWrite() {
-        for (spec in SettingSpecs.care) {
+        for (spec in SettingSpecs.care + SettingSpecs.stretch) {
             val written = spec.write(AppSettings(), spec.max)
             assertEquals(spec.key, spec.max, spec.read(written), 0.01f)
             assertTrue(spec.key, spec.read(AppSettings()) in spec.min..spec.max)

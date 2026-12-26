@@ -144,6 +144,10 @@ internal object DeskForms {
         DeskExercise.ANKLE_PUMP_RIGHT, DeskExercise.ANKLE_PUMP_LEFT, DeskExercise.ANKLE_CIRCLE_RIGHT, DeskExercise.ANKLE_CIRCLE_LEFT,
         DeskExercise.SEATED_MARCH, DeskExercise.CALF_RAISE, DeskExercise.WALL_SIT,
         DeskExercise.LYING_LEG_RAISE_RIGHT, DeskExercise.LYING_LEG_RAISE_LEFT, DeskExercise.BICYCLE_LEGS, DeskExercise.LEGS_UP_WALL,
+        DeskExercise.LYING_TWIST_RIGHT, DeskExercise.LYING_TWIST_LEFT, DeskExercise.LYING_HAMSTRING_RIGHT, DeskExercise.LYING_HAMSTRING_LEFT,
+        DeskExercise.FIGURE_FOUR_RIGHT, DeskExercise.FIGURE_FOUR_LEFT, DeskExercise.KNEELING_LUNGE_RIGHT, DeskExercise.KNEELING_LUNGE_LEFT,
+        DeskExercise.KNEELING_HAMSTRING_RIGHT, DeskExercise.KNEELING_HAMSTRING_LEFT, DeskExercise.SEATED_TURN_LEFT, DeskExercise.SEATED_TURN_RIGHT,
+        DeskExercise.CHILDS_POSE, DeskExercise.CHEST_OPENER, DeskExercise.NECK_PULL_RIGHT, DeskExercise.NECK_PULL_LEFT,
         -> ExerciseForm.NONE
     }
 }

@@ -587,7 +587,7 @@ internal class SessionHud {
                 val l = inL + i * (tileW + gap)
                 val tl = if (rtl) GameSpace.WIDTH - (l + tileW) else l
                 Studio.roundRect(canvas, tl, tileTop, tl + tileW, tileTop + 168f, 22f, Studio.SURFACE_RAISED)
-                val size = Studio.fit(metric.value, tileW - 52f, 64f, 36f, Studio.Weight.DISPLAY)
+                val size = Studio.fit(metric.value, tileW - 52f, 64f, 36f, Studio.Weight.DISPLAY, tabular = true)
                 Studio.text(canvas, metric.value, mx(l + 30f), tileTop + 92f, size, metric.color, Studio.Weight.DISPLAY, start, tabular = true, maxWidth = tileW - 44f)
                 Studio.eyebrow(canvas, metric.label, mx(l + 30f), tileTop + 138f, Studio.TEXT_MUTED, 19f, start, maxWidth = tileW - 44f)
             }

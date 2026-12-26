@@ -117,6 +117,21 @@ internal object ExerciseMusclesLibrary {
         DeskExercise.LYING_LEG_RAISE_LEFT -> sided(FAR_OR_RIGHT, listOf(QUADS, HIP_FLEXORS), bothSecondary = listOf(ABS))
         DeskExercise.BICYCLE_LEGS -> m(HIP_FLEXORS, QUADS, ABS, secondary = listOf(HAMSTRINGS))
         DeskExercise.LEGS_UP_WALL -> m(CALVES, HAMSTRINGS)
+        // Full-Body Stretch: what each one stretches
+        DeskExercise.LYING_TWIST_RIGHT -> sided(NEAR_OR_LEFT, listOf(LOWER_BACK, GLUTES), secondary = listOf(OBLIQUES, OUTER_HIPS))
+        DeskExercise.LYING_TWIST_LEFT -> sided(FAR_OR_RIGHT, listOf(LOWER_BACK, GLUTES), secondary = listOf(OBLIQUES, OUTER_HIPS))
+        DeskExercise.LYING_HAMSTRING_RIGHT, DeskExercise.KNEELING_HAMSTRING_RIGHT -> sided(NEAR_OR_LEFT, listOf(HAMSTRINGS), secondary = listOf(CALVES))
+        DeskExercise.LYING_HAMSTRING_LEFT, DeskExercise.KNEELING_HAMSTRING_LEFT -> sided(FAR_OR_RIGHT, listOf(HAMSTRINGS), secondary = listOf(CALVES))
+        DeskExercise.FIGURE_FOUR_RIGHT -> sided(NEAR_OR_LEFT, listOf(GLUTES, OUTER_HIPS))
+        DeskExercise.FIGURE_FOUR_LEFT -> sided(FAR_OR_RIGHT, listOf(GLUTES, OUTER_HIPS))
+        DeskExercise.KNEELING_LUNGE_RIGHT -> sided(NEAR_OR_LEFT, listOf(HIP_FLEXORS), secondary = listOf(QUADS))
+        DeskExercise.KNEELING_LUNGE_LEFT -> sided(FAR_OR_RIGHT, listOf(HIP_FLEXORS), secondary = listOf(QUADS))
+        DeskExercise.SEATED_TURN_LEFT -> sided(FAR_OR_RIGHT, listOf(OUTER_HIPS), bothSecondary = listOf(OBLIQUES, UPPER_BACK, LOWER_BACK))
+        DeskExercise.SEATED_TURN_RIGHT -> sided(NEAR_OR_LEFT, listOf(OUTER_HIPS), bothSecondary = listOf(OBLIQUES, UPPER_BACK, LOWER_BACK))
+        DeskExercise.CHILDS_POSE -> m(LOWER_BACK, LATS, secondary = listOf(GLUTES, SHOULDERS))
+        DeskExercise.CHEST_OPENER -> m(UPPER_BACK, CHEST, secondary = listOf(SHOULDERS))
+        DeskExercise.NECK_PULL_RIGHT -> sided(NEAR_OR_LEFT, listOf(NECK_TRAPS), secondary = listOf(SHOULDERS))
+        DeskExercise.NECK_PULL_LEFT -> sided(FAR_OR_RIGHT, listOf(NECK_TRAPS), secondary = listOf(SHOULDERS))
     }
 
     fun forWorkout(exercise: MorningExercise): ExerciseMuscles = when (exercise) {

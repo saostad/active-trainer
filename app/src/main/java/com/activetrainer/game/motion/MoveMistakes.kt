@@ -93,7 +93,7 @@ internal object CoachDemos {
         val near = if (start.workingLeg(peak) == 0) BodyRegion.LEFT_KNEE else BodyRegion.RIGHT_KNEE
         val closeUp = when (family) {
             "quad_set", "short_arc" -> near
-            "shoulder_drop", "neck_release", "circle_crunch", "heel_touch", "posture_reset", "chin_tuck" -> BodyRegion.NECK
+            "shoulder_drop", "neck_release", "circle_crunch", "heel_touch", "posture_reset", "chin_tuck", "neck_pull" -> BodyRegion.NECK
             "ankle_pump", "ankle_circle" -> if (near == BodyRegion.LEFT_KNEE) BodyRegion.LEFT_FOOT else BodyRegion.RIGHT_FOOT
             "rows" -> BodyRegion.UPPER_BODY
             "reverse_crunch" -> BodyRegion.HIPS
@@ -136,7 +136,7 @@ internal object MoveMistakes {
         all(Kind.SLUMPS, "mountain", "front_kick", "side_steps", "woodchop", "butterfly")
         all(
             Kind.SHRUGS, "nerve_glide", "prayer_press", "shoulder_drop", "neck_release", "heart_center", "arms_open", "punches", "sunrise",
-            "nerve_floss", "chair_release", "front_side_punches",
+            "nerve_floss", "chair_release", "front_side_punches", "neck_pull",
         )
         all(Kind.ELBOWS_BENT, "overhead_unwind", "upward_salute", "dip_reach", "reach_up", "sky_press", "swing_up")
         all(Kind.ARMS_LOW, "goalpost", "open_book", "star", "warrior_two", "jumping_jack", "stars", "hook_knee", "victory_march")
@@ -157,10 +157,10 @@ internal object MoveMistakes {
     /** Far enough round to see the back bend, near enough to know the pose. */
     private const val SIDE_ON = 58f
 
-    val families: Set<String> get() = kinds.keys + CareGuides.MISTAKES.keys
+    val families: Set<String> get() = kinds.keys + CareGuides.MISTAKES.keys + StretchGuides.MISTAKES.keys
 
     fun of(family: String, poses: List<PoseGuide>, peak: PoseGuide): MistakeDemo? {
-        CareGuides.MISTAKES[family]?.let { care ->
+        (CareGuides.MISTAKES[family] ?: StretchGuides.MISTAKES[family])?.let { care ->
             // The other side of a side-on move faces the other way.
             val turned = poses.first().view == GuideView.FACING_LEFT
             fun PoseGuide.sided() = if (turned) mirrored() else this
@@ -172,6 +172,8 @@ internal object MoveMistakes {
             // The mistake belongs to one moment of the move: the plank of a burpee, the bottom of a squat.
             Kind.SAG -> poses.maxByOrNull { it.trunkLevel() * 10f + it.legsLong() } ?: peak
             Kind.KNEES_IN -> poses.minByOrNull { it.hipHeight() } ?: peak
+            // A neck stretch: where the head hangs over furthest.
+            Kind.SHRUGS -> poses.maxByOrNull { abs(it.headTilt) }?.takeIf { it.headTilt != 0f } ?: peak
             else -> peak
         }
         val leg = start.workingLeg(scored)

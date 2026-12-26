@@ -40,6 +40,7 @@ internal enum class CoachStyle(
     NECK(VoiceCue.WAIT_NECK, VoiceCue.WELCOME_NECK, VoiceCue.SEE_FLOOR, VoiceCue.COUNT_GO, care = true),
     DISC(VoiceCue.WAIT_DISC, VoiceCue.WELCOME_DISC, VoiceCue.SEE_FLOOR, VoiceCue.COUNT_GO, care = true),
     VEINS(VoiceCue.WAIT_VEINS, VoiceCue.WELCOME_VEINS, VoiceCue.SEE_FLOOR, VoiceCue.COUNT_GO, care = true),
+    STRETCH(VoiceCue.WAIT_STRETCH, VoiceCue.WELCOME_STRETCH, VoiceCue.SEE_FLOOR, VoiceCue.COUNT_GO, care = true),
     DESK(VoiceCue.WAIT_STAND, VoiceCue.WELCOME_DESK, VoiceCue.SEE_STAND, VoiceCue.COUNT_GO),
     WORKOUT(VoiceCue.WAIT_STAND, VoiceCue.WELCOME_WORKOUT, VoiceCue.SEE_STAND, VoiceCue.WORKOUT_GO, callsHalfway = true),
     HEART(VoiceCue.WAIT_STAND, VoiceCue.WELCOME_HEART, VoiceCue.SEE_STAND, VoiceCue.WORKOUT_GO, callsHalfway = true),

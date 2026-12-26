@@ -50,7 +50,31 @@ internal enum class CareCheck(
 
     /** The bend of the knees with the trunk upright. */
     SITTING_ON_AIR(180f),
-    LEGS_UP;
+    LEGS_UP,
+
+    /** On the back, the angle between the trunk and the thigh drawn in the furthest. */
+    THIGH_UP(180f),
+
+    /** On the back, the line from the hip to the ankle of the higher leg. */
+    LEG_HIGH,
+
+    /** Upright, the angle between a thigh in front and one behind, as in a lunge. */
+    THIGHS_APART,
+
+    /** How far the trunk leans over a leg stretched out in front. */
+    HINGED(90f),
+
+    /** Face down, how far the knees fold as the hips sit back on the heels. */
+    KNEES_FOLDED(180f),
+
+    /** Sitting tall, how high one knee stands over the hips, in trunk lengths. */
+    KNEE_UP_SITTING,
+
+    /** The angle between the trunk and the thighs, from folded forward to open. */
+    CHEST_OPENS,
+
+    /** How high over the shoulders a hand at the head is, in trunk lengths. */
+    HAND_OVER_HEAD;
 
     /** What it reads on [pose], or null when what it needs is not in view. */
     fun of(pose: MotionPose): Float? {
@@ -61,6 +85,9 @@ internal enum class CareCheck(
         val legs = listOfNotNull(pose.leftLeg, pose.rightLeg)
         fun reaches() = arms.mapNotNull { BodyAngle.jointAngle(hips, it.shoulder, it.hand) }
         fun knees() = legs.mapNotNull { BodyAngle.jointAngle(it.hip, it.knee, it.ankle) }
+        fun thighs() = legs.mapNotNull { BodyAngle.jointAngle(pose.shoulderCenter, it.hip, it.knee) }
+        fun apart() = legs.mapNotNull { leg -> leg.knee?.let { Point(it.x - leg.hip.x, it.y - leg.hip.y) } }.takeIf { it.size == 2 }
+            ?.let { (a, b) -> BodyAngle.jointAngle(a, Point(0f, 0f), b) }
         val rise = degrees(hips.y - pose.shoulderCenter.y, abs(pose.shoulderCenter.x - hips.x))
         return when (this) {
             ARM_OUT -> reaches().maxOrNull()
@@ -78,6 +105,14 @@ internal enum class CareCheck(
             LEGS_TAKE_TURNS -> knees().takeIf { it.size == 2 }?.let { it[0] - it[1] }
             HEELS_RISE -> null
             SITTING_ON_AIR -> knees().average(1)?.let { if (rise < SLOPED) idle else it }
+            THIGH_UP -> thighs().minOrNull()?.let { if (abs(rise) > SLOPED) idle else it }
+            LEG_HIGH -> KneeMeasures.legLift(pose)?.let { if (abs(rise) > SLOPED) idle else it }
+            THIGHS_APART -> apart()?.let { if (rise < TALL) idle else it }
+            HINGED -> apart()?.let { if (it < STRIDE) idle else rise }
+            KNEES_FOLDED -> knees().average(1)?.let { if (abs(rise) > SLOPED) idle else it }
+            KNEE_UP_SITTING -> legs.mapNotNull { leg -> leg.knee?.let { (hips.y - it.y) / trunk } }.maxOrNull()?.let { if (rise < SLOPED) idle else it }
+            CHEST_OPENS -> thighs().average(1)
+            HAND_OVER_HEAD -> arms.mapNotNull { arm -> arm.hand?.let { if (abs(it.x - pose.shoulderCenter.x) > trunk * BESIDE_HEAD) idle else (pose.shoulderCenter.y - it.y) / trunk } }.maxOrNull()
         }
     }
 
@@ -96,6 +131,15 @@ internal enum class CareCheck(
 
         /** Feet further under the hips than this, in trunk lengths, belong to someone who is up, not lying on the mat. */
         const val LEGS_DOWN = 0.6f
+
+        /** A trunk at least this steep is upright rather than leaning over the front leg. */
+        const val TALL = 65f
+
+        /** Thighs further apart than this are in a stride or a half kneel. */
+        const val STRIDE = 30f
+
+        /** A hand at the head is at most this far to the side of the shoulders' middle, in trunk lengths. */
+        const val BESIDE_HEAD = 0.6f
 
         /** Knees straighter than this still stand. */
         const val LOOSE_KNEE = 160f

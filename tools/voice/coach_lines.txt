@@ -45,6 +45,7 @@ wait_back | Put a mat on the floor, with its long side to the camera, so I can s
 wait_neck | Put a mat on the floor and sit on it facing the camera. Keep a foam roller, or a rolled blanket, beside you. | یک زیرانداز روی زمین بگذار و رو به دوربین روی آن بنشین. یک غلتک فومی، یا پتوی لوله‌شده، کنارت بگذار.
 wait_disc | Put a mat beside your bed or chairs, with a pillow on it. Then stand where I can see your whole body. | یک زیرانداز کنار تخت یا صندلی‌ها بگذار، با یک بالش. بعد جایی بایست که تمام بدنت را ببینم.
 wait_veins | Sit on a chair with your side to the camera. Keep a mat near a free wall for later. | پهلو به دوربین روی صندلی بنشین. یک زیرانداز هم نزدیک یک دیوار خالی بگذار.
+wait_stretch | Put a mat with its side to the camera, and sit on it. | یک زیرانداز پهلو به دوربین بگذار و روی آن بنشین.
 
 # Welcome
 welcome_knee | Welcome to knee care. We go slowly. You should feel your muscles work, but no sharp pain. | به تمرین زانو خوش آمدی. آهسته پیش می‌رویم. باید کار کردن عضله را حس کنی، نه درد تیز.
@@ -53,6 +54,7 @@ welcome_heart | Welcome to heart health cardio. Go at a pace where you can still
 welcome_neck | Welcome to neck care. If pain or tingling travels further down your arm, stop that move. That is the sign to slow down. | به تمرین گردن خوش آمدی. اگر درد یا گزگز بیشتر به طرف دست رفت، آن حرکت را قطع کن. این علامتِ آرام‌تر رفتن است.
 welcome_disc | Welcome to lower back care. Pain that moves out of your leg toward your back is good news. If it goes further down the leg, stop. | به تمرین دیسک کمر خوش آمدی. اگر درد از پا به طرف کمر جمع شد، خبر خوبی است. اگر بیشتر به طرف پا رفت، تمرین را قطع کن.
 welcome_veins | Welcome to leg care. Your calf muscles are a pump. Every move here pushes tired blood back up. | به تمرین رگ‌های پا خوش آمدی. عضله‌ی ساق مثل یک پمپ است. هر حرکت، خون را از پا بالا می‌فرستد.
+welcome_stretch | Welcome to the full-body stretch. You don't need to be flexible. Go only as far as a gentle pull, never into pain. | به کشش کل بدن خوش آمدی. لازم نیست بدنت نرم باشد. فقط تا یک کشش ملایم برو، نه تا درد.
 welcome_desk | Time for a desk break. Let's loosen your wrists, shoulders and back. | وقت استراحت از میز است. مچ، شانه و کمر را نرم می‌کنیم.
 welcome_yoga | Welcome to yoga. Follow my shape, and let your breath lead. | به یوگا خوش آمدی. مثل من حرکت کن و بگذار نفس راهنما باشد.
 welcome_workout | Welcome. I'll show you each move first, then we do it together. | خوش آمدی. اول هر حرکت را نشان می‌دهم، بعد با هم انجام می‌دهیم.
@@ -64,6 +66,7 @@ done_heart | Well done! Your heart worked hard today. Keep walking slowly for a 
 done_neck | Well done. That's your neck care for today. If your arm or hand feels weak, see a doctor soon. | آفرین. تمرین امروزِ گردن تمام شد. اگر بازو یا دستت ضعیف شده، زودتر پیش پزشک برو.
 done_disc | Well done. Get up slowly, and keep your back tall today. If your leg feels weak or numb, see a doctor soon. | آفرین. آهسته بلند شو و امروز صاف بنشین. اگر پایت ضعیف یا بی‌حس شده، زودتر پیش پزشک برو.
 done_veins | Well done. Your legs should feel lighter. Large veins need a doctor, and so does a leg that suddenly swells. | آفرین. پاهایت باید سبک‌تر شده باشد. برای رگ‌های بزرگ، یا پایی که ناگهان ورم کند، پیش پزشک برو.
+done_stretch | Well done. Your whole body has had its stretch. Do this most days, and every week it will feel easier. | آفرین. کل بدنت کشیده شد. اگر بیشتر روزها انجامش بدهی، هر هفته راحت‌تر می‌شود.
 done_desk | Done. Come back for a short break every couple of hours. | تمام شد. هر دو سه ساعت یک بار برای یک استراحت کوتاه برگرد.
 yoga_complete | Beautiful practice. Take one more slow breath. | تمرین زیبایی بود. یک نفس آهسته‌ی دیگر بکش.
 workout_complete | Workout complete. You did it. Well done. | تمرین تمام شد. از پسش برآمدی. آفرین.

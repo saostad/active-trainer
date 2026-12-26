@@ -196,8 +196,8 @@ internal object Studio {
     }
 
     /** The largest size up to [size] (and at least [minSize]) at which [value] fits in [width]. */
-    fun fit(value: String, width: Float, size: Float, minSize: Float = size * 0.6f, weight: Weight = Weight.SEMIBOLD): Float {
-        val measured = measure(value, size, weight)
+    fun fit(value: String, width: Float, size: Float, minSize: Float = size * 0.6f, weight: Weight = Weight.SEMIBOLD, tabular: Boolean = false): Float {
+        val measured = measure(value, size, weight, tabular = tabular)
         return if (measured <= width) size else (size * width / measured).coerceAtLeast(minSize)
     }
 

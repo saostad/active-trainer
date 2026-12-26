@@ -27,41 +27,49 @@ internal object CareGuides {
     private const val FOREARM = 0.2656f
 
     /** Where the hip and shoulder joints are over the mat when the body lies on it. */
-    private const val LYING = 0.12f
+    const val LYING = 0.12f
 
-    private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
-    private fun ease(t: Float) = t.coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
+    fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
+    fun ease(t: Float) = t.coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
 
     /** A body side-on, its trunk [trunk] degrees from level ahead over a pelvis tipped [pelvis] degrees the same way. */
-    private fun body(
+    fun body(
         trunk: Float, near: LegMotion, far: LegMotion = near, arm: ArmAim, hand: GuideHand = GuideHand.RELAXED,
         pelvis: Float = trunk, depth: Float = 0f, shift: Float = 0f, head: Float = 0f, prop: StageProp? = null, above: Float = 0f,
+        farArm: ArmAim = arm, farHand: GuideHand = hand,
     ): PoseGuide {
         val rad = trunk * PI.toFloat() / 180f
         val shoulder = Point(cos(rad), -sin(rad))
         // The flat figure has no depth: it shows an aimed arm's outline, and a hand on the head beside it.
-        val limb = when (arm) {
+        fun limb(arm: ArmAim, same: LegMotion, other: LegMotion) = when (arm) {
             is ArmAim.Along -> {
                 val elbow = Point(shoulder.x + arm.upper.normalized().z * 0.5f, shoulder.y - arm.upper.normalized().y * 0.5f)
                 GuideLimb(shoulder, elbow, Point(elbow.x + arm.lower.normalized().z * 0.48f, elbow.y - arm.lower.normalized().y * 0.48f), aim = arm)
             }
-            is ArmAim.Holding -> GuideLimb(shoulder, Point(shoulder.x * 1.1f, shoulder.y * 1.1f - 0.36f), Point(shoulder.x * 1.36f, shoulder.y * 1.36f - 0.06f), aim = arm)
+            is ArmAim.Holding -> if (arm.on == Hold.HEAD) {
+                GuideLimb(shoulder, Point(shoulder.x * 1.1f, shoulder.y * 1.1f - 0.36f), Point(shoulder.x * 1.36f, shoulder.y * 1.36f - 0.06f), aim = arm)
+            } else {
+                val knee = (if (arm.on == Hold.OTHER_KNEE) other else same).profile().joint
+                fun along(t: Float) = Point(shoulder.x + (knee.x - shoulder.x) * t, shoulder.y + (knee.y - shoulder.y) * t)
+                val reach = (0.98f / shoulder.distanceTo(knee)).coerceAtMost(1f)
+                GuideLimb(shoulder, along(reach / 2f), along(reach), aim = arm)
+            }
         }
         return PoseGuide(
-            limb, limb, near.profile(), far.profile(), hand, hand,
+            limb(arm, near, far), limb(farArm, far, near), near.profile(), far.profile(), hand, farHand,
             view = GuideView.FACING_RIGHT, centreShift = shift, pelvisPitch = 90f - pelvis, headPitch = head,
             motion = BodyMotion(near, far, depth = depth), prop = prop, above = above,
         )
     }
 
     /** An arm from a shoulder at [from] to a hand at [to], both side-on, the elbow bending toward [elbow]. */
-    private fun reach(from: At, to: At, out: Float, elbow: Vec3): ArmAim.Along {
+    fun reach(from: At, to: At, out: Float, elbow: Vec3): ArmAim.Along {
         val way = to - from
         val (upper, lower) = bent(Vec3(out, way.y, way.z), UPPER_ARM, FOREARM, elbow)
         return ArmAim.Along(upper, lower)
     }
 
-    private fun leg(hips: At, ankle: At, pitch: Float): LegMotion = (ankle - hips).let { LegMotion.reach(it.z, -it.y, pitch) }
+    fun leg(hips: At, ankle: At, pitch: Float): LegMotion = (ankle - hips).let { LegMotion.reach(it.z, -it.y, pitch) }
 
     // ---- Neck ----------------------------------------------------------------------------------------------------
 
@@ -84,7 +92,7 @@ internal object CareGuides {
     }
 
     /** On the back with the knees bent, the feet [out] metres from the hips. */
-    private fun kneesBent(out: Float = 0.50f) = LegMotion.reach(out, LYING - 0.0765f, 0f)
+    fun kneesBent(out: Float = 0.50f) = LegMotion.reach(out, LYING - 0.0765f, 0f)
 
     /** Lying on the back, the arms sweep along the mat from beside the hips to over the head. */
     val BACK_ANGELS = CareMove { t ->
@@ -205,7 +213,7 @@ internal object CareGuides {
         )
     }
 
-    private val legsBehind = LegMotion.stride(-85f, -92f, 163f)
+    val legsBehind = LegMotion.stride(-85f, -92f, 163f)
 
     /** The forehead resting on the backs of the hands. */
     private val underForehead = ArmAim.Along(Vec3(0.90f, -0.14f, 0.42f), Vec3(-0.86f, -0.115f, 0.50f))
@@ -241,7 +249,7 @@ internal object CareGuides {
     }
 
     /** A hand flat on the mat however steeply its forearm comes down. */
-    private fun ArmAim.Along.flatHand(): GuideHand {
+    fun ArmAim.Along.flatHand(): GuideHand {
         val steep = Math.toDegrees(kotlin.math.atan2(lower.z, -lower.y).toDouble()).toFloat()
         return GuideHand.FLOOR_PALM.copy(palm = GuideHand.DOWN, bend = 86f - steep)
     }

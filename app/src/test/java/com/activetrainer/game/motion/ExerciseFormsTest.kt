@@ -66,7 +66,7 @@ class ExerciseFormsTest {
         // The knee, neck, back and leg care moves are seen side-on or lying down, the working hands' arms point at the camera, and a table hides the
         // wrists, so their own counters check them.
         val deskUnchecked = DeskExercise.entries.filter { DeskForms.forExercise(it) == ExerciseForm.NONE }
-        assertEquals(DeskExercise.entries.filter { it.phase.program in listOf(ReliefProgram.KNEE, ReliefProgram.BARBER, ReliefProgram.NECK, ReliefProgram.DISC, ReliefProgram.VEINS) || it == DeskExercise.TABLE_HOOK_PRESS }, deskUnchecked)
+        assertEquals(DeskExercise.entries.filter { it.phase.program in listOf(ReliefProgram.KNEE, ReliefProgram.BARBER, ReliefProgram.NECK, ReliefProgram.DISC, ReliefProgram.VEINS, ReliefProgram.STRETCH) || it == DeskExercise.TABLE_HOOK_PRESS }, deskUnchecked)
         for (exercise in MorningExercise.entries) {
             val form = WorkoutForms.forExercise(exercise)
             val held = exercise.trackingKind == ExerciseTrackingKind.HOLD_STRETCH

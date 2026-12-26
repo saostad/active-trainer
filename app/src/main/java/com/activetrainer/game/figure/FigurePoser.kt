@@ -450,11 +450,12 @@ internal object FigurePoser {
             val role = skeleton.fingerRole[b]
             val spineIdx = skeleton.spine.indexOf(b)
             val rotation = when {
-                b == skeleton.pelvis -> (pelvisTurn * base).normalized()
+                b == skeleton.pelvis -> (Quat.axisAngle(trunkAxis, radians(guide.hipTurn)) * pelvisTurn * base).normalized()
                 spineIdx >= 0 -> {
                     var r = (spineSteps[spineIdx] * base).normalized()
-                    if (guide.torsoYaw != 0f) {
-                        r = (Quat.axisAngle(trunkAxis, radians(guide.torsoYaw * SPINE_WEIGHTS[spineIdx])) * r).normalized()
+                    val turn = guide.torsoYaw - guide.hipTurn
+                    if (turn != 0f) {
+                        r = (Quat.axisAngle(trunkAxis, radians(turn * SPINE_WEIGHTS[spineIdx])) * r).normalized()
                     }
                     if (guide.sideBend != 0f) {
                         r = (Quat.axisAngle(Vec3(1f, 0f, 0f).cross(trunkAxis).normalized(), radians(-guide.sideBend * SPINE_WEIGHTS[spineIdx])) * r).normalized()
@@ -497,7 +498,7 @@ internal object FigurePoser {
                 b == skeleton.foot[0] || b == skeleton.foot[1] -> {
                     val side = skeleton.foot.indexOf(b)
                     val leg = legMotion(side)
-                    if (leg == null) poseFoot(base, skeleton, side, feet[side], footFlat[side])
+                    if (leg == null || leg.loose) poseFoot(base, skeleton, side, feet[side], if (leg == null) footFlat[side] else 0f)
                     else {
                         val pitched = Quat.axisAngle(Vec3(1f, 0f, 0f), radians(leg.ankle)) * skeleton.restRotation[b]
                         if (leg.swing == 0f) pitched else (Quat.axisAngle(leg.shin.normalized(), radians(-leg.swing)) * pitched).normalized()

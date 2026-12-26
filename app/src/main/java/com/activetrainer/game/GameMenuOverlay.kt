@@ -42,6 +42,7 @@ import com.activetrainer.game.motion.PartyCanvas
 import com.activetrainer.game.motion.Point
 import com.activetrainer.game.motion.PoseGuide
 import com.activetrainer.game.motion.ReliefProgram
+import com.activetrainer.game.motion.StretchGuides
 import com.activetrainer.i18n.AppLanguage
 import com.activetrainer.i18n.AppLocale
 import com.activetrainer.i18n.tr
@@ -334,6 +335,7 @@ internal class GameMenuOverlay(private val context: Context? = null) {
             GameKind.NECK_CARE -> careLength(ReliefProgram.NECK, s)
             GameKind.DISC_CARE -> careLength(ReliefProgram.DISC, s)
             GameKind.VEIN_CARE -> careLength(ReliefProgram.VEINS, s)
+            GameKind.BODY_STRETCH -> careLength(ReliefProgram.STRETCH, s)
         }
         val rounds = engine.progress.statsFor(kind).roundsPlayed
         return if (rounds > 0) tr("$length · Completed $rounds×", "$length · ${AppLocale.num(rounds)} بار انجام شده") else length
@@ -398,6 +400,7 @@ internal class GameMenuOverlay(private val context: Context? = null) {
         GameKind.NECK_CARE -> CareGuides.NERVE_FLOSS.end
         GameKind.DISC_CARE -> CareGuides.FULL_PRESS_UP.end
         GameKind.VEIN_CARE -> CareGuides.LEGS_UP_WALL.start
+        GameKind.BODY_STRETCH -> StretchGuides.KNEELING_LUNGE.end
     }
 
     private fun drawHeader(canvas: Canvas, engine: GameEngine, subtitle: String) {

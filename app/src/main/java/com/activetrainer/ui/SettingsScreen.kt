@@ -515,6 +515,9 @@ fun SettingsScreen(repo: SettingsRepository, playStats: PlayStatsRepository, onB
                     item { ChoiceRow(tr("Relieve the back on", "رهاسازی کمر روی"), DiscRelease.entries, s.discRelease, { it.label }) { v -> update { it.copy(discRelease = v) } } }
                     item { ChoiceRow(tr("My body leans", "بدنم کج می‌شود"), DiscLean.entries, s.discLean, { it.label }) { v -> update { it.copy(discLean = v) } } }
                     SettingSpecs.care.forEach { spec -> item(spec.key) { NumberRow(spec, s, update) } }
+
+                    item { Section(tr("Full-Body Stretch", "کشش کل بدن")) }
+                    SettingSpecs.stretch.forEach { spec -> item(spec.key) { NumberRow(spec, s, update) } }
                 }
                 if (category == SettingsCategory.DISPLAY) {
                     item("language_display_picker") {

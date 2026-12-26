@@ -151,6 +151,8 @@ internal data class PoseGuide(
     val pelvisPitch: Float? = null,
     /** Spine twist in degrees around the trunk axis (positive turns chest toward screen-right). */
     val torsoYaw: Float = 0f,
+    /** Degrees the pelvis turns around the trunk under shoulders that stay where they are, the same way as [torsoYaw]. */
+    val hipTurn: Float = 0f,
     /** Forward hip-hinge pitch in degrees for front-view squats, chair, and lunges (visible in 3/4 perspective). */
     val torsoPitch: Float = 0f,
     /** Side-to-side head tilt in degrees (positive tilts ear toward screen-right shoulder). */
@@ -183,6 +185,7 @@ internal data class PoseGuide(
         rightHand?.mirrored(), leftHand?.mirrored(), view.mirrored, -centreShift,
         pelvisPitch = pelvisPitch,
         torsoYaw = -torsoYaw,
+        hipTurn = -hipTurn,
         torsoPitch = torsoPitch,
         headTilt = -headTilt,
         headYaw = -headYaw,
@@ -208,6 +211,7 @@ internal data class PoseGuide(
         centreShift + (to.centreShift - centreShift) * t,
         pelvisPitch = lerpNullable(pelvisPitch, to.pelvisPitch, t),
         torsoYaw = torsoYaw + (to.torsoYaw - torsoYaw) * t,
+        hipTurn = hipTurn + (to.hipTurn - hipTurn) * t,
         torsoPitch = torsoPitch + (to.torsoPitch - torsoPitch) * t,
         headTilt = headTilt + (to.headTilt - headTilt) * t,
         headYaw = headYaw + (to.headYaw - headYaw) * t,

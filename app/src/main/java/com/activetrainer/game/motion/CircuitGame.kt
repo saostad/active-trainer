@@ -253,6 +253,9 @@ internal class CircuitGame(
 
     private val frame: KeyFrame get() = KeyCycle.at(logic.currentStep.move, logic.stageElapsedMs)
 
+    /** Nobody has joined yet. */
+    internal val waitingForPlayer: Boolean get() = voice.waiting
+
     /**
      * The demonstration: the move cycling through its keys; in a rest, the next move's starting position, a march on
      * the spot, or breathing through a water break.
@@ -690,7 +693,7 @@ internal class CircuitGame(
                 if (ex.guideA == ex.guideB) listOf(Triple(ex.name, ex.guideA, m))
                 else listOf(Triple("${ex.name} A", ex.guideA, m), Triple("${ex.name} B", ex.guideB, m))
             }
-            "knee" -> DeskExercise.entries.filter { it.phase.program == ReliefProgram.KNEE }.flatMap { ex ->
+            "knee", "stretch" -> DeskExercise.entries.filter { it.phase.program.name.equals(galleryGroup, ignoreCase = true) }.flatMap { ex ->
                 val m = ExerciseMusclesLibrary.forDesk(ex)
                 if (ex.guideA == ex.guideB) listOf(Triple(ex.name, ex.guideA, m))
                 else listOf(Triple("${ex.name} A", ex.guideA, m), Triple("${ex.name} B", ex.guideB, m))

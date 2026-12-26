@@ -21,10 +21,11 @@ Tracks bodies locally on the device using MediaPipe BlazePose or YOLO26-Pose Lit
 - **Neck Disc Care**: 8-minute routine for a bulging disc in the neck: a nerve floss for each arm, lying back angels, an upper-back roller and a chin-tuck hold.
 - **Lower-Back Disc Care**: 6 to 7-minute routine for a bulging disc in the lower back: take the load off (over a bed, between two chairs or hanging from a bar), then open the back step by step, from lying over a pillow to a full press-up. A back that leans to one side gets a side shift at the wall first; pick the side, and what to relieve the back on, in Settings.
 - **Leg Vein Care**: 10-minute routine for heavy legs and varicose veins: ankle pumps and circles, a seated march, calf raises, a wall sit, lying leg raises, bicycle legs and a rest with the legs up the wall.
+- **Full-Body Stretch**: 11 to 13-minute routine for stiff bodies: sixteen gentle stretches from the lower back and hips to the neck, lying down, kneeling, then sitting.
 
 In the three care sessions the coach says when to stop, and what to do if a move hurts. They are exercise guides and do not replace a doctor or physiotherapist.
 
-Rounds, work, rest and break lengths for the interval, cardio, core and care sessions are under Settings. Reps count only when the body moves through a move's key poses, so holding still or doing a different move scores nothing; planks and stretches count held time.
+Rounds, work, rest and break lengths for the interval, cardio, core, care and stretch sessions are under Settings. Reps count only when the body moves through a move's key poses, so holding still or doing a different move scores nothing; planks and stretches count held time.
 
 ## The coach
 

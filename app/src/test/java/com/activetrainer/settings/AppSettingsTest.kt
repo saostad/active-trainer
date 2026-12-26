@@ -30,6 +30,16 @@ class AppSettingsTest {
     }
 
     @Test
+    fun everySpecIsInTheListThatIsSavedAndValidated() {
+        // A group left out of `all` shows on the Settings page but forgets what was chosen.
+        val groups = SettingSpecs::class.java.declaredMethods.filter { it.name.startsWith("get") && it.parameterCount == 0 }.map { it.invoke(SettingSpecs) }
+        val specs = groups.flatMap { if (it is List<*>) it else listOf(it) }.filterIsInstance<NumberSpec>()
+        assertTrue(specs.size >= SettingSpecs.all.size)
+        assertEquals(emptyList<String>(), (specs - SettingSpecs.all.toSet()).map { it.key }.distinct())
+        assertEquals(SettingSpecs.all.size, SettingSpecs.all.map { it.key }.toSet().size)
+    }
+
+    @Test
     fun snapRoundsToStepAndClamps() {
         assertEquals(30f, SettingSpecs.poseTolerancePercent.snap(31f), 1e-4f)
         assertEquals(45f, SettingSpecs.poseTolerancePercent.snap(999f), 1e-4f)

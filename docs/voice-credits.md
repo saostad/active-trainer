@@ -19,7 +19,7 @@ One voice per language speaks all of them:
 Credit for the Persian voice: `tiny-ava by Mehdi Allahyari (OncillaAI), licensed under CC BY 4.0.` The recordings are
 trimmed, levelled and encoded as Opus. The app shows the credit in Settings → "Display, sound & language" → Voice coach.
 
-Persian lines added or changed since then, such as those of the care sessions and Heart Health Cardio, use the Parisa voice of
+Persian lines added or changed since then, such as those of the care sessions, Full-Body Stretch and Heart Health Cardio, use the Parisa voice of
 tiny-ava v2, under the same licence and credit.
 
 Licenses were checked on 2026-12-21. Also considered: Phonon and Kokoro (Apache-2.0, less natural for coaching) and

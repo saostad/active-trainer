@@ -218,6 +218,9 @@ data class AppSettings(
     val veinCareRounds: Int = 1,
     val careWorkSeconds: Int = 40,
     val careRestSeconds: Int = 15,
+    val stretchRounds: Int = 1,
+    val stretchHoldSeconds: Int = 30,
+    val stretchReadySeconds: Int = 10,
     /** How Lower-Back Disc Care takes the weight off the spine. */
     val discRelease: DiscRelease = DiscRelease.BED,
     /** The side a sore back makes the person lean to. */
@@ -999,6 +1002,26 @@ object SettingSpecs {
             read = { it.careRestSeconds.toFloat() }, write = { s, v -> s.copy(careRestSeconds = v.roundToInt()) },
         ),
     )
+    val stretch = listOf(
+        NumberSpec(
+            "stretchRounds", "Rounds", "Times through the sixteen stretches.",
+            1f, 3f, 1f,
+            faLabel = "دورها", faHelp = "تعداد دفعات انجام شانزده کشش.",
+            read = { it.stretchRounds.toFloat() }, write = { s, v -> s.copy(stretchRounds = v.roundToInt()) },
+        ),
+        NumberSpec(
+            "stretchHoldSeconds", "Hold time", "Seconds in each stretch.",
+            15f, 90f, 5f, enUnit = " s",
+            faLabel = "زمان کشش", faHelp = "مدت ماندن در هر کشش.",
+            read = { it.stretchHoldSeconds.toFloat() }, write = { s, v -> s.copy(stretchHoldSeconds = v.roundToInt()) },
+        ),
+        NumberSpec(
+            "stretchReadySeconds", "Time to change position", "Seconds to get into the next stretch. The coach takes longer to explain a new one.",
+            5f, 40f, 5f, enUnit = " s",
+            faLabel = "زمان تغییر وضعیت", faHelp = "فرصت رفتن به کشش بعدی. توضیح حرکت تازه بیشتر طول می‌کشد.",
+            read = { it.stretchReadySeconds.toFloat() }, write = { s, v -> s.copy(stretchReadySeconds = v.roundToInt()) },
+        ),
+    )
     val trainer = listOf(
         NumberSpec(
             "trainerGoodFormThresholdPercent",
@@ -1062,7 +1085,7 @@ object SettingSpecs {
         write = { s, v -> s.copy(idleAutoCloseMinutes = v.roundToInt()) },
     )
     val power = listOf(idleAutoCloseMinutes)
-    val all = playZone + playerLossToleranceList + tracking + fingers + round + yogaSessions + morningWorkout + deskRelief + voiceCoach + painCheck + corrections + strict + handCare + kneeCare + fullBodyBurn + lowImpactCardio + backCore + care + trainer + progress + gestureMenu + display + audio + power
+    val all = playZone + playerLossToleranceList + tracking + fingers + round + yogaSessions + morningWorkout + deskRelief + voiceCoach + painCheck + corrections + strict + handCare + kneeCare + fullBodyBurn + lowImpactCardio + heartHealth + backCore + care + stretch + trainer + progress + gestureMenu + display + audio + power
 }
 
 /** All validation problems, or an empty list when the settings are usable. */
