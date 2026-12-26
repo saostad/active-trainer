@@ -18,7 +18,12 @@ import com.activetrainer.game.motion.CommonTargets.upright
 import com.activetrainer.game.motion.CommonTargets.wristsBentBack
 
 /** The joint-angle checks of one exercise: [hold] for a held stretch, [reps] for a repeated movement. */
-internal data class ExerciseForm(val hold: List<AngleTarget> = emptyList(), val reps: List<RepCheck> = emptyList()) {
+internal data class ExerciseForm(
+    val hold: List<AngleTarget> = emptyList(),
+    val reps: List<RepCheck> = emptyList(),
+    /** For a move that repeats: how fast, so the coach notices standing still, not getting there and rushing. */
+    val pace: RepPace? = null,
+) {
     /** Some check reads the fingers or wrists, so the session needs finger tracking. */
     val usesHands: Boolean get() = hold.any { it.angle.handAngle } || reps.any { it.target.angle.handAngle }
 

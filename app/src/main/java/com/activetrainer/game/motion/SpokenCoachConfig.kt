@@ -11,7 +11,7 @@ internal data class SpokenCoachConfig(
     val corrections: Boolean,
     /** The least time between two corrections. */
     val correctionGapMs: Long,
-    /** The most often one mistake is mentioned within a move. */
+    /** The most often one mistake is mentioned within a move; 0 for as often as it is made. */
     val correctionRepeats: Int,
     /** A mistake is mentioned after this many wrong reps in a row, or this long in a held move. */
     val correctionReps: Int,
@@ -25,6 +25,8 @@ internal data class SpokenCoachConfig(
     val soundOn: Boolean,
     /** The picture is mirrored, so the person's left is on its left. */
     val mirrored: Boolean,
+    /** How long the clock of one move may wait, all told, for mistakes to be put right; 0 never waits. */
+    val fixWaitMs: Long,
 ) {
     companion object {
         fun from(s: AppSettings): SpokenCoachConfig {
@@ -44,6 +46,7 @@ internal data class SpokenCoachConfig(
                 captions = s.handCoachCaptions || !heard,
                 soundOn = s.soundOn,
                 mirrored = s.mirrorView,
+                fixWaitMs = if (heard && s.strictCoach && s.spokenCorrections) s.fixWaitSeconds * 1000L else 0L,
             )
         }
     }

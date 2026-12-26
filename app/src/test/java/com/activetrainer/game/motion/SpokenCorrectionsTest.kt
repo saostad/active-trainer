@@ -4,8 +4,10 @@ import com.activetrainer.audio.CoachLines
 import com.activetrainer.audio.VoiceCue
 import com.activetrainer.settings.AppSettings
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** The coach mentions one mistake at a time: the most important, once it lasts, and not over and over. */
@@ -83,11 +85,37 @@ class SpokenCorrectionsTest {
     }
 
     @Test
-    fun `a group only hears what everyone gets wrong`() {
-        hold(3_000L, holding(0, knees), holding(1, fine))
-        assertNull(next())
-        hold(3_000L, holding(0, knees), holding(1, knees))
-        assertEquals("knee_bend", next()?.kind)
+    fun `what everyone in a group gets wrong comes first, and one person's own mistake says whose it is`() {
+        fun at(slot: Int, x: Float, report: FormReport) = PersonForm(slot, report, held = true, good = report.allOk, x = x)
+        // Slot 0 stands on the right of the picture.
+        hold(3_000L, at(0, 900f, knees), at(1, 200f, fine), at(2, 500f, fine))
+        val own = requireNotNull(next())
+        assertEquals("knee_bend", own.kind)
+        assertEquals("who_right", own.who?.clipId)
+        hold(3_000L, at(0, 900f, elbow), at(1, 200f, elbow), at(2, 500f, FormReport(elbow.results + knees.results)))
+        val shared = requireNotNull(next())
+        assertEquals("elbow_bend", shared.kind)
+        assertNull("Everyone's", shared.who)
+    }
+
+    @Test
+    fun `a mistake that keeps coming back is met by explaining the move, and holds until it is put right`() {
+        val endless = SpokenCorrections(config.copy(correctionRepeats = 0, correctionGapMs = 0L)).apply { startStep(false) }
+        val how = CoachLines.get("squat_do")
+        val said = (1..6).map {
+            repeat(30) { endless.observe(100L, listOf(holding(0, knees))) }
+            requireNotNull(endless.next(null, how)).also(endless::spoken).clip.clipId
+        }
+        assertEquals(listOf("fix_knee_bend_both", "fix_knee_bend_both", "squat_do").let { it + it }, said)
+        assertTrue(endless.waiting)
+        repeat(11) { endless.observe(100L, listOf(holding(0, fine))) }
+        assertFalse(endless.waiting)
+    }
+
+    @Test
+    fun `what is wrong in the middle of a rep is not kept until the rep is over`() {
+        repeat(30) { corrections.observe(100L, listOf(PersonForm(0, null, now = elbow))) }
+        assertEquals("elbow_bend", next()?.kind)
     }
 
     @Test

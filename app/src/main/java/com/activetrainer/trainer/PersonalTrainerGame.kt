@@ -101,6 +101,10 @@ internal class PersonalTrainerLogic(
     var totalElapsedMs = 0L
         private set
 
+    /** While a mistake is being put right the move goes on but its clock stands still, so no time to do it right is lost. */
+    var clockWaits = false
+    private var waitedMs = 0L
+
     var stepReps = 0
         private set
     var totalReps = 0
@@ -110,10 +114,9 @@ internal class PersonalTrainerLogic(
     var totalActiveSeconds = 0
         private set
 
-    private var detector = CircuitDetector(plan.steps.first().exercise.move, formConfig.squatDepth)
+    private var detector = CircuitDetector(plan.steps.first().exercise.move, formConfig.squatDepth, formConfig.mirrored)
     val formCoach = SessionFormCoach(1, formConfig).apply {
-        val m = plan.steps.first().exercise.move
-        startExercise(m.form, m.moveMs + m.holdMs)
+        startMove(plan.steps.first().exercise.move)
     }
     var lastUpdate: TrackUpdate? = null
         private set
@@ -134,7 +137,7 @@ internal class PersonalTrainerLogic(
         get() = if (stage == TrainerStage.REST) {
             currentStep.restBeforeSeconds * 1000L
         } else {
-            currentStep.mode.limitSeconds * 1000L
+            currentStep.mode.limitSeconds * 1000L + waitedMs
         }
 
     val stageSecondsLeft: Int
@@ -194,6 +197,7 @@ internal class PersonalTrainerLogic(
         stageElapsedMs += dtMs
 
         val working = stage == TrainerStage.WORK
+        if (working && clockWaits) waitedMs += dtMs
         val raw = detector.update(dtMs, pose, tolerance)
         val update = formCoach.coach(0, pose, raw, dtMs, working)
         lastUpdate = update
@@ -290,10 +294,11 @@ internal class PersonalTrainerLogic(
 
     private fun resetStepDetectors() {
         stepReps = 0
+        waitedMs = 0L
         stepHoldMs = 0L
         val move = currentStep.exercise.move
         detector.reset(move)
-        formCoach.startExercise(move.form, move.moveMs + move.holdMs)
+        formCoach.startMove(move)
         lastUpdate = null
     }
 
@@ -418,6 +423,7 @@ internal class PersonalTrainerGame(
 
         voice.configure(settings)
         if (!voice.countIn(dtMs, pose != null)) return
+        logic.clockWaits = voice.holdsClock
         logic.advance(dtMs, pose)
         drainEvents(playAudio = settings.soundOn)
         if (!logic.isComplete) voice.frame(dtMs, voiceFrame(pose))
@@ -641,10 +647,10 @@ internal class PersonalTrainerGame(
     }
 
     override fun drawForeground(canvas: Canvas) {
-        if (!showJointAngles || !hasStarted || logic.isComplete || logic.stage != TrainerStage.WORK) return
+        if (!hasStarted || logic.isComplete || logic.stage != TrainerStage.WORK) return
         val pose = lastPose ?: return
         val readout = logic.formCoach.readout(0) ?: return
-        angles.draw(canvas, pose, readout.report, readout.neutral)
+        angles.draw(canvas, pose, readout, showJointAngles)
     }
 
     private val sectionWeights: List<Float> = plan.steps

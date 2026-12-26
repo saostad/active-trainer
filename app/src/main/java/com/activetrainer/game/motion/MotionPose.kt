@@ -24,6 +24,8 @@ internal data class MotionPose(
     val measuredTorso: Boolean = true,
     /** At least one hip contributed to hipCenter, even if the other is occluded. */
     val measuredHip: Boolean = measuredTorso,
+    /** From the shoulder line up to the ears, or null when the head is out of view. */
+    val neck: Float? = null,
 )
 
 internal val MotionPose.hasFullBody get() =
@@ -85,9 +87,11 @@ internal fun TrackedPlayer.motionPose(transform: FrameTransform, visibility: Flo
     val rightAnkle = point(PoseLandmarks.RIGHT_ANKLE)
     val leftLeg = Leg(leftHip, point(PoseLandmarks.LEFT_KNEE), leftAnkle, point(PoseLandmarks.LEFT_FOOT_INDEX) ?: leftAnkle)
     val rightLeg = Leg(rightHip, point(PoseLandmarks.RIGHT_KNEE), rightAnkle, point(PoseLandmarks.RIGHT_FOOT_INDEX) ?: rightAnkle)
+    val ears = listOfNotNull(point(PoseLandmarks.LEFT_EAR), point(PoseLandmarks.RIGHT_EAR))
+    val neck = if (ears.size < 2) null else ((leftShoulder.y + rightShoulder.y) / 2f - ears.map { it.y }.average().toFloat()).takeIf { it > 0f }
     // Sort by screen position so gestures work with either camera mirror setting.
-    return if (leftShoulder.x <= rightShoulder.x) MotionPose(left, right, hipCenter, torsoHeight, leftLeg, rightLeg, sampleIntervalMs)
-    else MotionPose(right, left, hipCenter, torsoHeight, rightLeg, leftLeg, sampleIntervalMs)
+    return if (leftShoulder.x <= rightShoulder.x) MotionPose(left, right, hipCenter, torsoHeight, leftLeg, rightLeg, sampleIntervalMs, neck = neck)
+    else MotionPose(right, left, hipCenter, torsoHeight, rightLeg, leftLeg, sampleIntervalMs, neck = neck)
 }
 
 /**

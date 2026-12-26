@@ -708,6 +708,9 @@ internal enum class CircuitMove(
     /** Shown side-on, so the camera should see the body from the side. */
     val sideOn: Boolean get() = keys.any { it.guide.view != GuideView.FRONT }
 
+    /** Works the side it is named after, standing where the camera can tell the two apart. */
+    val oneSided: Boolean get() = !onFloor && !sideOn && (name.endsWith("_LEFT") || name.endsWith("_RIGHT"))
+
     /** How long the demonstration rests on [key]. */
     fun holdMsAt(key: Int): Long = keys[key].holdMs ?: holdMs
 

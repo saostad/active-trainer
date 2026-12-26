@@ -152,7 +152,7 @@ class SquatMeterTest {
     fun `leaning forward in a side-on squat is not called a side bend`() {
         fun faults(turn: Float, tip: Float): Int {
             val schedule = listOf(ScheduledWorkoutStep(0, MorningExercise.SQUATS, workMs = 60_000L, restMs = 0L))
-            val logic = MorningWorkoutLogic(schedule, TOLERANCE, playerCount = 1, form = FormCheckConfig(15f, mirrored = true))
+            val logic = MorningWorkoutLogic(schedule, TOLERANCE, playerCount = 1, form = FormCheckConfig(15f, mirrored = true, strict = false))
             fun see(low: Float) {
                 val pose = film(Camera(height = 1.0f, turn = turn), 0.40f * low)
                 fun Point.tipped() = copy(x = x + tip * pose.torsoHeight * low)

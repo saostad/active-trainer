@@ -68,6 +68,7 @@ class SettingsRepository internal constructor(private val prefs: SharedPreferenc
             // Replaces the hand coach's own on/off switch: off meant never explaining.
             coachFullExplanations = if (readBool(KEY_HAND_COACH_EXPLAINS, true)) AppSettings().coachFullExplanations else 0,
             spokenCorrections = readBool(KEY_SPOKEN_CORRECTIONS, AppSettings().spokenCorrections),
+            strictCoach = readBool(KEY_STRICT_COACH, AppSettings().strictCoach),
             demoArrows = readBool(KEY_DEMO_ARROWS, AppSettings().demoArrows),
             demoCloseUp = readBool(KEY_DEMO_CLOSE_UP, AppSettings().demoCloseUp),
             demoRightWrong = readBool(KEY_DEMO_RIGHT_WRONG, AppSettings().demoRightWrong),
@@ -78,7 +79,9 @@ class SettingsRepository internal constructor(private val prefs: SharedPreferenc
         )
         for (spec in SettingSpecs.all) {
             val stored = readNumber(spec, spec.key)
-            if (stored != null) s = spec.write(s, stored)
+            // Every save writes all settings, so an old default there was not picked by anybody.
+            val oldDefault = !prefs.contains(KEY_STRICT_COACH) && stored == LENIENT_DEFAULTS[spec.key]
+            if (stored != null && !oldDefault) s = spec.write(s, stored)
         }
         if (!prefs.contains(SettingSpecs.menuLeftReach.key)) {
             s = s.copy(menuLeftReachPercent = s.menuReachPercent)
@@ -146,6 +149,7 @@ class SettingsRepository internal constructor(private val prefs: SharedPreferenc
             .putString(KEY_MUSIC_STYLE, s.musicStyle.name)
             .putBoolean(KEY_HAND_COACH_CAPTIONS, s.handCoachCaptions)
             .putBoolean(KEY_SPOKEN_CORRECTIONS, s.spokenCorrections)
+            .putBoolean(KEY_STRICT_COACH, s.strictCoach)
             .putBoolean(KEY_DEMO_ARROWS, s.demoArrows)
             .putBoolean(KEY_DEMO_CLOSE_UP, s.demoCloseUp)
             .putBoolean(KEY_DEMO_RIGHT_WRONG, s.demoRightWrong)
@@ -240,6 +244,10 @@ class SettingsRepository internal constructor(private val prefs: SharedPreferenc
         const val KEY_HAND_COACH_CAPTIONS = "handCoachCaptions"
         const val KEY_HAND_COACH_EXPLAINS = "handCoachExplains"
         const val KEY_SPOKEN_CORRECTIONS = "spokenCorrections"
+        const val KEY_STRICT_COACH = "strictCoach"
+
+        /** What the corrections were set to before the coach was strict, by setting. */
+        val LENIENT_DEFAULTS = mapOf("correctionGapSeconds" to 12f, "correctionRepeats" to 2f, "correctionReps" to 2f, "correctionHoldSeconds" to 3f)
         const val KEY_DEMO_ARROWS = "demoArrows"
         const val KEY_DEMO_CLOSE_UP = "demoCloseUp"
         const val KEY_DEMO_RIGHT_WRONG = "demoRightWrong"

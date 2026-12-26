@@ -59,8 +59,13 @@ internal class YogaFlowLogic(
     val remainingSessionSeconds: Int
         get() = ceil(((totalDurationMs - elapsedMs).coerceAtLeast(0L)) / 1000.0).toInt()
 
-    val stageLeftMs: Long
-        get() = ((if (stage == YogaFlowStage.TRANSITION) currentStep.restMs else currentStep.holdMs) - stageElapsedMs).coerceAtLeast(0L)
+    /** While a mistake is being put right the move goes on but its clock stands still, so no time to do it right is lost. */
+    var clockWaits = false
+    private var waitedMs = 0L
+
+    private val stageDurationMs: Long get() = if (stage == YogaFlowStage.TRANSITION) currentStep.restMs else currentStep.holdMs + waitedMs
+
+    val stageLeftMs: Long get() = (stageDurationMs - stageElapsedMs).coerceAtLeast(0L)
 
     val stageSecondsLeft: Int get() = ceil(stageLeftMs / 1000.0).toInt()
 
@@ -71,10 +76,7 @@ internal class YogaFlowLogic(
         log.entries(slot, currentStep.pose.moveKey, stageElapsedMs, if (stage == YogaFlowStage.HOLD) result(slot) else null)
 
     val stageProgress: Float
-        get() {
-            val dur = (if (stage == YogaFlowStage.TRANSITION) currentStep.restMs else currentStep.holdMs).coerceAtLeast(1L)
-            return (stageElapsedMs.toFloat() / dur).coerceIn(0f, 1f)
-        }
+        get() = (stageElapsedMs.toFloat() / stageDurationMs.coerceAtLeast(1L)).coerceIn(0f, 1f)
 
     val sessionProgress: Float
         get() = if (totalDurationMs <= 0L) 1f else (elapsedMs.toFloat() / totalDurationMs).coerceIn(0f, 1f)
@@ -94,11 +96,11 @@ internal class YogaFlowLogic(
 
         var remainingDt = dtMs
         while (remainingDt > 0L && stage != YogaFlowStage.COMPLETE) {
-            val stageDur = if (stage == YogaFlowStage.TRANSITION) currentStep.restMs else currentStep.holdMs
+            val stageDur = stageDurationMs
             val chunk = remainingDt.coerceAtMost((stageDur - stageElapsedMs).coerceAtLeast(1L))
             remainingDt -= chunk
-            elapsedMs += chunk
             stageElapsedMs += chunk
+            if (stage == YogaFlowStage.HOLD && clockWaits) waitedMs += chunk else elapsedMs += chunk
 
             for (slot in alignedSeconds.indices) {
                 val fb = YogaFormCoach.coach(currentStep.pose, poses[slot], tolerance, form)
@@ -106,7 +108,7 @@ internal class YogaFlowLogic(
                 if (stage == YogaFlowStage.HOLD && poses[slot] != null) {
                     alignmentSums[slot] += fb.alignment
                     alignmentSamples[slot]++
-                    if (fb.aligned || (fb.status?.matchedCount ?: 0) >= 4) {
+                    if (fb.aligned || (!form.strict && (fb.status?.matchedCount ?: 0) >= 4)) {
                         alignedMsAccum[slot] += chunk
                         alignedSeconds[slot] = (alignedMsAccum[slot] / 1000L).toInt()
                     }
@@ -117,8 +119,9 @@ internal class YogaFlowLogic(
                 stage = YogaFlowStage.HOLD
                 stageElapsedMs = 0L
                 events += FlowEvent.ENTER_HOLD
-            } else if (stage == YogaFlowStage.HOLD && stageElapsedMs >= currentStep.holdMs) {
-                log.finish(currentStep.pose.moveKey, currentStep.holdMs, ::result)
+            } else if (stage == YogaFlowStage.HOLD && stageElapsedMs >= stageDurationMs) {
+                log.finish(currentStep.pose.moveKey, stageDurationMs, ::result)
+                waitedMs = 0L
                 alignedMsAccum.copyInto(alignedMsBefore)
                 if (stepIndex + 1 >= schedule.size) {
                     stage = YogaFlowStage.COMPLETE
@@ -196,6 +199,7 @@ internal class YogaFlowGame(
 
         voice.configure(settings)
         if (!voice.countIn(dtMs, poses.isNotEmpty())) return
+        logic.clockWaits = voice.holdsClock
         logic.advance(dtMs, poses)
         if (!logic.isComplete) voice.frame(dtMs, voiceFrame(poses))
         if (logic.currentStep.pose != lastPoseShown) {
@@ -239,7 +243,7 @@ internal class YogaFlowGame(
             leftMs = logic.stageLeftMs,
             clocked = false,
             inhaling = if (holding) computeBreathState(logic.stageElapsedMs, breathMs).inhaling else null,
-            people = logic.visibleSlots.map { PersonForm(it, logic.lastFeedback[it]?.form, held = true, good = logic.lastFeedback[it]?.aligned == true) },
+            people = logic.visibleSlots.map { personForm(it, logic.lastFeedback[it], poses[it]) },
             seen = poses.isNotEmpty(),
         )
     }

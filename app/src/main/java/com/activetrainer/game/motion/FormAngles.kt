@@ -7,6 +7,7 @@ import com.activetrainer.pose.HandPoint3
 import kotlin.math.abs
 import kotlin.math.acos
 import kotlin.math.atan2
+import kotlin.math.exp
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
@@ -38,6 +39,21 @@ internal enum class BodyAngle {
     /** Thigh raised from hanging straight down, forward or sideways: 0° standing, 90° level with the hip. Needs [LegLengths]. */
     LEFT_THIGH_RAISE, RIGHT_THIGH_RAISE,
 
+    /** Angle at the hip between the trunk and the thigh in the picture, 180° in one line. For a body seen from the side. */
+    LEFT_HIP, RIGHT_HIP,
+
+    /** How far the knee falls inside the line from the hip to the ankle, as an angle over the shin; negative outside it. */
+    LEFT_KNEE_IN, RIGHT_KNEE_IN,
+
+    /** The hips hanging below the line from the shoulders to the knees, for a body face down; negative above it. */
+    SAG,
+
+    /** The trunk bent toward the camera, from how much shorter than standing it looks. Needs [LegLengths]. */
+    TRUNK_FOLD,
+
+    /** The neck sunk between raised shoulders or the head dropped, read the same way: 0° long. Needs [LegLengths]. */
+    NECK,
+
     /** Side lean of the trunk from vertical. Negative leans to the screen's left, positive to its right. */
     TRUNK,
 
@@ -59,9 +75,13 @@ internal enum class BodyAngle {
     }
 
     val screenLeft: Boolean? get() = when (this) {
-        LEFT_ELBOW, LEFT_SHOULDER, LEFT_KNEE, LEFT_KNEE_BEND, LEFT_THIGH_RAISE, LEFT_FINGERS, LEFT_FINGER_SPREAD, LEFT_WRIST -> true
-        RIGHT_ELBOW, RIGHT_SHOULDER, RIGHT_KNEE, RIGHT_KNEE_BEND, RIGHT_THIGH_RAISE, RIGHT_FINGERS, RIGHT_FINGER_SPREAD, RIGHT_WRIST -> false
-        TRUNK, SHOULDER_LINE -> null
+        LEFT_ELBOW, LEFT_SHOULDER, LEFT_KNEE, LEFT_KNEE_BEND, LEFT_THIGH_RAISE, LEFT_HIP, LEFT_KNEE_IN,
+        LEFT_FINGERS, LEFT_FINGER_SPREAD, LEFT_WRIST,
+        -> true
+        RIGHT_ELBOW, RIGHT_SHOULDER, RIGHT_KNEE, RIGHT_KNEE_BEND, RIGHT_THIGH_RAISE, RIGHT_HIP, RIGHT_KNEE_IN,
+        RIGHT_FINGERS, RIGHT_FINGER_SPREAD, RIGHT_WRIST,
+        -> false
+        TRUNK, SHOULDER_LINE, SAG, TRUNK_FOLD, NECK -> null
     }
 
     /** The same angle on the other side of the body. */
@@ -82,7 +102,11 @@ internal enum class BodyAngle {
         RIGHT_FINGER_SPREAD -> LEFT_FINGER_SPREAD
         LEFT_WRIST -> RIGHT_WRIST
         RIGHT_WRIST -> LEFT_WRIST
-        TRUNK, SHOULDER_LINE -> this
+        LEFT_HIP -> RIGHT_HIP
+        RIGHT_HIP -> LEFT_HIP
+        LEFT_KNEE_IN -> RIGHT_KNEE_IN
+        RIGHT_KNEE_IN -> LEFT_KNEE_IN
+        TRUNK, SHOULDER_LINE, SAG, TRUNK_FOLD, NECK -> this
     }
 
     /** Angle in degrees, or null when a needed body point, or a needed standing leg length, is unknown. */
@@ -97,6 +121,13 @@ internal enum class BodyAngle {
         RIGHT_KNEE_BEND -> kneeBend(pose.rightLeg, legs?.thigh(false, pose), legs?.shin(false, pose))
         LEFT_THIGH_RAISE -> thighRaise(pose.leftLeg, legs?.thigh(true, pose))
         RIGHT_THIGH_RAISE -> thighRaise(pose.rightLeg, legs?.thigh(false, pose))
+        LEFT_HIP -> pose.leftLeg?.let { jointAngle(pose.left.shoulder, it.hip, it.knee) }
+        RIGHT_HIP -> pose.rightLeg?.let { jointAngle(pose.right.shoulder, it.hip, it.knee) }
+        LEFT_KNEE_IN -> kneeIn(pose.leftLeg, inward = 1f)
+        RIGHT_KNEE_IN -> kneeIn(pose.rightLeg, inward = -1f)
+        SAG -> if (pose.measuredHip) sag(pose) else null
+        TRUNK_FOLD -> if (pose.measuredHip) shortened(pose.torsoHeight, legs?.trunk(pose)) else null
+        NECK -> shortened(pose.neck, legs?.neck(pose))
         TRUNK -> if (pose.measuredHip) trunkLean(pose.shoulderCenter, pose.hipCenter) else null
         SHOULDER_LINE -> lineTilt(pose.left.shoulder, pose.right.shoulder)
         LEFT_FINGERS -> fingerCurl(pose.left.fingers?.world)
@@ -115,10 +146,13 @@ internal enum class BodyAngle {
         RIGHT_SHOULDER -> pose.right.shoulder
         LEFT_KNEE, LEFT_KNEE_BEND -> pose.leftLeg?.knee
         RIGHT_KNEE, RIGHT_KNEE_BEND -> pose.rightLeg?.knee
-        LEFT_THIGH_RAISE -> pose.leftLeg?.hip
-        RIGHT_THIGH_RAISE -> pose.rightLeg?.hip
-        TRUNK -> Point((pose.shoulderCenter.x + pose.hipCenter.x) / 2f, (pose.shoulderCenter.y + pose.hipCenter.y) / 2f)
-        SHOULDER_LINE -> pose.shoulderCenter
+        LEFT_KNEE_IN -> pose.leftLeg?.knee
+        RIGHT_KNEE_IN -> pose.rightLeg?.knee
+        LEFT_THIGH_RAISE, LEFT_HIP -> pose.leftLeg?.hip
+        RIGHT_THIGH_RAISE, RIGHT_HIP -> pose.rightLeg?.hip
+        TRUNK, TRUNK_FOLD -> Point((pose.shoulderCenter.x + pose.hipCenter.x) / 2f, (pose.shoulderCenter.y + pose.hipCenter.y) / 2f)
+        SHOULDER_LINE, NECK -> pose.shoulderCenter
+        SAG -> pose.hipCenter
         LEFT_FINGERS, LEFT_FINGER_SPREAD -> pose.left.fingers?.points?.getOrNull(HandLandmarks.MIDDLE_MCP)
         RIGHT_FINGERS, RIGHT_FINGER_SPREAD -> pose.right.fingers?.points?.getOrNull(HandLandmarks.MIDDLE_MCP)
         LEFT_WRIST -> pose.left.fingers?.points?.getOrNull(HandLandmarks.WRIST)
@@ -131,20 +165,26 @@ internal enum class BodyAngle {
         RIGHT_ELBOW -> pair(pose.right.shoulder, pose.right.hand)
         LEFT_SHOULDER -> pair(pose.leftLeg?.hip ?: pose.hipCenter, pose.left.elbow)
         RIGHT_SHOULDER -> pair(pose.rightLeg?.hip ?: pose.hipCenter, pose.right.elbow)
-        LEFT_KNEE, LEFT_KNEE_BEND -> pose.leftLeg?.let { pair(it.hip, it.ankle) }
-        RIGHT_KNEE, RIGHT_KNEE_BEND -> pose.rightLeg?.let { pair(it.hip, it.ankle) }
+        LEFT_HIP -> pose.leftLeg?.let { pair(pose.left.shoulder, it.knee) }
+        RIGHT_HIP -> pose.rightLeg?.let { pair(pose.right.shoulder, it.knee) }
+        LEFT_KNEE, LEFT_KNEE_BEND, LEFT_KNEE_IN -> pose.leftLeg?.let { pair(it.hip, it.ankle) }
+        RIGHT_KNEE, RIGHT_KNEE_BEND, RIGHT_KNEE_IN -> pose.rightLeg?.let { pair(it.hip, it.ankle) }
         LEFT_THIGH_RAISE -> pose.leftLeg?.let { pair(Point(it.hip.x, it.hip.y + pose.torsoHeight), it.knee) }
         RIGHT_THIGH_RAISE -> pose.rightLeg?.let { pair(Point(it.hip.x, it.hip.y + pose.torsoHeight), it.knee) }
         LEFT_WRIST -> pair(pose.left.elbow, pose.left.fingers?.points?.getOrNull(HandLandmarks.MIDDLE_MCP))
         RIGHT_WRIST -> pair(pose.right.elbow, pose.right.fingers?.points?.getOrNull(HandLandmarks.MIDDLE_MCP))
-        TRUNK, SHOULDER_LINE, LEFT_FINGERS, RIGHT_FINGERS, LEFT_FINGER_SPREAD, RIGHT_FINGER_SPREAD -> null
+        TRUNK, SHOULDER_LINE, SAG, TRUNK_FOLD, NECK, LEFT_FINGERS, RIGHT_FINGERS, LEFT_FINGER_SPREAD, RIGHT_FINGER_SPREAD -> null
     }
 
     /**
      * The same angle on the demo figure, so tests can check that the figure shows what we ask for. The figure is
      * drawn flat, so knee-bend and thigh-raise read its limbs as foreshortened against [legs].
      */
-    fun measure(guide: PoseGuide, legs: LegLengths? = null): Float? = measure(guide.asMotionPose(), legs)
+    fun measure(guide: PoseGuide, legs: LegLengths? = null): Float? = when (this) {
+        TRUNK_FOLD -> guide.torsoPitch
+        NECK -> 0f
+        else -> measure(guide.asMotionPose(), legs)
+    }
 
     companion object {
         private fun pair(a: Point?, b: Point?): Pair<Point, Point>? = if (a != null && b != null) a to b else null
@@ -185,6 +225,37 @@ internal enum class BodyAngle {
             val dx = knee.x - hip.x
             val dy = knee.y - hip.y
             return between(0f, 1f, 0f, dx, dy, depth(thigh, hypot(dx, dy)))
+        }
+
+        /** [inward] is the way toward the body's middle in the picture, +1 or -1. */
+        fun kneeIn(leg: Leg?, inward: Float): Float? {
+            val hip = leg?.hip ?: return null
+            val knee = leg.knee ?: return null
+            val ankle = leg.ankle ?: return null
+            val shin = knee.distanceTo(ankle)
+            // A knee raised past the hip, or a foot off the floor, has no line to stay on.
+            if (shin < 1e-3f || ankle.y - hip.y < shin * 0.5f) return null
+            val along = ((knee.y - hip.y) / (ankle.y - hip.y)).coerceIn(0f, 1f)
+            val line = hip.x + (ankle.x - hip.x) * along
+            return Math.toDegrees(atan2((knee.x - line) * inward, shin).toDouble()).toFloat()
+        }
+
+        /** Read to the further knee, as near and far legs look alike from the side. Null while the trunk is not lying. */
+        private fun sag(pose: MotionPose): Float? {
+            val shoulders = pose.shoulderCenter
+            val hips = pose.hipCenter
+            val knee = listOfNotNull(pose.leftLeg?.knee, pose.rightLeg?.knee).maxByOrNull { it.distanceTo(shoulders) } ?: return null
+            val along = hips.x - shoulders.x
+            val whole = knee.x - shoulders.x
+            if (abs(along) < abs(hips.y - shoulders.y) || along * (whole - along) <= 0f) return null
+            val line = shoulders.y + (knee.y - shoulders.y) * along / whole
+            return Math.toDegrees(atan2(hips.y - line, abs(along)).toDouble()).toFloat()
+        }
+
+        /** The angle by which a segment [full] long must point at the camera to look only [seen] long. */
+        fun shortened(seen: Float?, full: Float?): Float? {
+            if (seen == null || full == null || full < 1e-3f) return null
+            return Math.toDegrees(acos((seen / full).coerceIn(0f, 1f)).toDouble()).toFloat()
         }
 
         fun trunkLean(shoulderCenter: Point, hipCenter: Point): Float? {
@@ -267,6 +338,10 @@ internal val MotionPose.facesCamera: Boolean get() = left.shoulder.distanceTo(ri
 internal interface LegLengths {
     fun thigh(screenLeft: Boolean, pose: MotionPose): Float?
     fun shin(screenLeft: Boolean, pose: MotionPose): Float?
+
+    /** The upright trunk, and the long neck from the shoulders up to the ears. */
+    fun trunk(pose: MotionPose): Float? = null
+    fun neck(pose: MotionPose): Float? = null
 }
 
 /** Fixed lengths, for the demo figures. */
@@ -283,7 +358,17 @@ internal class FixedLegLengths(private val thigh: Float, private val shin: Float
 internal class LegCalibration : LegLengths {
     private val ratios = FloatArray(4) // left thigh, left shin, right thigh, right shin
 
-    fun reset() = ratios.fill(0f)
+    /** Upright trunk and long neck, over the shoulder width. */
+    private var trunk = 0f
+    private var neck = 0f
+    private var uprightMs = 0L
+
+    fun reset() {
+        ratios.fill(0f)
+        trunk = 0f
+        neck = 0f
+        uprightMs = 0L
+    }
 
     val ready: Boolean get() = ratios.all { it > 0f }
 
@@ -299,7 +384,29 @@ internal class LegCalibration : LegLengths {
         }
         pose.leftLeg?.let { learn(0, it.hip, it.knee); learn(1, it.knee, it.ankle) }
         pose.rightLeg?.let { learn(2, it.hip, it.knee); learn(3, it.knee, it.ankle) }
+        if (standsUpright(pose)) {
+            uprightMs += dtMs
+            if (pose.measuredHip) trunk = follow(trunk, pose.torsoHeight / width, dtMs)
+            pose.neck?.let { neck = follow(neck, it / width, dtMs) }
+        }
     }
+
+    /** Raised arms pull the shoulders in and up, so nothing is learned from them. */
+    private fun standsUpright(pose: MotionPose): Boolean {
+        fun straight(angle: BodyAngle) = angle.measure(pose).let { it != null && it >= STRAIGHT_LEG }
+        fun low(angle: BodyAngle) = angle.measure(pose).let { it != null && it <= LOW_ARM }
+        return straight(BodyAngle.LEFT_KNEE) && straight(BodyAngle.RIGHT_KNEE) && low(BodyAngle.LEFT_SHOULDER) && low(BodyAngle.RIGHT_SHOULDER)
+    }
+
+    /** Follows a taller reading soon and a shorter one slowly, so that slumping for a moment is not taken for the person's height. */
+    private fun follow(from: Float, to: Float, dtMs: Long): Float =
+        if (from == 0f) to else from + (to - from) * (1f - exp(-dtMs / if (to > from) TALLER_MS else SHORTER_MS))
+
+    override fun trunk(pose: MotionPose): Float? = upright(trunk, pose)
+    override fun neck(pose: MotionPose): Float? = upright(neck, pose)
+
+    private fun upright(ratio: Float, pose: MotionPose): Float? =
+        if (ratio <= 0f || uprightMs < LEARN_MS || !pose.facesCamera) null else shoulderWidth(pose)?.let { it * ratio }
 
     override fun thigh(screenLeft: Boolean, pose: MotionPose): Float? = length(if (screenLeft) 0 else 2, pose)
     override fun shin(screenLeft: Boolean, pose: MotionPose): Float? = length(if (screenLeft) 1 else 3, pose)
@@ -315,6 +422,14 @@ internal class LegCalibration : LegLengths {
     private companion object {
         /** Share of the learned lengths forgotten per second, so the standing length follows the latest stance. */
         const val FORGET_PER_SECOND = 0.01f
+
+        const val STRAIGHT_LEG = 160f
+        const val LOW_ARM = 70f
+        const val TALLER_MS = 1_500f
+        const val SHORTER_MS = 20_000f
+
+        /** Standing seen for this long before the trunk and neck are judged by it. */
+        const val LEARN_MS = 1_500L
     }
 }
 
@@ -355,6 +470,12 @@ internal data class AngleTarget(
     val toleranceScale: Float = 1f,
     /** Only judged while the body faces the camera: seen from the side, a squat's natural forward lean looks like a side bend. */
     val facingOnly: Boolean = false,
+    /** What the coach calls missing this one, where the joint alone does not say it, as with sagging hips. */
+    val say: String? = null,
+    /** Seen from the side, where the camera cannot say which of the two it is looking at. */
+    val eitherSide: Boolean = false,
+    /** Only drawn on the body when it is off, so that watching every joint does not cover the person in numbers. */
+    val quiet: Boolean = false,
 )
 
 internal enum class AngleVerdict { OK, TOO_SMALL, TOO_LARGE }
@@ -391,6 +512,10 @@ internal data class FormCheckResult(
                 else -> tr("Lift your ${side.en} knee higher", "زانوی ${side.fa} را بالاتر بیاورید")
             }
             BodyAngle.TRUNK -> trunkAction(mirrored)
+            BodyAngle.LEFT_HIP, BodyAngle.RIGHT_HIP, BodyAngle.SAG -> hipAction()
+            BodyAngle.LEFT_KNEE_IN, BodyAngle.RIGHT_KNEE_IN -> tr("Push your ${side.en} knee out", "زانوی ${side.fa} را به بیرون بدهید")
+            BodyAngle.TRUNK_FOLD -> tr("Lift your chest", "سینه را بالا بیاورید")
+            BodyAngle.NECK -> tr("Shoulders down, head up", "شانه‌ها پایین، سر بالا")
             BodyAngle.SHOULDER_LINE -> tr("Level your shoulders", "شانه‌ها را هم‌سطح کنید")
             BodyAngle.LEFT_FINGERS, BodyAngle.RIGHT_FINGERS -> when (verdict) {
                 AngleVerdict.TOO_LARGE -> tr("Straighten your ${side.en} fingers", "انگشت‌های دست ${side.fa} را صاف کنید")
@@ -409,6 +534,13 @@ internal data class FormCheckResult(
             "$action · ${degrees(measured)} (aim ${degrees(target.target)})",
             "$action · ${degrees(measured)} (هدف ${degrees(target.target)})",
         )
+    }
+
+    private fun hipAction() = when (target.say) {
+        FormFault.HIPS_UP -> tr("Lift your hips higher", "باسن را بالاتر بیاورید")
+        FormFault.CHEST_UP -> tr("Lift your chest higher", "سینه را بالاتر بیاورید")
+        FormFault.CURL_UP -> tr("Lift your shoulders higher", "شانه‌ها را بالاتر بیاورید")
+        else -> tr("Keep your body in one line", "بدن را در یک خط نگه دارید")
     }
 
     private fun trunkAction(mirrored: Boolean): String {
@@ -503,7 +635,13 @@ internal enum class RepMoment {
  * A form check for a repeated movement. [side] is 0 for every rep, or -1 / +1 for the screen-left or screen-right
  * rep of an alternating movement (left punch, right knee lift).
  */
-internal data class RepCheck(val target: AngleTarget, val moment: RepMoment = RepMoment.PEAK, val side: Int = 0)
+internal data class RepCheck(
+    val target: AngleTarget,
+    val moment: RepMoment = RepMoment.PEAK,
+    val side: Int = 0,
+    /** Reached on the way to the counted position, such as standing up fully between squats, so it may already belong to the next rep. */
+    val before: Boolean = false,
+)
 
 /**
  * Follows one person's angles through each rep. Reps are counted as a movement crosses a threshold, often before
@@ -512,43 +650,77 @@ internal data class RepCheck(val target: AngleTarget, val moment: RepMoment = Re
  */
 internal class RepFormTracker {
     private val kept = HashMap<RepCheck, FormCheckResult>()
+
+    /** What was already reached for the rep after a counted one that is still settling. */
+    private val ahead = HashMap<RepCheck, FormCheckResult>()
+    private val wrongMs = HashMap<RepCheck, Long>()
     private var checks: List<RepCheck> = emptyList()
     private var pendingSide: Int? = null
     private var settleLeftMs = 0L
+
+    /** A rep was judged as it was counted: its own peak is not taken for the next one's. */
+    private var spentMs = 0L
 
     /** This frame's angles, for drawing on the body. */
     var live: FormReport = FormReport.EMPTY
         private set
 
+    /** What must hold all through the rep and has been wrong for longer than a flicker, now. */
+    val wrongNow: FormReport
+        get() = FormReport(live.results.filter { r -> !r.ok && wrongMs.any { (check, ms) -> check.target == r.target && ms >= FLICKER_MS } })
+
+    val pending: Boolean get() = pendingSide != null
+
     fun reset() {
         kept.clear()
+        ahead.clear()
+        wrongMs.clear()
         pendingSide = null
+        spentMs = 0L
         live = FormReport.EMPTY
     }
 
     /** Adds one frame; returns the judged rep when a counted rep has finished settling. */
     fun observe(checks: List<RepCheck>, pose: MotionPose?, toleranceDegrees: Float, legs: LegLengths?, dtMs: Long): FormReport? {
         this.checks = checks
+        spentMs = (spentMs - dtMs).coerceAtLeast(0L)
         if (pose == null) {
             live = FormReport.EMPTY
+            wrongMs.clear()
         } else {
             val results = ArrayList<FormCheckResult>(checks.size)
             for (check in checks) {
-                val result = FormChecker.evaluate(check.target, pose, toleranceDegrees, legs) ?: continue
-                results += result
-                val previous = kept[check]
-                val better = when {
-                    previous == null -> true
-                    check.moment == RepMoment.PEAK -> result.excess < previous.excess
-                    else -> result.excess > previous.excess
+                val result = FormChecker.evaluate(check.target, pose, toleranceDegrees, legs)
+                if (result == null) {
+                    wrongMs.remove(check)
+                    continue
                 }
-                if (better) kept[check] = result
+                results += result
+                if (check.moment == RepMoment.THROUGHOUT) {
+                    val ms = if (result.ok) 0L else (wrongMs[check] ?: 0L) + dtMs
+                    wrongMs[check] = ms
+                    // One bad reading of the camera is not a mistake.
+                    if (result.ok || ms >= FLICKER_MS) keep(kept, check, result)
+                } else {
+                    if (check.before || spentMs == 0L) keep(kept, check, result)
+                    if (check.before && pendingSide != null) keep(ahead, check, result)
+                }
             }
-            live = FormReport(results)
+            live = FormReport(results.distinct())
         }
         if (pendingSide == null) return null
         settleLeftMs -= dtMs
         return if (settleLeftMs <= 0L) judge() else null
+    }
+
+    private fun keep(into: HashMap<RepCheck, FormCheckResult>, check: RepCheck, result: FormCheckResult) {
+        val previous = into[check]
+        val better = when {
+            previous == null -> true
+            check.moment == RepMoment.PEAK -> result.excess < previous.excess
+            else -> result.excess > previous.excess
+        }
+        if (better) into[check] = result
     }
 
     /** A rep was counted on [side]; returns the previous rep if it had not been judged yet. */
@@ -559,6 +731,22 @@ internal class RepFormTracker {
         return earlier
     }
 
+    /** The counted rep if everything about it is already right, so that it need not wait to be judged. */
+    fun rightAlready(): FormReport? {
+        val side = pendingSide ?: return null
+        val asked = checks.filter { it.side == 0 || it.side == side }
+        if (asked.isEmpty() || asked.any { kept[it]?.ok != true }) return null
+        val left = settleLeftMs
+        return judge().also { spentMs = left }
+    }
+
+    /** The best of a rep that never counted, for what kept it from counting. */
+    fun attempt(): FormReport {
+        val report = FormReport(checks.mapNotNull { kept[it] })
+        kept.clear()
+        return report
+    }
+
     /** Judges a counted rep that is still settling, at the end of the exercise. */
     fun finish(): FormReport? = if (pendingSide != null) judge() else null
 
@@ -566,8 +754,15 @@ internal class RepFormTracker {
         val side = pendingSide ?: 0
         val report = FormReport(checks.filter { it.side == 0 || it.side == side }.mapNotNull { kept[it] })
         kept.clear()
+        kept.putAll(ahead)
+        ahead.clear()
         pendingSide = null
         return report
+    }
+
+    private companion object {
+        /** A wrong angle must last this long before it counts against a rep. */
+        const val FLICKER_MS = 250L
     }
 }
 
@@ -580,8 +775,8 @@ internal object CommonTargets {
         AngleTarget(BodyAngle.RIGHT_KNEE, STRAIGHT, AngleRule.AT_LEAST),
     )
     val straightElbows = listOf(
-        AngleTarget(BodyAngle.LEFT_ELBOW, STRAIGHT, AngleRule.AT_LEAST, toleranceScale = 1.3f),
-        AngleTarget(BodyAngle.RIGHT_ELBOW, STRAIGHT, AngleRule.AT_LEAST, toleranceScale = 1.3f),
+        AngleTarget(BodyAngle.LEFT_ELBOW, STRAIGHT, AngleRule.AT_LEAST, toleranceScale = 1.6f),
+        AngleTarget(BodyAngle.RIGHT_ELBOW, STRAIGHT, AngleRule.AT_LEAST, toleranceScale = 1.6f),
     )
     val armsOverhead = listOf(
         AngleTarget(BodyAngle.LEFT_SHOULDER, 170f, AngleRule.AT_LEAST),
@@ -652,9 +847,9 @@ internal fun LimbMatchStatus.with(report: FormReport?): LimbMatchStatus {
                 status.copy(leftArm = false)
             BodyAngle.RIGHT_ELBOW, BodyAngle.RIGHT_SHOULDER, BodyAngle.RIGHT_FINGERS, BodyAngle.RIGHT_FINGER_SPREAD, BodyAngle.RIGHT_WRIST ->
                 status.copy(rightArm = false)
-            BodyAngle.LEFT_KNEE, BodyAngle.LEFT_KNEE_BEND, BodyAngle.LEFT_THIGH_RAISE -> status.copy(leftLeg = false)
-            BodyAngle.RIGHT_KNEE, BodyAngle.RIGHT_KNEE_BEND, BodyAngle.RIGHT_THIGH_RAISE -> status.copy(rightLeg = false)
-            BodyAngle.TRUNK, BodyAngle.SHOULDER_LINE -> status.copy(torso = false)
+            BodyAngle.LEFT_KNEE, BodyAngle.LEFT_KNEE_BEND, BodyAngle.LEFT_THIGH_RAISE, BodyAngle.LEFT_KNEE_IN -> status.copy(leftLeg = false)
+            BodyAngle.RIGHT_KNEE, BodyAngle.RIGHT_KNEE_BEND, BodyAngle.RIGHT_THIGH_RAISE, BodyAngle.RIGHT_KNEE_IN -> status.copy(rightLeg = false)
+            BodyAngle.TRUNK, BodyAngle.SHOULDER_LINE, BodyAngle.TRUNK_FOLD, BodyAngle.NECK, BodyAngle.SAG, BodyAngle.LEFT_HIP, BodyAngle.RIGHT_HIP -> status.copy(torso = false)
         }
     }
     return status

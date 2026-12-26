@@ -14,7 +14,7 @@ import kotlin.math.hypot
 /**
  * Draws the checked joint angles on the user's body: an arc at each knee, elbow or shoulder with its angle in a
  * label, green inside tolerance and amber outside. Trunk and shoulder-level readouts appear when they are off, or
- * always when the pose asks for a lean.
+ * always when the pose asks for a lean. The limbs of a mistake are drawn in red whether or not the angles are shown.
  */
 internal class AngleOverlay {
     private val arc = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -27,15 +27,42 @@ internal class AngleOverlay {
         strokeWidth = 3f
         pathEffect = DashPathEffect(floatArrayOf(12f, 10f), 0f)
     }
+    private val limb = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        color = Studio.ALERT
+    }
     private val oval = RectF()
 
-    fun draw(canvas: Canvas, pose: MotionPose, report: FormReport, neutral: Set<AngleTarget> = emptySet()) {
+    fun draw(canvas: Canvas, pose: MotionPose, readout: AngleReadout, showAngles: Boolean) {
+        for (result in readout.wrong) drawMistake(canvas, pose, result.target.angle)
+        if (showAngles) drawAngles(canvas, pose, readout.report, readout.neutral)
+    }
+
+    /** The two body segments that meet in the wrong joint, or the trunk, wide enough to see from across the room. */
+    private fun drawMistake(canvas: Canvas, pose: MotionPose, angle: BodyAngle) {
+        if (angle.handAngle) return
+        limb.strokeWidth = (pose.torsoHeight * MISTAKE_WIDTH).coerceIn(8f, 26f)
+        val joint = angle.anchor(pose) ?: return
+        val ends = angle.arms(pose)
+        when {
+            ends != null -> {
+                canvas.drawLine(joint.x, joint.y, ends.first.x, ends.first.y, limb)
+                canvas.drawLine(joint.x, joint.y, ends.second.x, ends.second.y, limb)
+            }
+            angle == BodyAngle.SHOULDER_LINE || angle == BodyAngle.NECK ->
+                canvas.drawLine(pose.left.shoulder.x, pose.left.shoulder.y, pose.right.shoulder.x, pose.right.shoulder.y, limb)
+            else -> canvas.drawLine(pose.hipCenter.x, pose.hipCenter.y, pose.shoulderCenter.x, pose.shoulderCenter.y, limb)
+        }
+    }
+
+    private fun drawAngles(canvas: Canvas, pose: MotionPose, report: FormReport, neutral: Set<AngleTarget>) {
         fun colorOf(result: FormCheckResult) = when {
             result.target in neutral -> Studio.TEXT
             result.ok -> Studio.GOOD
             else -> Studio.WARN
         }
-        val (hand, body) = report.results.partition { it.target.angle.handAngle }
+        val (hand, body) = report.results.filterNot { it.target.quiet && (it.ok || it.target in neutral) }.partition { it.target.angle.handAngle }
         for ((screenLeft, results) in hand.groupBy { it.target.angle.screenLeft == true }) {
             drawHand(canvas, pose, if (screenLeft) pose.left else pose.right, results, ::colorOf)
         }
@@ -44,6 +71,8 @@ internal class AngleOverlay {
             when (result.target.angle) {
                 BodyAngle.TRUNK -> if (!result.ok || result.target.target != 0f) drawTrunk(canvas, pose, result, color)
                 BodyAngle.SHOULDER_LINE -> if (!result.ok) drawShoulderLine(canvas, pose, result, color)
+                // Red limbs and the coach's words tell these better than their number.
+                BodyAngle.TRUNK_FOLD, BodyAngle.NECK, BodyAngle.LEFT_KNEE_IN, BodyAngle.RIGHT_KNEE_IN -> Unit
                 else -> drawJoint(canvas, pose, result, color)
             }
         }
@@ -160,6 +189,9 @@ internal class AngleOverlay {
     private companion object {
         const val LABEL_BACKGROUND = 0xE00B0D10.toInt()
         const val LABEL_SIZE = 30f
+
+        /** Of the trunk's length. */
+        const val MISTAKE_WIDTH = 0.08f
 
         /** Space between the hand and its readouts, and between stacked readouts. */
         const val HAND_GAP = 40f

@@ -36,8 +36,6 @@ internal sealed interface CircuitEvent {
     data object SESSION_COMPLETE : CircuitEvent
 }
 
-private fun SessionFormCoach.startMove(move: CircuitMove) = startExercise(move.form, move.moveMs + move.holdMs)
-
 /** Runs a circuit session's clock and scoring for every person in view: rests, moves, reps and timed work. */
 internal class CircuitLogic(
     private val schedule: List<CircuitStep>,
@@ -55,6 +53,10 @@ internal class CircuitLogic(
     var elapsedMs = 0L
         private set
 
+    /** While a mistake is being put right the move goes on but its clock stands still, so no time to do it right is lost. */
+    var clockWaits = false
+    private var waitedMs = 0L
+
     private val size = playerCount.coerceAtLeast(1)
     val totalReps = IntArray(size)
     val stepReps = IntArray(size)
@@ -65,7 +67,7 @@ internal class CircuitLogic(
     private val activeMsBefore = LongArray(size)
     private val log = StepLog(size)
 
-    private val detectors = Array(size) { CircuitDetector(schedule.first().move, form.squatDepth) }
+    private val detectors = Array(size) { CircuitDetector(schedule.first().move, form.squatDepth, form.mirrored) }
     val formCoach = SessionFormCoach(playerCount, form).apply { startMove(schedule.first().move) }
     val lastUpdates = arrayOfNulls<TrackUpdate>(size)
     private val events = mutableListOf<CircuitEvent>()
@@ -79,7 +81,8 @@ internal class CircuitLogic(
     val remainingSessionSeconds: Int
         get() = ceil(((totalDurationMs - elapsedMs).coerceAtLeast(0L)) / 1000.0).toInt()
 
-    private val stageDurationMs: Long get() = if (stage == CircuitStage.REST) currentStep.restMs else currentStep.workMs
+    private val stageDurationMs: Long get() = if (stage == CircuitStage.REST) currentStep.restMs else currentStep.workMs + waitedMs
+    val stageLeftMs: Long get() = stageDurationMs - stageElapsedMs
 
     val stageSecondsLeft: Int
         get() = ceil(((stageDurationMs - stageElapsedMs).coerceAtLeast(0L)) / 1000.0).toInt()
@@ -110,6 +113,7 @@ internal class CircuitLogic(
         log.entries(slot, currentStep.move.moveKey, stageElapsedMs, if (stage == CircuitStage.WORK) result(slot) else null)
 
     private fun startStep() {
+        waitedMs = 0L
         stepReps.fill(0)
         activeMs.copyInto(activeMsBefore)
         detectors.forEach { it.reset(currentStep.move) }
@@ -124,9 +128,9 @@ internal class CircuitLogic(
         while (remainingDt > 0L && stage != CircuitStage.COMPLETE) {
             val chunk = remainingDt.coerceAtMost((stageDurationMs - stageElapsedMs).coerceAtLeast(1L))
             remainingDt -= chunk
-            elapsedMs += chunk
             stageElapsedMs += chunk
             val working = stage == CircuitStage.WORK
+            if (working && clockWaits) waitedMs += chunk else elapsedMs += chunk
 
             for (slot in totalReps.indices) {
                 val raw = detectors[slot].update(chunk, poses[slot], tolerance)
@@ -145,7 +149,7 @@ internal class CircuitLogic(
             }
 
             if (stageElapsedMs < stageDurationMs) continue
-            if (working) log.finish(currentStep.move.moveKey, currentStep.workMs, ::result)
+            if (working) log.finish(currentStep.move.moveKey, currentStep.workMs + waitedMs, ::result)
             if (stage == CircuitStage.REST) {
                 stage = CircuitStage.WORK
                 stageElapsedMs = 0L
@@ -308,6 +312,7 @@ internal class CircuitGame(
 
         voice.configure(settings)
         if (!voice.countIn(dtMs, poses.isNotEmpty())) return
+        logic.clockWaits = voice.holdsClock
         logic.advance(dtMs, poses)
         if (!logic.isComplete) voice.frame(dtMs, voiceFrame(poses))
 
@@ -355,7 +360,7 @@ internal class CircuitGame(
             step = step.index,
             working = working,
             stageMs = logic.stageElapsedMs,
-            leftMs = (if (working) step.workMs else step.restMs) - logic.stageElapsedMs,
+            leftMs = logic.stageLeftMs,
             inhaling = if (breathes) computeBreathState(logic.stageElapsedMs, breathMs).inhaling else null,
             people = participants.filter { it in poses }.map {
                 logic.formCoach.personForm(it, logic.lastUpdates[it], logic.stepReps[it], holds, ownMistake = holds && step.move.onFloor)
@@ -504,10 +509,10 @@ internal class CircuitGame(
     }
 
     override fun drawForeground(canvas: Canvas) {
-        if (!showJointAngles || !hasStarted || logic.isComplete || logic.stage != CircuitStage.WORK || galleryPage != null) return
+        if (!hasStarted || logic.isComplete || logic.stage != CircuitStage.WORK || galleryPage != null) return
         for ((slot, pose) in lastPoses) {
             val readout = logic.formCoach.readout(slot) ?: continue
-            angles.draw(canvas, pose, readout.report, readout.neutral)
+            angles.draw(canvas, pose, readout, showJointAngles)
         }
     }
 

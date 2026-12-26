@@ -292,10 +292,20 @@ internal data class FormCheckConfig(
     val mirrored: Boolean,
     /** How far down a squat must go to count, as a share of standing height. */
     val squatDepth: Float = AppSettings().squatDepthPercent / 100f,
+    /** Only correct reps count. */
+    val strict: Boolean = AppSettings().strictCoach,
+    /** Standing still for this long in a move, or moving this long without a rep that counts, is worth a word. */
+    val idleMs: Long = AppSettings().coachIdleSeconds * 1000L,
+    val missedRepMs: Long = AppSettings().coachMissedRepSeconds * 1000L,
+    /** A rep done in less than this share of the demonstration's time is rushed; 0 never minds. */
+    val fastestRep: Float = AppSettings().fastestRepPercent / 100f,
 ) {
     companion object {
         fun from(settings: AppSettings) =
-            FormCheckConfig(settings.formAngleToleranceDegrees, settings.mirrorView, settings.squatDepthPercent / 100f)
+            FormCheckConfig(
+                settings.formAngleToleranceDegrees, settings.mirrorView, settings.squatDepthPercent / 100f, settings.strictCoach,
+                settings.coachIdleSeconds * 1000L, settings.coachMissedRepSeconds * 1000L, settings.fastestRepPercent / 100f,
+            )
     }
 }
 
@@ -315,7 +325,7 @@ internal object YogaFormCoach {
             )
         }
         val status = pose.guide.evaluateLimbs(motion, tolerance)
-        val report = FormChecker.evaluate(YogaFormTargets.forPose(pose), motion, form.angleToleranceDegrees)
+        val report = FormChecker.evaluate(MoveForms.of(pose), motion, form.angleToleranceDegrees)
         val aligned = status.allMatched && report.allOk
         val worst = report.worst
         val cue = when {
@@ -334,6 +344,17 @@ internal object YogaFormCoach {
         val alignment = report.score?.let { (status.ratio + it) / 2f } ?: status.ratio
         return YogaFormFeedback(status, alignment, aligned, cue, report)
     }
+}
+
+/** What the coach may mention about a yoga pose: its joints once the person is about in it, and before that, to look at the figure. */
+internal fun personForm(slot: Int, feedback: YogaFormFeedback?, pose: MotionPose?): PersonForm {
+    val aligned = feedback?.aligned == true
+    val lost = !aligned && (feedback?.status?.matchedCount ?: 0) < 3
+    val unexplained = !aligned && feedback?.form?.allOk != false
+    return PersonForm(
+        slot, feedback?.form.takeUnless { lost }, held = true, good = aligned,
+        extra = SpokenFault(FormFault.WATCH_ME).takeIf { lost || unexplained }, x = pose?.hipCenter?.x,
+    )
 }
 
 internal data class ScheduledYogaStep(

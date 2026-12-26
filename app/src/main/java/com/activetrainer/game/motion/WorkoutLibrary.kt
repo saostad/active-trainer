@@ -322,7 +322,9 @@ internal class ExerciseRepDetector(
                     return TrackUpdate(false, false, tr("Keep both hands visible", "هر دو دست را داخل کادر نگه دار"))
                 }
                 val avgLift = (leftLift + rightLift) / 2f
-                if (avgLift <= -0.05f) {
+                // Fists at the shoulders start a press as well as hanging arms start a reach.
+                val from = with(exercise.guideA) { (leftArm.start.y - leftArm.end.y + rightArm.start.y - rightArm.end.y) / 2f }
+                if (avgLift <= maxOf(-0.05f, from + START_BAND)) {
                     primed = true
                     cue = tr("Now reach both arms up!", "حالا هر دو دست را بالا بکش!")
                 } else if (primed && avgLift >= 0.35f && cooldownMs == 0L) {
@@ -472,6 +474,9 @@ internal class ExerciseRepDetector(
 
     private companion object {
         const val REP_COOLDOWN_MS = 200L
+
+        /** How much higher than in the demonstration, in trunk lengths, the hands may start. */
+        const val START_BAND = 0.1f
     }
 }
 

@@ -45,7 +45,7 @@ class LanguageDefaultTest {
 }
 
 /** Preferences in memory; like the real ones, they refuse to read a value as another type. */
-private class FakePreferences : SharedPreferences {
+internal class FakePreferences : SharedPreferences {
     private val values = HashMap<String, Any?>()
 
     override fun getAll(): Map<String, *> = values.toMap()

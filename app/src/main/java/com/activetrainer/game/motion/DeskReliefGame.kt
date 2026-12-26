@@ -40,7 +40,7 @@ internal sealed interface DeskReliefEvent {
 }
 
 private fun SessionFormCoach.startExercise(exercise: DeskExercise) =
-    startExercise(DeskForms.forExercise(exercise), exercise.tempoMs)
+    startExercise(MoveForms.of(exercise), exercise.tempoMs)
 
 internal class DeskReliefLogic(
     schedule: List<ScheduledDeskStep>,
@@ -60,6 +60,13 @@ internal class DeskReliefLogic(
     private var totalDurationMs = schedule.sumOf { it.totalMs }
     var elapsedMs = 0L
         private set
+
+    /** While a mistake is being put right the move goes on but its clock stands still, so no time to do it right is lost. */
+    var clockWaits = false
+    private var waitedMs = 0L
+
+    private val stageDurationMs: Long get() = if (stage == DeskReliefStage.REST) currentStep.restMs else currentStep.workMs + waitedMs
+    val stageLeftMs: Long get() = stageDurationMs - stageElapsedMs
 
     val totalReps = IntArray(playerCount.coerceAtLeast(1))
     val stepReps = IntArray(playerCount.coerceAtLeast(1))
@@ -84,16 +91,10 @@ internal class DeskReliefLogic(
         get() = ceil(((totalDurationMs - elapsedMs).coerceAtLeast(0L)) / 1000.0).toInt()
 
     val stageSecondsLeft: Int
-        get() {
-            val dur = if (stage == DeskReliefStage.REST) currentStep.restMs else currentStep.workMs
-            return ceil(((dur - stageElapsedMs).coerceAtLeast(0L)) / 1000.0).toInt()
-        }
+        get() = ceil(stageLeftMs.coerceAtLeast(0L) / 1000.0).toInt()
 
     val stageProgress: Float
-        get() {
-            val dur = (if (stage == DeskReliefStage.REST) currentStep.restMs else currentStep.workMs).coerceAtLeast(1L)
-            return (stageElapsedMs.toFloat() / dur).coerceIn(0f, 1f)
-        }
+        get() = (stageElapsedMs.toFloat() / stageDurationMs.coerceAtLeast(1L)).coerceIn(0f, 1f)
 
     val sessionProgress: Float
         get() = if (totalDurationMs <= 0L) 1f else (elapsedMs.toFloat() / totalDurationMs).coerceIn(0f, 1f)
@@ -121,6 +122,7 @@ internal class DeskReliefLogic(
         stepIndex = targetStepIndex.coerceIn(0, schedule.lastIndex)
         stage = if (targetStage == DeskReliefStage.REST && currentStep.restMs <= 0L) DeskReliefStage.WORK else targetStage
         stageElapsedMs = 0L
+        waitedMs = 0L
         stepReps.fill(0)
         holdMsAccum.copyInto(holdMsBefore)
         detectors.forEach { it.reset(currentStep.exercise) }
@@ -134,11 +136,11 @@ internal class DeskReliefLogic(
 
         var remainingDt = dtMs
         while (remainingDt > 0L && stage != DeskReliefStage.COMPLETE) {
-            val stageDur = if (stage == DeskReliefStage.REST) currentStep.restMs else currentStep.workMs
+            val stageDur = stageDurationMs
             val chunk = if (stageDur <= 0L) 0L else remainingDt.coerceAtMost((stageDur - stageElapsedMs).coerceAtLeast(1L))
             remainingDt -= chunk
-            elapsedMs += chunk
             stageElapsedMs += chunk
+            if (stage == DeskReliefStage.WORK && clockWaits) waitedMs += chunk else elapsedMs += chunk
 
             for (slot in totalReps.indices) {
                 val raw = detectors[slot].update(chunk, poses[slot], tolerance, fingersTracked, angleTolerance)
@@ -164,8 +166,9 @@ internal class DeskReliefLogic(
                 detectors.forEach { it.reset(currentStep.exercise) }
                 formCoach.startExercise(currentStep.exercise)
                 events += DeskReliefEvent.ENTER_WORK
-            } else if (stage == DeskReliefStage.WORK && stageElapsedMs >= currentStep.workMs) {
-                log.finish(currentStep.exercise.moveKey, currentStep.workMs, ::result)
+            } else if (stage == DeskReliefStage.WORK && stageElapsedMs >= stageDurationMs) {
+                log.finish(currentStep.exercise.moveKey, stageDurationMs, ::result)
+                waitedMs = 0L
                 holdMsAccum.copyInto(holdMsBefore)
                 if (stepIndex + 1 >= schedule.size) {
                     stage = DeskReliefStage.COMPLETE
@@ -389,6 +392,7 @@ internal class DeskReliefGame(
         val running = hasStarted
         if (!voice.countIn(dtMs, poses.isNotEmpty(), waitLine)) return
         if (running) aside = (aside + dtMs / ASIDE_MS).coerceAtMost(1f)
+        logic.clockWaits = voice.holdsClock
         logic.advance(dtMs, poses)
         if (!logic.isComplete) {
             speakCoaching()
@@ -448,7 +452,7 @@ internal class DeskReliefGame(
             step = step.index,
             working = working,
             stageMs = logic.stageElapsedMs,
-            leftMs = (if (working) step.workMs else step.restMs) - logic.stageElapsedMs,
+            leftMs = logic.stageLeftMs,
             // The hand coach is still talking when an explanation ends, so only the end of the move itself counts down.
             clocked = !hand || working,
             inhaling = if (breathes) computeBreathState(logic.stageElapsedMs, breathMs).inhaling else null,
@@ -705,10 +709,10 @@ internal class DeskReliefGame(
     }
 
     override fun drawForeground(canvas: Canvas) {
-        if (hand || !showJointAngles || !hasStarted || logic.isComplete || logic.stage != DeskReliefStage.WORK) return
+        if (hand || !hasStarted || logic.isComplete || logic.stage != DeskReliefStage.WORK) return
         for ((slot, pose) in lastPoses) {
             val readout = logic.formCoach.readout(slot) ?: continue
-            angles.draw(canvas, pose, readout.report, readout.neutral)
+            angles.draw(canvas, pose, readout, showJointAngles)
         }
     }
 

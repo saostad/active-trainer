@@ -130,7 +130,7 @@ internal class YogaTrainerLogic(
                     val matched = fb.status?.matchedCount ?: 0
                     val rate = when {
                         fb.aligned -> 1.0f
-                        matched >= 4 -> 0.45f
+                        matched >= 4 -> if (form.strict) 0f else 0.45f
                         else -> -0.25f
                     }
                     holdProgressMs[slot] = (holdProgressMs[slot] + dtMs * rate).coerceIn(0f, masteryHoldMs.toFloat())
@@ -326,7 +326,7 @@ internal class YogaTrainerGame(
             leftMs = logic.stageLeftMs,
             clocked = false,
             inhaling = if (working) computeBreathState(logic.stageElapsedMs, breathMs).inhaling else null,
-            people = participants.filter { it in poses }.map { PersonForm(it, logic.lastFeedback[it]?.form, held = true, good = logic.lastFeedback[it]?.aligned == true) },
+            people = participants.filter { it in poses }.map { personForm(it, logic.lastFeedback[it], poses[it]) },
             seen = poses.isNotEmpty(),
         )
     }
@@ -436,10 +436,10 @@ internal class YogaTrainerGame(
     }
 
     override fun drawForeground(canvas: Canvas) {
-        if (!showJointAngles || !hasStarted || logic.isComplete || logic.stage == YogaTrainerStage.MASTERED) return
+        if (!hasStarted || logic.isComplete || logic.stage == YogaTrainerStage.MASTERED) return
         for ((slot, pose) in lastPoses) {
             val report = logic.lastFeedback.getOrNull(slot)?.form ?: continue
-            angles.draw(canvas, pose, report)
+            angles.draw(canvas, pose, AngleReadout(report, emptySet(), report.results.filterNot { it.ok }), showJointAngles)
         }
     }
 

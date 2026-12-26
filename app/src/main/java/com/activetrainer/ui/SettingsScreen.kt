@@ -450,6 +450,15 @@ fun SettingsScreen(repo: SettingsRepository, playStats: PlayStatsRepository, onB
 
                     item { Section(tr("Coach", "مربی")) }
                     item { SwitchRow(tr("Spoken corrections", "تذکر صوتی فرم"), s.spokenCorrections) { v -> update { it.copy(spokenCorrections = v) } } }
+                    item {
+                        SwitchRow(
+                            tr("Strict coach", "مربی سخت‌گیر"),
+                            s.strictCoach,
+                            tr("Only correct reps count, and the clock waits until you fix a mistake.",
+                                "فقط تکرار درست شمرده می‌شود و زمان می‌ایستد تا ایراد را اصلاح کنی."),
+                        ) { v -> update { it.copy(strictCoach = v) } }
+                    }
+                    if (s.strictCoach) SettingSpecs.strict.forEach { spec -> item(spec.key) { NumberRow(spec, s, update) } }
                     if (s.spokenCorrections) SettingSpecs.corrections.forEach { spec -> item(spec.key) { NumberRow(spec, s, update) } }
                     SettingSpecs.voiceCoach.forEach { spec -> item(spec.key) { NumberRow(spec, s, update) } }
                     item {

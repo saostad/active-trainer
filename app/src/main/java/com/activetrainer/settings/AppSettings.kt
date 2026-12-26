@@ -271,12 +271,21 @@ data class AppSettings(
     /** The coach says the most important mistake aloud. */
     val spokenCorrections: Boolean = true,
     /** The least time between two spoken corrections. */
-    val correctionGapSeconds: Int = 12,
-    /** How often one mistake may be mentioned within a move. */
-    val correctionRepeats: Int = 2,
+    val correctionGapSeconds: Int = 4,
+    /** How often one mistake may be mentioned within a move; 0 for as often as it is made. */
+    val correctionRepeats: Int = 0,
     /** Wrong reps in a row, or seconds wrong in a held move, before the coach speaks up. */
-    val correctionReps: Int = 2,
-    val correctionHoldSeconds: Float = 3f,
+    val correctionReps: Int = 1,
+    val correctionHoldSeconds: Float = 1.5f,
+    /** Only correct reps count, and a move's clock waits while a mistake it was told about is not put right. */
+    val strictCoach: Boolean = true,
+    /** The longest a move's clock waits, all told. */
+    val fixWaitSeconds: Int = 20,
+    /** Standing still, or moving without a rep that counts, for this long gets a word from the coach. */
+    val coachIdleSeconds: Int = 5,
+    val coachMissedRepSeconds: Int = 4,
+    /** A rep in less than this share of the demonstration's time is too fast; 0 allows any speed. */
+    val fastestRepPercent: Int = 45,
     /** Good reps in a row, or seconds of good form, that earn praise. */
     val praiseReps: Int = 3,
     val praiseHoldSeconds: Int = 6,
@@ -803,16 +812,30 @@ object SettingSpecs {
     val corrections = listOf(
         number("correctionGapSeconds", "Time between corrections", "The shortest pause between two spoken corrections.",
             "فاصله بین تذکرها", "کمترین فاصله بین دو تذکر صوتی.",
-            5f..60f, 1f, " s", { it.correctionGapSeconds.toFloat() }, { s, v -> s.copy(correctionGapSeconds = v.roundToInt()) }),
-        number("correctionRepeats", "Repeats of one correction", "How often the same mistake may be mentioned within one move.",
-            "تکرار یک تذکر", "یک ایراد در هر حرکت حداکثر چند بار گفته شود.",
-            1f..5f, 1f, "", { it.correctionRepeats.toFloat() }, { s, v -> s.copy(correctionRepeats = v.roundToInt()) }),
+            2f..60f, 1f, " s", { it.correctionGapSeconds.toFloat() }, { s, v -> s.copy(correctionGapSeconds = v.roundToInt()) }),
+        number("correctionRepeats", "Repeats of one correction", "How often the same mistake may be mentioned within one move. 0 mentions it every time.",
+            "تکرار یک تذکر", "یک ایراد در هر حرکت حداکثر چند بار گفته شود. با صفر، هر بار گفته می‌شود.",
+            0f..10f, 1f, "", { it.correctionRepeats.toFloat() }, { s, v -> s.copy(correctionRepeats = v.roundToInt()) }),
         number("correctionReps", "Wrong reps before a correction", "Wrong reps in a row before the coach speaks up.",
             "تکرار غلط تا تذکر", "بعد از چند تکرارِ غلطِ پشت سر هم تذکر داده شود.",
             1f..5f, 1f, "", { it.correctionReps.toFloat() }, { s, v -> s.copy(correctionReps = v.roundToInt()) }),
         number("correctionHoldSeconds", "Wrong hold before a correction", "Seconds a held pose may be wrong before the coach speaks up.",
             "مکث غلط تا تذکر", "بعد از چند ثانیه فرم غلط در حرکت‌های ثابت تذکر داده شود.",
-            1f..10f, 0.5f, " s", { it.correctionHoldSeconds }, { s, v -> s.copy(correctionHoldSeconds = v) }),
+            0.5f..10f, 0.5f, " s", { it.correctionHoldSeconds }, { s, v -> s.copy(correctionHoldSeconds = v) }),
+        number("coachIdleSeconds", "Standing still before a reminder", "Seconds without moving before the coach tells you to go on.",
+            "توقف تا یادآوری", "بعد از چند ثانیه بی‌حرکتی، مربی بگوید ادامه بده.",
+            3f..20f, 1f, " s", { it.coachIdleSeconds.toFloat() }, { s, v -> s.copy(coachIdleSeconds = v.roundToInt()) }),
+        number("coachMissedRepSeconds", "Moving without a rep before a reminder", "Seconds of moving without one rep that counts before the coach says why.",
+            "حرکتِ شمرده‌نشده تا تذکر", "بعد از چند ثانیه حرکت بدون یک تکرارِ درست، مربی دلیلش را بگوید.",
+            3f..20f, 1f, " s", { it.coachMissedRepSeconds.toFloat() }, { s, v -> s.copy(coachMissedRepSeconds = v.roundToInt()) }),
+        number("fastestRepPercent", "Fastest rep", "Reps quicker than this share of the demonstration's time are too fast. 0 allows any speed.",
+            "سریع‌ترین تکرار", "تکراری که از این درصدِ زمانِ نمایش کوتاه‌تر باشد، زیادی سریع است. با صفر، هر سرعتی مجاز است.",
+            0f..90f, 5f, " %", { it.fastestRepPercent.toFloat() }, { s, v -> s.copy(fastestRepPercent = v.roundToInt()) }),
+    )
+    val strict = listOf(
+        number("fixWaitSeconds", "Clock waits for a fix", "The longest one move's clock waits for you to put mistakes right. 0 never waits.",
+            "توقف زمان تا اصلاح", "زمانِ هر حرکت حداکثر چند ثانیه برای اصلاح ایرادها صبر کند. با صفر، صبر نمی‌کند.",
+            0f..60f, 5f, " s", { it.fixWaitSeconds.toFloat() }, { s, v -> s.copy(fixWaitSeconds = v.roundToInt()) }),
     )
     val handCare = listOf(
         NumberSpec(
@@ -1039,7 +1062,7 @@ object SettingSpecs {
         write = { s, v -> s.copy(idleAutoCloseMinutes = v.roundToInt()) },
     )
     val power = listOf(idleAutoCloseMinutes)
-    val all = playZone + playerLossToleranceList + tracking + fingers + round + yogaSessions + morningWorkout + deskRelief + voiceCoach + painCheck + corrections + handCare + kneeCare + fullBodyBurn + lowImpactCardio + backCore + care + trainer + progress + gestureMenu + display + audio + power
+    val all = playZone + playerLossToleranceList + tracking + fingers + round + yogaSessions + morningWorkout + deskRelief + voiceCoach + painCheck + corrections + strict + handCare + kneeCare + fullBodyBurn + lowImpactCardio + backCore + care + trainer + progress + gestureMenu + display + audio + power
 }
 
 /** All validation problems, or an empty list when the settings are usable. */

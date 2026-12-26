@@ -308,7 +308,7 @@ internal fun Sparkline(values: List<Int>, modifier: Modifier = Modifier) {
             val x = inset + (size.width - 2 * inset) * (if (rtl) 1f - along else along)
             Offset(x, size.height - inset - (size.height - 2 * inset) * v / top)
         }
-        points.zipWithNext { a, b -> drawLine(quiet, a, b, 2.dp.toPx(), StrokeCap.Round) }
+        for ((a, b) in points.zipWithNext()) drawLine(quiet, a, b, 2.dp.toPx(), StrokeCap.Round)
         afterMark(points.last(), accent, surface)
     }
 }

@@ -59,6 +59,9 @@ internal class BodyShape(private val v: FloatArray) {
     fun x(segment: Int) = v[2 * segment]
     fun y(segment: Int) = v[2 * segment + 1]
 
+    /** How much of its full length a segment shows: 1 flat to the camera, 0 pointing at it. */
+    fun length(segment: Int) = hypot(x(segment), y(segment))
+
     /** The mirror image: x flipped and the two sides traded, as when the other side does the move. */
     fun mirrored() = BodyShape(FloatArray(DIMS) { i -> val src = MIRROR[i / 2]; if (i % 2 == 0) -v[2 * src] else v[2 * src + 1] })
 
@@ -168,6 +171,8 @@ internal fun TrackedPlayer.circuitPose(move: CircuitMove, transform: FrameTransf
 internal class CircuitDetector(
     private var move: CircuitMove,
     squatDepth: Float = AppSettings().squatDepthPercent / 100f,
+    /** The picture is a mirror, so a move for the right side has to be done on the picture's right. */
+    private val strictSides: Boolean = false,
 ) {
     private val squat = SquatMeter(squatDepth)
     private var stood = false
@@ -189,6 +194,10 @@ internal class CircuitDetector(
     private var sinceReachMs = Long.MAX_VALUE / 2
     private var cooldownMs = 0L
 
+    /** Since a rep on the wrong side, how much longer to say so. */
+    private var wrongSideMs = 0L
+    private val oneSided: Boolean get() = strictSides && move.oneSided
+
     /** Canvas pixels per trunk length, held while the trunk turns toward the camera (folding forward reads it short). */
     private var scale = 0f
 
@@ -200,6 +209,7 @@ internal class CircuitDetector(
         sinceAdvanceMs = 0L
         sinceReachMs = Long.MAX_VALUE / 2
         cooldownMs = 0L
+        wrongSideMs = 0L
         squat.reset()
         stood = false
         stance = null
@@ -209,6 +219,7 @@ internal class CircuitDetector(
         if (cooldownMs > 0L) cooldownMs = (cooldownMs - dtMs).coerceAtLeast(0L)
         sinceAdvanceMs += dtMs
         sinceReachMs += dtMs
+        wrongSideMs = (wrongSideMs - dtMs).coerceAtLeast(0L)
         if (pose != null && move.squatKey != null) return squat(dtMs, pose)
         val shape = pose?.let { liveShape(it, dtMs) }
         if (shape == null || shape.presentCount < BodyShape.MIN_SEGMENTS) return TrackUpdate(false, false, viewCue())
@@ -225,8 +236,9 @@ internal class CircuitDetector(
                 TrackUpdate(false, active, if (active) move.cue else tr("Keep moving with the guide", "همراه با راهنما حرکت کن"))
             }
             CircuitCount.REPS -> {
-                val counted = follow(shape, tolerance)
-                TrackUpdate(counted, false, if (primed) move.cue else tr("Start in the position shown", "در وضعیت نشان‌داده‌شده قرار بگیر"))
+                val side = follow(shape, tolerance)
+                TrackUpdate(side > 0, false, if (primed) move.cue else tr("Start in the position shown", "در وضعیت نشان‌داده‌شده قرار بگیر"),
+                    repSide = side.coerceAtLeast(0), fault = SpokenFault(FormFault.OTHER_SIDE).takeIf { wrongSideMs > 0L })
             }
         }
     }
@@ -252,7 +264,7 @@ internal class CircuitDetector(
             }
             SquatMeter.Level.BETWEEN -> Unit
         }
-        return TrackUpdate(rep, false, move.cue)
+        return TrackUpdate(rep, false, move.cue, repSide = if (rep) MoveForms.circuitSide(move.repKeys.first(), mirrored = false) else 0)
     }
 
     /** Jumping the feet wide brings the hips down as well, but the feet stay put in a squat. */
@@ -264,27 +276,36 @@ internal class CircuitDetector(
         return abs(right.x - left.x)
     }
 
-    /** Moves the body along the keys; returns whether it just reached a counted key. */
-    private fun follow(shape: BodyShape, tolerance: Float): Boolean {
+    /**
+     * Moves the body along the keys; returns the side of the counted key it just reached, as in [MoveForms.circuitSide],
+     * or 0. A move for one side is not counted on the other.
+     */
+    private fun follow(shape: BodyShape, tolerance: Float): Int {
         val n = move.keys.size
-        if (n < 2) return false
+        if (n < 2) return 0
         if (primed && sinceAdvanceMs > stallMs) candidates = emptyList()
         if (!primed) {
             val fits = keys.indices.flatMap { v -> keys[v].indices.map { k -> Triple(v, k, fit(shape, keys[v][k], tolerance)) } }
                 .filter { it.third != null }
-            val best = fits.minOfOrNull { it.third!! } ?: return false
+            val best = fits.minOfOrNull { it.third!! } ?: return 0
             candidates = fits.filter { it.third!! <= best + PRIME_MARGIN }.map { it.first to it.second }
             sinceAdvanceMs = 0L
-            return false
+            return 0
         }
-        if (cooldownMs > 0L) return false
+        if (cooldownMs > 0L) return 0
         val reached = candidates.filter { (v, k) -> arrives(shape, keys[v][k], keys[v][(k + 1) % n], tolerance) }
-        if (reached.isEmpty()) return false
+        if (reached.isEmpty()) return 0
         candidates = reached.map { (v, k) -> v to (k + 1) % n }
         sinceAdvanceMs = 0L
         sinceReachMs = 0L
         cooldownMs = MIN_REP_GAP_MS
-        return candidates.any { it.second in move.repKeys }
+        val (variant, key) = candidates.firstOrNull { it.second in move.repKeys } ?: return 0
+        if (variant == 1 && oneSided) {
+            wrongSideMs = WRONG_SIDE_MS
+            return 0
+        }
+        wrongSideMs = 0L
+        return MoveForms.circuitSide(key, mirrored = variant == 1)
     }
 
     /** How far the body is from [key], per segment, or null when it is too far, overall or in any one limb. */
@@ -329,14 +350,15 @@ internal class CircuitDetector(
             rightLeg = if (mirrored) leftLeg else rightLeg,
             torso = ok(BodyShape.TRUNK),
         )
-        val aligned = d <= holdLimit(tolerance)
+        val otherSide = mirrored && oneSided && status.matchedCount == 5
+        val aligned = d <= holdLimit(tolerance) && !(mirrored && oneSided)
         val cue = when {
             aligned -> tr("Good, hold it there", "عالی، همین‌جا نگه دار")
             !status.torso -> tr("Line your body up with the guide", "بدنت را با راهنما هم‌راستا کن")
             !(status.leftLeg && status.rightLeg) -> tr("Match the guide's legs", "پاها را مثل راهنما قرار بده")
             else -> tr("Match the guide's arms", "دست‌ها را مثل راهنما قرار بده")
         }
-        return TrackUpdate(false, aligned, cue, status)
+        return TrackUpdate(false, aligned, cue, status, fault = SpokenFault(FormFault.OTHER_SIDE).takeIf { otherSide })
     }
 
     /** The variant, key and distance of the key nearest the body. */
@@ -382,6 +404,7 @@ internal class CircuitDetector(
     internal companion object {
         private const val MIN_REP_GAP_MS = 250L
         private const val MIN_STALL_MS = 6_000L
+        private const val WRONG_SIDE_MS = 2_500L
         private const val STANCE_ROOM = 0.5f
         private const val STANCE_MEMORY_MS = 2_500f
         private const val STALL_CYCLES = 3L

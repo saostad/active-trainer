@@ -135,7 +135,11 @@ class ExerciseFormsTest {
         // A shallow rep with a leaning trunk fails both, each judged at its own moment.
         val leaning = PoseGuide.REST.leaning(-25f).toTestPose()
         tracker.observe(checks, stand, tolerance, null, 100L)
+        // One bad reading of the camera is not a lean.
         tracker.observe(checks, leaning, tolerance, null, 100L)
+        assertTrue(tracker.wrongNow.allOk)
+        repeat(2) { tracker.observe(checks, leaning, tolerance, null, 100L) }
+        assertEquals(trunk.target, tracker.wrongNow.worst!!.target)
         tracker.repCounted(0, 0L)
         val shallow = tracker.observe(checks, stand, tolerance, null, 100L)!!
         assertFalse(shallow.allOk)
@@ -156,7 +160,7 @@ class ExerciseFormsTest {
     }
 
     @Test
-    fun shallowSquatsCountButAreNotGoodFormAndTheCueSaysWhy() {
+    fun shallowSquatsDoNotCountAndTheCueSaysWhy() {
         val schedule = listOf(ScheduledWorkoutStep(0, MorningExercise.SQUATS, workMs = 60_000L, restMs = 0L))
         val logic = MorningWorkoutLogic(schedule, tolerance = 0.30f, playerCount = 1, form = FormCheckConfig(15f, mirrored = true))
         val stand = PoseGuide.REST.toGroundedPose(220f)
@@ -175,14 +179,15 @@ class ExerciseFormsTest {
         }
 
         repeat(3) { rep(shallow) }
-        assertEquals(3, logic.totalReps[0])
+        assertEquals(0, logic.totalReps[0])
         assertEquals(3, logic.formCoach.judgedReps[0])
         assertEquals(0, logic.formCoach.goodReps[0])
         val cue = logic.lastUpdates[0]!!.cue
-        assertTrue(cue, cue.startsWith("Last rep · Bend your"))
+        assertTrue(cue, cue.startsWith("Not counted · Bend your"))
         assertTrue(cue, cue.endsWith("(aim 100°)"))
 
         repeat(2) { rep(deep) }
+        assertEquals(2, logic.totalReps[0])
         assertEquals(5, logic.formCoach.judgedReps[0])
         assertEquals(2, logic.formCoach.goodReps[0])
         assertEquals(0.4f, logic.formCoach.goodFormShare!!, 0.001f)

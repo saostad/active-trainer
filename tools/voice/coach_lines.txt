@@ -123,6 +123,22 @@ fix_trunk_lean_left | Lean a little further to the left. | بدنت را کمی 
 fix_trunk_lean_right | Lean a little further to the right. | بدنت را کمی بیشتر به راست خم کن.
 fix_shoulders_level | Level your shoulders. | شانه‌ها را هم‌سطح کن.
 fix_leg_straight | Keep the lifted leg straight. | پایی را که بالا می‌بری، صاف نگه دار.
+fix_body_line | Hips level. Keep your body in one straight line. | لگن را هم‌سطح نگه دار. بدنت باید در یک خط صاف باشد.
+fix_hips_up | Lift your hips higher. | لگن را بالاتر ببر، تا بدنت در یک خط قرار بگیرد.
+fix_chest_up | Lift your chest a little higher. | سینه را کمی بالاتر بکش.
+fix_curl_up | Curl your shoulders higher off the floor. | شانه‌ها را بیشتر از زمین بلند کن.
+fix_knees_out | Your knees are falling in. Push them out over your toes. | زانوهایت به داخل می‌افتد. آنها را به بیرون بده، روی پنجه‌ها.
+fix_trunk_fold | You are bending forward. Lift your chest. | داری به جلو خم می‌شوی. سینه را بالا بکش.
+fix_neck_long | Shoulders down, away from your ears. Head up. | شانه‌ها را از گوش‌ها دور کن. سرت را بالا نگه دار.
+fix_use_arms | Your arms too. Move them the way I do. | دست‌ها را هم مثل من حرکت بده.
+fix_use_legs | Your legs too. Move them the way I do. | پاها را هم مثل من حرکت بده.
+fix_keep_moving | Keep going. Move along with me. | نایست. همراه من ادامه بده.
+fix_watch_me | That is not quite the move. Look at me, and do what I do. | این حرکت درست نیست. به من نگاه کن و همین کار را انجام بده.
+fix_other_side | Wrong side. Do it on the other side. | این طرف اشتباه است. با طرف دیگر انجام بده.
+fix_slower | Too fast. Slow down, and do each one fully. | خیلی سریع است. آرام‌تر، و هر تکرار را کامل انجام بده.
+who_left | You on the left. | شما که سمت چپ تصویر هستی.
+who_middle | You in the middle. | شما که وسط تصویر هستی.
+who_right | You on the right. | شما که سمت راست تصویر هستی.
 
 # The set's target in the personal trainer
 reps_1 | One repetition. | یک تکرار.

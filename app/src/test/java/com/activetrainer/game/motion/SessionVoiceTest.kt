@@ -97,6 +97,34 @@ class SessionVoiceTest {
     }
 
     @Test
+    fun `the clock waits for a mistake to be put right, but not for ever and not in the final seconds`() {
+        val wrong = PersonForm(0, FormReport(listOf(FormChecker.judge(AngleTarget(BodyAngle.LEFT_KNEE, 180f, AngleRule.AT_LEAST), 120f, 15f))), held = true)
+        val right = PersonForm(0, FormReport(listOf(FormChecker.judge(AngleTarget(BodyAngle.LEFT_KNEE, 180f, AngleRule.AT_LEAST), 178f, 15f))), held = true, good = true)
+
+        /** How long a move of [workMs] takes with a person who is [form] at each moment. */
+        fun lasts(config: SpokenCoachConfig, workMs: Long = 20_000L, form: (Long) -> PersonForm): Long {
+            val voice = SessionVoice(listOf(SpokenStep("desk:QUAD_SET", 0L, workMs)), CoachStyle.DESK, config.copy(fullExplanations = 0), memory, out, 0) { AppLanguage.ENGLISH }
+            voice.begin()
+            var real = 0L
+            var left = workMs
+            while (left > 0L) {
+                if (left <= 3_000L) assertFalse("Stopped in the countdown", voice.holdsClock)
+                if (!voice.holdsClock) left -= STEP_MS
+                real += STEP_MS
+                voice.frame(STEP_MS, VoiceFrame(0, true, workMs - left, left, people = listOf(form(real))))
+                assertTrue("Never ends", real < 120_000L)
+            }
+            return real
+        }
+        val strict = config.copy(fixWaitMs = 10_000L)
+        assertEquals(20_000L, lasts(strict) { right })
+        assertEquals(30_000L, lasts(strict) { wrong })
+        val fixed = lasts(strict) { if (it < 8_000L) wrong else right }
+        assertTrue("$fixed", fixed in 21_000L..29_000L)
+        assertEquals("A lenient coach never stops it", 20_000L, lasts(config.copy(fixWaitMs = 0L)) { wrong })
+    }
+
+    @Test
     fun `someone doing well is told so once and not corrected`() {
         val voice = SessionVoice(listOf(quad), CoachStyle.KNEE, config, memory, out, 0) { AppLanguage.ENGLISH }
         voice.begin()

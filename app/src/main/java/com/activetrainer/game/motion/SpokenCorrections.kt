@@ -1,6 +1,7 @@
 package com.activetrainer.game.motion
 
 import com.activetrainer.audio.CoachLines
+import com.activetrainer.audio.MoveLine
 import com.activetrainer.audio.VoiceClip
 import com.activetrainer.audio.VoiceCue
 
@@ -14,7 +15,8 @@ internal data class SpokenFault(val kind: String, val side: FaultSide? = null) {
 /** The mistake behind a failed check, on the person's own side. */
 internal fun FormCheckResult.spokenFault(mirrored: Boolean, seated: Boolean): SpokenFault {
     val tooLarge = verdict == AngleVerdict.TOO_LARGE
-    fun side(kind: String) = SpokenFault(kind, if (target.angle.screenLeft == mirrored) FaultSide.LEFT else FaultSide.RIGHT)
+    target.say?.let { return SpokenFault(it) }
+    fun side(kind: String) = if (target.eitherSide) SpokenFault(kind, FaultSide.BOTH) else SpokenFault(kind, if (target.angle.screenLeft == mirrored) FaultSide.LEFT else FaultSide.RIGHT)
     return when (target.angle) {
         BodyAngle.LEFT_KNEE, BodyAngle.RIGHT_KNEE, BodyAngle.LEFT_KNEE_BEND, BodyAngle.RIGHT_KNEE_BEND ->
             side(if (tooLarge) "knee_bend" else "knee_straighten")
@@ -24,6 +26,10 @@ internal fun FormCheckResult.spokenFault(mirrored: Boolean, seated: Boolean): Sp
         BodyAngle.LEFT_FINGERS, BodyAngle.RIGHT_FINGERS -> side(if (tooLarge) "fingers_straighten" else "fingers_fist")
         BodyAngle.LEFT_FINGER_SPREAD, BodyAngle.RIGHT_FINGER_SPREAD -> side(if (tooLarge) "spread_close" else "spread_open")
         BodyAngle.LEFT_WRIST, BodyAngle.RIGHT_WRIST -> side(if (tooLarge) "wrist_ease" else "wrist_bend")
+        BodyAngle.LEFT_HIP, BodyAngle.RIGHT_HIP, BodyAngle.SAG -> SpokenFault(FormFault.BODY_LINE)
+        BodyAngle.LEFT_KNEE_IN, BodyAngle.RIGHT_KNEE_IN -> SpokenFault(FormFault.KNEES_OUT)
+        BodyAngle.TRUNK_FOLD -> SpokenFault(FormFault.TRUNK_FOLD)
+        BodyAngle.NECK -> SpokenFault(FormFault.NECK)
         BodyAngle.SHOULDER_LINE -> SpokenFault("shoulders_level")
         BodyAngle.TRUNK -> when {
             target.target == 0f -> SpokenFault(if (seated) "trunk_sit_tall" else "trunk_upright")
@@ -50,14 +56,22 @@ internal class PersonForm(
     val good: Boolean = false,
     /** A mistake the move itself watches for, beyond its angles. */
     val extra: SpokenFault? = null,
+    /** What should hold all through a rep and is wrong at this moment. */
+    val now: FormReport? = null,
+    /** Where across the picture they stand, to tell several people apart. */
+    val x: Float? = null,
 )
 
-/** A sentence about the mistake [kind], or, with no kind, praise for having put one right. */
-internal class Correction(val kind: String?, val clip: VoiceClip)
+/**
+ * A sentence about the mistake [kind], or, with no kind, praise for having put one right. [who] is said first when only
+ * one of several people makes it. [brief] stands in for a longer [clip] that no longer fits.
+ */
+internal class Correction(val kind: String?, val clip: VoiceClip, val who: VoiceClip? = null, val brief: VoiceClip = clip, val about: MoveLine? = null)
 
 /**
- * Picks the one mistake worth saying aloud: the most important that everyone in view shares and that lasted, never
- * the same one too often, and never two in quick succession. Says so when it is put right.
+ * Picks the one mistake worth saying aloud: the most important that lasted, one that everyone in view shares before
+ * one person's own, never two in quick succession. One that keeps coming back is met by explaining the move again.
+ * Says so when it is put right.
  */
 internal class SpokenCorrections(private var config: SpokenCoachConfig) {
     /** How long, or for how many reps in a row, one person has made one mistake. */
@@ -87,6 +101,11 @@ internal class SpokenCorrections(private var config: SpokenCoachConfig) {
     var spokeInStep = false
         private set
 
+    /** The last mistake mentioned has not been put right yet. */
+    val waiting: Boolean get() = correcting != null && !putRight
+    private val putRight: Boolean get() = correctedMs >= FIXED_MS || correctedRep
+    private val places = HashMap<Int, Float>()
+
     fun configure(config: SpokenCoachConfig) {
         this.config = config
     }
@@ -108,6 +127,8 @@ internal class SpokenCorrections(private var config: SpokenCoachConfig) {
         sinceLastMs += dtMs
         val seen = people.map { it.slot }.toSet()
         tracks.keys.retainAll(seen)
+        places.keys.retainAll(seen)
+        for (person in people) person.x?.let { places[person.slot] = it }
         for (person in people) observe(dtMs, person)
         correcting?.let { kind ->
             val clear = people.isNotEmpty() && people.all { p -> faults(p).none { it.kind == kind } }
@@ -135,12 +156,23 @@ internal class SpokenCorrections(private var config: SpokenCoachConfig) {
         }
         // A move's own mistake shows at one moment of a rep; the checked angles are judged when the rep is over.
         val extra = person.extra
-        if (extra != null && extraNow[person.slot] == null) mine.getOrPut(extra.kind) { Track() }.let {
+        if (extra != null) mine.getOrPut(extra.kind) { Track() }.let {
             it.own = true
-            it.reps++
+            if (extraNow[person.slot]?.kind == extra.kind) it.ms += dtMs else it.reps++
             see(it, extra.kind, now, weights)
         }
         extraNow[person.slot] = extra
+        // What is wrong all through a rep need not wait for the rep to end.
+        val lasting = person.now?.results.orEmpty().map { it.spokenFault(config.mirrored, seated) }
+        for (fault in lasting.distinctBy { it.kind }) mine.getOrPut(fault.kind) { Track() }.let {
+            it.ms += dtMs
+            it.missingMs = 0L
+            see(it, fault.kind, lasting, weights(person.now))
+        }
+        for ((kind, track) in mine) if (kind != extra?.kind && lasting.none { it.kind == kind }) {
+            track.missingMs += dtMs
+            if (track.missingMs >= FLICKER_MS) track.ms = 0L
+        }
         if (person.countedReps > (counted[person.slot] ?: 0)) mine.forEach { (kind, track) -> if (track.own) putRight(kind, track) }
         counted[person.slot] = person.countedReps
 
@@ -157,6 +189,7 @@ internal class SpokenCorrections(private var config: SpokenCoachConfig) {
     /** Someone finished a rep without this mistake. */
     private fun putRight(kind: String, track: Track) {
         track.reps = 0
+        track.ms = 0L
         if (kind == correcting) correctedRep = true
     }
 
@@ -170,27 +203,54 @@ internal class SpokenCorrections(private var config: SpokenCoachConfig) {
         listOfNotNull(person.extra) + person.report?.results.orEmpty().filterNot { it.ok }.map { it.spokenFault(config.mirrored, seated) }
 
     private fun weights(person: PersonForm): Map<String, Float> {
-        val out = HashMap<String, Float>()
+        val out = weights(person.report)
         person.extra?.let { out[it.kind] = EXTRA_WEIGHT }
-        for (r in person.report?.results.orEmpty()) if (!r.ok) {
+        return out
+    }
+
+    private fun weights(report: FormReport?): HashMap<String, Float> {
+        val out = HashMap<String, Float>()
+        for (r in report?.results.orEmpty()) if (!r.ok) {
             val kind = r.spokenFault(config.mirrored, seated).kind
             out[kind] = maxOf(out[kind] ?: 0f, r.excess * importance(r.target.angle))
         }
         return out
     }
 
-    /** What to say now, or null. [moveMistake] is the sentence about the move's own common mistake. */
-    fun next(moveMistake: VoiceClip?): Correction? {
+    /**
+     * What to say now, or null. [moveMistake] is the sentence about the move's own common mistake, [how] the one that
+     * explains how to do it.
+     */
+    fun next(moveMistake: VoiceClip?, how: VoiceClip? = null): Correction? {
         if (!config.corrections) return null
-        if (correcting != null && (correctedMs >= FIXED_MS || correctedRep)) return Correction(null, VoiceCue.FIXED)
+        if (correcting != null && putRight) return Correction(null, VoiceCue.FIXED)
         if (sinceLastMs < config.correctionGapMs || tracks.isEmpty()) return null
-        val shared = tracks.values.map { mine -> mine.filterValues { lasting(it) } }
-        val kinds = shared.map { it.keys }.reduce { a, b -> a intersect b }
-        val kind = kinds.filter { (said[it] ?: 0) < config.correctionRepeats }.maxByOrNull { k -> shared.sumOf { it.getValue(k).weight.toDouble() } } ?: return null
-        if (kind == MOVE_MISTAKE) return moveMistake?.let { Correction(kind, it) }
-        val sides = shared.flatMap { it.getValue(kind).sides }.toSet()
+        val lasting = tracks.mapValues { (_, mine) -> mine.filter { (kind, track) -> lasting(track) && maySay(kind) } }
+        val shared = lasting.values.map { it.keys }.reduce { a, b -> a intersect b }
+        val own = shared.maxByOrNull { k -> lasting.values.sumOf { it.getValue(k).weight.toDouble() } }
+        if (own != null) return about(own, lasting.values.map { it.getValue(own) }, null, moveMistake, how)
+        val (slot, kind) = lasting.flatMap { (slot, mine) -> mine.map { (kind, track) -> Triple(slot, kind, track.weight) } }
+            .maxByOrNull { it.third }?.let { it.first to it.second } ?: return null
+        return about(kind, listOf(lasting.getValue(slot).getValue(kind)), placeOf(slot), moveMistake, how)
+    }
+
+    private fun maySay(kind: String) = config.correctionRepeats == 0 || (said[kind] ?: 0) < config.correctionRepeats
+
+    private fun about(kind: String, tracks: List<Track>, who: VoiceClip?, moveMistake: VoiceClip?, how: VoiceClip?): Correction? {
+        if (kind == MOVE_MISTAKE) return moveMistake?.let { Correction(kind, it, who, about = MoveLine.WRONG) }
+        val sides = tracks.flatMap { it.sides }.toSet()
         val fault = SpokenFault(kind, if (sides.size > 1) FaultSide.BOTH else sides.firstOrNull())
-        return CoachLines.find(fault.clipId)?.let { Correction(kind, it) }
+        val clip = CoachLines.find(fault.clipId) ?: return null
+        // Said twice and still wrong: naming the joint does not help, showing the move again may.
+        val again = how != null && (said[kind] ?: 0) % EXPLAIN_EVERY == EXPLAIN_EVERY - 1
+        return if (again) Correction(kind, how, who, clip, MoveLine.DO) else Correction(kind, clip, who)
+    }
+
+    /** Names one of several people by where they stand in the picture. */
+    private fun placeOf(slot: Int): VoiceClip? {
+        if (places.size < 2 || slot !in places) return null
+        val row = places.entries.sortedBy { it.value }.map { it.key }
+        return CoachLines.find(if (row.first() == slot) "who_left" else if (row.last() == slot) "who_right" else "who_middle")
     }
 
     private fun lasting(track: Track) = track.ms >= config.correctionHoldMs || track.reps >= config.correctionReps
@@ -215,11 +275,15 @@ internal class SpokenCorrections(private var config: SpokenCoachConfig) {
         /** The camera losing a joint for this long does not end a mistake. */
         private const val FLICKER_MS = 500L
         private const val FIXED_MS = 1_000L
+
+        /** Every so many times the same mistake is mentioned, the move is explained again instead. */
+        private const val EXPLAIN_EVERY = 3
         private const val EXTRA_WEIGHT = 40f
 
         /** The back comes first, then the knees; the hands last. */
         private fun importance(angle: BodyAngle): Float = when (angle) {
-            BodyAngle.TRUNK -> 1.5f
+            BodyAngle.TRUNK, BodyAngle.TRUNK_FOLD, BodyAngle.SAG, BodyAngle.LEFT_HIP, BodyAngle.RIGHT_HIP -> 1.5f
+            BodyAngle.LEFT_KNEE_IN, BodyAngle.RIGHT_KNEE_IN -> 2f
             BodyAngle.LEFT_KNEE, BodyAngle.RIGHT_KNEE, BodyAngle.LEFT_KNEE_BEND, BodyAngle.RIGHT_KNEE_BEND -> 1.3f
             else -> if (angle.handAngle) 0.7f else 1f
         }

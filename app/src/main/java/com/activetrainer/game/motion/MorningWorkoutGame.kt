@@ -51,7 +51,7 @@ internal sealed interface WorkoutEvent {
 }
 
 private fun SessionFormCoach.startExercise(exercise: MorningExercise) =
-    startExercise(WorkoutForms.forExercise(exercise), exercise.tempoMs)
+    startExercise(MoveForms.of(exercise), exercise.tempoMs)
 
 internal class MorningWorkoutLogic(
     private val schedule: List<ScheduledWorkoutStep>,
@@ -68,6 +68,13 @@ internal class MorningWorkoutLogic(
     private val totalDurationMs = schedule.sumOf { it.totalMs }
     var elapsedMs = 0L
         private set
+
+    /** While a mistake is being put right the move goes on but its clock stands still, so no time to do it right is lost. */
+    var clockWaits = false
+    private var waitedMs = 0L
+
+    private val stageDurationMs: Long get() = if (stage == WorkoutStage.REST) currentStep.restMs else currentStep.workMs + waitedMs
+    val stageLeftMs: Long get() = stageDurationMs - stageElapsedMs
 
     val totalReps = IntArray(playerCount.coerceAtLeast(1))
     val stepReps = IntArray(playerCount.coerceAtLeast(1))
@@ -93,16 +100,10 @@ internal class MorningWorkoutLogic(
         get() = ceil(((totalDurationMs - elapsedMs).coerceAtLeast(0L)) / 1000.0).toInt()
 
     val stageSecondsLeft: Int
-        get() {
-            val dur = if (stage == WorkoutStage.REST) currentStep.restMs else currentStep.workMs
-            return ceil(((dur - stageElapsedMs).coerceAtLeast(0L)) / 1000.0).toInt()
-        }
+        get() = ceil(stageLeftMs.coerceAtLeast(0L) / 1000.0).toInt()
 
     val stageProgress: Float
-        get() {
-            val dur = (if (stage == WorkoutStage.REST) currentStep.restMs else currentStep.workMs).coerceAtLeast(1L)
-            return (stageElapsedMs.toFloat() / dur).coerceIn(0f, 1f)
-        }
+        get() = (stageElapsedMs.toFloat() / stageDurationMs.coerceAtLeast(1L)).coerceIn(0f, 1f)
 
     val sessionProgress: Float
         get() = if (totalDurationMs <= 0L) 1f else (elapsedMs.toFloat() / totalDurationMs).coerceIn(0f, 1f)
@@ -122,6 +123,7 @@ internal class MorningWorkoutLogic(
         stepIndex = targetStepIndex.coerceIn(0, schedule.lastIndex)
         stage = if (targetStage == WorkoutStage.REST && currentStep.restMs <= 0L) WorkoutStage.WORK else targetStage
         stageElapsedMs = 0L
+        waitedMs = 0L
         stepReps.fill(0)
         detectors.forEach { it.reset(currentStep.exercise) }
         formCoach.startExercise(currentStep.exercise)
@@ -134,11 +136,11 @@ internal class MorningWorkoutLogic(
 
         var remainingDt = dtMs
         while (remainingDt > 0L && stage != WorkoutStage.COMPLETE) {
-            val stageDur = if (stage == WorkoutStage.REST) currentStep.restMs else currentStep.workMs
+            val stageDur = stageDurationMs
             val chunk = if (stageDur <= 0L) 0L else remainingDt.coerceAtMost((stageDur - stageElapsedMs).coerceAtLeast(1L))
             remainingDt -= chunk
-            elapsedMs += chunk
             stageElapsedMs += chunk
+            if (stage == WorkoutStage.WORK && clockWaits) waitedMs += chunk else elapsedMs += chunk
 
             if (stage == WorkoutStage.WORK && poses.isNotEmpty()) {
                 caloriesBurned += currentStep.exercise.kcalPerMin * (chunk / 60_000f)
@@ -168,8 +170,9 @@ internal class MorningWorkoutLogic(
                 detectors.forEach { it.reset(currentStep.exercise) }
                 formCoach.startExercise(currentStep.exercise)
                 events += WorkoutEvent.ENTER_WORK
-            } else if (stage == WorkoutStage.WORK && stageElapsedMs >= currentStep.workMs) {
-                log.finish(currentStep.exercise.moveKey, currentStep.workMs, ::result)
+            } else if (stage == WorkoutStage.WORK && stageElapsedMs >= stageDurationMs) {
+                log.finish(currentStep.exercise.moveKey, stageDurationMs, ::result)
+                waitedMs = 0L
                 stretchMsAccum.copyInto(stretchMsBefore)
                 if (stepIndex + 1 >= schedule.size) {
                     stage = WorkoutStage.COMPLETE
@@ -310,6 +313,7 @@ internal class MorningWorkoutGame(
 
         voice.configure(settings)
         if (!voice.countIn(dtMs, poses.isNotEmpty())) return
+        logic.clockWaits = voice.holdsClock
         logic.advance(dtMs, poses)
         if (!logic.isComplete) voice.frame(dtMs, voiceFrame(poses))
 
@@ -352,7 +356,7 @@ internal class MorningWorkoutGame(
             step = step.index,
             working = working,
             stageMs = logic.stageElapsedMs,
-            leftMs = (if (working) step.workMs else step.restMs) - logic.stageElapsedMs,
+            leftMs = logic.stageLeftMs,
             inhaling = if (!working || step.exercise.phase == WorkoutPhase.COOLDOWN) currentBreath().inhaling else null,
             people = participants.filter { it in poses }.map {
                 logic.formCoach.personForm(it, logic.lastUpdates[it], logic.stepReps[it], held = step.exercise.trackingKind == ExerciseTrackingKind.HOLD_STRETCH)
@@ -477,10 +481,10 @@ internal class MorningWorkoutGame(
     }
 
     override fun drawForeground(canvas: Canvas) {
-        if (!showJointAngles || !hasStarted || logic.isComplete || logic.stage != WorkoutStage.WORK) return
+        if (!hasStarted || logic.isComplete || logic.stage != WorkoutStage.WORK) return
         for ((slot, pose) in lastPoses) {
             val readout = logic.formCoach.readout(slot) ?: continue
-            angles.draw(canvas, pose, readout.report, readout.neutral)
+            angles.draw(canvas, pose, readout, showJointAngles)
         }
     }
 

@@ -114,6 +114,22 @@ internal object CoachLineData {
         CoachLine("fix_trunk_lean_right", "Lean a little further to the right.", 1829L, "بدنت را کمی بیشتر به راست خم کن.", 2620L),
         CoachLine("fix_shoulders_level", "Level your shoulders.", 1210L, "شانه‌ها را هم‌سطح کن.", 1666L),
         CoachLine("fix_leg_straight", "Keep the lifted leg straight.", 1533L, "پایی را که بالا می‌بری، صاف نگه دار.", 2427L),
+        CoachLine("fix_body_line", "Hips level. Keep your body in one straight line.", 2939L, "لگن را هم‌سطح نگه دار. بدنت باید در یک خط صاف باشد.", 4178L),
+        CoachLine("fix_hips_up", "Lift your hips higher.", 1285L, "لگن را بالاتر ببر، تا بدنت در یک خط قرار بگیرد.", 3591L),
+        CoachLine("fix_chest_up", "Lift your chest a little higher.", 1588L, "سینه را کمی بالاتر بکش.", 1811L),
+        CoachLine("fix_curl_up", "Curl your shoulders higher off the floor.", 1997L, "شانه‌ها را بیشتر از زمین بلند کن.", 2217L),
+        CoachLine("fix_knees_out", "Your knees are falling in. Push them out over your toes.", 3274L, "زانوهایت به داخل می‌افتد. آنها را به بیرون بده، روی پنجه‌ها.", 4091L),
+        CoachLine("fix_trunk_fold", "You are bending forward. Lift your chest.", 2489L, "داری به جلو خم می‌شوی. سینه را بالا بکش.", 2791L),
+        CoachLine("fix_neck_long", "Shoulders down, away from your ears. Head up.", 2592L, "شانه‌ها را از گوش‌ها دور کن. سرت را بالا نگه دار.", 3353L),
+        CoachLine("fix_use_arms", "Your arms too. Move them the way I do.", 2107L, "دست‌ها را هم مثل من حرکت بده.", 2201L),
+        CoachLine("fix_use_legs", "Your legs too. Move them the way I do.", 2288L, "پاها را هم مثل من حرکت بده.", 2070L),
+        CoachLine("fix_keep_moving", "Keep going. Move along with me.", 1959L, "نایست. همراه من ادامه بده.", 2139L),
+        CoachLine("fix_watch_me", "That is not quite the move. Look at me, and do what I do.", 3329L, "این حرکت درست نیست. به من نگاه کن و همین کار را انجام بده.", 3874L),
+        CoachLine("fix_other_side", "Wrong side. Do it on the other side.", 1976L, "این طرف اشتباه است. با طرف دیگر انجام بده.", 3142L),
+        CoachLine("fix_slower", "Too fast. Slow down, and do each one fully.", 2806L, "خیلی سریع است. آرام‌تر، و هر تکرار را کامل انجام بده.", 3751L),
+        CoachLine("who_left", "You on the left.", 868L, "شما که سمت چپ تصویر هستی.", 2052L),
+        CoachLine("who_middle", "You in the middle.", 876L, "شما که وسط تصویر هستی.", 1855L),
+        CoachLine("who_right", "You on the right.", 797L, "شما که سمت راست تصویر هستی.", 2160L),
         CoachLine("reps_1", "One repetition.", 923L, "یک تکرار.", 918L),
         CoachLine("reps_2", "Two repetitions.", 1077L, "دو تکرار.", 824L),
         CoachLine("reps_3", "Three repetitions.", 1045L, "سه تکرار.", 922L),
@@ -155,6 +171,9 @@ internal object CoachLineData {
         CoachLine("reps_39", "Thirty-nine repetitions.", 1355L, "سی و نه تکرار.", 1113L),
         CoachLine("reps_40", "Forty repetitions.", 1151L, "چهل تکرار.", 1039L),
         CoachLine("reps_41", "Forty-one repetitions.", 1405L, "چهل و یک تکرار.", 1322L),
+    )
+
+    private fun lines2() = listOf(
         CoachLine("reps_42", "Forty-two repetitions.", 1403L, "چهل و دو تکرار.", 1234L),
         CoachLine("reps_43", "Forty-three repetitions.", 1326L, "چهل و سه تکرار.", 1330L),
         CoachLine("reps_44", "Forty-four repetitions.", 1381L, "چهل و چهار تکرار.", 1553L),
@@ -171,9 +190,6 @@ internal object CoachLineData {
         CoachLine("reps_55", "Fifty-five repetitions.", 1291L, "پنجاه و پنج تکرار.", 1552L),
         CoachLine("reps_56", "Fifty-six repetitions.", 1417L, "پنجاه و شش تکرار.", 1533L),
         CoachLine("reps_57", "Fifty-seven repetitions.", 1443L, "پنجاه و هفت تکرار.", 1415L),
-    )
-
-    private fun lines2() = listOf(
         CoachLine("reps_58", "Fifty-eight repetitions.", 1283L, "پنجاه و هشت تکرار.", 1471L),
         CoachLine("reps_59", "Fifty-nine repetitions.", 1419L, "پنجاه و نه تکرار.", 1387L),
         CoachLine("reps_60", "Sixty repetitions.", 1205L, "شصت تکرار.", 1062L),
@@ -238,6 +254,9 @@ internal object CoachLineData {
         CoachLine("single_bridge_pain", "If your knee or back hurts, put both feet down and do the bridge with two legs.", 4787L, "اگر زانو یا کمر درد گرفت، هر دو پا را زمین بگذار و پل را با دو پا انجام بده.", 5526L),
         CoachLine("single_bridge_brief_right", "Single leg bridge on the right leg. Lift, hold, and lower slowly.", 4037L, "پل با پای راست. بالا ببر، نگه دار، و آهسته پایین بیاور.", 4292L),
         CoachLine("single_bridge_brief_left", "Single leg bridge on the left leg. Lift, hold, and lower slowly.", 4021L, "پل با پای چپ. بالا ببر، نگه دار، و آهسته پایین بیاور.", 4193L),
+    )
+
+    private fun lines3() = listOf(
         CoachLine("side_leg_why", "Side leg lift. The outer hip muscles stop your knee from falling inward.", 4209L, "بالا بردن پا به پهلو. عضله‌های کناری لگن نمی‌گذارند زانو به داخل بیفتد.", 5895L),
         CoachLine("side_leg_start_right", "Lie on your left side with your right leg on top, and rest your head on your arm.", 4667L, "به پهلوی چپ دراز بکش تا پای راست رو باشد. سرت را روی بازو بگذار.", 5294L),
         CoachLine("side_leg_start_left", "Lie on your right side with your left leg on top, and rest your head on your arm.", 4761L, "به پهلوی راست دراز بکش تا پای چپ رو باشد. سرت را روی بازو بگذار.", 5257L),
@@ -254,9 +273,6 @@ internal object CoachLineData {
         CoachLine("side_plank_pain", "If your shoulder or back hurts, keep the top knee down and hold for less time.", 4232L, "اگر شانه یا کمر درد گرفت، زانوی بالایی را پایین نگه دار و کوتاه‌تر بمان.", 5438L),
         CoachLine("side_plank_brief_left", "Side plank, left side. Hips up, hold, and lower.", 2915L, "پلانک پهلوی چپ. لگن بالا، نگه دار، و پایین.", 3666L),
         CoachLine("side_plank_brief_right", "Side plank, right side. Hips up, hold, and lower.", 2969L, "پلانک پهلوی راست. لگن بالا، نگه دار، و پایین.", 3795L),
-    )
-
-    private fun lines3() = listOf(
         CoachLine("bird_dog_why", "Bird dog. It teaches your back to stay still while your arms and legs move.", 4592L, "حرکت پرنده. به کمرت یاد می‌دهد که موقع حرکت دست و پا ثابت بماند.", 5718L),
         CoachLine("bird_dog_start", "Get on your hands and knees. Hands under your shoulders, knees under your hips.", 4811L, "روی دست‌ها و زانوها قرار بگیر. دست‌ها زیر شانه و زانوها زیر لگن باشند.", 5717L),
         CoachLine("bird_dog_do", "Reach one arm forward and the opposite leg back. Hold, then change sides.", 4432L, "یک دست را به جلو و پای مخالف را به عقب بکش. نگه دار، بعد طرف را عوض کن.", 5496L),
@@ -321,6 +337,9 @@ internal object CoachLineData {
         CoachLine("chin_tuck_brief", "Deep neck hold. Chin in, head just off the floor, and hold.", 3767L, "نگه داشتن عمقی گردن. چانه جمع، سر کمی بالا، و نگه دار.", 4240L),
         CoachLine("bed_release_why", "Bed edge release. The bed carries your upper body, so your lower back can let go.", 4880L, "رهاسازی روی تخت. تخت وزن بالاتنه را می‌گیرد تا پایین کمرت رها شود.", 5093L),
         CoachLine("bed_release_start", "Fold a pillow on the edge of the bed. Lie over it on your chest and forearms, with your hips off the edge.", 6387L, "یک بالش را لبه‌ی تخت بگذار. با سینه و ساعد روی آن دراز بکش و لگن را بیرون از لبه نگه دار.", 6477L),
+    )
+
+    private fun lines4() = listOf(
         CoachLine("bed_release_do", "Bend your knees softly, toes on the floor. Let your hips hang heavy, and breathe slowly.", 5287L, "زانوها را کمی خم کن، پنجه‌ها روی زمین. بگذار لگن سنگین آویزان شود و آرام نفس بکش.", 6364L),
         CoachLine("bed_release_wrong", "Don't lock your knees and stand on your legs. The bed does the work.", 3791L, "زانوها را قفل نکن و روی پاها نایست. وزنت باید روی تخت باشد.", 4593L),
         CoachLine("bed_release_pain", "If your back or leg hurts more, move a little further onto the bed. If it still hurts, stop.", 5683L, "اگر کمر یا پایت بیشتر درد گرفت، کمی جلوتر روی تخت برو. اگر باز هم درد داشت، ادامه نده.", 6334L),
@@ -337,9 +356,6 @@ internal object CoachLineData {
         CoachLine("bar_hang_wrong", "Don't pull yourself up. Your arms stay long, and your body just hangs.", 4144L, "خودت را بالا نکش. دست‌ها صاف می‌مانند و بدن فقط آویزان است.", 4350L),
         CoachLine("bar_hang_pain", "If your shoulders hurt, keep more weight on your feet, or come down and rest.", 4265L, "اگر شانه‌ات درد گرفت، وزن بیشتری روی پاها بگذار، یا پایین بیا و استراحت کن.", 5345L),
         CoachLine("bar_hang_brief", "Bar hang. Arms long, knees bent, toes light on the floor.", 3550L, "آویزان شدن. دست‌ها صاف، زانوها خم، پنجه‌ها سبک روی زمین.", 4165L),
-    )
-
-    private fun lines4() = listOf(
         CoachLine("side_shift_why", "Hip glide. When pain makes you lean to one side, this brings your back to the middle again.", 5200L, "سُر دادن لگن. وقتی درد بدنت را کج می‌کند، این حرکت کمر را دوباره به وسط برمی‌گرداند.", 6106L),
         CoachLine("side_shift_start_left", "Stand with your left forearm and shoulder on a wall. Put your right hand on your hip.", 4910L, "کنار دیوار بایست، ساعد و شانه‌ی چپ روی دیوار. دست راست را روی لگن بگذار.", 5271L),
         CoachLine("side_shift_start_right", "Stand with your right forearm and shoulder on a wall. Put your left hand on your hip.", 5366L, "کنار دیوار بایست، ساعد و شانه‌ی راست روی دیوار. دست چپ را روی لگن بگذار.", 5299L),
@@ -404,6 +420,9 @@ internal object CoachLineData {
         CoachLine("calf_raise_do", "Rise up onto your toes, pause for a moment, and lower your heels slowly.", 4621L, "روی پنجه بالا برو، کمی مکث کن، و پاشنه‌ها را آهسته پایین بیاور.", 4349L),
         CoachLine("calf_raise_wrong", "Don't lean on the chair. Go straight up, like a lift.", 3298L, "روی صندلی خم نشو. صاف بالا برو، مثل آسانسور.", 3565L),
         CoachLine("calf_raise_pain", "If your calves cramp, rise lower and rest between.", 2896L, "اگر ساق پایت گرفت، کمتر بالا برو و بین تکرارها استراحت کن.", 4442L),
+    )
+
+    private fun lines5() = listOf(
         CoachLine("calf_raise_brief", "Calf raise. Up on your toes, pause, and slowly down.", 3295L, "بالا رفتن روی پنجه. بالا، مکث، و آهسته پایین.", 3335L),
         CoachLine("wall_sit_why", "Wall sit. Strong thighs squeeze the deep veins and help the blood go up.", 4461L, "نشستن به دیوار. ران قوی به رگ‌های عمقی فشار می‌دهد و خون را بالا می‌فرستد.", 5300L),
         CoachLine("wall_sit_start", "Stand with your side to the camera and your back on a wall. Put your feet one step forward.", 5558L, "پهلو به دوربین، پشتت را به دیوار بگذار و پاها را یک قدم جلو ببر.", 4512L),
@@ -420,9 +439,6 @@ internal object CoachLineData {
         CoachLine("lying_leg_raise_brief_right", "Right leg raise. Straight leg up, and slowly down.", 3085L, "پای راست. صاف بالا ببر، و آهسته پایین بیاور.", 3151L),
         CoachLine("lying_leg_raise_brief_left", "Left leg raise. Straight leg up, and slowly down.", 3018L, "پای چپ. صاف بالا ببر، و آهسته پایین بیاور.", 3122L),
         CoachLine("bicycle_why", "Bicycle legs. All the muscles of your legs pump while your feet are up high.", 4716L, "دوچرخه با پا. وقتی پاها بالا هستند، همه‌ی عضله‌های پا خون را پمپ می‌کنند.", 5032L),
-    )
-
-    private fun lines5() = listOf(
         CoachLine("bicycle_start", "Stay on your back, and lift both legs with your knees bent.", 3590L, "به پشت بمان و هر دو پا را با زانوی خم بالا بیاور.", 3231L),
         CoachLine("bicycle_do", "Pedal slowly in the air, as if riding a bicycle. Halfway through, pedal backward.", 4663L, "آرام در هوا پدال بزن، مثل دوچرخه‌سواری. وسط کار، برعکس پدال بزن.", 5158L),
         CoachLine("bicycle_wrong", "Don't let your legs go down near the floor. Keep them high, so your back stays flat.", 5093L, "نگذار پاها نزدیک زمین بیایند. پاها بالا باشند تا کمر صاف روی زمین بماند.", 5432L),
@@ -487,6 +503,9 @@ internal object CoachLineData {
         CoachLine("shoulder_drop_wrong", "Don't keep your shoulders up by your ears. Make space under your ears.", 4480L, "شانه‌ها را نزدیک گوش نگه ندار. بین گوش و شانه فاصله بینداز.", 4814L),
         CoachLine("shoulder_drop_brief", "Shoulder drop. Lift lightly, breathe out, and drop.", 2779L, "رها کردن شانه. سبک بالا ببر، بازدم کن، و رها کن.", 4355L),
         CoachLine("neck_release_why", "Neck release. It lengthens the stiff muscle between your neck and shoulder.", 4542L, "رها کردن گردن. عضله‌ی سفت بین گردن و شانه را باز می‌کند.", 4820L),
+    )
+
+    private fun lines6() = listOf(
         CoachLine("neck_release_start_left", "Let your left arm hang heavy, and lift your right arm a little to the side.", 4377L, "دست چپ را سنگین رها کن و دست راست را کمی به پهلو بالا بیاور.", 4661L),
         CoachLine("neck_release_start_right", "Let your right arm hang heavy, and lift your left arm a little to the side.", 4491L, "دست راست را سنگین رها کن و دست چپ را کمی به پهلو بالا بیاور.", 4718L),
         CoachLine("neck_release_do", "Press the heavy hand toward the floor, and breathe into the stretch.", 3873L, "دست سنگین را به سمت زمین بکش و در کشش نفس بکش.", 4147L),
@@ -503,9 +522,6 @@ internal object CoachLineData {
         CoachLine("rows_do", "Pull your elbows wide and back, and squeeze your shoulder blades together.", 4443L, "آرنج‌ها را به کنار و عقب بکش و کتف‌ها را به هم نزدیک کن.", 4057L),
         CoachLine("rows_wrong", "Don't lean forward as you pull. Only your arms and shoulder blades move.", 4402L, "موقع کشیدن، بدنت را به جلو خم نکن. فقط دست‌ها و کتف‌ها حرکت می‌کنند.", 5645L),
         CoachLine("rows_brief", "Desk rows. Reach, pull back, and squeeze.", 2678L, "کشیدن کتف. به جلو بکش، عقب ببر، و فشار بده.", 3654L),
-    )
-
-    private fun lines6() = listOf(
         CoachLine("wall_angels_why", "Wall angels. They fix rounded shoulders and bring your head back over them.", 4368L, "فرشته‌ی دیوار. شانه‌های گرد شده را اصلاح می‌کند و سر را به جای خودش برمی‌گرداند.", 6416L),
         CoachLine("wall_angels_start", "Tuck your elbows low beside you, like the letter W.", 3354L, "آرنج‌ها را پایین و کنار بدن جمع کن، شبیه حرف دبلیو.", 3947L),
         CoachLine("wall_angels_do", "Slide both arms up into a wide Y, then pull your elbows back down.", 3712L, "هر دو دست را بالا و باز سُر بده، بعد آرنج‌ها را دوباره پایین بکش.", 4954L),
@@ -570,6 +586,9 @@ internal object CoachLineData {
         CoachLine("warrior_one_why", "Warrior one. It strengthens your legs and opens the front of your hips.", 4320L, "جنگجوی یک. پاها را قوی و جلوی لگن را باز می‌کند.", 3885L),
         CoachLine("warrior_one_do_left", "Take a wide step, bend your left knee, and lift both arms.", 3539L, "یک قدم بلند باز کن، زانوی چپ را خم کن و هر دو دست را بالا ببر.", 5128L),
         CoachLine("warrior_one_do_right", "Take a wide step, bend your right knee, and lift both arms.", 3596L, "یک قدم بلند باز کن، زانوی راست را خم کن و هر دو دست را بالا ببر.", 5128L),
+    )
+
+    private fun lines7() = listOf(
         CoachLine("warrior_one_wrong", "Don't stay half up. Sink until your front knee is well bent.", 3561L, "نصفه بالا نمان. پایین برو تا زانوی جلو خوب خم شود.", 4035L),
         CoachLine("warrior_one_brief_left", "Warrior one, left knee bent. Arms high.", 2552L, "جنگجوی یک، زانوی چپ خم. دست‌ها بالا.", 3142L),
         CoachLine("warrior_one_brief_right", "Warrior one, right knee bent. Arms high.", 2610L, "جنگجوی یک، زانوی راست خم. دست‌ها بالا.", 3150L),
@@ -586,9 +605,6 @@ internal object CoachLineData {
         CoachLine("peaceful_warrior_brief_left", "Peaceful warrior. Left knee bent, left arm high.", 2872L, "جنگجوی آرام. زانوی چپ خم، دست چپ بالا.", 3634L),
         CoachLine("peaceful_warrior_brief_right", "Peaceful warrior. Right knee bent, right arm high.", 3108L, "جنگجوی آرام. زانوی راست خم، دست راست بالا.", 3795L),
         CoachLine("goddess_why", "Goddess squat. It opens your hips and strengthens your inner thighs.", 3977L, "اسکات الهه. لگن را باز و داخل ران را قوی می‌کند.", 4126L),
-    )
-
-    private fun lines7() = listOf(
         CoachLine("goddess_do", "Feet wide, toes out. Bend your knees, and bend your elbows up.", 3565L, "پاها باز، پنجه‌ها رو به بیرون. زانوها را خم کن و آرنج‌ها را خم و بالا بیاور.", 5555L),
         CoachLine("goddess_wrong", "Don't let your knees roll in. Press them back over your toes.", 3594L, "نگذار زانوها به داخل بچرخند. به سمت پنجه‌ها عقبشان بده.", 4861L),
         CoachLine("goddess_brief", "Goddess squat. Knees wide, elbows up.", 2247L, "اسکات الهه. زانوها باز، آرنج‌ها بالا.", 3371L),
@@ -653,6 +669,9 @@ internal object CoachLineData {
         CoachLine("front_kick_why", "Front kick, toe touch. It stretches your hamstrings while you move.", 3726L, "لگد جلو با لمس پنجه. پشت ران را در حال حرکت می‌کشد.", 4636L),
         CoachLine("front_kick_do", "Kick one straight leg up, reach for it with the opposite hand, and switch.", 4692L, "یک پا را صاف بالا بیاور، با دست مخالف به آن برس، و عوض کن.", 4482L),
         CoachLine("front_kick_wrong", "Don't round your back to reach. Bring the leg up to your hand.", 3333L, "برای رسیدن قوز نکن. پا را به سمت دست بالا بیاور.", 4215L),
+    )
+
+    private fun lines8() = listOf(
         CoachLine("front_kick_brief", "Front kicks. Straight leg, opposite hand.", 2490L, "لگد جلو. پای صاف، دست مخالف.", 2568L),
         CoachLine("heel_touch_why", "Heel touches. They work the sides of your belly.", 2727L, "لمس پاشنه. دو طرف شکم را کار می‌اندازد.", 3455L),
         CoachLine("heel_touch_do", "Lie on your back, lift your shoulders, and reach for one heel, then the other.", 4549L, "به پشت دراز بکش، شانه‌ها را بلند کن و دست را به یک پاشنه برسان، بعد آن یکی.", 5380L),
@@ -669,9 +688,6 @@ internal object CoachLineData {
         CoachLine("arm_walk_why", "Arm walk. It stretches the back of your legs and strengthens your middle.", 4212L, "راه رفتن با دست. پشت پاها را می‌کشد و مرکز بدن را قوی می‌کند.", 5036L),
         CoachLine("arm_walk_do", "Fold down, walk your hands out to a plank, walk back, and stand up.", 4096L, "خم شو، با دست‌ها تا پلانک جلو برو، برگرد و بایست.", 3492L),
         CoachLine("arm_walk_wrong", "Don't let your hips sag when your hands are far out.", 3515L, "وقتی دست‌ها دور شدند، نگذار لگن پایین بیفتد.", 3489L),
-    )
-
-    private fun lines8() = listOf(
         CoachLine("arm_walk_brief", "Arm walk. Out to a plank, back, and up.", 2161L, "راه رفتن با دست. تا پلانک، برگرد، و بالا.", 3348L),
         CoachLine("side_crunch_why", "Standing side crunch. It works your waist without going to the floor.", 3712L, "کرانچ پهلوی ایستاده. پهلو را کار می‌اندازد، بدون رفتن روی زمین.", 4627L),
         CoachLine("side_crunch_do", "Hands behind your head. Bring your knee up to the elbow on the same side.", 4069L, "دست‌ها پشت سر. زانو را به آرنج همان طرف برسان.", 3923L),
@@ -736,6 +752,9 @@ internal object CoachLineData {
         CoachLine("march_why", "March. It gets your hips and your heart ready.", 2985L, "رژه. لگن و قلب را آماده می‌کند.", 2739L),
         CoachLine("march_do", "Lift your knees one after the other, and swing your arms.", 3509L, "زانوها را یکی‌یکی بالا بیاور و دست‌ها را حرکت بده.", 3981L),
         CoachLine("march_wrong", "Don't slump over your knees. March tall.", 2331L, "بدنت را روی زانو خم نکن. صاف رژه برو.", 3340L),
+    )
+
+    private fun lines9() = listOf(
         CoachLine("march_brief", "March. Knees up, arms swinging.", 2034L, "رژه. زانوها بالا، دست‌ها در حرکت.", 3042L),
         CoachLine("hook_knee_why", "Hook and knee. A boxing combination for your waist and hips.", 3529L, "هوک و زانو. ترکیب بوکس برای پهلو و لگن.", 3246L),
         CoachLine("hook_knee_do", "Hook across your body, then drive the knee up and bring your fist down to it.", 4141L, "یک هوک جلوی بدن بزن، بعد زانو را بالا بیاور و مشت را به آن برسان.", 5025L),
@@ -752,9 +771,6 @@ internal object CoachLineData {
         CoachLine("touch_knee_why", "Touch and knee raise. It works your glutes and your balance.", 3642L, "لمس زمین و بالا آوردن زانو. باسن و تعادل را کار می‌اندازد.", 5032L),
         CoachLine("touch_knee_do", "Push your hips back and touch low, then drive your knee up.", 3461L, "لگن را عقب ببر و پایین را لمس کن، بعد زانو را محکم بالا بیاور.", 4619L),
         CoachLine("touch_knee_wrong", "Don't stop with the knee low. Drive it up to hip height.", 3310L, "زانو را پایین نگه ندار. تا هم‌سطح لگن بالا بیاور.", 4113L),
-    )
-
-    private fun lines9() = listOf(
         CoachLine("touch_knee_brief_right", "Touch and knee raise, right leg.", 1808L, "لمس و زانو، پای راست.", 1696L),
         CoachLine("touch_knee_brief_left", "Touch and knee raise, left leg.", 1938L, "لمس و زانو، پای چپ.", 1569L),
         CoachLine("punches_why", "Straight punches. They work your shoulders, your waist and your heart.", 4261L, "مشت مستقیم. شانه، پهلو و قلب را کار می‌اندازد.", 3753L),
@@ -819,6 +835,9 @@ internal object CoachLineData {
         CoachLine("sky_press_wrong", "Don't stop with bent elbows. Press all the way up.", 2955L, "با آرنج خم تمامش نکن. کامل بالا فشار بده.", 3979L),
         CoachLine("sky_press_brief", "Overhead press. All the way up.", 1650L, "فشار به بالا. کامل تا بالا.", 2436L),
         CoachLine("squat_reach_why", "Squat and reach. Your legs and shoulders work in one move.", 3320L, "اسکات و کشش. پا و شانه در یک حرکت کار می‌کنند.", 3932L),
+    )
+
+    private fun lines10() = listOf(
         CoachLine("squat_reach_do", "Drop into a squat, then stand up and reach both hands high.", 3402L, "در اسکات پایین برو، بعد بایست و هر دو دست را بالا ببر.", 3876L),
         CoachLine("squat_reach_wrong", "Don't let your knees fall inward on the way up.", 2370L, "موقع بالا آمدن نگذار زانوها به داخل بیفتند.", 3773L),
         CoachLine("squat_reach_brief", "Squat and reach. Low, then high.", 2124L, "اسکات و کشش. پایین، بعد بالا.", 2467L),
@@ -835,9 +854,6 @@ internal object CoachLineData {
         CoachLine("woodchop_wrong", "Don't round your back. Turn from your ribs, with your chest up.", 3704L, "کمرت را گرد نکن. با سینه‌ی بالا، از دنده‌ها بچرخ.", 4091L),
         CoachLine("woodchop_brief", "Woodchops. Turn from side to side.", 2132L, "هیزم‌شکنی. از یک طرف به طرف دیگر بچرخ.", 3423L),
         CoachLine("butterfly_why", "Butterfly stretch. It opens your inner thighs and hips.", 3378L, "کشش پروانه‌ای. داخل ران و لگن را باز می‌کند.", 3745L),
-    )
-
-    private fun lines10() = listOf(
         CoachLine("butterfly_do", "Sit on the floor, put the soles of your feet together, and let your knees fall open.", 4824L, "روی زمین بنشین، کف پاها را به هم بچسبان و زانوها را رها کن تا باز شوند.", 5685L),
         CoachLine("butterfly_wrong", "Don't slump. Sit tall on your sitting bones.", 2638L, "کمرت را گرد نکن. صاف روی باسن بنشین.", 3357L),
         CoachLine("butterfly_brief", "Butterfly stretch. Soles together, sit tall.", 2821L, "کشش پروانه‌ای. کف پاها به هم، صاف بنشین.", 3463L),

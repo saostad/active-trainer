@@ -242,6 +242,14 @@ internal class SessionVoice(
     private var lastInhaling: Boolean? = null
     private var scripted = false
 
+    private var waitedForFixMs = 0L
+
+    /** A mistake was mentioned and not yet put right, so the move's clock should wait. */
+    val holdsClock: Boolean get() = working && !counting && corrections.waiting && waitedForFixMs < config.fixWaitMs
+
+    /** The last seconds are being counted, and those do not stop. */
+    private var counting = false
+
     var showing = Showing.OWN
         private set
 
@@ -326,9 +334,12 @@ internal class SessionVoice(
     fun frame(dtMs: Long, f: VoiceFrame) {
         if (f.step != step || f.working != working) enter(f)
         advance(dtMs)
-        if (f.working) observe(dtMs, f)
+        if (f.working) {
+            if (holdsClock) waitedForFixMs += dtMs
+            observe(dtMs, f)
+        }
         val left = ceil(f.leftMs / 1000.0).toInt()
-        val counting = f.clocked && left <= 3
+        counting = f.clocked && left <= 3
         if (counting) {
             countSecond(left, aloud = style.counts)
             queue.clear()
@@ -336,7 +347,7 @@ internal class SessionVoice(
             tick = -1
             if (current == null && gapMs <= 0L) speakNext(f)
         }
-        show(dtMs, f, counting)
+        show(dtMs, f)
     }
 
     private fun enter(f: VoiceFrame) {
@@ -360,6 +371,7 @@ internal class SessionVoice(
             return
         }
         corrections.startStep(script?.step?.seated == true)
+        waitedForFixMs = 0L
         praised = false
         halfwaySaid = false
         goodMs = 0L
@@ -407,7 +419,8 @@ internal class SessionVoice(
     }
 
     private fun speakNext(f: VoiceFrame) {
-        val room = f.leftMs - if (f.clocked) COUNT_ROOM_MS else 0L
+        // A clock that waits leaves the coach time to say it again.
+        val room = f.leftMs + (if (holdsClock) config.fixWaitMs - waitedForFixMs else 0L) - if (f.clocked) COUNT_ROOM_MS else 0L
         fun fits(clip: VoiceClip) = clip.durationMs(language()) <= room
         while (queue.isNotEmpty()) {
             val line = queue.removeFirst()
@@ -429,10 +442,13 @@ internal class SessionVoice(
             }
         }
         if (f.stageMs < SETTLE_MS) return
-        val mistake = script.line(MoveLine.WRONG)
-        corrections.next(mistake)?.takeIf { fits(it.clip) }?.let {
+        corrections.next(script.line(MoveLine.WRONG), script.line(MoveLine.DO))?.let {
+            val lead = it.who?.durationMs(language()) ?: 0L
+            val line = listOf(PlannedLine(it.clip, it.about), PlannedLine(it.brief)).firstOrNull { l -> l.clip.durationMs(language()) + lead <= room } ?: return@let
             corrections.spoken(it)
-            return say(PlannedLine(it.clip, if (it.clip === mistake) MoveLine.WRONG else null))
+            if (it.who == null) return say(line)
+            queue.addFirst(line)
+            return say(PlannedLine(it.who))
         }
         val doingWell = !praised && !corrections.spokeInStep && (goodMs >= config.praiseHoldMs || goodReps >= config.praiseReps)
         val halfway = style.callsHalfway && !halfwaySaid && f.clocked && script.step.workMs >= HALFWAY_FROM_MS && f.stageMs * 2 >= f.stageMs + f.leftMs
@@ -465,7 +481,7 @@ internal class SessionVoice(
     /** Says [clip] over whatever is being said. */
     private fun cutIn(clip: VoiceClip) = say(PlannedLine(clip))
 
-    private fun show(dtMs: Long, f: VoiceFrame, counting: Boolean) {
+    private fun show(dtMs: Long, f: VoiceFrame) {
         val about = current?.about
         val next = when {
             about == MoveLine.WRONG -> Showing.COMPARE
