@@ -14,28 +14,32 @@ import android.opengl.GLUtils
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
+import java.util.IdentityHashMap
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 
-/** The figure's pictures and shaders, read from its asset folder. */
-internal class FigureLook(val skin: Bitmap, val skinNormal: Bitmap, val parts: Bitmap, val shaders: Map<String, String>) {
+/** One coach's pictures, in the order of [FigureGl]'s textures, and the shaders. */
+internal class FigureLook(val pictures: List<Bitmap>, val shaders: Map<String, String>) {
     companion object {
-        private const val FOLDER = "figure"
+        const val FOLDER = "figure"
+
+        /** Skin colour, skin relief and shine; hair, eyes, brows and lashes; shirt and shoes, and their relief. */
+        private val PICTURES = listOf("skin", "skin_normal", "parts", "wear", "wear_normal")
         private val SHADERS = listOf("figure.vert", "figure.frag", "shadow.vert", "shadow.frag")
 
         /** Throws when anything is missing or cannot be read. */
-        fun read(assets: AssetManager): FigureLook {
+        fun read(assets: AssetManager, coach: String): FigureLook {
             // Transparent parts keep their colour under the alpha, so their soft edges do not darken.
             val options = BitmapFactory.Options().apply {
                 inPremultiplied = false
                 inScaled = false
             }
-            fun picture(name: String): Bitmap = assets.open("$FOLDER/$name").use {
-                checkNotNull(BitmapFactory.decodeStream(it, null, options)) { "$name is not a picture" }
+            fun picture(name: String): Bitmap = assets.open("$FOLDER/$coach/$name.webp").use {
+                checkNotNull(BitmapFactory.decodeStream(it, null, options)) { "$coach/$name is not a picture" }
             }
             return FigureLook(
-                picture("skin.webp"), picture("skin_normal.webp"), picture("parts.webp"),
+                PICTURES.map(::picture),
                 SHADERS.associateWith { name -> assets.open("$FOLDER/$name").use { it.readBytes().decodeToString() } },
             )
         }
@@ -54,10 +58,8 @@ internal class FigureGl private constructor(
     private val display: EGLDisplay,
     private val context: EGLContext,
     private val surface: EGLSurface,
-    asset: FigureAsset,
     look: FigureLook,
 ) {
-    private val vertexCount = asset.vertexCount
     private lateinit var solidShading: Shading
     private lateinit var hairShading: Shading
     private var uEdges = 0
@@ -66,14 +68,12 @@ internal class FigureGl private constructor(
     private var shadowFbo = 0
     private val shadowFrom = FloatArray(16)
 
-    /** Skin colour, skin relief and shine, and hair, eyes, brows and lashes; then the shadow. */
-    private val textures = IntArray(4)
-    private var vbo = 0
-    private var ibo = 0
-    private var vao = 0
-    private val solidCount = asset.indices.size
-    private val hairCount = asset.hairIndices.size
+    /** One for each name of [SAMPLERS]. */
+    private val textures = IntArray(SAMPLERS.size)
     private var samples = 0
+
+    /** The coach in each outfit drawn so far. */
+    private val meshes = IdentityHashMap<FigureAsset, Mesh>()
 
     /** A second mesh drawn with the figure, such as a table, sent whole each time. */
     private var propVao = 0
@@ -81,15 +81,59 @@ internal class FigureGl private constructor(
     private var propIbo = 0
     private var propData: FloatBuffer = ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder()).asFloatBuffer()
 
-    private val vertexData: FloatBuffer = ByteBuffer.allocateDirect(vertexCount * FLOATS_PER_VERTEX * 4)
-        .order(ByteOrder.nativeOrder()).asFloatBuffer()
-    private val vertexArray = FloatArray(vertexCount * FLOATS_PER_VERTEX).also { a ->
-        // What never changes from frame to frame.
-        for (v in 0 until vertexCount) {
-            val o = v * FLOATS_PER_VERTEX
-            a[o + UV] = asset.uv[v * 2]
-            a[o + UV + 1] = asset.uv[v * 2 + 1]
-            a[o + KIND] = asset.material[v].toFloat()
+    /** The buffers of one outfit. Made with the context current. */
+    private inner class Mesh(asset: FigureAsset) {
+        private val vertexCount = asset.vertexCount
+        val solidCount = asset.indices.size
+        val hairCount = asset.hairIndices.size
+        val vao: Int
+        private val vbo: Int
+        private val vertexData: FloatBuffer = ByteBuffer.allocateDirect(vertexCount * FLOATS_PER_VERTEX * 4)
+            .order(ByteOrder.nativeOrder()).asFloatBuffer()
+        private val vertexArray = FloatArray(vertexCount * FLOATS_PER_VERTEX).also { a ->
+            // What never changes from frame to frame.
+            for (v in 0 until vertexCount) {
+                val o = v * FLOATS_PER_VERTEX
+                a[o + UV] = asset.uv[v * 2]
+                a[o + UV + 1] = asset.uv[v * 2 + 1]
+                a[o + KIND] = asset.material[v].toFloat()
+            }
+        }
+
+        init {
+            val ids = IntArray(2)
+            GLES30.glGenBuffers(2, ids, 0)
+            vbo = ids[0]
+            val va = IntArray(1)
+            GLES30.glGenVertexArrays(1, va, 0)
+            vao = va[0]
+            layOut(vao, vbo)
+            GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, vertexCount * FLOATS_PER_VERTEX * 4, null, GLES30.GL_DYNAMIC_DRAW)
+            val indices = asset.indices + asset.hairIndices
+            val indexBuffer = ByteBuffer.allocateDirect(indices.size * 2).order(ByteOrder.nativeOrder()).asShortBuffer()
+            indexBuffer.put(indices).position(0)
+            GLES30.glBindBuffer(GLES30.GL_ELEMENT_ARRAY_BUFFER, ids[1])
+            GLES30.glBufferData(GLES30.GL_ELEMENT_ARRAY_BUFFER, indices.size * 2, indexBuffer, GLES30.GL_STATIC_DRAW)
+            GLES30.glBindVertexArray(0)
+        }
+
+        /** Sends this frame's figure, and leaves its vertex array bound. */
+        fun send(view: FloatArray, normal: FloatArray, tint: FloatArray, open: FloatArray, glow: FloatArray) {
+            for (v in 0 until vertexCount) {
+                val o = v * FLOATS_PER_VERTEX
+                for (k in 0..2) {
+                    vertexArray[o + k] = view[v * 3 + k]
+                    vertexArray[o + 3 + k] = normal[v * 3 + k]
+                }
+                for (k in 0..3) vertexArray[o + TINT + k] = tint[v * 4 + k]
+                vertexArray[o + OPEN] = open[v]
+                vertexArray[o + OPEN + 1] = glow[v]
+            }
+            vertexData.position(0)
+            vertexData.put(vertexArray).position(0)
+            GLES30.glBindVertexArray(vao)
+            GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, vbo)
+            GLES30.glBufferSubData(GLES30.GL_ARRAY_BUFFER, 0, vertexCount * FLOATS_PER_VERTEX * 4, vertexData)
         }
     }
 
@@ -117,26 +161,16 @@ internal class FigureGl private constructor(
             hairShading = Shading(look, "#define STRANDS\n")
             uEdges = GLES30.glGetUniformLocation(hairShading.program, "uEdges")
             GLES30.glGenTextures(textures.size, textures, 0)
-            for ((unit, picture) in listOf(look.skin, look.skinNormal, look.parts).withIndex()) paint(textures[unit], picture)
+            look.pictures.zip(PICTURE_UNITS) { picture, unit -> paint(textures[unit], picture) }
             setUpShadow()
-            val ids = IntArray(4)
-            GLES30.glGenBuffers(4, ids, 0)
-            vbo = ids[0]
-            ibo = ids[1]
-            propVbo = ids[2]
-            propIbo = ids[3]
-            val va = IntArray(2)
-            GLES30.glGenVertexArrays(2, va, 0)
-            vao = va[0]
-            propVao = va[1]
+            val ids = IntArray(2)
+            GLES30.glGenBuffers(2, ids, 0)
+            propVbo = ids[0]
+            propIbo = ids[1]
+            val va = IntArray(1)
+            GLES30.glGenVertexArrays(1, va, 0)
+            propVao = va[0]
             layOut(propVao, propVbo)
-            layOut(vao, vbo)
-            GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, vertexCount * FLOATS_PER_VERTEX * 4, null, GLES30.GL_DYNAMIC_DRAW)
-            val indices = asset.indices + asset.hairIndices
-            val indexBuffer = ByteBuffer.allocateDirect(indices.size * 2).order(ByteOrder.nativeOrder()).asShortBuffer()
-            indexBuffer.put(indices).position(0)
-            GLES30.glBindBuffer(GLES30.GL_ELEMENT_ARRAY_BUFFER, ibo)
-            GLES30.glBufferData(GLES30.GL_ELEMENT_ARRAY_BUFFER, indices.size * 2, indexBuffer, GLES30.GL_STATIC_DRAW)
             GLES30.glBindVertexArray(0)
             val maxSamples = IntArray(1)
             GLES30.glGetIntegerv(GLES30.GL_MAX_SAMPLES, maxSamples, 0)
@@ -159,7 +193,7 @@ internal class FigureGl private constructor(
 
         init {
             GLES30.glUseProgram(program)
-            for ((unit, name) in listOf("uSkin", "uSkinNormal", "uParts", "uShadow").withIndex()) {
+            for ((unit, name) in SAMPLERS.withIndex()) {
                 GLES30.glUniform1i(GLES30.glGetUniformLocation(program, name), unit)
             }
         }
@@ -274,7 +308,7 @@ internal class FigureGl private constructor(
     class Lens(val x: Float, val y: Float, val scale: Float)
 
     /**
-     * Draws the figure into a bitmap covering [left], [top], [width] x [height] canvas units at [pixelsPerUnit], and
+     * Draws [asset] into a bitmap covering [left], [top], [width] x [height] canvas units at [pixelsPerUnit], and
      * returns it with the part that holds the picture; null when the box is empty.
      *
      * [view] holds each vertex's camera-space position (z toward the camera) and [normal] its camera-space normal.
@@ -282,6 +316,7 @@ internal class FigureGl private constructor(
      * room and [glow] the light it gives of its own.
      */
     fun render(
+        asset: FigureAsset,
         view: FloatArray,
         normal: FloatArray,
         tint: FloatArray,
@@ -300,26 +335,13 @@ internal class FigureGl private constructor(
         val pw = ceil(width * scale).toInt().coerceIn(1, MAX_SIDE)
         val ph = ceil(height * scale).toInt().coerceIn(1, MAX_SIDE)
 
-        for (v in 0 until vertexCount) {
-            val o = v * FLOATS_PER_VERTEX
-            for (k in 0..2) {
-                vertexArray[o + k] = view[v * 3 + k]
-                vertexArray[o + 3 + k] = normal[v * 3 + k]
-            }
-            for (k in 0..3) vertexArray[o + TINT + k] = tint[v * 4 + k]
-            vertexArray[o + OPEN] = open[v]
-            vertexArray[o + OPEN + 1] = glow[v]
-        }
-        vertexData.position(0)
-        vertexData.put(vertexArray).position(0)
         aimShadow(view)
 
         val bitmap = nextBitmap(pw, ph)
         withContext {
             ensureTarget(pw, ph)
-            GLES30.glBindVertexArray(vao)
-            GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, vbo)
-            GLES30.glBufferSubData(GLES30.GL_ARRAY_BUFFER, 0, vertexCount * FLOATS_PER_VERTEX * 4, vertexData)
+            val mesh = meshes.getOrPut(asset) { Mesh(asset) }
+            mesh.send(view, normal, tint, open, glow)
             GLES30.glDisable(GLES30.GL_BLEND)
             GLES30.glEnable(GLES30.GL_DEPTH_TEST)
             GLES30.glDepthFunc(GLES30.GL_LEQUAL)
@@ -333,7 +355,7 @@ internal class FigureGl private constructor(
             GLES30.glDisable(GLES30.GL_CULL_FACE)
             GLES30.glUseProgram(shadowProgram)
             GLES30.glUniformMatrix4fv(uCasterFrom, 1, false, shadowFrom, 0)
-            GLES30.glDrawElements(GLES30.GL_TRIANGLES, solidCount, GLES30.GL_UNSIGNED_SHORT, 0)
+            GLES30.glDrawElements(GLES30.GL_TRIANGLES, mesh.solidCount, GLES30.GL_UNSIGNED_SHORT, 0)
 
             GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, if (samples > 0) msaaFbo else resolveFbo)
             GLES30.glViewport(0, 0, pw, ph)
@@ -351,20 +373,20 @@ internal class FigureGl private constructor(
             // The part of the canvas the framebuffer covers, at whole pixels.
             val rect = floatArrayOf(left, top, pw / scale, ph / scale)
             solidShading.use(lens, rect, shadowFrom)
-            GLES30.glDrawElements(GLES30.GL_TRIANGLES, solidCount, GLES30.GL_UNSIGNED_SHORT, 0)
+            GLES30.glDrawElements(GLES30.GL_TRIANGLES, mesh.solidCount, GLES30.GL_UNSIGNED_SHORT, 0)
             prop?.let(::drawProp)
 
             // Hair is thin sheets seen from both sides: first where it is dense, then its soft edges over that.
-            GLES30.glBindVertexArray(vao)
+            GLES30.glBindVertexArray(mesh.vao)
             GLES30.glDisable(GLES30.GL_CULL_FACE)
             hairShading.use(lens, rect, shadowFrom)
             GLES30.glUniform1i(uEdges, 0)
-            GLES30.glDrawElements(GLES30.GL_TRIANGLES, hairCount, GLES30.GL_UNSIGNED_SHORT, solidCount * 2)
+            GLES30.glDrawElements(GLES30.GL_TRIANGLES, mesh.hairCount, GLES30.GL_UNSIGNED_SHORT, mesh.solidCount * 2)
             GLES30.glEnable(GLES30.GL_BLEND)
             GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
             GLES30.glDepthMask(false)
             GLES30.glUniform1i(uEdges, 1)
-            GLES30.glDrawElements(GLES30.GL_TRIANGLES, hairCount, GLES30.GL_UNSIGNED_SHORT, solidCount * 2)
+            GLES30.glDrawElements(GLES30.GL_TRIANGLES, mesh.hairCount, GLES30.GL_UNSIGNED_SHORT, mesh.solidCount * 2)
             GLES30.glDepthMask(true)
             GLES30.glDisable(GLES30.GL_BLEND)
             GLES30.glBindVertexArray(0)
@@ -515,6 +537,10 @@ internal class FigureGl private constructor(
         private val COLOUR_ONLY = intArrayOf(GLES30.GL_COLOR_ATTACHMENT0)
 
         private const val ANISOTROPY = 4f
+
+        /** The figure's textures as figure.frag names them, by texture unit; and the units of a look's pictures, in order. */
+        private val SAMPLERS = listOf("uSkin", "uSkinNormal", "uParts", "uShadow", "uWear", "uWearNormal")
+        private val PICTURE_UNITS = listOf(0, 1, 2, 4, 5)
         private const val SHADOW = 3
         private const val SHADOW_SIZE = 1024
 
@@ -541,7 +567,7 @@ internal class FigureGl private constructor(
         private fun sqrt(x: Float) = kotlin.math.sqrt(x)
 
         /** Sets up a context on its own small off-screen surface; throws when the device cannot. */
-        fun create(asset: FigureAsset, look: FigureLook): FigureGl {
+        fun create(look: FigureLook): FigureGl {
             val display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
             check(display != EGL14.EGL_NO_DISPLAY) { "no EGL display" }
             val version = IntArray(2)
@@ -563,7 +589,7 @@ internal class FigureGl private constructor(
             val surface = EGL14.eglCreatePbufferSurface(display, config, intArrayOf(EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE), 0)
             check(surface != null && surface != EGL14.EGL_NO_SURFACE) { "eglCreatePbufferSurface failed" }
             return try {
-                FigureGl(display, context, surface, asset, look)
+                FigureGl(display, context, surface, look)
             } catch (e: RuntimeException) {
                 EGL14.eglDestroySurface(display, surface)
                 EGL14.eglDestroyContext(display, context)

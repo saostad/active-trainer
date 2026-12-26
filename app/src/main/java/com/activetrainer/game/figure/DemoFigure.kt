@@ -1,6 +1,7 @@
 package com.activetrainer.game.figure
 
 import android.content.Context
+import android.content.res.AssetManager
 import android.graphics.Canvas
 import com.activetrainer.core.NoticeCenter
 import com.activetrainer.game.motion.BodyRegion
@@ -8,17 +9,20 @@ import com.activetrainer.game.motion.HandDemo
 import com.activetrainer.game.motion.HandFrame
 import com.activetrainer.game.motion.MoveDemo
 import com.activetrainer.game.motion.PoseGuide
+import com.activetrainer.i18n.tr
+import com.activetrainer.settings.DemoCoach
 import com.activetrainer.settings.FigureAnatomyStyle
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.FutureTask
 
 /**
- * The 3D demo figure shared by every session. Loaded once at start-up; when it cannot load, the
- * flat figure is drawn instead and a notice says so.
+ * The 3D coach shared by every session. Read in the background at start-up and when another coach is chosen; when it
+ * cannot load, the flat figure is drawn instead and a notice says so.
  */
 internal object DemoFigure {
-    const val ASSET = "figure/mannequin.bin"
     private const val NOTICE_KEY = "figure-3d"
+
+    fun assetOf(coach: DemoCoach) = "${FigureLook.FOLDER}/${coach.folder}/figure.bin"
 
     /** Follows the "3D demo figure" setting. */
     @Volatile
@@ -38,8 +42,11 @@ internal object DemoFigure {
     @Volatile
     var comparison: Boolean = true
 
-    val showsCloseUps: Boolean get() = renderer != null && enabled && closeUps
-    val showsComparison: Boolean get() = renderer != null && enabled && comparison
+    /** Whether the coach has shoes on: set before drawing, by what the session is. */
+    var shoes: Boolean = false
+
+    val showsCloseUps: Boolean get() = closeUps && current() != null
+    val showsComparison: Boolean get() = comparison && current() != null
 
     /** Follows the "Muscle & anatomy view" setting. */
     @Volatile
@@ -49,51 +56,116 @@ internal object DemoFigure {
     @Volatile
     var showMuscles: Boolean = true
 
-    private var renderer: FigureRenderer? = null
+    /** One coach, read and dressed in every outfit off the drawing thread, which waits for it only on its first frame. */
+    private class Model(val coach: DemoCoach, assets: AssetManager) {
+        private val figure = task("figure") { assets.open(assetOf(coach)).use(FigureAsset::read) }
+        private val dressed = Outfit.entries.associateWith { outfit ->
+            task("figure-${outfit.name}") { FigureRenderer(FigureSkeleton(figure.get().wearing(outfit))) }
+        }
+        val look = task("figure-look") { FigureLook.read(assets, coach.folder) }
+        val effort by lazy { MuscleEffort(FigureSkeleton(figure.get())) }
+        val ready: Boolean get() = look.isDone && dressed.values.all { it.isDone }
 
-    /** Works out how hard each muscle works; null until the 3D figure has loaded. */
+        fun wearing(outfit: Outfit): FigureRenderer = dressed.getValue(outfit).get()
+        fun everyOutfit(): List<FigureRenderer> = dressed.values.map { it.get() }
+
+        private fun <T> task(name: String, work: () -> T) = FutureTask(work).also { Thread(it, name).start() }
+    }
+
+    private var model: Model? = null
+
+    /** The coach chosen since, still being read; it takes over between two frames. */
+    private var next: Model? = null
+    private var wanted: DemoCoach? = null
+    private var assets: AssetManager? = null
+    private var gpu: FigureGl? = null
+
+    /** Works out how hard each muscle works; a test can put its own here. */
     internal var effort: MuscleEffort? = null
     private var notices: NoticeCenter? = null
 
-    /** Whether the GPU renderer has been tried; it is set up once, on the drawing thread. */
+    /** Whether the GPU has been tried for this coach; it is set up on the drawing thread. */
     private var gpuTried = false
 
-    /** The figure's pictures and shaders, read in the background while the app starts. */
-    private var look: FutureTask<FigureLook>? = null
-
     /** True when the 3D figure is drawn and hand close-ups are on, so a session can make room for one. */
-    val showsHands: Boolean get() = renderer != null && enabled && handCloseUp
+    val showsHands: Boolean get() = handCloseUp && current() != null
 
-    fun load(context: Context, notices: NoticeCenter) {
+    fun load(context: Context, notices: NoticeCenter, coach: DemoCoach) {
         this.notices = notices
-        renderer = try {
-            val asset = context.assets.open(ASSET).use { FigureAsset.read(it) }
-            look = FutureTask { FigureLook.read(context.applicationContext.assets) }.also { Thread(it, "figure-look").start() }
-            FigureRenderer(FigureSkeleton(asset)).also { effort = MuscleEffort(it.skeleton) }
-        } catch (e: Exception) {
-            notices.fallback(
+        assets = context.applicationContext.assets
+        wanted = coach
+        model = Model(coach, context.applicationContext.assets)
+    }
+
+    /** Follows the "Coach" setting. */
+    fun choose(coach: DemoCoach) {
+        if (coach == wanted) return
+        wanted = coach
+        next = if (coach == model?.coach) null else assets?.let { Model(coach, it) }
+    }
+
+    /** The coach in the outfit that is due; null when the flat figure should be drawn instead. */
+    private fun current(): FigureRenderer? {
+        val m = model?.takeIf { enabled } ?: return null
+        val outfit = when {
+            showMuscles && anatomyStyle == FigureAnatomyStyle.FULL_ANATOMY -> Outfit.ANATOMY
+            shoes -> Outfit.SHOD
+            else -> Outfit.BAREFOOT
+        }
+        return try {
+            m.wearing(outfit)
+        } catch (e: ExecutionException) {
+            model = null
+            notices?.fallback(
                 NOTICE_KEY,
-                "3D demo figure could not load, so the simple figure is shown.",
+                tr("3D demo figure could not load, so the simple figure is shown.", "آدمک سه‌بعدی بار نشد؛ آدمک ساده نشان داده می‌شود."),
                 area = "figure",
-                attempted = "load $ASSET",
-                reason = e.message ?: e.javaClass.simpleName,
+                attempted = "load ${assetOf(m.coach)}",
+                reason = reasonOf(e),
                 fallback = "flat 2D figure",
             )
             null
         }
     }
 
-    fun clip(name: String): FigureClip? = renderer?.skeleton?.asset?.clips?.get(name)
+    /** Puts the coach chosen last on stage once it is ready. */
+    private fun changeCoach() {
+        val m = next?.takeIf { it.ready } ?: return
+        next = null
+        try {
+            m.everyOutfit()
+            m.look.get()
+        } catch (e: ExecutionException) {
+            notices?.fallback(
+                NOTICE_KEY,
+                tr("The chosen coach could not load, so the coach stays the same.", "مربی انتخاب‌شده بار نشد؛ مربی قبلی می‌ماند."),
+                area = "figure",
+                attempted = "load ${assetOf(m.coach)}",
+                reason = reasonOf(e),
+                fallback = "the coach before",
+            )
+            return
+        }
+        model = m
+        gpu?.release()
+        gpu = null
+        gpuTried = false
+    }
+
+    private fun reasonOf(e: ExecutionException): String = generateSequence<Throwable>(e) { it.cause }.last().let { it.message ?: it.javaClass.simpleName }
+
+    fun clip(name: String): FigureClip? = current()?.skeleton?.asset?.clips?.get(name)
 
     /** How far below a figure's centre its floor is, per unit of scale; null while the flat figure is drawn. */
-    val floorDrop: Float? get() = renderer?.takeIf { enabled }?.floorDrop
+    val floorDrop: Float? get() = current()?.floorDrop
 
     /** The standing figure's height per unit of scale; null while the flat figure is drawn. */
-    val standingHeight: Float? get() = renderer?.takeIf { enabled }?.standingHeight
+    val standingHeight: Float? get() = current()?.standingHeight
 
     /** [demo]'s muscles as hard at work as they are in its frame; unchanged while the 3D figure or its muscles are off. */
     fun litMuscles(demo: MoveDemo, key: Any, rest: PoseGuide, stretch: Boolean, cycle: (Float) -> MoveDemo): ExerciseMuscles {
-        val e = effort?.takeIf { enabled && showMuscles } ?: return demo.muscles
+        if (!enabled || !showMuscles) return demo.muscles
+        val e = effort ?: model?.takeIf { current() != null }?.effort ?: return demo.muscles
         return synchronized(e) { e.lit(demo, key, rest, stretch, cycle) }
     }
 
@@ -111,8 +183,7 @@ internal object DemoFigure {
         yawOverrideDegrees: Float? = null,
         vitalityPhase: Float = 0f,
     ): Boolean {
-        val r = renderer ?: return false
-        if (!enabled) return false
+        val r = current() ?: return false
         ensureGpu(r)
         val style = effectiveStyle()
         r.drawGuide(
@@ -141,8 +212,7 @@ internal object DemoFigure {
         yawOverrideDegrees: Float? = null,
         vitalityPhase: Float = 0f,
     ): Boolean {
-        val r = renderer ?: return false
-        if (!enabled) return false
+        val r = current() ?: return false
         ensureGpu(r)
         val style = effectiveStyle()
         r.drawBlend(
@@ -154,14 +224,14 @@ internal object DemoFigure {
 
     /** Points out where the figure of [drawBlend] goes next. */
     fun drawArrows(canvas: Canvas, from: PoseGuide, to: PoseGuide, blend: Float, x: Float, y: Float, scale: Float, yaw: Float?) {
-        if (enabled && arrows) renderer?.drawArrows(canvas, from, to, blend, x, y, scale, yaw)
+        if (arrows) current()?.drawArrows(canvas, from, to, blend, x, y, scale, yaw)
     }
 
-    fun extentOf(guide: PoseGuide, yaw: Float?): FigureRenderer.Extent? = renderer?.takeIf { enabled }?.extentOf(guide, yaw)
+    fun extentOf(guide: PoseGuide, yaw: Float?): FigureRenderer.Extent? = current()?.extentOf(guide, yaw)
 
     /** Draws a pose [blend] of the way between two, at [unit] pixels per trunk length with the hips' resting point at ([x], [y]). */
     fun drawFitted(canvas: Canvas, from: PoseGuide, to: PoseGuide, blend: Float, x: Float, y: Float, unit: Float, tones: IntArray, yaw: Float?) {
-        val r = renderer?.takeIf { enabled } ?: return
+        val r = current() ?: return
         ensureGpu(r)
         r.drawBlend(canvas, from, to, blend, x, y, unit / FigureRenderer.FIT, tones, hasFormStatus = true, yawOverrideDegrees = yaw, anatomyStyle = effectiveStyle())
     }
@@ -171,7 +241,7 @@ internal object DemoFigure {
         canvas: Canvas, from: PoseGuide, to: PoseGuide, blend: Float, region: BodyRegion, yaw: Float?,
         left: Float, top: Float, right: Float, bottom: Float, tones: IntArray, muscles: ExerciseMuscles? = null, musclePulse: Float = 0.5f,
     ) {
-        val r = renderer?.takeIf { enabled } ?: return
+        val r = current() ?: return
         ensureGpu(r)
         r.drawRegion(
             canvas, from, to, blend, region, yaw, left, top, right, bottom, tones, if (showMuscles) muscles else null, musclePulse,
@@ -194,8 +264,7 @@ internal object DemoFigure {
         musclePulse: Float = 0.5f,
         hasFormStatus: Boolean = false,
     ): Boolean {
-        val r = renderer ?: return false
-        if (!enabled) return false
+        val r = current() ?: return false
         ensureGpu(r)
         val style = effectiveStyle()
         r.drawHands(
@@ -210,8 +279,7 @@ internal object DemoFigure {
      * figure to show.
      */
     fun drawHandDemo(canvas: Canvas, demo: HandDemo, frame: HandFrame, left: Float, top: Float, right: Float, bottom: Float): HandAnchors? {
-        val r = renderer ?: return null
-        if (!enabled) return null
+        val r = current() ?: return null
         ensureGpu(r)
         return r.drawHandDemo(canvas, demo, frame, showMuscles, left, top, right, bottom)
     }
@@ -228,8 +296,7 @@ internal object DemoFigure {
         musclePulse: Float = 0.5f,
         hasFormStatus: Boolean = false,
     ): Boolean {
-        val r = renderer ?: return false
-        if (!enabled) return false
+        val r = current() ?: return false
         ensureGpu(r)
         val style = effectiveStyle()
         r.drawClip(
@@ -241,16 +308,20 @@ internal object DemoFigure {
 
     /** Call once at the start of each frame, before any figure is drawn. */
     fun beginFrame() {
-        renderer?.gpu?.beginFrame()
+        changeCoach()
+        gpu?.beginFrame()
     }
 
     /** Moves drawing to the GPU the first time; when that cannot start, the slower Canvas drawing stays and a notice says so. */
     private fun ensureGpu(r: FigureRenderer) {
-        if (gpuTried) return
+        r.onGpuFailure = ::onGpuFailure
+        if (gpuTried) {
+            r.gpu = gpu
+            return
+        }
         gpuTried = true
-        r.onGpuFailure = { e -> reportGpuFallback("draw on the GPU", e) }
-        r.gpu = try {
-            FigureGl.create(r.skeleton.asset, checkNotNull(look) { "no pictures were asked for" }.get()).also {
+        gpu = try {
+            FigureGl.create(checkNotNull(model) { "no coach to draw" }.look.get()).also {
                 android.util.Log.i(NoticeCenter.TAG, "[figure] drawing the 3D figure with OpenGL ES 3")
             }
         } catch (e: ExecutionException) {
@@ -260,13 +331,19 @@ internal object DemoFigure {
             reportGpuFallback("start OpenGL ES 3", e)
             null
         }
-        look = null
+        r.gpu = gpu
+    }
+
+    /** Drawing on the GPU stopped with [e]; the renderer goes on without it. */
+    private fun onGpuFailure(e: RuntimeException) {
+        gpu = null
+        reportGpuFallback("draw on the GPU", e)
     }
 
     private fun reportGpuFallback(attempted: String, e: Throwable) {
         notices?.fallback(
             GPU_NOTICE_KEY,
-            "Smooth 3D figure is unavailable on this device, so a simpler shading is shown.",
+            tr("Smooth 3D figure is unavailable on this device, so a simpler shading is shown.", "نمایش روان آدمک سه‌بعدی روی این دستگاه ممکن نیست؛ سایه‌زنی ساده‌تر نشان داده می‌شود."),
             area = "figure",
             attempted = attempted,
             reason = e.message ?: e.javaClass.simpleName,

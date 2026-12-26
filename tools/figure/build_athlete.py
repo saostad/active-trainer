@@ -1,18 +1,22 @@
-"""Build the demo athlete (mannequin.bin v3 and its textures) from CC0 MakeHuman assets.
+"""Build the coaches (figure.bin v4 and their textures) from MakeHuman assets.
 
-    uv run --with pillow tools/figure/build_textures.py
+    uv run --with pillow --with numpy --with scipy tools/figure/build_textures.py
     blender --background --factory-startup --python-exit-code 1 --python tools/figure/build_athlete.py
 
-Inputs, all CC0 1.0, in tools/figure/source/ (see mpfb/README.md for where each comes from):
+Inputs, in tools/figure/source/ (see mpfb/README.md for where each comes from):
   - the MakeHuman hm08 body, its shape targets, game-engine rig and skin weights;
-  - a photographed skin with its normal and specular maps, short hair, eyebrows, eyelashes and eyes;
+  - photographed skins, hair, eyebrows, eyelashes, eyes, shirts and running shoes;
   - the Mesh2Motion mannequin and clips, retargeted onto our rig.
 
-Outputs in app/src/main/assets/figure/:
-  - mannequin.bin (ATFG 3, little-endian): the bones; for each vertex its bind position and normal, texture
-    coordinate, four joints and weights, material, occlusion, muscle fibre, flat colour, the vertex it shares its
-    place with, and how far skinning is relaxed there; the solid triangles, then the hair; and the clips.
+Outputs in app/src/main/assets/figure/<coach>/:
+  - figure.bin (ATFG 4, little-endian): the bones; for each vertex its bind position and normal, texture coordinate,
+    four joints and weights, material, occlusion, muscle fibre, flat colour, the vertex it shares its place with, and
+    how far skinning is relaxed there; the solid triangles, layer by layer (LAYERS in athlete_parts.py), then the hair;
+    and the clips.
 It reads the pictures build_textures.py writes there, to give each vertex its flat colour.
+
+The poses were solved on the man's joints. The woman's body is moved onto the same joints, with the shoulders, arms and
+hands smaller together, so hands that meet on him meet on her.
 
 The mesh is bound in MakeHuman's own arms-down stance, which the inverse bind matrices turn into the T-pose the pose
 solver works from. A raised or lowered arm is then skinned once, straight from the shape the body was sculpted in.
@@ -31,11 +35,13 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Quaternion, Vector
 from mathutils.bvhtree import BVHTree
+from mathutils.kdtree import KDTree
+from mathutils.interpolate import poly_3d_calc
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from athlete_parts import *  # noqa: E402,F403
 
-VERSION = 3
+VERSION = 4
 CLIP_FPS = 30.0
 TARGET_HEIGHT = 1.83
 
@@ -46,10 +52,14 @@ NORMALIZE = {"b": 127.0, "B": 255.0, "h": 32767.0, "H": 65535.0}
 # How muscular the skin is, 0..1 of MakeHuman's most: fit, not a bodybuilder. The bones keep the shape at 1.
 MUSCLE = 0.75
 
+# How far round, in metres, a sports top evens out the chest.
+SUPPORT = 0.032
 # The shorts, in metres up the standing body.
 WAIST_TOP, HEM = 1.032, 0.690
 # How much higher the waistband sits at the back, so a forward bend stays covered.
 WAIST_RISE = 0.048
+# Where the leggings end above the ankle.
+LEGGINGS_END = 0.300
 
 
 def clamp(v, lo, hi):
@@ -294,7 +304,10 @@ def load_obj(path: Path):
 
 
 def fit_part(name: str, body):
-    """A MakeHuman part (hair, eyes...) fitted to the [body]: each vertex rides three of the body's, plus an offset."""
+    """
+    A MakeHuman part (hair, a shirt...) fitted to the [body]: each vertex rides three of the body's, plus an offset.
+    Returns its vertices, texture coordinates, faces, and the body vertices each one rides with their shares.
+    """
     lines = (PARTS_DIR / f"{name}.mhclo").read_text(errors="replace").splitlines()
     scale, rows, reading = {}, [], False
     for line in lines:
@@ -310,18 +323,20 @@ def fit_part(name: str, body):
             rows.append(parts)
         elif parts[0] == "delete_verts":
             reading = False
-    verts = []
+    verts, rides = [], []
     for row in rows:
         if len(row) == 1:
             verts.append(body[int(row[0])].copy())
+            rides.append([(int(row[0]), 1.0)])
             continue
         i, w, d = [int(v) for v in row[:3]], [float(v) for v in row[3:6]], [float(v) for v in row[6:9]]
         at = body[i[0]] * w[0] + body[i[1]] * w[1] + body[i[2]] * w[2]
         verts.append(at + Vector((d[0] * scale[0], d[1] * scale[1], d[2] * scale[2])))
+        rides.append(list(zip(i, w)))
     own, uvs, faces = load_obj(PARTS_DIR / f"{name}.obj")
     if len(own) != len(verts):
         raise ValueError(f"{name}: {len(verts)} fitted vertices for {len(own)} in the model")
-    return verts, uvs, faces
+    return verts, uvs, faces, rides
 
 
 def shape_body(base, face_mix, muscle=1.0):
@@ -375,6 +390,24 @@ def split_chain(bm, layer, order, parents, frames, bone_idx, first, end, names):
                     dv[bone_idx[name]] = share
 
 
+def support(verts, tpos):
+    """
+    The chest as a sports top holds it: one smooth, firm shape under everything worn over it. How far forward each point
+    stands becomes the mean of the skin within a few [SUPPORT] metres, each point counting for the skin it stands for.
+    """
+    front = []
+    for v in verts.values():
+        x, y, z = v[tpos]
+        if 1.02 < y < 1.50 and abs(x) < 0.24 and v.normal.z > 0:
+            front.append((v, v.co.copy(), sum(f.calc_area() for f in v.link_faces) * v.normal.z))
+    for v, p, _ in front:
+        x, y, z = v[tpos]
+        share = smoothstep(1.12, 1.19, y) * smoothstep(1.46, 1.38, y) * smoothstep(0.19, 0.14, abs(x)) * smoothstep(-0.02, 0.03, z)
+        if share > 0:
+            near = [(q.z, area * math.exp(-((q.x - p.x) ** 2 + (q.y - p.y) ** 2) / (2 * SUPPORT ** 2))) for _, q, area in front]
+            v.co.z += (sum(z * w for z, w in near) / sum(w for _, w in near) - p.z) * share
+
+
 def free_the_ribs(bm, layer, frames, bone_idx):
     """
     Takes the arm's pull off the skin far from its axis, so a raised arm draws the armpit up and leaves the ribs where
@@ -418,85 +451,317 @@ def worn_height(p):
     return p.y - WAIST_RISE * smoothstep(0.03, -0.09, p.z) * smoothstep(0.80, 0.98, p.y)
 
 
-def dress(bm, layer, tpos, frames, order):
-    """Lays shorts over the hips: a cloth layer that hangs clear of the skin and closes at the waist and the hems."""
-    zone = {i for i, n in enumerate(order) if n in ("pelvis", "spine_01", "thigh_l", "thigh_r")}
+class Cloth:
+    """The mesh every garment is added to, with what its faces and vertices carry."""
+
+    def __init__(self, bm, order, frames):
+        self.bm, self.order, self.frames = bm, order, frames
+        self.weights = bm.verts.layers.deform.new()
+        self.rest = bm.verts.layers.float_vector.new("rest")  # where the vertex lies in the T-pose
+        self.uv = bm.loops.layers.uv.new("uv")
+        self.kind = bm.faces.layers.int.new("kind")
+        self.layer = bm.faces.layers.int.new("layer")
+
+    def to_rest(self, p, weights):
+        return sum((self.frames[self.order[b]](p) * w for b, w in weights.items()), Vector())
+
+    def main_bone(self, v):
+        dv = v[self.weights]
+        return self.order[max(dv.items(), key=lambda kv: kv[1])[0]] if dv else None
+
+    def skin(self):
+        return [f for f in self.bm.faces if f[self.kind] == SKIN]
+
+
+def shell(c, zone, limits, slack, kind, layer, turn_in, snug=24, even=0):
+    """
+    Lays a tight garment over the skin of the bones in [zone], where every one of [limits] (T-pose place to metres
+    inside) is positive. It stands [slack] off the skin, spans the hollows of the body, and its edges turn in to the
+    skin by [turn_in]. [even] rounds of smoothing take the body's fine shapes out of the cloth first. Returns the skin
+    faces well under it.
+    """
+    bm = c.bm
 
     def worn(v):
-        dv = v[layer]
-        return bool(dv) and max(dv.items(), key=lambda kv: kv[1])[0] in zone
+        return c.main_bone(v) in zone
 
-    for height in (WAIST_TOP, HEM):
-        # Cut along the T-pose height, where the legs hang straight.
-        edges = [e for e in bm.edges if all(worn(v) for v in e.verts) and (worn_height(e.verts[0][tpos]) - height) * (worn_height(e.verts[1][tpos]) - height) < -1e-9]
-        cut = []
+    for limit in limits:
+        # Cut where the garment ends, in the T-pose, where the limbs hang straight.
+        skin = {v for f in c.skin() for v in f.verts if worn(v)}
+        inside = {v: limit(v[c.rest]) for v in skin}
+        edges = [e for e in bm.edges if e.verts[0] in skin and e.verts[1] in skin and inside[e.verts[0]] * inside[e.verts[1]] < -1e-9]
+        cut = [v for v, d in inside.items() if abs(d) < 1e-5]
         for e in edges:
             a, b = e.verts
-            t = (height - worn_height(a[tpos])) / (worn_height(b[tpos]) - worn_height(a[tpos]))
-            t = clamp(t, 0.001, 0.999)
+            t = clamp(inside[a] / (inside[a] - inside[b]), 0.001, 0.999)
             _, made = bmesh.utils.edge_split(e, a, t)
             cut.append(made)
-        cut += [v for v in bm.verts if worn(v) and abs(worn_height(v[tpos]) - height) < 1e-5 and v not in set(cut)]
         bmesh.ops.connect_verts(bm, verts=list(set(cut)))
     bmesh.ops.triangulate(bm, faces=bm.faces[:])
     bm.normal_update()
 
-    def middle(f):
-        return sum(worn_height(v[tpos]) for v in f.verts) / len(f.verts)
+    def depth(p):
+        return min(limit(p) for limit in limits)
 
-    cover = [f for f in bm.faces if all(worn(v) for v in f.verts) and HEM < middle(f) < WAIST_TOP]
+    def middle(f):
+        return sum((v[c.rest] for v in f.verts), Vector()) / len(f.verts)
+
+    cover = [f for f in c.skin() if all(worn(v) for v in f.verts) and depth(middle(f)) > 0]
     made = bmesh.ops.duplicate(bm, geom=list({v for f in cover for v in f.verts}) + list({e for f in cover for e in f.edges}) + cover)
     twin = made["vert_map"]
-    cloth_faces = [g for g in made["geom"] if isinstance(g, bmesh.types.BMFace)]
+    faces = [g for g in made["geom"] if isinstance(g, bmesh.types.BMFace)]
     cloth = [g for g in made["geom"] if isinstance(g, bmesh.types.BMVert)]
-    body = {v: (twin[v].co.copy(), twin[v].normal.copy()) for v in cloth}
-
-    def slack(v):
-        """How far the cloth stands off the skin: snug at the waist, loose at the hem, close between the legs."""
-        y = worn_height(v[tpos])
-        loose = 0.0045 + 0.013 * smoothstep(0.95, HEM, y)
-        x, n = v[tpos].x, body[v][1]
-        inner = smoothstep(0.25, 0.85, -n.x if x > 0 else n.x) * smoothstep(0.74, 0.82, y)
-        return loose * (1 - 0.8 * inner)
-
+    for step in (0.5, -0.53) * even:
+        # In and back out by turns (Taubin): the whole keeps its size.
+        smooth = {v: sum((e.other_vert(v).co for e in v.link_edges), Vector()) / len(v.link_edges) for v in cloth if not v.is_boundary}
+        for v, at in smooth.items():
+            v.co += (at - v.co) * step
+    body = {v: (v.co.copy(), twin[v].normal.copy()) for v in cloth}
+    stand = {v: slack(v[c.rest], body[v][1]) for v in cloth}
     for v in cloth:
-        v.co = body[v][0] + body[v][1] * slack(v)
+        v.co = body[v][0] + body[v][1] * stand[v]
     # Cloth spans the hollows of the body: relax it, then push it back out wherever it touches the skin.
-    for _ in range(24):
+    for _ in range(snug):
         smooth = {v: sum((e.other_vert(v).co for e in v.link_edges), Vector()) / len(v.link_edges) for v in cloth if not v.is_boundary}
         for v, at in smooth.items():
             v.co = v.co.lerp(at, 0.5)
             p, n = body[v]
-            short = slack(v) * 0.6 - (v.co - p).dot(n)
+            short = stand[v] * 0.6 - (v.co - p).dot(n)
             if short > 0:
                 v.co += n * short
+    if even:
+        for v in cloth:
+            short = 0.0015 - (v.co - twin[v].co).dot(twin[v].normal)
+            if short > 0:
+                v.co += twin[v].normal * short
     # Turn the edges in to the skin, so the cloth has a thickness and no gap shows under it.
-    rim = [e for e in {e for f in cloth_faces for e in f.edges} if e.is_boundary]
+    rim = [e for e in {e for f in faces for e in f.edges} if e.is_boundary]
     inner = {}
     for v in {v for e in rim for v in e.verts}:
         n = bm.verts.new(v.co, v)
-        up = 0.014 if v[tpos].y < 0.8 else -0.008
-        n.co = body[v][0] - body[v][1] * 0.001 + Vector((0, up, 0))
+        n.co = body[v][0] - body[v][1] * 0.001 + turn_in(v[c.rest])
         inner[v] = n
     for e in rim:
         loop = next(l for l in e.link_faces[0].loops if l.edge == e)
         a, b = loop.vert, loop.link_loop_next.vert
-        bm.faces.new((b, a, inner[a], inner[b]))
+        faces.append(bm.faces.new((b, a, inner[a], inner[b])))
     # Where the relaxed cloth lies in the T-pose: its band, seams and hems are drawn there.
     for v in cloth:
-        v[tpos] = sum((frames[order[b]](v.co) * w for b, w in v[layer].items()), Vector())
-    # The skin well under the cloth is never seen.
-    hidden = [f for f in cover if HEM + 0.045 < min(v[tpos].y for v in f.verts) and max(worn_height(v[tpos]) for v in f.verts) < WAIST_TOP - 0.006]
-    bmesh.ops.delete(bm, geom=hidden, context="FACES")
-    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 3])
-    bm.verts.ensure_lookup_table()
+        v[c.rest] = c.to_rest(v.co, dict(v[c.weights].items()))
+    for f in faces:
+        f[c.kind], f[c.layer] = kind, LAYERS.index(layer)
+        for loop in f.loops:
+            loop[c.uv].uv = (loop.vert[c.rest].x, worn_height(loop.vert[c.rest]))
+    deep = [f for f in cover if min(depth(v[c.rest]) for v in f.verts) > 0.006 and
+            min(limits[-1](v[c.rest]) for v in f.verts) > 0.045]
+    bmesh.ops.triangulate(bm, faces=[f for f in faces if len(f.verts) > 3])
     bm.normal_update()
-    return set(cloth) | set(inner.values())
+    return deep
 
 
-def bake_occlusion(bm):
-    """How open each vertex is to the room, 0..1, from 48 rays over its hemisphere."""
-    tree = BVHTree.FromBMesh(bm)
+def under(p, n, waist=0.95, hem=0.69):
+    """How far shorts stand off the skin: snug at the waist, loose at the hem, close between the legs."""
+    y = worn_height(p)
+    loose = 0.0045 + 0.013 * smoothstep(waist, hem, y)
+    inner = smoothstep(0.25, 0.85, -n.x if p.x > 0 else n.x) * smoothstep(0.74, 0.82, y)
+    return loose * (1 - 0.8 * inner)
+
+
+def pieces(faces):
+    """The faces of a model, one list for each piece that hangs together."""
+    joined = {}
+
+    def root(v):
+        while joined.setdefault(v, v) != v:
+            v = joined[v]
+        return v
+
+    for face in faces:
+        for v, _ in face[1:]:
+            joined[root(v)] = root(face[0][0])
+    found = {}
+    for face in faces:
+        found.setdefault(root(face[0][0]), []).append(face)
+    return list(found.values())
+
+
+def hang(verts, top, share):
+    """Lets cloth below [top] hang past the hollow of the waist: [share] of the way to a straight fall from chest to hip."""
+    low = [v for v in verts if v.co.y < top and abs(v.co.x) < 0.24]
+    mid_z = sum(v.co.z for v in low) / len(low)
+    around = [(math.atan2(v.co.x, v.co.z - mid_z), v.co.y, math.hypot(v.co.x, v.co.z - mid_z)) for v in low]
+    for v, (angle, y, r) in zip(low, around):
+        line = sorted((h, d) for a, h, d in around if abs((a - angle + math.pi) % (2 * math.pi) - math.pi) < 0.09)
+        above, below = [p for p in line if p[0] >= y], [p for p in line if p[0] <= y]
+        straight = max((b[1] + (a[1] - b[1]) * ((y - b[0]) / (a[0] - b[0]) if a[0] > b[0] else 0) for a in above for b in below), default=r)
+        k = 1 + share * max(0.0, straight / r - 1)
+        v.co.x, v.co.z = v.co.x * k, mid_z + (v.co.z - mid_z) * k
+
+
+def wear(c, fitted, chosen, kind, layer, place, whole, gap, cuts, hold):
+    """
+    Adds a modelled garment: [fitted] as fit_part gives it, only the pieces [chosen] picks.
+    It is cut finer [cuts] times, moves with the skin of [whole] nearest it, and is kept [gap] clear of what it covers.
+    [place] turns its texture coordinates into the packed picture's; [hold] moves its points before they are bound.
+    """
+    bm = c.bm
+    verts, uvs, faces, _ = fitted
+    part = bmesh.new()
+    t_layer = part.loops.layers.uv.new("uv")
+    ids = {}
+    for face in (f for piece in pieces(faces) if chosen(piece, uvs) for f in piece):
+        for v, _ in face:
+            if v not in ids:
+                ids[v] = part.verts.new(verts[v])
+        f = part.faces.new([ids[v] for v, _ in face])
+        for loop, (_, t) in zip(f.loops, face):
+            loop[t_layer].uv = uvs[t]
+    for _ in range(cuts):
+        bmesh.ops.subdivide_edges(part, edges=part.edges[:], cuts=1, use_grid_fill=True, smooth=0.6)
+    part.normal_update()
+    for v in part.verts:
+        v.co = hold(v.co.copy())
+
+    def beneath(tree, v):
+        """What of [tree] a point of the garment lies over: near it and facing its way, so a sleeve is not taken for the ribs."""
+        near = tree.find_nearest_range(v.co, 0.09) or [tree.find_nearest(v.co)]
+        return min(near, key=lambda hit: hit[3] + 0.05 * (1 - hit[1].dot(v.normal)))
+
+    # Off the skin, and off whatever is already worn there.
+    def keep_clear(tree, room):
+        for v in part.verts:
+            at, n, _, _ = beneath(tree, v)
+            short = room - (v.co - at).dot(n)
+            if 0 < short < 0.05:
+                v.co += n * short
+
+    if gap:
+        below = BVHTree.FromBMesh(bm)
+        near = {v: [e.other_vert(v) for e in v.link_edges if e.is_boundary or not v.is_boundary] for v in part.verts}
+        for turn in range(30):
+            if turn == 20:
+                hang(part.verts, 1.26, 0.75)
+            part.normal_update()
+            keep_clear(below, gap)
+            smooth = {v: sum((n.co for n in others), Vector()) / len(others) for v, others in near.items()}
+            for v, at in smooth.items():
+                v.co = v.co.lerp(at, 0.4)
+        keep_clear(below, gap * 0.8)
+    part.normal_update()
+
+    # Bound to the bones as the skin under it is.
+    tree = BVHTree.FromBMesh(whole.bm)
+    whole.bm.faces.ensure_lookup_table()
+    bound = {}
+    for v in part.verts:
+        at, _, index, _ = beneath(tree, v)
+        corners = whole.bm.faces[index].verts
+        shares = poly_3d_calc([w.co for w in corners], at)
+        mixed = {}
+        for w, share in zip(corners, shares):
+            for b, x in w[whole.weights].items():
+                mixed[b] = mixed.get(b, 0.0) + x * share
+        bound[v] = mixed
+    for _ in range(6 if gap else 0):
+        bound = {v: blend([bound[v]] * 2 + [bound[e.other_vert(v)] for e in v.link_edges]) for v in part.verts}
+
+    twin, made = {}, []
+    for v in part.verts:
+        n = twin[v] = bm.verts.new(v.co)
+        for b, x in bound[v].items():
+            if x > 1e-3:
+                n[c.weights][b] = x
+        n[c.rest] = c.to_rest(v.co, bound[v])
+
+    def add(corners, at):
+        f = bm.faces.new(corners)
+        f[c.kind], f[c.layer] = kind, LAYERS.index(layer)
+        f.smooth = True
+        for loop, uv in zip(f.loops, at):
+            loop[c.uv].uv = uv
+        made.append(f)
+
+    for f in part.faces:
+        add([twin[v] for v in f.verts], [place(*loop[t_layer].uv) for loop in f.loops])
+    # Its edges turn in toward the skin, so it has a thickness and no gap shows behind it.
+    rim = [e for e in part.edges if e.is_boundary]
+    inner = {}
+    for v in {v for e in rim for v in e.verts}:
+        at, _, _, away = beneath(tree, v)
+        inward = sum(((e.other_vert(v).co - v.co).normalized() for e in v.link_edges if not e.is_boundary), Vector()).normalized()
+        p = v.co + (at - v.co).normalized() * min(0.010, away + 0.001) + inward * 0.006
+        i = inner[v] = bm.verts.new(p)
+        for b, x in twin[v][c.weights].items():
+            i[c.weights][b] = x
+        i[c.rest] = c.to_rest(p, bound[v])
+    for e in rim:
+        loop = next(l for l in e.link_faces[0].loops if l.edge == e)
+        a, b = loop.vert, loop.link_loop_next.vert
+        ua, ub = place(*loop[t_layer].uv), place(*loop.link_loop_next[t_layer].uv)
+        add([twin[b], twin[a], inner[a], inner[b]], [ub, ua, ua, ub])
+    bmesh.ops.triangulate(bm, faces=[f for f in made if len(f.verts) > 3])
+    bm.normal_update()
+    part.free()
+    return {f for f in bm.faces if f[c.kind] == kind and f[c.layer] == LAYERS.index(layer)}
+
+
+def blend(shares):
+    total = {}
+    for one in shares:
+        for b, x in one.items():
+            total[b] = total.get(b, 0.0) + x / len(shares)
+    return total
+
+
+def hide_under(c, garment, band, layer):
+    """
+    Moves the skin a [garment] always covers to [layer]: all that cannot be reached over the skin from the head, a hand or
+    a foot without crossing within [band] metres of one of its openings.
+    """
+    edges = [e for f in garment for e in f.edges]
+    rims = KDTree(len(edges))
+    for i, e in enumerate(edges):
+        rims.insert(sum((v.co for v in e.verts), Vector()) / 2 if len({g for g in e.link_faces if g in garment}) < 2 else Vector((99, 99, 99)), i)
+    rims.balance()
+    skin = [f for f in c.skin() if f[c.layer] == LAYERS.index(ALWAYS)]
+    verts = {v for f in skin for v in f.verts}
+    wall = {v for v in verts if rims.find(v.co)[2] < band}
+    top = max(v[c.rest].y for f in garment for v in f.verts)
+    ends = ("head", "hand", "calf", "foot")
+    reached = {v for v in verts if v not in wall and (c.main_bone(v).startswith(ends) if layer == BARE else v[c.rest].y > top)}
+    todo = list(reached)
+    while todo:
+        v = todo.pop()
+        for e in v.link_edges:
+            n = e.other_vert(v)
+            if n in verts and n not in wall and n not in reached:
+                reached.add(n)
+                todo.append(n)
+    hidden = [f for f in skin if not any(v in reached or v in wall for v in f.verts)]
+    for f in hidden:
+        f[c.layer] = LAYERS.index(layer)
+    # What still shows just inside an opening is drawn in a little, so it does not come through the cloth when it moves.
+    index = {}
+    corners = [[index.setdefault(v, len(index)) for v in f.verts] for f in garment]
+    cover = BVHTree.FromPolygons([v.co for v in index], corners)
+    c.bm.normal_update()
+    under = [v for v in wall if cover.ray_cast(v.co, v.normal, 0.04)[0] is not None]
+    for v in under:
+        v.co -= v.normal * 0.004
+        v[c.rest] = c.to_rest(v.co, dict(v[c.weights].items()))
+    return len(hidden)
+
+
+def bake_occlusion(c):
+    """How open each vertex is to the room, 0..1, from 48 rays over its hemisphere, with only what it is seen with."""
+    trees = {}
+    for layer in LAYERS:
+        shown = {ALWAYS, layer if layer in (DRESSED, BARE) else DRESSED, layer if layer in (SHOD, BAREFOOT) else BAREFOOT}
+        index, corners = {}, []
+        for f in c.bm.faces:
+            if LAYERS[f[c.layer]] in shown:
+                corners.append([index.setdefault(v, len(index)) for v in f.verts])
+        trees[layer] = BVHTree.FromPolygons([v.co for v in index], corners)
     golden = (1.0 + 5.0 ** 0.5) * 0.5
     rays = []
     for i in range(48):
@@ -504,7 +769,9 @@ def bake_occlusion(bm):
         rays.append((math.sqrt(u) * math.cos(phi), math.sqrt(u) * math.sin(phi), math.sqrt(1.0 - u)))
     reach = 0.14
     out = []
-    for v in bm.verts:
+    for v in c.bm.verts:
+        layers = {LAYERS[f[c.layer]] for f in v.link_faces}
+        tree = trees[next(k for k in LAYERS if k in layers)]
         n = v.normal.normalized() if v.normal.length > 0.5 else Vector((0, 0, 1))
         across = (Vector((1, 0, 0)) if abs(n.y) > 0.9 else Vector((0, 1, 0))).cross(n).normalized()
         along = n.cross(across)
@@ -550,9 +817,9 @@ def relax_amount(bone, weights, p):
     return clamp(1.0 - fine * 1.6 - foot * 1.2, 0.0, 1.0)
 
 
-def pixels(name):
+def pixels(coach, name):
     """An asset picture as rows of RGBA, 0..255, top row first."""
-    picture = bpy.data.images.load(str(OUT_DIR / name))
+    picture = bpy.data.images.load(str(OUT_DIR / coach / f"{name}.webp"))
     w, h = picture.size
     values = np.empty(w * h * 4, dtype=np.float32)
     picture.pixels.foreach_get(values)
@@ -693,23 +960,69 @@ def retarget_clips(order, parents, bind):
     return clips_out
 
 
-def main():
+def points_at(order, parents):
+    """The bone each one points at, to line two bodies up."""
+    aim = {"pelvis": None, "spine_03": "neck_01", "head": "head_leaf", "root": None}
+    for side in ("l", "r"):
+        aim[f"hand_{side}"] = f"middle_01_{side}"
+    for bone in order:
+        if bone not in aim:
+            aim[bone] = next((n for n in order if parents[n] == bone), None)
+    return aim
+
+
+def onto_joints(order, parents, own, wanted):
+    """For each bone, the move that brings a body with joints at [own] onto the joints [wanted]."""
+    aim = points_at(order, parents)
+    turns, moves = {}, {}
+    for bone in order:
+        turn = turns[parents[bone]] if parents[bone] else Quaternion()
+        to = aim[bone]
+        size, along = Vector((1, 1, 1)), None
+        if bone == "pelvis":
+            wide = (wanted["thigh_l"] - wanted["thigh_r"]).x / (own["thigh_l"] - own["thigh_r"]).x
+            size.x = wide
+        elif to:
+            a, b = own[to] - own[bone], wanted[to] - wanted[bone]
+            turn = (turn @ a).rotation_difference(b) @ turn
+            if bone.startswith("hand"):
+                side = bone[-1]
+                across = [j[f"index_01_{side}"] - j[f"pinky_01_{side}"] for j in (own, wanted)]
+                axis = b.normalized()
+                p, q = turn @ across[0], across[1]
+                p, q = p - axis * p.dot(axis), q - axis * q.dot(axis)
+                turn = Quaternion(axis, math.atan2(axis.dot(p.cross(q)), p.dot(q))) @ turn
+            ratio = b.length / a.length
+            if bone.startswith(("hand", "thumb", "index", "middle", "ring", "pinky", "head", "foot", "ball")):
+                size *= ratio
+            else:
+                along = (a.normalized(), ratio)
+        elif parents[bone]:
+            size = moves[parents[bone]][2]
+        turns[bone] = turn
+        moves[bone] = (turn, along, size, own[bone], wanted[bone])
+
+    def move(bone, p):
+        turn, along, size, start, end = moves[bone]
+        d = p - start
+        d = Vector((d.x * size.x, d.y * size.y, d.z * size.z))
+        if along:
+            d += along[0] * (d.dot(along[0]) * (along[1] - 1))
+        return end + turn @ d
+
+    return move
+
+
+def build(name, coach):
     base, body_uvs, all_faces = load_obj(MPFB_DIR / "base.obj")
     groups = json.loads((MPFB_DIR / "vertex_groups.json").read_text())
     rig_spec = json.loads((MPFB_DIR / "rig.game_engine.json").read_text())
     weight_data = json.loads((MPFB_DIR / "weights.game_engine.json").read_text())["weights"]
 
-    # The body keeps the even mix of face types its joints and hand contacts were solved for. The head leans to one.
+    # The man's body, on an even mix of face types: the joints and hand contacts of every pose were solved for it.
     shaped = shape_body(base, (0.34, 0.33, 0.33))
-    soft = shape_body(base, (0.34, 0.33, 0.33), MUSCLE)
-    faced = shape_body(base, (0.10, 0.08, 0.82), MUSCLE)
     order, parents, bind_raw = build_bone_list(shaped, groups, rig_spec)
-    chin = bind_raw["neck_01"].y
-    top = bind_raw["head"].y
-    lift = cube_center(shaped, groups, "joint-head") - cube_center(faced, groups, "joint-head") if "joint-head" in groups else Vector()
-    source = [s.lerp(f + lift, smoothstep(chin, top, s.y)) for s, f in zip(soft, faced)]
-    bone_idx = {name: i for i, name in enumerate(order)}
-
+    bone_idx = {bone: i for i, bone in enumerate(order)}
     weights = {}
     for bone, pairs in weight_data.items():
         bone = "root" if bone == "Root" else bone
@@ -743,7 +1056,7 @@ def main():
     centre = Vector((0, shoulder.y, shoulder.z))
     xs = [metres(v).x for v in standing]
     span = TARGET_HEIGHT * 1.015 / (max(xs) - min(xs))
-    print(f"scale {scale:.5f}, arm span x{span:.4f}")
+    print(f"{name}: scale {scale:.5f}, arm span x{span:.4f}")
     arm_bones = {n for n in order if n.startswith(("upperarm", "lowerarm", "hand", "thumb", "index", "middle", "ring", "pinky"))}
 
     def reach(p, side):
@@ -756,56 +1069,122 @@ def main():
     rest_final["root"] = bind_final["root"] = Vector()
     frames = {n: Rigid(Quaternion() if n == "root" else turns[n], bind_final[n], rest_final[n]) for n in order}
 
+    # Every vertex of the base mesh, the unseen ones clothes are fitted to included, where the bones will find it.
+    if coach.shapes:
+        own = [v.copy() for v in base]
+        for kind, weight in zip(("african", "asian", "caucasian"), coach.face):
+            apply_target(own, MPFB_DIR / f"{kind}_female.target.gz", weight)
+        for shape, weight in coach.shapes:
+            apply_target(own, MPFB_DIR / f"{shape}.target.gz", weight)
+        for look, weight in coach.look:
+            apply_target(own, MPFB_DIR / f"{look}.target.gz", weight)
+        _, _, joints = build_bone_list(own, groups, rig_spec)
+        feet, head = min(own[vi].y for vi in body), max(own[vi].y for vi in body)
+        size = TARGET_HEIGHT / (head - feet)
+        fit = lambda v: Vector((v.x * size, (v.y - feet) * size, v.z * size))
+        move = onto_joints(order, parents, {n: fit(p) for n, p in joints.items()}, {**bind_final, "root": Vector()})
+        placed = [sum((move(order[b], fit(p)) * w for b, w in weights.get(vi, [(0, 1.0)])), Vector()) for vi, p in enumerate(own)]
+    else:
+        # The body keeps the even mix of face types; the head leans to one.
+        soft = shape_body(base, (0.34, 0.33, 0.33), MUSCLE)
+        faced = shape_body(base, coach.face, MUSCLE)
+        for look, weight in coach.look:
+            apply_target(faced, MPFB_DIR / f"{look}.target.gz", weight)
+        chin, top = bind_raw["neck_01"].y, bind_raw["head"].y
+        lift = cube_center(shaped, groups, "joint-head") - cube_center(faced, groups, "joint-head") if "joint-head" in groups else Vector()
+        placed = []
+        for vi, (s, f) in enumerate(zip(soft, faced)):
+            p = metres(s.lerp(f + lift, smoothstep(chin, top, s.y)))
+            arm = {1: 0.0, -1: 0.0}
+            for b, w in weights.get(vi, ()):
+                if order[b] in arm_bones:
+                    arm[1 if order[b].endswith("_l") else -1] += w
+            for side, w in arm.items():
+                if w:
+                    p = p.lerp(reach(p, side), w)
+            placed.append(p)
+
     bm = bmesh.new()
-    layer = bm.verts.layers.deform.new()
-    tpos = bm.verts.layers.float_vector.new("rest")
-    uv = bm.loops.layers.uv.new("uv")
+    c = Cloth(bm, order, frames)
     made = {}
     for vi in body:
-        p = metres(source[vi])
-        arm = {1: 0.0, -1: 0.0}
+        v = made[vi] = bm.verts.new(placed[vi])
         for b, w in weights[vi]:
-            if order[b] in arm_bones:
-                arm[1 if order[b].endswith("_l") else -1] += w
-        for side, w in arm.items():
-            if w:
-                p = p.lerp(reach(p, side), w)
-        v = bm.verts.new(p)
-        for b, w in weights[vi]:
-            v[layer][b] = w
-        v[tpos] = sum((frames[order[b]](p) * w for b, w in weights[vi]), Vector())
-        made[vi] = v
+            v[c.weights][b] = w
+        v[c.rest] = c.to_rest(v.co, dict(weights[vi]))
     for face in all_faces:
         if all(vi in made for vi, _ in face):
             f = bm.faces.new([made[vi] for vi, _ in face])
+            f[c.kind], f[c.layer] = SKIN, LAYERS.index(ALWAYS)
             for loop, (_, t) in zip(f.loops, face):
-                loop[uv].uv = body_uvs[t]
+                loop[c.uv].uv = body_uvs[t]
     bm.normal_update()
-    free_the_ribs(bm, layer, frames, bone_idx)
-    seat_the_waist(bm, layer, tpos, bone_idx)
-    cloth = dress(bm, layer, tpos, frames, order)
+    if coach.leggings:
+        support(made, c.rest)
+        for vi, v in made.items():
+            placed[vi] = v.co.copy()
+    bm.normal_update()
+    free_the_ribs(bm, c.weights, frames, bone_idx)
+    seat_the_waist(bm, c.weights, c.rest, bone_idx)
+    whole = Cloth.__new__(Cloth)
+    whole.bm = bm.copy()
+    whole.weights = whole.bm.verts.layers.deform.verify()
+
+    hips = {"pelvis", "spine_01", "thigh_l", "thigh_r"}
+    waist = lambda p: WAIST_TOP - worn_height(p)
+    fold = lambda p: Vector((0, 0.014 if p.y < 0.8 else -0.008, 0))
+    shorts = shell(c, hips, [waist, lambda p: worn_height(p) - HEM], under, SHORTS, BARE if coach.leggings else ALWAYS, fold)
+    if coach.leggings:
+        # Under the leggings, what the full anatomy view leaves on: shorts and a short top.
+        top = shell(c, {"spine_01", "spine_02", "spine_03", "clavicle_l", "clavicle_r", "neck_01", "upperarm_l", "upperarm_r"},
+                    [lambda p: 0.150 - abs(p.x), lambda p: 1.405 + 22 * max(0, abs(p.x) - 0.03) ** 2 - p.y, lambda p: p.y - 1.17],
+                    lambda p, n: 0.007, SHORTS, BARE, lambda p: Vector(), snug=60, even=60)
+        legs = shell(c, hips | {"calf_l", "calf_r"}, [lambda p: worn_height(p) - LEGGINGS_END, waist],
+                     lambda p, n: 0.0022, LEGGINGS, DRESSED, lambda p: Vector(), snug=12)
+        for f in legs:
+            f[c.layer] = LAYERS.index(BARE)
+        shorts += top
+    # Skin that nothing ever uncovers.
+    bmesh.ops.delete(bm, geom=list({f for f in shorts if f.is_valid}), context="FACES")
+
+    def packed(box, size):
+        x, y, w, h = box
+        return lambda u, v: ((x + clamp(u, 0, 1) * w) / size[0], 1 - (y + (1 - clamp(v, 0, 1)) * h) / size[1])
+
+    # The shirts come with jeans, whose picture is lower down.
+    is_shirt = lambda piece, uvs: sum(uvs[t][1] for f in piece for _, t in f) > 0.5 * sum(len(f) for f in piece)
+    let_down = lambda p: p - Vector((0, coach.hem * smoothstep(1.20, 1.00, p.y), 0))
+    shirt = wear(c, fit_part(coach.shirt, placed), is_shirt, WEAR, DRESSED, packed(SHIRT_AT, WEAR_SIZE), whole, 0.007, 1, let_down)
+    print("skin under the shirt:", hide_under(c, shirt, 0.022, BARE))
+
+    # A sole's thickness is pressed into the shoe above it, so shod and bare feet stand on the same floor.
+    shoes = fit_part("shoes05", placed)
+    sole = min(v.y for v in shoes[0])
+    floor = min(v.co.y for v in bm.verts)
+    press = lambda p: p + Vector((0, (floor - sole) * (1 - smoothstep(0.0, 0.075, p.y - sole)), 0))
+    worn_shoes = wear(c, shoes, lambda piece, uvs: True, WEAR, SHOD, packed(SHOES_AT, WEAR_SIZE), whole, 0, 0, press)
+    print("sole pressed in by", round(floor - sole, 4), "skin in the shoes:", hide_under(c, worn_shoes, 0.02, BAREFOOT))
 
     for side in ("r", "l"):
-        split_chain(bm, layer, order, parents, frames, bone_idx, f"lowerarm_{side}", f"hand_{side}", [f"lowerarm_twist{i}_{side}" for i in (1, 2)])
+        split_chain(bm, c.weights, order, parents, frames, bone_idx, f"lowerarm_{side}", f"hand_{side}", [f"lowerarm_twist{i}_{side}" for i in (1, 2)])
     for side in ("r", "l"):
-        split_chain(bm, layer, order, parents, frames, bone_idx, f"upperarm_{side}", f"lowerarm_{side}", [f"upperarm_twist{i}_{side}" for i in (1, 2)])
-        split_chain(bm, layer, order, parents, frames, bone_idx, f"thigh_{side}", f"calf_{side}", [f"thigh_twist{i}_{side}" for i in (1, 2)])
-    occlusion = bake_occlusion(bm)
-    skin_pixels, part_pixels = pixels("skin.webp"), pixels("parts.webp")
+        split_chain(bm, c.weights, order, parents, frames, bone_idx, f"upperarm_{side}", f"lowerarm_{side}", [f"upperarm_twist{i}_{side}" for i in (1, 2)])
+        split_chain(bm, c.weights, order, parents, frames, bone_idx, f"thigh_{side}", f"calf_{side}", [f"thigh_twist{i}_{side}" for i in (1, 2)])
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    bm.normal_update()
+    occlusion = bake_occlusion(c)
+    pictures = {kind: pixels(name, picture) for kind, picture in ((SKIN, "skin"), (WEAR, "wear"), (HAIR, "parts"))}
 
     # One output vertex for each place and texture coordinate.
-    out, solid, hair = [], [], []
+    out, solid, hair = [], {k: [] for k in LAYERS}, []
     bm.verts.index_update()
 
-    def pixel(kind, u, v):
-        picture = skin_pixels if kind == SKIN else part_pixels
-        h, w = picture.shape[:2]
-        return picture[min(h - 1, int(clamp(1 - v, 0, 1) * h)), min(w - 1, int(clamp(u, 0, 1) * w))]
-
     def colour(kind, u, v):
-        if kind == SHORTS:
+        if kind in (SHORTS, LEGGINGS):
             return (38, 43, 54)
-        return tuple(int(c) for c in pixel(kind, u, v)[:3])
+        picture = pictures.get(kind, pictures[HAIR])
+        h, w = picture.shape[:2]
+        return tuple(int(x) for x in picture[min(h - 1, int(clamp(1 - v, 0, 1) * h)), min(w - 1, int(clamp(u, 0, 1) * w))][:3])
 
     first_at, seen = {}, {}
 
@@ -819,31 +1198,28 @@ def main():
         return seen[key]
 
     for f in bm.faces:
-        corners = []
+        kind, layer = f[c.kind], LAYERS[f[c.layer]]
         for loop in f.loops:
             v = loop.vert
-            kind = SHORTS if v in cloth else SKIN
-            pairs = sorted(((b, w) for b, w in v[layer].items() if w > 1e-4), key=lambda kv: -kv[1])[:4]
+            pairs = sorted(((b, w) for b, w in v[c.weights].items() if w > 1e-4), key=lambda kv: -kv[1])[:4]
             total = sum(w for _, w in pairs)
             pairs = [(b, w / total) for b, w in pairs]
             named = [(order[b], w) for b, w in pairs]
-            t = loop[uv].uv if kind == SKIN else (v[tpos].x, worn_height(v[tpos]))
-            corners.append(emit((v.index, kind), v.co, v.normal, tuple(t), pairs, kind, occlusion[v.index],
-                                fibre(v[tpos], named[0][0]), relax_amount(named[0][0], named, v[tpos])))
-        solid += corners
+            solid[layer].append(emit((v.index, kind), v.co, v.normal, tuple(loop[c.uv].uv), pairs, kind, occlusion[v.index],
+                                     fibre(v[c.rest], named[0][0]), relax_amount(named[0][0], named, v[c.rest])))
 
-    head = [(bone_idx["head"], 1.0)]
+    head_bone = [(bone_idx["head"], 1.0)]
 
     def clear(face, uvs):
         """The eye's outer shell is glass, painted fully transparent."""
         x, y, w, h = PARTS[EYE]
         u, v = (sum(uvs[t][i] for _, t in face) / len(face) for i in (0, 1))
-        return part_pixels[y + min(h - 1, int((1 - v) * h)), x + min(w - 1, int(u * w)), 3] < 128
+        return pictures[HAIR][y + min(h - 1, int((1 - v) * h)), x + min(w - 1, int(u * w)), 3] < 128
 
-    for kind, name in ((EYE, EYE_ASSET), (HAIR, HAIR_ASSET), (BROW, BROW_ASSET), (LASH, LASH_ASSET)):
-        verts, uvs, faces = fit_part(name, source)
+    for kind, part_name in ((EYE, EYE_ASSET), (HAIR, coach.hair), (BROW, coach.brow), (LASH, coach.lash)):
+        verts, uvs, faces, _ = fit_part(part_name, placed)
         part = bmesh.new()
-        ids = [part.verts.new(metres(v)) for v in verts]
+        ids = [part.verts.new(v) for v in verts]
         t_layer = part.loops.layers.uv.new("uv")
         for face in faces:
             if len({v for v, _ in face}) < 3:
@@ -859,21 +1235,20 @@ def main():
         bmesh.ops.triangulate(part, faces=part.faces[:])
         part.verts.index_update()
         part.normal_update()
-        x, y, w, h = PARTS[kind]
-        target = solid if kind == EYE else hair
+        at = packed(PARTS[kind], PARTS_SIZE)
+        target = solid[ALWAYS] if kind == EYE else hair
         for f in part.faces:
             for loop in f.loops:
-                u, v = loop[t_layer].uv
-                at = ((x + clamp(u, 0, 1) * w) / PARTS_SIZE[0], 1 - (y + (1 - clamp(v, 0, 1)) * h) / PARTS_SIZE[1])
-                target.append(emit((name, loop.vert.index), loop.vert.co, loop.vert.normal, at, head, kind, 1.0, 0.5, 0.0))
-        print(f"{name}: {len(part.verts)} vertices, {len(part.faces)} triangles")
+                target.append(emit((part_name, loop.vert.index), loop.vert.co, loop.vert.normal, at(*loop[t_layer].uv), head_bone, kind, 1.0, 0.5, 0.0))
+        print(f"{part_name}: {len(part.verts)} vertices, {len(part.faces)} triangles")
 
     clips = retarget_clips(order, parents, rest_final)
-    write_model(order, parents, frames, out, solid, hair, clips)
+    write_model(OUT_DIR / name / "figure.bin", order, parents, frames, out, [solid[k] for k in LAYERS] + [hair], clips)
     bm.free()
+    whole.bm.free()
 
 
-def write_model(order, parents, frames, verts, solid, hair, clips):
+def write_model(target, order, parents, frames, verts, layers, clips):
     if len(verts) > 32767:
         raise ValueError(f"{len(verts)} vertices are more than the format holds")
     data = io.BytesIO()
@@ -902,8 +1277,9 @@ def write_model(order, parents, frames, verts, solid, hair, clips):
         put("3f3f2f", *p, *(n.normalized() if n.length > 0 else Vector((0, 0, 1))), *t)
         put("4B4f", *(b for b, _ in pairs), *(w for _, w in pairs))
         put("3B3BHB", kind, round(clamp(ao, 0, 1) * 255), round(clamp(fib, 0, 1) * 255), *colour, twin, round(relax * 255))
-    put("II", len(solid), len(hair))
-    put(f"{len(solid) + len(hair)}H", *solid, *hair)
+    put(f"{len(layers)}I", *(len(corners) for corners in layers))
+    for corners in layers:
+        put(f"{len(corners)}H", *corners)
     put("I", len(clips))
     rest_pelvis = frames["pelvis"].rest
     for name, fps, motion in clips:
@@ -913,11 +1289,13 @@ def write_model(order, parents, frames, verts, solid, hair, clips):
             put("3f", *(rest_pelvis + shift))
             for q in turns:
                 put("4f", *q)
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
-    target = OUT_DIR / "mannequin.bin"
+    target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(data.getvalue())
-    print(f"Wrote {target.name} v{VERSION}: {len(order)} bones, {len(verts)} vertices, {len(solid) // 3} + {len(hair) // 3} triangles, {len(clips)} clips, {target.stat().st_size:,} bytes")
+    sizes = ", ".join(f"{k} {len(v) // 3}" for k, v in zip([*LAYERS, "hair"], layers))
+    print(f"Wrote {target.parent.name}/{target.name} v{VERSION}: {len(order)} bones, {len(verts)} vertices, triangles {sizes}, {len(clips)} clips, {target.stat().st_size:,} bytes")
 
 
 if __name__ == "__main__":
-    main()
+    chosen = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else list(COACHES)
+    for one in chosen:
+        build(one, COACHES[one])

@@ -98,7 +98,7 @@ internal object CareGuides {
     val BACK_ANGELS = CareMove { t ->
         val turn = lerp(22f, 158f, t) * PI.toFloat() / 180f
         val fold = lerp(4f, 22f, sin(PI.toFloat() * t)) * PI.toFloat() / 180f
-        fun way(a: Float) = Vec3(sin(a), -0.10f, cos(a))
+        fun way(a: Float) = Vec3(sin(a), -0.17f, cos(a))
         val arm = ArmAim.Along(way(turn - fold), way(turn + fold))
         body(180f, kneesBent(), arm = arm, hand = GuideHand.OPEN.copy(palm = GuideHand.UP), shift = 0.05f, above = 30f)
     }
@@ -239,7 +239,7 @@ internal object CareGuides {
     ): PoseGuide {
         // The back curves up from the pelvis, so the shoulders come back and up less than a straight trunk would bring them.
         val shoulder = At(TRUNK * cos(lift * CURVE), LYING + 0.01f + TRUNK * sin(lift * CHEST_RISE))
-        val hand = At(TRUNK + ahead, if (onForearms) 0.085f else WRIST)
+        val hand = At(TRUNK + ahead, if (onForearms) lerp(0.06f, 0.02f, t) else WRIST - BELLY)
         // Lying flat, there is no room under the shoulders: the elbows start out to the sides.
         val arm = reach(shoulder, hand, out, if (onForearms) Vec3(lerp(1f, elbow.x, t), lerp(-0.05f, elbow.y, t), 0f) else elbow)
         return body(
@@ -254,11 +254,14 @@ internal object CareGuides {
         return GuideHand.FLOOR_PALM.copy(palm = GuideHand.DOWN, bend = 86f - steep)
     }
 
+    /** Lying on the front, the belly is this much lower under the hip joints than the back is lying on that. */
+    private const val BELLY = 0.035f
+
     private const val CURVE = 0.85f * PI.toFloat() / 180f
     private const val CHEST_RISE = 0.71f * PI.toFloat() / 180f
 
     /** Propped on the elbows, right under the shoulders. */
-    val PRONE_ELBOWS = chestUp(27f, 0.215f, Vec3(0.45f, -1f, 0f), 0.04f, -14f, onForearms = true)
+    val PRONE_ELBOWS = chestUp(23f, 0.215f, Vec3(0.45f, -1f, 0f), 0.04f, -14f, onForearms = true)
 
     /** The hands press the chest halfway up. */
     val HALF_PRESS_UP = chestUp(33f, 0.10f, Vec3(0.7f, 0f, -1f), 0.10f, -14f)

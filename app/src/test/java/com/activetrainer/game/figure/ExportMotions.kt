@@ -10,6 +10,7 @@ import com.activetrainer.game.motion.poseOn
 import com.activetrainer.game.motion.demo
 import com.activetrainer.game.motion.demoAt
 import com.activetrainer.settings.AppSettings
+import com.activetrainer.settings.DemoCoach
 import java.io.DataOutputStream
 import java.io.File
 import kotlin.math.roundToInt
@@ -17,7 +18,7 @@ import kotlin.math.roundToLong
 
 /** Offline entry point for :app:exportFigure. Store one complete loop, including the closing key. */
 fun main(args: Array<String>) {
-    val asset = File("src/main/assets/${DemoFigure.ASSET}").inputStream().use(FigureAsset::read)
+    val asset = Coaches.wearing(DemoCoach.entries.first { it.folder == args[2] })
     val skeleton = FigureSkeleton(asset)
     val a = FigurePose(skeleton.boneCount)
     val b = FigurePose(skeleton.boneCount)
@@ -31,7 +32,7 @@ fun main(args: Array<String>) {
     fun lowestPoint(): Float {
         skeleton.globals(pose, globals)
         skin.skin(globals, positions, normals, relax = false)
-        return (0 until asset.vertexCount).minOf { positions[it * 3 + 1] }
+        return asset.solid.minOf { positions[it * 3 + 1] }
     }
 
     val output = File(args[0])
@@ -46,7 +47,7 @@ fun main(args: Array<String>) {
                 val ms = (duration * i.toDouble() / count).roundToLong()
                 val frame = sample(ms)
                 frame.poseOn(skeleton, a, b, pose)
-                if (held) FigurePoser.addBreath(skeleton, pose, kotlin.math.sin(2 * Math.PI * i / count).toFloat())
+                if (held) FigurePoser.addBreath(skeleton, pose, (2 * Math.PI * i / count).toFloat())
                 Triple(pose.pelvis, pose.rotations.copyOf(), lowestPoint() - pose.clearance)
             }
             val floor = frames.minOf { it.third }

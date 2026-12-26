@@ -6,17 +6,18 @@ import com.activetrainer.game.motion.HandDemos
 import com.activetrainer.game.motion.HandFrame
 import com.activetrainer.game.motion.HandGuides
 import com.activetrainer.game.motion.HandRoutine
-import java.io.File
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
+import com.activetrainer.settings.DemoCoach
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.Parameterized
 
 /** The hand demonstrations over their whole loop, not only at the poses they stop in. */
-class HandDemoTest {
+@RunWith(Parameterized::class)
+class HandDemoTest(coach: DemoCoach) {
     private val skeleton = FigureSkeleton(
-        FigureAsset.parse(ByteBuffer.wrap(File("src/main/assets/${DemoFigure.ASSET}").readBytes()).order(ByteOrder.LITTLE_ENDIAN)),
+        Coaches.wearing(coach),
     )
     private val capsules = HandCapsules(skeleton)
     private val pose = FigurePose(skeleton.boneCount)
@@ -99,5 +100,11 @@ class HandDemoTest {
         assertEquals(1f, grip.holding(1).effort, 0f)
         assertEquals(0f, grip.holding(0).effort, 0f)
         assertEquals(HandGuides.TABLE_PRESS, demo(DeskExercise.TABLE_HOOK_PRESS).holding(2).guide)
+    }
+
+    companion object {
+        @JvmStatic
+        @Parameterized.Parameters(name = "{0}")
+        fun coaches() = DemoCoach.entries
     }
 }

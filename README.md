@@ -71,9 +71,9 @@ named movements. The session panel plays the next movement beside its name, incl
 
 Every exercise is demonstrated by a lifelike 3D athlete with photographed skin, drawn on the device and posed from the same
 guide the form checks use. The muscles under load at each moment turn red, on the figure and on the body map. Limbs turn green or amber with the live form status. Jumping Jacks plays a
-motion-capture clip. The figure is built from the CC0 [MakeHuman / MPFB2](https://github.com/makehumancommunity/mpfb2)
-base mesh and rig by `blender --background --python tools/figure/build_athlete.py`, with CC0 skin, hair and eyes from the
-MakeHuman asset packs ([sources](docs/animation-sources.md)); the clip is CC0 from
+motion-capture clip. Settings → "Coach" picks a man or a woman, dressed for training: in running shoes when the session is done standing, barefoot on the mat. Both are built from the CC0 [MakeHuman / MPFB2](https://github.com/makehumancommunity/mpfb2)
+base mesh and rig by `blender --background --python tools/figure/build_athlete.py`, with skin, hair, eyes and clothes from the
+MakeHuman asset packs ([sources and licences](docs/animation-sources.md)); the clip is CC0 from
 [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app) (commit `342da14`). It is drawn with OpenGL ES 3,
 or with plain Canvas drawing and a notice where that is unavailable. Settings → "3D demo figure" switches back to the line figure.
 

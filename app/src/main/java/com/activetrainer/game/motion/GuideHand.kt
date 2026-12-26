@@ -44,8 +44,9 @@ internal data class FingerCurls(val index: Float, val middle: Float, val ring: F
  * forearm turns to match it. Null keeps the arm's own turn.
  *
  * [each] bends single fingers a little more or less than the rest, so fingertips of different lengths can all meet the
- * other hand or a table, and fingers need not close in step. [thumbLift] swings the thumb out of the palm's plane toward the way the palm faces, in
- * degrees, so it can meet the other hand's thumb.
+ * other hand or a table, and fingers need not close in step. [thumbLift] swings the thumb
+ * toward the way the palm faces, in degrees, so it can meet the other hand's thumb; negative swings it back, level with a
+ * palm that lies flat.
  */
 internal data class GuideHand(
     val knuckles: Float = 0f,
@@ -117,14 +118,17 @@ internal data class GuideHand(
         /** Palm facing the ceiling. */
         val UP = Vec3(0f, 1f, 0f)
 
-        /** Fingers loose and a little curled, as a hand rests. */
-        val RELAXED = GuideHand(knuckles = 0.2f, joints = 0.25f, spread = 0.1f)
+        /**
+         * Fingers loose and a little curled, as a hand rests: the little finger the most and the index the least, as far
+         * as the "Rest" motion of Handcraft (MIT, github.com/kevintngo/handcraft) bends them.
+         */
+        val RELAXED = GuideHand(knuckles = 0.21f, joints = 0.24f, spread = 0.1f, each = FingerCurls(-0.07f, -0.02f, 0.03f, 0.07f))
 
         /** Relaxed hanging hand with palm facing inward toward the body. */
         val RELAXED_IN = RELAXED.copy(palm = SCREEN_RIGHT)
 
         /** Gently open flat hand with fingers together, as in yoga poses and stretches. */
-        val OPEN = GuideHand(knuckles = 0.06f, joints = 0.08f, spread = 0.08f)
+        val OPEN = GuideHand(knuckles = 0.06f, joints = 0.08f, spread = 0.08f, each = FingerCurls(-0.04f, -0.01f, 0.02f, 0.04f))
 
         val FIST = GuideHand(knuckles = 1f, joints = 1f)
 
@@ -137,17 +141,20 @@ internal data class GuideHand(
         /** Closed fist with palm facing the viewer (overhead press / front guard). */
         val FIST_FRONT = FIST.copy(palm = FRONT)
 
+        /** Swings the thumb, which hangs below a loose hand's palm, up beside it, so the palm and not the thumb is on the floor. */
+        private const val PLANTED_THUMB = -34f
+
         /** Hand planted flat on the floor beneath the shoulder (plank, tabletop, crouch), fingers pointing forward. */
-        val FLOOR_PALM = GuideHand(knuckles = 0.04f, joints = 0.05f, spread = 0.22f, bend = 84f, palm = BACK)
+        val FLOOR_PALM = GuideHand(knuckles = 0.04f, joints = 0.05f, spread = 0.22f, bend = 84f, palm = BACK, thumb = 0f, thumbLift = PLANTED_THUMB)
 
         /** Hand propped flat on the floor behind the hips (long sitting in Knee Care), fingers pointing back. */
-        val PROP_PALM = GuideHand(knuckles = 0.05f, joints = 0.06f, spread = 0.18f, bend = 76f, palm = FRONT)
+        val PROP_PALM = GuideHand(knuckles = 0.05f, joints = 0.06f, spread = 0.18f, bend = 76f, palm = FRONT, thumb = 0f, thumbLift = PLANTED_THUMB)
 
         /** Hand resting flat on the floor beside the hips when lying on the back (bridges, crunches). */
-        val MAT_DOWN = GuideHand(knuckles = 0.08f, joints = 0.10f, spread = 0.10f, palm = DOWN)
+        val MAT_DOWN = GuideHand(knuckles = 0.08f, joints = 0.10f, spread = 0.10f, palm = DOWN, thumb = 0f, thumbLift = PLANTED_THUMB)
 
         /** The same with the forearm sloping down to the mat from a shoulder resting on it. */
-        val MAT_FLAT = MAT_DOWN.copy(bend = 8f)
+        val MAT_FLAT = MAT_DOWN.copy(bend = 11f)
 
         /** Knuckles straight, fingers folded down to touch the palm's top. */
         val HOOK = GuideHand(joints = 1f)

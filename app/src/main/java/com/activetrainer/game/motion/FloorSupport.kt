@@ -47,12 +47,12 @@ private const val UPPER_ARM = 0.2535f
 private const val FOREARM = 0.2656f
 
 /** The wrist's height over a flat palm. */
-internal const val WRIST = 0.077f
+internal const val WRIST = 0.045f
 
 /** The shoulders' height over straight arms, the slope of a plank down to the toes, and how far behind the hands these are. */
-private const val ON_HANDS = 0.592f
-private const val PLANK_SLOPE = 18.1f
-private const val PLANK_REACH = 1.297f
+private const val ON_HANDS = 0.560f
+private const val PLANK_SLOPE = 16.8f
+private const val PLANK_REACH = 1.305f
 
 /** The knee joint's height when it rests on the mat. */
 private const val KNEE = 0.062f
@@ -103,10 +103,14 @@ internal fun PushUp.pose(base: PoseGuide, down: Float): PoseGuide {
         PushUp.FLOOR -> {
             val heel = 50f + 24f * t
             val ankle = ankleOver(At(0f, 0.0135f), heel)
-            val height = ON_HANDS - 0.352f * t
+            val height = ON_HANDS - 0.320f * t
             Frame(ankle, degrees(asin((height - ankle.y) / body)), heel)
         }
-        PushUp.KNEES -> Frame(At(0f, KNEE), degrees(asin((ON_HANDS - 0.342f * t - KNEE) / body)), 0f)
+        PushUp.KNEES -> {
+            // Lower down, the front of the thighs over the knees takes the weight.
+            val knee = KNEE - 0.012f + 0.042f * t
+            Frame(At(0f, knee), degrees(asin((ON_HANDS - 0.310f * t - knee) / body)), 0f)
+        }
         PushUp.BENCH -> {
             val heel = 34f + 10f * t
             Frame(ankleOver(At(0f, 0.0135f), heel), 42f - 11f * t, heel)
@@ -254,7 +258,13 @@ private fun PoseGuide.lowered(low: Stance, down: Float): PoseGuide {
     val hand = shoulder + mix(At(0.03f, -0.517f), reach, down)
     val ankle = low.ankle - hips
     val leg = LegMotion.reach(ankle.z, -ankle.y, 0f)
-    return carried(hips, shoulder, hand, BodyMotion(leg, leg, depth = hips.z), fingers = 86f * smooth(down * 2f - 1f), elbowBack = true)
+    val planted = carried(hips, shoulder, hand, BodyMotion(leg, leg, depth = hips.z), fingers = 86f * smooth(down * 2f - 1f), elbowBack = true)
+    // Standing, the hands hang loose with the palms to the thighs.
+    val turned = smooth(down * 2f)
+    return planted.copy(
+        leftHand = planted.leftHand?.let { GuideHand.RELAXED_IN.lerp(it, turned) },
+        rightHand = planted.rightHand?.let { GuideHand.RELAXED_IN.mirrored().lerp(it, turned) },
+    )
 }
 
 /**
@@ -265,14 +275,14 @@ internal fun MoveDemo.burpee(): MoveDemo {
     val hand = At(0.46f, WRIST)
     val crouchFoot = At(0.25f, 0.0765f)
     val plankFoot = ankleOver(At(hand.z - PLANK_REACH, 0.0135f), 56f)
-    val crouched = At(0.43f, 0.56f)
+    val crouched = At(0.43f, 0.55f)
     val crouch = Stance(crouched + toward(200f, TRUNK), crouched, hand, crouchFoot)
     /** Up on the hands, the hips [raised] for a passing knee, the [near] and [far] foot that share of the way back. */
     fun onHands(raised: Float, near: Float, far: Float): PoseGuide {
         val shoulder = mix(crouched, At(hand.z, ON_HANDS), far)
         val hips = shoulder + toward(mix(200f, 180f + PLANK_SLOPE, far) - 24f * raised, TRUNK)
         fun leg(back: Float): LegMotion {
-            val ankle = mix(crouchFoot, plankFoot, back) + At(0f, 0.13f * 4f * back * (1f - back)) - hips
+            val ankle = mix(crouchFoot, plankFoot, back) + At(0f, 0.16f * 4f * back * (1f - back)) - hips
             return LegMotion.reach(ankle.z, -ankle.y, 56f * back)
         }
         return CircuitPoses.PLANK.carried(hips, shoulder, hand, BodyMotion(leg(near), leg(far), depth = hips.z), fingers = 86f, elbowBack = true)

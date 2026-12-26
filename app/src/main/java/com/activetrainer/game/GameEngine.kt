@@ -585,6 +585,7 @@ class GameEngine(
         val s = settings
         sound.configure(s)
         DemoFigure.enabled = s.figure3d
+        DemoFigure.choose(settingsRepo.settings.value.coach)
         DemoFigure.handCloseUp = s.handCloseUp
         DemoFigure.arrows = s.demoArrows
         DemoFigure.closeUps = s.demoCloseUp

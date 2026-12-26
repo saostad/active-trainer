@@ -15,13 +15,15 @@ out vec4 fragColor;
 uniform sampler2D uSkin;
 uniform sampler2D uSkinNormal;   // red, green: normal; blue: shine
 uniform sampler2D uParts;
+uniform sampler2D uWear;         // shirt and shoes
+uniform sampler2D uWearNormal;   // red, green: normal; blue: shine
 uniform sampler2DShadow uShadow;
 uniform highp float uShadowTexel;
 #ifdef STRANDS
 uniform bool uEdges;             // the soft edges of the hair, after its dense middle
 #endif
 
-const int SKIN = 0, SHORTS = 1, EYE = 2, HAIR = 3, BROW = 4, LASH = 5;  // 6 is anything plain
+const int SKIN = 0, SHORTS = 1, EYE = 2, HAIR = 3, BROW = 4, LASH = 5, WEAR = 7, LEGGINGS = 8;  // 6 is anything plain
 
 const vec3 KEY = vec3(-0.420, 0.640, 0.643);
 const vec3 KEY_LIGHT = vec3(2.55, 2.40, 2.22);
@@ -106,6 +108,16 @@ void main() {
         // Only here: a shader that can discard cannot skip what is hidden before working it out.
         if (uEdges ? base.a >= 0.6 || base.a < 0.02 : base.a < 0.6) discard;
 #endif
+    } else if (vKind == WEAR) {
+        base.rgb = texture(uWear, at).rgb;
+        vec3 fine = texture(uWearNormal, at).rgb;
+        n = mapped(round, (fine.rg * 2.0 - 1.0) * 0.9);
+        shine = fine.b;
+    } else if (vKind == LEGGINGS) {
+        // A close knit, too fine to see but for its sheen, with a waistband and a seam at the ankle.
+        float band = smoothstep(0.9915, 0.9925, vUv.y);
+        base.rgb *= 1.0 - 0.22 * band - 0.35 * line(vUv.y, 0.992, 0.0011) - 0.30 * line(vUv.y, 0.312, 0.0010);
+        shine = 0.45;
     } else if (vKind == SHORTS) {
         // A fine knit with an elastic band, side seams and stitched hems, placed in metres on the standing body.
         highp vec2 w = vUv * 1100.0;
@@ -118,7 +130,7 @@ void main() {
         base.rgb *= 1.0 - 0.30 * (line(vUv.y, 0.715, 0.0009) + line(vUv.y, 0.719, 0.0009));
     }
     // Hair, eyes and lashes take no tint of their own; cloth is all tint.
-    vec3 colour = vKind == SKIN || (vKind >= EYE && vKind <= LASH) ? base.rgb * vTint.a + vTint.rgb : base.rgb * vTint.rgb;
+    vec3 colour = vKind == SKIN || vKind == WEAR || (vKind >= EYE && vKind <= LASH) ? base.rgb * vTint.a + vTint.rgb : base.rgb * vTint.rgb;
     vec3 albedo = linear(clamp(colour, 0.0, 1.0));
 
     float open = vSurface.x;
@@ -144,6 +156,7 @@ void main() {
 
     float rough = 0.72, f0 = 0.03, strength = 0.35;
     if (vKind == SKIN) { rough = mix(0.62, 0.44, shine); f0 = 0.028; strength = mix(0.5, 1.15, shine); }
+    else if (vKind == WEAR || vKind == LEGGINGS) { rough = mix(0.80, 0.42, shine); strength = mix(0.30, 0.8, shine); }
     else if (vKind == EYE) { rough = 0.12; f0 = 0.03; strength = 1.0; }
     else if (strands) { rough = 0.50; f0 = 0.045; strength = 0.6; }
     outgoing += (KEY_LIGHT * gloss(n, KEY, rough, f0) * shade + FILL_LIGHT * 1.6 * gloss(n, FILL, rough, f0) * open) * strength;

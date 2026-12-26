@@ -193,6 +193,13 @@ enum class GameKind(
             YOGA_TRAINER, YOGA_FLOW, MORNING_WORKOUT, DESK_RELIEF, FULL_BODY_BURN, LOW_IMPACT_CARDIO, HEART_HEALTH, BODY_STRETCH -> false
         }
 
+    /** Whether the coach has running shoes on; on the mat and in therapy the feet are bare. */
+    val shoes: Boolean
+        get() = when (this) {
+            MORNING_WORKOUT, FULL_BODY_BURN, LOW_IMPACT_CARDIO, HEART_HEALTH -> true
+            YOGA_TRAINER, YOGA_FLOW, DESK_RELIEF, HAND_CARE, BARBER_HANDS, KNEE_CARE, BACK_CORE, NECK_CARE, DISC_CARE, VEIN_CARE, BODY_STRETCH -> false
+        }
+
     val title: String get() = tr(enTitle, faTitle)
     val description: String get() = tr(enDescription, faDescription)
     val category: String get() = tr(enCategory, faCategory)

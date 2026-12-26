@@ -565,8 +565,8 @@ internal object CircuitPoses {
         .copy(pelvisPitch = 104f, headPitch = 14f)
 
     /** On hands and knees: palms flat under the shoulders, knees under the hips, tops of feet on the mat. */
-    private val tableShoulder = Point(0.998f, -0.06f)
-    private val tableArm = GuideLimb(tableShoulder, Point(1.0f, 0.43f), Point(1.0f, 0.91f))
+    private val tableShoulder = Point(0.998f, -0.035f)
+    private val tableArm = GuideLimb(tableShoulder, Point(1.0f, 0.455f), Point(1.0f, 0.935f))
     private val kneelLeg = legTo(Point(0f, 0.86f), Point(-0.84f, 0.80f))
     val TABLETOP = side(tableArm, tableArm, kneelLeg, kneelLeg)
         .withSameHands(GuideHand.FLOOR_PALM)

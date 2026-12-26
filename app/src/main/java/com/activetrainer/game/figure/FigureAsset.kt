@@ -25,9 +25,24 @@ internal class FigureClip(
     val durationMs: Float get() = (frameCount - 1) / fps * 1000f
 }
 
+/** What the coach has on. Every part of the figure belongs to a layer of the file, and an outfit shows some of them. */
+internal enum class Outfit(vararg layers: Int) {
+    /** Sportswear and running shoes. */
+    SHOD(FigureAsset.ALWAYS, FigureAsset.DRESSED, FigureAsset.IN_SHOES),
+
+    /** Sportswear and bare feet, for the mat. */
+    BAREFOOT(FigureAsset.ALWAYS, FigureAsset.DRESSED, FigureAsset.BARE_FEET),
+
+    /** As little as leaves the muscles in sight. */
+    ANATOMY(FigureAsset.ALWAYS, FigureAsset.UNDRESSED, FigureAsset.BARE_FEET);
+
+    val layers: IntArray = layers
+}
+
 /**
  * The demo figure: a skinned person and its motion clips, read from the binary that tools/figure/build_athlete.py
- * writes (little-endian; the layout is documented there).
+ * writes (little-endian; the layout is documented there). The file holds everything the coach can wear at once; take the
+ * figure in one [Outfit] from [wearing].
  */
 internal class FigureAsset(
     val bones: List<FigureBone>,
@@ -40,7 +55,7 @@ internal class FigureAsset(
     val joints: IntArray,
     /** Four weights per vertex, summing to 1. */
     val weights: FloatArray,
-    /** What each vertex is: [SKIN], [SHORTS], [EYE], [HAIR], [BROW] or [LASH]. */
+    /** What each vertex is: [SKIN], [SHORTS], [EYE], [HAIR], [BROW], [LASH], [WEAR] or [LEGGINGS]. */
     val material: ByteArray,
     /** Pre-baked openness to the room (0..1) per vertex. */
     val ao: FloatArray,
@@ -52,12 +67,22 @@ internal class FigureAsset(
     val twin: IntArray,
     /** How far skinning is relaxed at each vertex, 0..1. */
     val relax: FloatArray,
-    /** The solid triangles: skin, shorts and eyes. */
+    /** The solid triangles: skin, clothes and eyes. */
     val indices: ShortArray,
     /** The see-through ones: hair, brows and lashes. */
     val hairIndices: ShortArray,
     val clips: Map<String, FigureClip>,
+    /** Solid triangles that are not drawn: skin just under the clothes, which the skin in sight still hangs on to. */
+    val hidden: ShortArray = ShortArray(0),
+    /** Where each layer's part of [indices] ends; empty for a figure already in its outfit. */
+    private val layerEnds: IntArray = IntArray(0),
 ) {
+    /** The vertices in sight that can touch the floor or a hand. Hair is left out: it gives way under a lying head. */
+    val solid: IntArray by lazy { indices.map { it.toInt() and 0xFFFF }.distinct().toIntArray() }
+
+    /** Bends this figure to its bones. Not thread-safe. */
+    val skin = FigureSkin(this)
+
     /** The figure in its rest pose, arms out level: x, y, z per vertex. */
     val positions = FloatArray(bindPositions.size)
     val normals = FloatArray(bindNormals.size)
@@ -77,7 +102,7 @@ internal class FigureAsset(
             done[b] = true
         }
         for (b in bones.indices) place(b)
-        FigureSkin(this).skin(globals, positions, normals)
+        skin.skin(globals, positions, normals)
     }
 
     val vertexCount: Int get() = bindPositions.size / 3
@@ -88,14 +113,65 @@ internal class FigureAsset(
         return index
     }
 
+    /** The figure in [outfit] alone, with only the vertices that takes. */
+    fun wearing(outfit: Outfit): FigureAsset {
+        check(layerEnds.isNotEmpty()) { "the figure is already dressed" }
+        fun layer(i: Int) = indices.copyOfRange(if (i == 0) 0 else layerEnds[i - 1], layerEnds[i])
+        fun at(all: ShortArray, i: Int) = all[i].toInt() and 0xFFFF
+        val shown = outfit.layers.map(::layer).fold(ShortArray(0)) { all, more -> all + more }
+        val keep = BooleanArray(vertexCount)
+        for (i in shown.indices) keep[twin[at(shown, i)]] = true
+        // Skin relaxes over its neighbours: keep a few rings of what the clothes hide, or it would let go at their edges.
+        val rest = layerEnds.indices.filter { it !in outfit.layers }.map(::layer).fold(ShortArray(0)) { all, more -> all + more }
+        val near = BooleanArray(rest.size / 3)
+        repeat(HIDDEN_RINGS) {
+            val reached = near.indices.filter { t -> !near[t] && (0..2).any { keep[twin[at(rest, t * 3 + it)]] } }
+            for (t in reached) {
+                near[t] = true
+                for (i in 0..2) keep[twin[at(rest, t * 3 + i)]] = true
+            }
+        }
+        val under = near.indices.filter { near[it] }.flatMap { t -> List(3) { rest[t * 3 + it] } }.toShortArray()
+        for (part in listOf(shown, under, hairIndices)) for (i in part.indices) {
+            keep[at(part, i)] = true
+            keep[twin[at(part, i)]] = true
+        }
+        val kept = keep.indices.filter { keep[it] }.toIntArray()
+        val placeOf = IntArray(vertexCount)
+        kept.forEachIndexed { to, from -> placeOf[from] = to }
+        fun floats(all: FloatArray, each: Int) = FloatArray(kept.size * each) { all[kept[it / each] * each + it % each] }
+        fun moved(all: ShortArray) = ShortArray(all.size) { placeOf[at(all, it)].toShort() }
+        return FigureAsset(
+            bones, floats(bindPositions, 3), floats(bindNormals, 3), floats(uv, 2),
+            IntArray(kept.size * 4) { joints[kept[it / 4] * 4 + it % 4] }, floats(weights, 4),
+            ByteArray(kept.size) { material[kept[it]] }, floats(ao, 1), floats(fiber, 1),
+            IntArray(kept.size) { flatColor[kept[it]] }, IntArray(kept.size) { placeOf[twin[kept[it]]] }, floats(relax, 1),
+            moved(shown), moved(hairIndices), clips, moved(under),
+        )
+    }
+
     companion object {
-        const val VERSION = 3
+        const val VERSION = 4
         const val SKIN: Byte = 0
         const val SHORTS: Byte = 1
         const val EYE: Byte = 2
         const val HAIR: Byte = 3
         const val BROW: Byte = 4
         const val LASH: Byte = 5
+
+        /** Shirt, socks and shoes, which have a picture; and tights, which are drawn like the shorts. 6 is [FigureGl.PLAIN]. */
+        const val WEAR: Byte = 7
+        const val LEGGINGS: Byte = 8
+
+        /** The file's layers, in its order: LAYERS in tools/figure/athlete_parts.py. */
+        const val ALWAYS = 0
+        const val DRESSED = 1
+        const val UNDRESSED = 2
+        const val IN_SHOES = 3
+        const val BARE_FEET = 4
+        private const val LAYERS = 5
+
+        private const val HIDDEN_RINGS = 4
         private const val MAGIC = 0x47465441 // "ATFG" read little-endian
 
         fun read(input: InputStream): FigureAsset = parse(ByteBuffer.wrap(input.readBytes()).order(ByteOrder.LITTLE_ENDIAN))
@@ -143,7 +219,7 @@ internal class FigureAsset(
                 }
                 for (k in 0 until 4) weights[v * 4 + k] = b.float
                 material[v] = b.get()
-                require(material[v] in SKIN..LASH) { "vertex $v is of unknown material ${material[v]}" }
+                require(material[v] in SKIN..LASH || material[v] == WEAR || material[v] == LEGGINGS) { "vertex $v is of unknown material ${material[v]}" }
                 ao[v] = (b.get().toInt() and 0xFF) / 255f
                 fiber[v] = (b.get().toInt() and 0xFF) / 255f
                 repeat(3) { flatColor[v] = (flatColor[v] shl 8) or (b.get().toInt() and 0xFF) }
@@ -152,16 +228,17 @@ internal class FigureAsset(
                 relax[v] = (b.get().toInt() and 0xFF) / 255f
             }
 
-            val solidCount = b.int
-            val hairCount = b.int
+            val counts = IntArray(LAYERS + 1) { b.int }
+            require(counts[ALWAYS] > 0 && counts.all { it >= 0 && it % 3 == 0 }) { "bad index counts ${counts.toList()}" }
             fun triangles(count: Int) = ShortArray(count) {
                 val index = b.short
                 require((index.toInt() and 0xFFFF) < vertexCount) { "index $index is past the last vertex" }
                 index
             }
-            require(solidCount > 0 && solidCount % 3 == 0 && hairCount >= 0 && hairCount % 3 == 0) { "bad index counts $solidCount and $hairCount" }
-            val indices = triangles(solidCount)
-            val hairIndices = triangles(hairCount)
+            val layerEnds = counts.copyOf(LAYERS)
+            for (i in 1 until LAYERS) layerEnds[i] += layerEnds[i - 1]
+            val indices = triangles(layerEnds.last())
+            val hairIndices = triangles(counts.last())
 
             val clipCount = b.int
             require(clipCount in 0..64) { "bad clip count $clipCount" }
@@ -180,7 +257,7 @@ internal class FigureAsset(
                 clips[name] = FigureClip(name, fps, frames, pelvis, rotations)
             }
             require(!b.hasRemaining()) { "figure file has ${b.remaining()} unread bytes" }
-            return FigureAsset(bones, positions, normals, uv, joints, weights, material, ao, fiber, flatColor, twin, relax, indices, hairIndices, clips)
+            return FigureAsset(bones, positions, normals, uv, joints, weights, material, ao, fiber, flatColor, twin, relax, indices, hairIndices, clips, layerEnds = layerEnds)
         }
 
         private fun ByteBuffer.vec3() = Vec3(float, float, float)

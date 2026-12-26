@@ -146,8 +146,9 @@ val sampleFigureMotions = tasks.register<JavaExec>("sampleFigureMotions") {
     dependsOn("compileDebugUnitTestKotlin")
     classpath = tasks.named<Test>("testDebugUnitTest").get().classpath
     mainClass.set("com.activetrainer.game.figure.ExportMotionsKt")
-    args(layout.buildDirectory.file("figure/motions.bin").get().asFile.absolutePath,
-        providers.gradleProperty("figureExportFps").orElse("30").get())
+    val coach = providers.gradleProperty("figureCoach").orElse("man").get()
+    args(layout.buildDirectory.file("figure/motions_$coach.bin").get().asFile.absolutePath,
+        providers.gradleProperty("figureExportFps").orElse("30").get(), coach)
 }
 
 tasks.register<Exec>("exportFigure") {

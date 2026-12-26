@@ -116,13 +116,24 @@ enum class MusicStyle(private val enLabel: String, private val faLabel: String) 
     }
 }
 
+/** Who shows the moves. */
+enum class DemoCoach(private val en: String, private val fa: String) {
+    MAN("Man", "مرد"),
+    WOMAN("Woman", "زن");
+
+    val label: String get() = tr(en, fa)
+
+    /** Where the coach's figure and pictures are, among the figure's assets. */
+    val folder: String get() = name.lowercase(Locale.ROOT)
+}
+
 /** How the 3D figure shows the muscles an exercise works. */
 enum class FigureAnatomyStyle(private val en: String, private val fa: String) {
-    /** Grey clay figure in black shorts, with the working muscles in red. */
+    /** The dressed coach, with the working muscles in red. */
     STUDIO_PEARL("Studio (Active)", "استودیویی (عضلات فعال)"),
     /** Every muscle shown (écorché), with the working ones brighter. */
     FULL_ANATOMY("Full anatomy", "آناتومی کامل"),
-    /** The clay figure without muscle highlights. */
+    /** The coach without muscle highlights. */
     OFF("Off", "خاموش");
 
     val label: String get() = tr(en, fa)
@@ -163,6 +174,7 @@ data class AppSettings(
     /** Desk hand exercises show a close view of the 3D figure's hands beside it. */
     val handCloseUp: Boolean = true,
     /** Visual anatomy & active muscle display style on the 3D figure and body map. */
+    val coach: DemoCoach = DemoCoach.MAN,
     val anatomyStyle: FigureAnatomyStyle = FigureAnatomyStyle.STUDIO_PEARL,
     val fingerTracking: Boolean = true,
     val handCropScale: Float = 2.4f,

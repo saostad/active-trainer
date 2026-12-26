@@ -358,6 +358,7 @@ internal class GameMenuOverlay(private val context: Context? = null) {
 
     /** The session's illustration: the demonstration figure in a signature pose on a quiet stage. */
     private fun drawIllustration(canvas: Canvas, kind: GameKind, dst: RectF, corner: Float) {
+        DemoFigure.shoes = kind.shoes
         Studio.roundRect(canvas, dst.left, dst.top, dst.right, dst.bottom, corner, 0x0DFFFFFF)
         // A whole figure would show the hands too small to tell what the session is about.
         val hands = when (kind) {

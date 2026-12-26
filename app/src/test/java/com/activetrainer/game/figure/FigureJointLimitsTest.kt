@@ -5,19 +5,18 @@ import com.activetrainer.game.motion.DeskExercise
 import com.activetrainer.game.motion.MorningExercise
 import com.activetrainer.game.motion.PoseGuide
 import com.activetrainer.game.motion.YogaPose
-import java.io.File
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
+import com.activetrainer.settings.DemoCoach
 import kotlin.math.abs
 import kotlin.math.atan2
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.Parameterized
 
 /** Every guided pose keeps the arms within what a body (and the mesh's skin) can turn. */
-class FigureJointLimitsTest {
-    private val asset = FigureAsset.parse(
-        ByteBuffer.wrap(File("src/main/assets/${DemoFigure.ASSET}").readBytes()).order(ByteOrder.LITTLE_ENDIAN),
-    )
+@RunWith(Parameterized::class)
+class FigureJointLimitsTest(coach: DemoCoach) {
+    private val asset = Coaches.wearing(coach)
     private val skeleton = FigureSkeleton(asset)
 
     private fun allGuides(): List<Pair<String, PoseGuide>> =
@@ -51,7 +50,11 @@ class FigureJointLimitsTest {
         assertTrue("forearms rolled past ${FOREARM_TWIST_LIMIT} deg:\n$report", report.isEmpty())
     }
 
-    private companion object {
-        const val FOREARM_TWIST_LIMIT = 75f
+    companion object {
+        @JvmStatic
+        @Parameterized.Parameters(name = "{0}")
+        fun coaches() = DemoCoach.entries
+
+        private const val FOREARM_TWIST_LIMIT = 75f
     }
 }

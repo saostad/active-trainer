@@ -39,7 +39,6 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
     private val poseA = FigurePose(skeleton.boneCount)
     private val poseB = FigurePose(skeleton.boneCount)
     private val globals = FloatArray(skeleton.boneCount * 16)
-    private val skin = FigureSkin(asset)
     private val world = FloatArray(vertexCount * 3)
     private val normals = FloatArray(vertexCount * 3)
 
@@ -111,7 +110,7 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
     }
 
     /** The lowest point of the standing figure: the floor. */
-    private val restFloor: Float = (0 until vertexCount).minOf { asset.positions[it * 3 + 1] }
+    private val restFloor: Float = lowestOf(asset.positions)
 
     /** The top of the standing figure's head. */
     private val restTop: Float = (0 until vertexCount).maxOf { asset.positions[it * 3 + 1] }
@@ -253,7 +252,7 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
         for (f in 0 until clip.frameCount) {
             FigurePoser.fromClip(skeleton, clip, f * 1000f / clip.fps, pose)
             skinVertices(relax = false)
-            for (v in 0 until vertexCount) low = min(low, world[v * 3 + 1])
+            low = min(low, lowestOf(world))
         }
         skinnedGuide = null
         low
@@ -469,10 +468,13 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
     }
 
     /** How far the skinned figure has to rise for its lowest point to rest on the floor. */
-    private fun liftToFloor(): Float {
+    private fun liftToFloor(): Float = restFloor - lowestOf(world) + pose.clearance
+
+    /** The height of the lowest solid part of the figure at [places]. */
+    private fun lowestOf(places: FloatArray): Float {
         var lowest = Float.MAX_VALUE
-        for (v in 0 until vertexCount) lowest = min(lowest, world[v * 3 + 1])
-        return restFloor - lowest + pose.clearance
+        for (v in asset.solid) lowest = min(lowest, places[v * 3 + 1])
+        return lowest
     }
 
     /** Poses the figure with [skin] only to see how far it reaches: that needs no relaxed skin, and is not to be drawn. */
@@ -517,12 +519,10 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
         anatomyStyle: FigureAnatomyStyle,
         prop: StageProp? = null,
     ) {
-        var lowest = Float.MAX_VALUE
-        for (v in 0 until vertexCount) lowest = min(lowest, world[v * 3 + 1])
         turnToView(guide, onFloor, yawOverrideDegrees)
         val (yaw, pitch) = camera(guide, onFloor, yawOverrideDegrees)
         drawFull(
-            canvas, x, y, scale, tones, lift = restFloor - lowest + pose.clearance, lowest = restFloor, onFloor = onFloor,
+            canvas, x, y, scale, tones, lift = liftToFloor(), lowest = restFloor, onFloor = onFloor,
             muscles = muscles, musclePulse = musclePulse, hasFormStatus = hasFormStatus, anatomyStyle = anatomyStyle, above = guide.above,
         ) { k -> if (prop != null) drawProp(canvas, prop, x, y, k, yaw, pitch) }
     }
@@ -760,11 +760,11 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
             val tone = tones[group[v]]
             tint.fill(0f, v * 4, v * 4 + 4)
             when {
-                mat == FigureAsset.SHORTS -> {
+                mat == FigureAsset.SHORTS || mat == FigureAsset.LEGGINGS -> {
                     lay(v, SHORTS_COLOR, 1f)
                     if (hasFormStatus) lay(v, tone, 0.22f)
                 }
-                mat != FigureAsset.SKIN -> tint[v * 4 + 3] = 1f
+                mat != FigureAsset.SKIN && mat != FigureAsset.WEAR -> tint[v * 4 + 3] = 1f
                 ecorche && !isExtremity[v] -> {
                     // Bare muscle: crimson bellies with their fibres.
                     lay(v, ECORCHE_MUSCLE, 1f, 0.60f + 0.40f * fib)
@@ -778,9 +778,13 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
             }
 
             var emissive = 0f
-            if (showMuscles && (mat == FigureAsset.SKIN || mat == FigureAsset.SHORTS)) {
-                // Shorts show a muscle under them faintly, so glutes and hip work still read.
-                val cover = if (mat == FigureAsset.SKIN) 1f else SHORTS_SHOW_THROUGH
+            val cover = when (mat) {
+                FigureAsset.SKIN -> 1f
+                // Clothes show the muscle under them a little more faintly, so chest, glute and hip work still read.
+                FigureAsset.WEAR, FigureAsset.LEGGINGS, FigureAsset.SHORTS -> CLOTH_SHOW_THROUGH
+                else -> 0f
+            }
+            if (showMuscles && cover > 0f) {
                 val grain = 0.86f + 0.14f * fib
                 val sw = secArr[v] * secGain * cover
                 if (sw > 0.01f) lay(v, ExerciseMuscles.SECONDARY_COLOR, sw, grain)
@@ -848,7 +852,7 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
         canvas.getMatrix(canvasMatrix)
         canvasMatrix.getValues(matrixValues)
         val density = sqrt(matrixValues[0] * matrixValues[0] + matrixValues[3] * matrixValues[3]).coerceIn(0.5f, 4f)
-        val out = g.render(view, viewNormal, tint, open, glow, lens, x0, y0, x1 - x0, y1 - y0, density, table?.prop) ?: return true
+        val out = g.render(asset, view, viewNormal, tint, open, glow, lens, x0, y0, x1 - x0, y1 - y0, density, table?.prop) ?: return true
         srcRect.set(0, 0, out.pixelWidth, out.pixelHeight)
         dstRect.set(out.left, out.top, out.left + out.width, out.top + out.height)
         canvas.drawBitmap(out.bitmap, srcRect, dstRect, bitmapPaint)
@@ -920,7 +924,7 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
 
     private fun skinVertices(relax: Boolean = relaxing) {
         skeleton.globals(pose, globals)
-        skin.skin(globals, world, normals, relax)
+        asset.skin.skin(globals, world, normals, relax)
     }
 
     companion object {
@@ -982,8 +986,8 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
         private const val ROLL_END = 0xFFA3AEBE.toInt()
         private val ROLL_TURNS = floatArrayOf(0.62f, 0.30f)
 
-        /** How strongly a muscle under the shorts shows through them. */
-        private const val SHORTS_SHOW_THROUGH = 0.92f
+        /** How strongly a muscle under the clothes shows through them. */
+        private const val CLOTH_SHOW_THROUGH = 0.92f
         /** A block's sides, each wound to face outward, with its shade: toward the figure, right, left, top, away. */
         private val PROP_FACES = listOf(
             intArrayOf(1, 0, 2, 3) to 0xFF3A4352.toInt(),

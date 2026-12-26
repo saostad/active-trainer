@@ -19,9 +19,10 @@ import com.activetrainer.game.motion.Point
 import com.activetrainer.game.motion.PoseGuide
 import com.activetrainer.game.motion.RepMoment
 import com.activetrainer.game.motion.WorkoutForms
+import com.activetrainer.game.motion.WorkoutGuides
 import com.activetrainer.game.motion.YogaPose
 import com.activetrainer.pose.HandPoint3
-import java.io.File
+import com.activetrainer.settings.DemoCoach
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.abs
@@ -33,10 +34,13 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.Parameterized
 
-class DemoFigureTest {
-    private val bytes = File("src/main/assets/${DemoFigure.ASSET}").readBytes()
-    private val asset = FigureAsset.parse(ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN))
+@RunWith(Parameterized::class)
+class DemoFigureTest(private val coach: DemoCoach) {
+    private val bytes = Coaches.file(coach).readBytes()
+    private val asset = Coaches.wearing(coach)
     private val skeleton = FigureSkeleton(asset)
 
     @Test
@@ -108,25 +112,45 @@ class DemoFigureTest {
     }
 
     @Test
+    fun `an outfit bends the way the whole figure does`() {
+        val whole = Coaches.whole(coach)
+        val pose = FigurePose(skeleton.boneCount)
+        val globals = FloatArray(skeleton.boneCount * 16)
+        FigurePoser.fromGuide(skeleton, WorkoutGuides.SQUAT_DOWN, pose)
+        skeleton.globals(pose, globals)
+        fun skinned(a: FigureAsset) = FloatArray(a.vertexCount * 3).also { a.skin.skin(globals, it, FloatArray(it.size)) }
+        fun key(a: FigureAsset, v: Int) = listOf(a.bindPositions[v * 3], a.bindPositions[v * 3 + 1], a.bindPositions[v * 3 + 2], a.material[v].toFloat(), a.uv[v * 2])
+        val all = skinned(whole)
+        val placeOf = (0 until whole.vertexCount).groupBy { key(whole, it) }
+        for (outfit in Outfit.entries) {
+            val asset = Coaches.wearing(coach, outfit)
+            val worn = skinned(asset)
+            assertTrue("$outfit leaves out what it hides", asset.vertexCount < whole.vertexCount)
+            for (v in asset.indices.map { it.toInt() and 0xFFFF }.distinct()) {
+                val off = placeOf.getValue(key(asset, v)).minOf { w -> (0..2).maxOf { abs(worn[v * 3 + it] - all[w * 3 + it]) } }
+                assertTrue("$outfit vertex $v is $off m off", off < 0.004f)
+            }
+        }
+    }
+
+    @Test
     fun `a folded elbow keeps its flesh`() {
         val pose = FigurePose(skeleton.boneCount).also { it.set(skeleton.restPose) }
+        val straight = FloatArray(skeleton.boneCount * 16).also { skeleton.globals(pose, it) }
         val elbow = skeleton.lowerArm[1]
         pose.rotations[elbow] = Quat.axisAngle(Vec3(0f, -1f, 0f), Math.toRadians(110.0).toFloat())
-        val globals = FloatArray(skeleton.boneCount * 16)
-        skeleton.globals(pose, globals)
-        val normals = FloatArray(asset.vertexCount * 3)
-        /** The space the skin holds: six times the volume between it and the origin. */
-        fun volume(p: FloatArray): Float {
-            fun at(i: Int) = (asset.indices[i].toInt() and 0xFFFF).let { Vec3(p[it * 3], p[it * 3 + 1], p[it * 3 + 2]) }
-            return (asset.indices.indices step 3).filter { asset.material[asset.indices[it].toInt() and 0xFFFF] == FigureAsset.SKIN }
-                .sumOf { at(it).dot(at(it + 1).cross(at(it + 2))).toDouble() }.toFloat()
+        val folded = FloatArray(skeleton.boneCount * 16).also { skeleton.globals(pose, it) }
+        // The bare arm about the elbow. The joint is the one point both halves turn about, so only the bend changes the space.
+        val joint = skeleton.restPosition[elbow]
+        fun corner(i: Int) = asset.twin[asset.indices[i].toInt() and 0xFFFF]
+        fun at(p: FloatArray, v: Int) = Vec3(p[v * 3], p[v * 3 + 1], p[v * 3 + 2]) - joint
+        val arm = (asset.indices.indices step 3).filter { t ->
+            asset.material[corner(t)] == FigureAsset.SKIN && (0..2).all { at(asset.positions, corner(t + it)).length < 0.15f }
         }
-        fun lost(relax: Boolean): Float {
-            val p = FloatArray(asset.vertexCount * 3)
-            FigureSkin(asset).skin(globals, p, normals, relax)
-            return kotlin.math.abs(volume(p) - volume(asset.positions))
-        }
-        assertTrue("lost ${lost(true)} relaxed, ${lost(false)} pulled", lost(true) < lost(false) * 0.85f)
+        fun skinned(bones: FloatArray) = FloatArray(asset.vertexCount * 3).also { asset.skin.skin(bones, it, FloatArray(it.size)) }
+        fun space(p: FloatArray) = arm.sumOf { at(p, corner(it)).dot(at(p, corner(it + 1)).cross(at(p, corner(it + 2)))).toDouble() }
+        val kept = space(skinned(folded)) / space(skinned(straight))
+        assertTrue("keeps $kept of its flesh", kept > 0.7)
     }
 
     @Test
@@ -145,7 +169,7 @@ class DemoFigureTest {
         val pose = FigurePose(skeleton.boneCount)
         val globals = FloatArray(skeleton.boneCount * 16)
         for ((name, guide) in guides) {
-            FigurePoser.fromGuide(skeleton, guide, pose)
+            FigurePoser.asDrawn(skeleton, guide, pose)
             skeleton.globals(pose, globals)
             fun at(bone: Int) = Mat4.translation(globals, bone * 16)
             val limbs = listOf(
@@ -448,9 +472,13 @@ class DemoFigureTest {
         assertTrue("$label is off by ${"%.1f".format(degrees)}°", degrees < within)
     }
 
-    private companion object {
+    companion object {
+        @JvmStatic
+        @Parameterized.Parameters(name = "{0}")
+        fun coaches() = DemoCoach.entries
+
         /** Camera frames, and how many rounds of a move are watched. */
-        const val FRAME_MS = 33L
-        const val ROUNDS = 6
+        private const val FRAME_MS = 33L
+        private const val ROUNDS = 6
     }
 }

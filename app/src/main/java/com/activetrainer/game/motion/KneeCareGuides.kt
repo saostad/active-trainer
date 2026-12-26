@@ -32,7 +32,7 @@ internal object KneeCareGuides {
     private val legBentUp = GuideLimb(hip, Point(0.61f, -0.61f), Point(1.15f, 0.06f))
 
     /** An arm reaching back from [shoulder] to a hand planted on the floor behind the hips. */
-    private fun propArm(shoulder: Point) = GuideLimb(shoulder, Point(shoulder.x - 0.16f, shoulder.y + 0.42f), Point(shoulder.x - 0.24f, -0.12f))
+    private fun propArm(shoulder: Point) = GuideLimb(shoulder, Point(shoulder.x - 0.12f, shoulder.y + 0.45f), Point(shoulder.x - 0.17f, -0.053f))
 
     private fun sideOn(arm: GuideLimb, nearLeg: GuideLimb, farLeg: GuideLimb, shift: Float) =
         PoseGuide(arm, arm, nearLeg, farLeg, view = GuideView.FACING_RIGHT, centreShift = shift)
@@ -75,7 +75,7 @@ internal object KneeCareGuides {
     ).copy(prop = kneeRoll)
 
     /** From a shoulder resting on the mat down to a palm resting on it, a little out from the body. */
-    val SUPINE_ARM = ArmAim.Along(Vec3(0.10f, -0.105f, 1f), Vec3(0.06f, -0.105f, 1f))
+    val SUPINE_ARM = ArmAim.Along(Vec3(0.10f, -0.155f, 1f), Vec3(0.06f, -0.155f, 1f))
 
     /** Lying on the back, arms along the floor toward the hips. */
     private val lyingArm = GuideLimb(Point(-1f, 0f), Point(-0.52f, 0.03f), Point(-0.06f, 0.05f), aim = SUPINE_ARM)

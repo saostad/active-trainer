@@ -48,6 +48,7 @@ class SettingsRepository internal constructor(private val prefs: SharedPreferenc
             showJointAngles = readBool(KEY_SHOW_JOINT_ANGLES, AppSettings().showJointAngles),
             figure3d = readBool(KEY_FIGURE_3D, AppSettings().figure3d),
             handCloseUp = readBool(KEY_HAND_CLOSE_UP, AppSettings().handCloseUp),
+            coach = readEnum(KEY_COACH, AppSettings().coach),
             anatomyStyle = if (!prefs.contains(KEY_ANATOMY_STYLE) && !readBool(KEY_SHOW_MUSCLES, AppSettings().showMuscles)) {
                 FigureAnatomyStyle.OFF
             } else {
@@ -134,6 +135,7 @@ class SettingsRepository internal constructor(private val prefs: SharedPreferenc
             .putBoolean(KEY_SHOW_JOINT_ANGLES, s.showJointAngles)
             .putBoolean(KEY_FIGURE_3D, s.figure3d)
             .putBoolean(KEY_HAND_CLOSE_UP, s.handCloseUp)
+            .putString(KEY_COACH, s.coach.name)
             .putString(KEY_ANATOMY_STYLE, s.anatomyStyle.name)
             .putBoolean(KEY_SHOW_MUSCLES, s.showMuscles)
             .putBoolean(KEY_FINGER_TRACKING, s.fingerTracking)
@@ -228,6 +230,7 @@ class SettingsRepository internal constructor(private val prefs: SharedPreferenc
         const val KEY_FIGURE_3D = "figure3d"
         const val KEY_HAND_CLOSE_UP = "handCloseUp"
         const val KEY_SHOW_MUSCLES = "showMuscles"
+        const val KEY_COACH = "coach"
         const val KEY_ANATOMY_STYLE = "anatomyStyle"
         const val KEY_FINGER_TRACKING = "fingerTracking"
         const val KEY_PRIORITIZE_SMALLER_BODIES = "prioritizeSmallerBodies"

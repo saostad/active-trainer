@@ -225,7 +225,10 @@ class GameView(
 
         DemoFigure.beginFrame()
         if (!calibrationPreview) {
-            engine.game?.draw(canvas)
+            engine.game?.let {
+                DemoFigure.shoes = it.kind.shoes
+                it.draw(canvas)
+            }
         }
         when {
             calibrationPreview && zoneLayout != null -> {

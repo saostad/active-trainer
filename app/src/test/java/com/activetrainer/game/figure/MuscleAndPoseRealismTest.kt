@@ -9,18 +9,18 @@ import com.activetrainer.game.motion.PoseGuide
 import com.activetrainer.game.motion.YogaPose
 import com.activetrainer.i18n.AppLanguage
 import com.activetrainer.i18n.AppLocale
-import java.io.File
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
+import com.activetrainer.settings.DemoCoach
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.Parameterized
 
-class MuscleAndPoseRealismTest {
-    private val bytes = File("src/main/assets/${DemoFigure.ASSET}").readBytes()
-    private val asset = FigureAsset.parse(ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN))
+@RunWith(Parameterized::class)
+class MuscleAndPoseRealismTest(coach: DemoCoach) {
+    private val asset = Coaches.wearing(coach)
     private val skeleton = FigureSkeleton(asset)
     private val weights = FigureMuscleWeights(asset)
 
@@ -310,5 +310,11 @@ class MuscleAndPoseRealismTest {
             val gap = (leftPalm - rightPalm).length
             assertTrue("prayer palms should sit close together at chest center, gap=$gap", gap < 0.16f)
         }
+    }
+
+    companion object {
+        @JvmStatic
+        @Parameterized.Parameters(name = "{0}")
+        fun coaches() = DemoCoach.entries
     }
 }

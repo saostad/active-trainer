@@ -9,11 +9,13 @@ import com.activetrainer.game.motion.Hold
 import com.activetrainer.game.motion.Point
 import com.activetrainer.game.motion.PoseGuide
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.acos
 import kotlin.math.atan2
 import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.pow
+import kotlin.math.sin
 import kotlin.math.sqrt
 
 /** Local bone rotations plus the pelvis position: everything needed to skin the figure once. */
@@ -142,6 +144,8 @@ internal class FigureSkeleton(val asset: FigureAsset) {
     /** The hip joints' midpoint in the rest pose: the point drawn at the guide's hip centre. */
     val restHipCentre: Vec3 = mid(restPosition[thigh[0]], restPosition[thigh[1]])
 
+    val armClearance by lazy { ArmClearance(this) }
+
     /** Hip centre to shoulder centre, in model units: one guide unit. */
     val torsoLength: Float = (mid(restPosition[upperArm[0]], restPosition[upperArm[1]]) - restHipCentre).length
 
@@ -256,11 +260,23 @@ internal object FigurePoser {
     private val FINGER_SPREAD = floatArrayOf(13f, 2f, -9f, -19f)
     private const val THUMB_SPREAD = 24f
 
+    /** Degrees a resting finger's two larger joints give with a breath, and how much later, in radians, each finger does. */
+    private const val FINGER_BREATH = 1.5f
+    private const val FINGER_BREATH_LAG = 0.35f
+
     /** [guide] on the figure's bones, standing on its feet when it has a [PoseGuide.stance]. */
     fun fromGuide(skeleton: FigureSkeleton, guide: PoseGuide, out: FigurePose) {
-        if (guide.stance != null) return out.set(Footing.stand(skeleton, guide).pose)
-        solve(skeleton, guide, out)
-        holdArms(skeleton, guide, out)
+        asDrawn(skeleton, guide, out)
+        skeleton.armClearance.apply(out)
+    }
+
+    /** [guide] as it is drawn, before its arms make way for the body. */
+    fun asDrawn(skeleton: FigureSkeleton, guide: PoseGuide, out: FigurePose) {
+        if (guide.stance != null) out.set(Footing.stand(skeleton, guide).pose)
+        else {
+            solve(skeleton, guide, out)
+            holdArms(skeleton, guide, out)
+        }
     }
 
     /** Brings each hand of [pose] that holds a part of the body to it, now that the rest of the body is in place. */
@@ -320,6 +336,7 @@ internal object FigurePoser {
         if (from.stance != null && to.stance != null) {
             Footing.between(skeleton, Footing.stand(skeleton, from), Footing.stand(skeleton, to), t, out)
         }
+        skeleton.armClearance.apply(out)
     }
 
     /** An arm coming up from the side to the chest bends at the elbow first and only then turns in, and goes back the same way. */
@@ -548,12 +565,23 @@ internal object FigurePoser {
      * Adds subtle, lifelike thoracic breathing and clavicle rise so holds and pauses feel alive rather than
      * frozen plastic (about +/-1.4 degrees chest expansion and +/-1.1 degrees shoulder breath).
      */
-    fun addVitality(skeleton: FigureSkeleton, pose: FigurePose, phase: Float) {
-        addBreath(skeleton, pose, kotlin.math.sin(phase * 0.42f))
-    }
+    fun addVitality(skeleton: FigureSkeleton, pose: FigurePose, phase: Float) = addBreath(skeleton, pose, phase * 0.42f)
 
-    fun addBreath(skeleton: FigureSkeleton, pose: FigurePose, breath: Float) {
-        if (kotlin.math.abs(breath) < 1e-4f) return
+    /** Breathes, [phase] radians into a breath: the chest and shoulders rise, and the fingers loosen a little after them. */
+    fun addBreath(skeleton: FigureSkeleton, pose: FigurePose, phase: Float) {
+        for (side in 0..1) {
+            val across = skeleton.handFingers[side].cross(skeleton.handPalm[side]).normalized()
+            for (finger in FigureSkeleton.INDEX..FigureSkeleton.PINKY) {
+                // The index leads and the outer fingers are the last to settle.
+                val curl = radians(-FINGER_BREATH * sin(phase - finger * FINGER_BREATH_LAG))
+                val (knuckle, middle) = skeleton.fingers[side][finger]
+                pose.rotations[knuckle] = (Quat.axisAngle(across, curl) * pose.rotations[knuckle]).normalized()
+                val along = pose.rotations[knuckle].conjugate().rotate(across)
+                pose.rotations[middle] = (Quat.axisAngle(along, curl) * pose.rotations[middle]).normalized()
+            }
+        }
+        val breath = sin(phase)
+        if (abs(breath) < 1e-4f) return
         val chestExpand = Quat.axisAngle(Vec3(1f, 0f, 0f), radians(-1.1f * breath))
         val s2 = skeleton.spine[1]
         val s3 = skeleton.spine[2]

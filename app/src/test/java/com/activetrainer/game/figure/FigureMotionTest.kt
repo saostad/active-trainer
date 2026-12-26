@@ -1,19 +1,18 @@
 package com.activetrainer.game.figure
 
 import com.activetrainer.game.motion.WorkoutGuides
-import java.io.File
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
+import com.activetrainer.settings.DemoCoach
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.Parameterized
 
 /** The 3D figure moves like a body: the trunk leads a move and the hands and feet follow it through. */
-class FigureMotionTest {
-    private val asset = FigureAsset.parse(
-        ByteBuffer.wrap(File("src/main/assets/${DemoFigure.ASSET}").readBytes()).order(ByteOrder.LITTLE_ENDIAN),
-    )
+@RunWith(Parameterized::class)
+class FigureMotionTest(coach: DemoCoach) {
+    private val asset = Coaches.wearing(coach)
     private val skeleton = FigureSkeleton(asset)
     private val from = FigurePose(skeleton.boneCount)
     private val to = FigurePose(skeleton.boneCount)
@@ -71,5 +70,11 @@ class FigureMotionTest {
                 last = now
             }
         }
+    }
+
+    companion object {
+        @JvmStatic
+        @Parameterized.Parameters(name = "{0}")
+        fun coaches() = DemoCoach.entries
     }
 }

@@ -2,11 +2,11 @@ package com.activetrainer.game.figure
 
 import com.activetrainer.game.motion.CoachDemos
 import com.activetrainer.game.motion.DemoReel
-import com.activetrainer.game.motion.HandDemos
 import com.activetrainer.game.motion.DeskExercise
+import com.activetrainer.game.motion.HandDemos
 import com.activetrainer.game.motion.StageProp
 import com.activetrainer.game.motion.poseOn
-import java.io.File
+import com.activetrainer.settings.DemoCoach
 import kotlin.math.hypot
 import kotlin.math.max
 import org.junit.After
@@ -14,10 +14,13 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.Parameterized
 
 /** Every demonstrated move obeys the floor and gravity, and reddens the muscles that are working at that moment. */
-class MoveRealismTest {
-    private val asset = File("src/main/assets/${DemoFigure.ASSET}").inputStream().use(FigureAsset::read)
+@RunWith(Parameterized::class)
+class MoveRealismTest(coach: DemoCoach) {
+    private val asset = Coaches.wearing(coach)
     private val skeleton = FigureSkeleton(asset)
     private val from = FigurePose(skeleton.boneCount)
     private val to = FigurePose(skeleton.boneCount)
@@ -55,7 +58,7 @@ class MoveRealismTest {
 
     private fun lowestSkin(): Float {
         skin.skin(globals, positions, normals, relax = false)
-        return (0 until asset.vertexCount).minOf { positions[it * 3 + 1] }
+        return asset.solid.minOf { positions[it * 3 + 1] }
     }
 
     /** The body through one cycle, standing on the floor the way the stage draws it. */
@@ -212,23 +215,27 @@ class MoveRealismTest {
         assertTrue(shown.any { it.leftArm == right.leftArm && it.rightArm == right.rightArm && it.leftLeg == right.leftLeg })
     }
 
-    private companion object {
-        const val SAMPLES = 48
+    companion object {
+        @JvmStatic
+        @Parameterized.Parameters(name = "{0}")
+        fun coaches() = DemoCoach.entries
+
+        private const val SAMPLES = 48
 
         /** How low (metres) the wrist or the ball of the foot is when the hand or foot is down. */
-        const val PALM_DOWN = 0.095f
-        const val BALL_DOWN = 0.05f
+        private const val PALM_DOWN = 0.095f
+        private const val BALL_DOWN = 0.05f
 
         /** The pelvis (metres) at most this high: sitting on the mat. */
-        const val SEATED = 0.25f
+        private const val SEATED = 0.25f
 
         /** Lifted this much (metres), it is on its way. */
-        const val PLANTED = 0.008f
+        private const val PLANTED = 0.008f
 
         /** The most (metres) a planted hand or foot may drift. */
-        const val SLIDE = 0.04f
+        private const val SLIDE = 0.04f
 
         /** The most (metres) the weight may leave the feet sideways: a step to the side falls toward the foot about to land. */
-        const val TIPPING = 0.13f
+        private const val TIPPING = 0.13f
     }
 }

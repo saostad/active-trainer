@@ -44,7 +44,7 @@ internal object StretchGuides {
         val near = LegMotion(mix(up.thigh, Vec3(0.92f, 0.32f, -0.12f), t), mix(up.shin, Vec3(0.10f, -0.30f, 0.95f), t), 0f, loose = true)
         body(
             lerp(180f, 184f, t), near, long,
-            arm = ArmAim.Along(Vec3(1f, -0.10f, -0.05f), Vec3(1f, -0.10f, 0.02f)), hand = GuideHand.OPEN.copy(palm = GuideHand.UP),
+            arm = ArmAim.Along(Vec3(1f, -0.22f, -0.05f), Vec3(1f, -0.22f, 0.02f)), hand = GuideHand.OPEN.copy(palm = GuideHand.UP),
             farArm = ArmAim.Holding(Hold.OTHER_KNEE, Vec3(-0.02f, 0.045f, -0.08f), Vec3(1f, 0.1f, 0.6f)), farHand = GuideHand.RELAXED.copy(palm = GuideHand.DOWN),
             pelvis = 180f, shift = 0.12f, above = 34f,
         ).copy(hipTurn = 54f * t, headYaw = -34f * t)
@@ -113,14 +113,17 @@ internal object StretchGuides {
     val CHILDS_POSE = CareMove { t ->
         val bend = lerp(0f, 63f, CareGuides.ease(t))
         val hips = At(0f, KNEE) + toward(90f + bend, THIGH)
-        val shoulder = hips + toward(lerp(8f, -7f, t), TRUNK)
+        val shoulder = hips + toward(lerp(5f, -7f, t), TRUNK)
         val hand = At(0.53f, WRIST)
         val arm = reach(shoulder, hand, 0.03f, Vec3(0.8f, 0.2f, -0.6f))
         val leg = LegMotion.stride(bend, -93f, 163f, lateral = 0f)
         body(
-            lerp(8f, -7f, t), leg, arm = arm, hand = arm.flatHand(), pelvis = lerp(8f, 14f, t), depth = hips.z, shift = 0.25f, head = lerp(-8f, 14f, t),
-        )
+            lerp(5f, -7f, t), leg, arm = arm, hand = arm.flatHand(), pelvis = lerp(5f, 14f, t), depth = hips.z, shift = 0.25f, head = lerp(-8f, 14f, t),
+        ).planting(ArmAim.Holding(Hold.HIPS, Vec3(0.22f, hand.y - hips.y + lerp(0.01f, 0.04f, t), hand.z - hips.z), Vec3(0.8f, -0.6f, -0.2f)))
     }
+
+    /** The arms drawn as they are, and the hands staying on their place on the mat however the shoulders turn over them. */
+    private fun PoseGuide.planting(hand: ArmAim.Holding) = copy(leftArm = leftArm.copy(aim = hand), rightArm = rightArm.copy(aim = hand))
 
     // ---- Sitting -------------------------------------------------------------------------------------------------
 
@@ -132,11 +135,11 @@ internal object StretchGuides {
         val hips = At(0f, SITTING)
         val foot = Vec3(-2f * HIP - 0.11f, 0.0765f - hips.y, 0.36f)
         val (thigh, shin) = bent(foot, THIGH, SHIN, Vec3(0.25f, 1f, 0f))
-        val behind = ArmAim.Along(Vec3(0.20f, -1f, -0.42f), Vec3(0.10f, -1f, -0.30f))
+        val behind = ArmAim.Holding(Hold.HIPS, Vec3(0.21f, 0.12f - hips.y, -0.18f), Vec3(0.3f, 0f, -1f))
         body(
             92f, long, LegMotion(thigh, shin, 0f),
             arm = ArmAim.Holding(Hold.OTHER_KNEE, Vec3(-0.09f, 0.02f, 0.02f), Vec3(0.2f, -0.6f, 0.8f)), hand = GuideHand.OPEN.copy(palm = GuideHand.SCREEN_LEFT),
-            farArm = behind, farHand = GuideHand.PROP_PALM, shift = 0.35f,
+            farArm = behind, farHand = GuideHand.PROP_PALM.copy(bend = lerp(64f, 75f, t)), shift = 0.35f,
         ).copy(torsoYaw = lerp(6f, 48f, t), headYaw = 30f * t)
     }
 

@@ -55,6 +55,7 @@ import com.activetrainer.settings.CameraChoice
 import com.activetrainer.settings.DeskReliefDuration
 import com.activetrainer.settings.DiscLean
 import com.activetrainer.settings.DiscRelease
+import com.activetrainer.settings.DemoCoach
 import com.activetrainer.settings.FigureAnatomyStyle
 import com.activetrainer.settings.KneeCareDuration
 import com.activetrainer.settings.MusicStyle
@@ -437,6 +438,9 @@ fun SettingsScreen(repo: SettingsRepository, playStats: PlayStatsRepository, onB
                                 "در حرکت‌های دست و انگشت، دست‌های آدمک سه‌بعدی از نزدیک هم نشان داده می‌شود.",
                             ),
                         ) { v -> update { it.copy(handCloseUp = v) } }
+                    }
+                    item {
+                        ChoiceRow(tr("Coach", "مربی"), DemoCoach.entries, s.coach, { it.label }) { v -> update { it.copy(coach = v) } }
                     }
                     item {
                         ChoiceRow(

@@ -36,7 +36,8 @@ internal class FigureSkin(private val asset: FigureAsset) {
 
     init {
         val near = Array<HashSet<Int>?>(count) { null }
-        val corners = IntArray(asset.indices.size) { asset.twin[asset.indices[it].toInt() and 0xFFFF] }
+        val solid = asset.indices + asset.hidden
+        val corners = IntArray(solid.size) { asset.twin[solid[it].toInt() and 0xFFFF] }
         for (t in corners.indices step 3) for (i in 0..2) {
             val v = corners[t + i]
             for (j in 0..2) if (corners[t + j] != v) (near[v] ?: HashSet<Int>().also { near[v] = it }) += corners[t + j]

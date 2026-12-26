@@ -5,17 +5,21 @@ Licenses were checked on 2026-12-18; check them again before adding media.
 
 ## What the app ships
 
-- **Figure:** the MakeHuman hm08 body with its game-engine rig, skin weights and the male, lean-muscle and
-  ideal-proportion targets, from [MPFB2](https://github.com/makehumancommunity/mpfb2) `src/mpfb/data`. The assets
+- **Coaches:** a man and a woman, chosen in Settings → Coach. Both are the MakeHuman hm08 body with its game-engine rig,
+  skin weights and the male, female, muscle, proportion and face targets, from [MPFB2](https://github.com/makehumancommunity/mpfb2) `src/mpfb/data`. The assets
   are CC0 1.0 (the MPFB2 code is GPL, but none of it ships). `blender --background --python
-  tools/figure/build_athlete.py` builds `mannequin.bin` from them: an athletic 1.83 m man in cloth shorts, a 78-bone
-  rig with fingers and twist bones in the forearms, upper arms and thighs, and baked ambient occlusion. The body is
+  tools/figure/build_athlete.py` builds `man/figure.bin` and `woman/figure.bin` from them on one and the same 78-bone
+  rig, with fingers and twist bones in the forearms, upper arms and thighs, so every move suits both. The shade is baked in. The body is
   bound to its bones in the relaxed A-pose it was sculpted in, so hanging and raised arms keep the shape of a real
   shoulder. The builder fits the mesh and arm joints together to a 1.86 m span.
-- **Skin, hair and eyes:** photographed skin, short hair, eyebrows, eyelashes and eyes from the MakeHuman system
-  assets, and a skin relief and shine map from Mindfront's Aksel skin, all CC0 1.0 (checked 2026-12-25).
-  `uv run --with pillow tools/figure/build_textures.py` packs them into `skin.webp`, `skin_normal.webp` and
-  `parts.webp`. `tools/figure/source/mpfb/README.md` says where each file comes from.
+- **Outfits:** the T-shirt, the woman's leggings and the running shoes are layers of the same file. Sessions done standing
+  wear shoes, those on a mat go barefoot, and the full anatomy view takes the shirt off, down to shorts and a sports top.
+  Working muscles show through the cloth.
+- **Skin, hair, eyes and clothes:** photographed skin, eyebrows, eyelashes, eyes, shirts and shoes from the MakeHuman system
+  assets, and a skin relief and shine map from Mindfront's Aksel skin, all CC0 1.0 (checked 2026-12-25). The man's hair is
+  `culturalibre_hair_02` (MHteam, AGPL-3.0). The woman's is the front of the CC0 `ponytail01` with the bun of `hair_bun_brown`
+  by Rehman Polanski (AGPL-3.0). The app's whole source is public in this repository.
+  `uv run --with pillow --with numpy --with scipy tools/figure/build_textures.py` packs the pictures of each coach. `tools/figure/source/mpfb/README.md` says where each file comes from.
 - **Bending:** [FigureSkin](../app/src/main/java/com/activetrainer/game/figure/FigureSkin.kt) follows the bones and then
   puts the sculpted relief back on the relaxed surface ("delta mush", Mancewicz et al. 2014), so folded elbows, knees
   and hips keep their flesh. Dual quaternions were tried and swelled the raised shoulder.
@@ -30,7 +34,8 @@ Licenses were checked on 2026-12-18; check them again before adding media.
   than its full length is read as reaching toward the viewer.
 - **Hands:** posed at runtime from the guide's `GuideHand`: knuckle bend, finger-joint bend, spread,
   wrist bend, a sideways wrist tilt, thumb bend and the way the palm faces. The forearm turns to match
-  the palm. A desk exercise can set `closeUp` to show the hands up close, with the camera turned to the
+  the palm. How much each finger curls in a resting hand was measured from the "Rest" and "Easy" motions of
+  [Handcraft](https://github.com/kevintngo/handcraft) by Kevin Ngo (MIT). A desk exercise can set `closeUp` to show the hands up close, with the camera turned to the
   angle that shows them best, and `steps` to name each pose in a few words under the demo.
 - **Timing:** the demo rests on each end pose for a beat (`DemoCycle.POSE_HOLD_MS`), then moves to
   the other at the exercise's tempo. The trunk leads each move and the arms and legs follow it through
@@ -44,6 +49,9 @@ Licenses were checked on 2026-12-18; check them again before adding media.
   `FloorSupport` keeps the hands, knees and feet of a floor move where they press. `ArmAim` sends a hand to what
   it touches (a knee, a foot, the head, the hips) where the flat drawing cannot say so. `MoveRealismTest`
   checks every move for sliding hands and feet, balance and muscles that light at the right time.
+- **Arms and body:** the guides are drawn for a slim body, so `ArmClearance` moves a hand or forearm that would sink into the
+  coach's own body or clothes out to their surface. `ArmsAndFloorTest` checks that on the skin of both coaches, and that
+  planted palms lie on the floor.
 - **Shown and scored:** where the pose the camera scores does not say how the move really looks, `SHOWN` in
   `MoveDemo.kt` pairs it with the pose the figure takes.
 

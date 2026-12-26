@@ -5,21 +5,20 @@ import com.activetrainer.game.motion.DeskReliefGuides
 import com.activetrainer.game.motion.HandDemos
 import com.activetrainer.game.motion.HandGuides
 import com.activetrainer.game.motion.PoseGuide
-import java.io.File
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
+import com.activetrainer.settings.DemoCoach
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.Parameterized
 
 /**
  * The demo figure's hands meet the way real hands do: they touch, and the fingers lace, hook and press, but no part
  * of one hand passes into the other or into the body. Each hand and the body near it are modelled as capsules sized
  * from the mesh ([HandCapsules]).
  */
-class HandContactTest {
-    private val asset = FigureAsset.parse(
-        ByteBuffer.wrap(File("src/main/assets/${DemoFigure.ASSET}").readBytes()).order(ByteOrder.LITTLE_ENDIAN),
-    )
+@RunWith(Parameterized::class)
+class HandContactTest(coach: DemoCoach) {
+    private val asset = Coaches.wearing(coach)
     private val skeleton = FigureSkeleton(asset)
     private val capsules = HandCapsules(skeleton)
     private val pose = FigurePose(skeleton.boneCount)
@@ -79,14 +78,18 @@ class HandContactTest {
         }
     }
 
-    private companion object {
+    companion object {
+        @JvmStatic
+        @Parameterized.Parameters(name = "{0}")
+        fun coaches() = DemoCoach.entries
+
         /** Points through each move, from its first pose to its second. */
         val BLENDS = listOf(0f, 0.25f, 0.5f, 0.75f, 1f)
 
         /** Flesh pressed together: overlap beyond this share of the two parts' combined thickness passes through. */
-        const val MAX_OVERLAP = 0.2f
+        private const val MAX_OVERLAP = 0.2f
 
         /** Metres: surfaces at most this far apart touch. */
-        const val TOUCHING = 0.005f
+        private const val TOUCHING = 0.005f
     }
 }

@@ -258,6 +258,11 @@ class MainActivity : ComponentActivity() {
                 intent.getBooleanExtra("sim_circuit_rest", false),
             )
         }
+        if (intent.hasExtra("sim_coach")) {
+            val name = intent.getStringExtra("sim_coach").orEmpty()
+            com.activetrainer.settings.DemoCoach.entries.firstOrNull { it.name.equals(name, ignoreCase = true) }
+                ?.let { coach -> app.settings.update { it.copy(coach = coach) } }
+        }
         if (intent.hasExtra("sim_anatomy")) {
             val styleName = intent.getStringExtra("sim_anatomy").orEmpty()
             val style = com.activetrainer.settings.FigureAnatomyStyle.entries

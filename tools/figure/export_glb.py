@@ -3,14 +3,14 @@
 import io
 import json
 import struct
-from pathlib import Path
 
-from athlete_parts import BROW, EYE, HAIR, LASH, SHORTS, SKIN
+from athlete_parts import BROW, EYE, HAIR, LASH, LAYERS, OUT_DIR, ROOT, SHORTS, SKIN, WEAR
 
-ROOT = Path(__file__).resolve().parents[2]
-MODEL = ROOT / "app/src/main/assets/figure/mannequin.bin"
+# The coach the library shows, dressed and barefoot, as ExportMotions.kt sets it on the floor.
+MODEL = OUT_DIR / "man/figure.bin"
+WORN = ("always", "dressed", "barefoot", "hair")
 PICTURES = MODEL.parent
-MOTIONS = ROOT / "app/build/figure/motions.bin"
+MOTIONS = ROOT / "app/build/figure/motions_man.bin"
 LIBRARY = ROOT / "models/athlete.glb"
 
 
@@ -27,7 +27,7 @@ class Library:
     def __init__(self):
         self.blob = bytearray()
         self.doc = {
-            "asset": {"version": "2.0", "generator": "Active Trainer", "copyright": "MakeHuman / MPFB2 and Mesh2Motion source assets CC0"},
+            "asset": {"version": "2.0", "generator": "Active Trainer", "copyright": "See docs/animation-sources.md in github.com/saostad/active-trainer"},
             "scene": 0, "nodes": [], "animations": [], "accessors": [], "bufferViews": [],
         }
 
@@ -47,8 +47,8 @@ class Library:
         return len(self.doc["accessors"]) - 1
 
     def mesh(self, stream):
-        if read(stream, "<4sI") != (b"ATFG", 3):
-            raise ValueError("Expected an ATFG v3 mannequin")
+        if read(stream, "<4sI") != (b"ATFG", 4):
+            raise ValueError("Expected an ATFG v4 figure")
         count, = read(stream, "<I")
         nodes = self.doc["nodes"]
         parents, inverse = [], []
@@ -67,6 +67,13 @@ class Library:
         self.doc["scenes"] = [dict(nodes=[root, count])]
         nodes.append(dict(name="Athlete", mesh=0, skin=0))
         vertices = [read(stream, "<8f4B4f3B3BHB") for _ in range(read(stream, "<I")[0])]
+        sizes = read(stream, f"<{len(LAYERS) + 1}I")
+        layers = {name: read(stream, f"<{size}H") for name, size in zip([*LAYERS, "hair"], sizes)}
+        corners = [v for name in WORN for v in layers[name]]
+        # Leaves out what this outfit does not show.
+        used = {v: i for i, v in enumerate(sorted(set(corners)))}
+        vertices = [vertices[v] for v in used]
+        triangles = [tuple(used[v] for v in corners[i:i + 3]) for i in range(0, len(corners), 3)]
         material = [v[16] for v in vertices]
         attrs = {
             "POSITION": self.accessor((v[:3] for v in vertices), "VEC3", bounds=True),
@@ -78,10 +85,7 @@ class Library:
         }
         for index in attrs.values():
             self.doc["bufferViews"][self.doc["accessors"][index]["bufferView"]]["target"] = 34962
-        solid, hair = read(stream, "<2I")
-        corners = read(stream, f"<{solid + hair}H")
-        triangles = [corners[i:i + 3] for i in range(0, len(corners), 3)]
-        for name in ("skin", "parts"):
+        for name in ("skin", "parts", "wear"):
             self.picture(PICTURES / f"{name}.webp")
 
         def look(name, factors, picture=None, **more):
@@ -95,9 +99,10 @@ class Library:
             look("Shorts", dict(roughnessFactor=0.9, baseColorFactor=[0.022, 0.026, 0.036, 1])),
             look("Eyes", dict(roughnessFactor=0.15), 1),
             look("Hair", dict(roughnessFactor=0.6), 1, alphaMode="BLEND", doubleSided=True),
+            look("Clothes", dict(roughnessFactor=0.9), 2),
         ]
         self.doc["meshes"] = [dict(primitives=[])]
-        for kinds, index in (((SKIN,), 0), ((SHORTS,), 1), ((EYE,), 2), ((HAIR, BROW, LASH), 3)):
+        for kinds, index in (((SKIN,), 0), ((SHORTS,), 1), ((EYE,), 2), ((HAIR, BROW, LASH), 3), ((WEAR,), 4)):
             part = self.accessor(((v,) for t in triangles if material[t[0]] in kinds for v in t), "SCALAR", 5123)
             self.doc["bufferViews"][self.doc["accessors"][part]["bufferView"]]["target"] = 34963
             self.doc["meshes"][0]["primitives"].append(dict(attributes=attrs, indices=part, material=index))
