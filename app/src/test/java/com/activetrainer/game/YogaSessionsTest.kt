@@ -89,6 +89,61 @@ class YogaSessionsTest {
     }
 
     @Test
+    fun yogaTrainerGivesTheTryBackTheTimeAMistakeTook() {
+        val logic = YogaTrainerLogic(
+            curriculum = listOf(YogaPose.CHAIR, YogaPose.MOUNTAIN),
+            masteryHoldMs = 3_000L,
+            transitionsMs = listOf(500L, 500L),
+            celebrateMs = 1_500L,
+            maxAttemptMs = 10_000L,
+            tolerance = 0.30f,
+            playerCount = 1,
+        )
+        fun practise(ms: Long) = repeat((ms / 500L).toInt()) { logic.advance(500L, emptyMap()) }
+        practise(500L)
+
+        logic.clockWaits = true
+        practise(4_000L)
+        logic.clockWaits = false
+        practise(9_500L)
+        assertEquals(0, logic.poseIndex)
+        practise(500L)
+        assertTrue(TrainerEvent.POSE_SKIPPED in logic.consumeEvents())
+        assertEquals(1, logic.poseIndex)
+
+        // The next pose starts with its own time again.
+        practise(500L)
+        practise(10_000L)
+        assertTrue(logic.isComplete)
+    }
+
+    @Test
+    fun yogaTrainerDoesNotSkipAPoseWhileItIsHeldRight() {
+        val right = mapOf(0 to YogaPose.CHAIR.guide.toTestPose())
+        fun atTheLastMoment() = YogaTrainerLogic(
+            curriculum = listOf(YogaPose.CHAIR, YogaPose.MOUNTAIN),
+            masteryHoldMs = 3_000L,
+            transitionsMs = listOf(500L, 500L),
+            celebrateMs = 1_500L,
+            maxAttemptMs = 10_000L,
+            tolerance = 0.30f,
+            playerCount = 1,
+        ).apply {
+            repeat(19) { advance(500L, emptyMap()) }
+            repeat(3) { advance(500L, right) }
+        }
+
+        val held = atTheLastMoment()
+        repeat(3) { held.advance(500L, right) }
+        assertEquals(1, held.masteredCounts[0])
+
+        val dropped = atTheLastMoment()
+        dropped.advance(500L, emptyMap())
+        assertEquals(0, dropped.masteredCounts[0])
+        assertEquals(1, dropped.poseIndex)
+    }
+
+    @Test
     fun yogaFlowCompletesFullScheduledSession() {
         val schedule = YogaSessionPlanner.buildFlowSchedule(totalSeconds = 60, holdSeconds = 10, restSeconds = 5)
         val logic = YogaFlowLogic(schedule, tolerance = 0.30f, playerCount = 1)

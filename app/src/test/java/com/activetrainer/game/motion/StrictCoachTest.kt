@@ -149,6 +149,17 @@ class StrictCoachTest {
     }
 
     @Test
+    fun `waiting in the start position through a rest does not spoil the first rep`() {
+        for (move in CircuitMove.entries.filter { it.count == CircuitCount.REPS }) {
+            val t = Trainee().apply { start(move) }
+            val waiting = with(Trainee) { move.keys.first().guide.seen() }
+            repeat(600) { t.coach.coach(0, waiting, TrackUpdate(false, false, ""), Trainee.FRAME_MS, working = false) }
+            for (ms in 0 until maxOf(move.cycleMs * 3, 6_000L) step Trainee.FRAME_MS) t.see(with(Trainee) { KeyCycle.guide(move, KeyCycle.at(move, ms)).seen() })
+            assertTrue("${move.name}: ${t.faults}", t.faults.isEmpty())
+        }
+    }
+
+    @Test
     fun `every move done as shown counts and is not corrected, even with an unsteady camera`() {
         fun check(name: String, t: Trainee, timed: Boolean) {
             assertTrue("$name: ${t.faults}", t.faults.values.all { it <= 1 })

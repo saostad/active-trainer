@@ -66,7 +66,7 @@ internal class SessionFormCoach(playerCount: Int, private val config: FormCheckC
      */
     fun coach(slot: Int, pose: MotionPose?, update: TrackUpdate, dtMs: Long, working: Boolean): TrackUpdate {
         if (slot !in 0 until size) return update
-        if (pose != null) legs[slot].observe(pose, dtMs)
+        if (pose != null) legs[slot].observe(pose, dtMs, resting = !working)
         val watch = watches[slot]
         watch.see(pose)
         if (!working) return update

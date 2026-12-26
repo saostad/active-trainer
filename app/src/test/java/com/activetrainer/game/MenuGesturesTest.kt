@@ -1,9 +1,16 @@
 package com.activetrainer.game
 
 import com.activetrainer.game.motion.Arm
+import com.activetrainer.game.motion.CircuitMove
+import com.activetrainer.game.motion.DeskExercise
+import com.activetrainer.game.motion.MorningExercise
 import com.activetrainer.game.motion.MotionPose
 import com.activetrainer.game.motion.Point
+import com.activetrainer.game.motion.PoseGuide
+import com.activetrainer.game.motion.YogaPose
+import com.activetrainer.game.motion.handsMeet
 import com.activetrainer.game.motion.motionPose
+import com.activetrainer.game.motion.toTestPose
 import com.activetrainer.pose.FrameTransform
 import com.activetrainer.pose.Landmark
 import com.activetrainer.pose.PoseLandmarks
@@ -250,6 +257,33 @@ class MenuGesturesTest {
         val tracked = TrackedPlayer(0, raw)
         assertTrue(tracked.motionPose(FrameTransform(1920f, 1080f, 1280f, 960f, false), 0.5f)!!.isCrossedArmsExit())
         assertTrue(tracked.motionPose(FrameTransform(1920f, 1080f, 1280f, 960f, true), 0.5f)!!.isCrossedArmsExit())
+    }
+
+    /** The camera places a wrist a little off, which may make hands that only meet look crossed. */
+    private fun PoseGuide.seenOffBy(off: Float): MotionPose {
+        val pose = toTestPose()
+        val seen = if (pose.left.shoulder.x <= pose.right.shoulder.x) pose else pose.copy(left = pose.right, right = pose.left)
+        fun Arm.moved(dx: Float) = copy(hand = hand?.let { Point(it.x + dx * seen.torsoHeight, it.y) })
+        return seen.copy(left = seen.left.moved(off), right = seen.right.moved(-off))
+    }
+
+    @Test
+    fun noExerciseDoneAsShownEndsTheSession() {
+        val moves = CircuitMove.entries.associate { m -> m.name to m.keys.map { it.guide } } +
+            MorningExercise.entries.associate { it.name to listOf(it.guideA, it.guideB) } +
+            DeskExercise.entries.associate { it.name to listOf(it.guideA, it.guideB) } +
+            YogaPose.entries.associate { it.name to listOf(it.guide) }
+        for ((name, guides) in moves) for (guide in guides) for (off in listOf(0f, 0.05f, 0.1f)) {
+            assertFalse("$name off by $off", guide.seenOffBy(off).isCrossedArmsExit(handsMeet = guides.any { it.handsMeet }))
+        }
+    }
+
+    @Test
+    fun plainlyCrossedArmsEndEvenABoxingSession() {
+        val crossed = PoseGuide.REST.toTestPose().let {
+            it.copy(left = it.left.copy(hand = Point(960f, 420f)), right = it.right.copy(hand = Point(840f, 420f)))
+        }
+        assertTrue(crossed.isCrossedArmsExit(handsMeet = true))
     }
 
     @Test

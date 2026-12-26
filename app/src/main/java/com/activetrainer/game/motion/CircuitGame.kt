@@ -288,6 +288,7 @@ internal class CircuitGame(
 
     override val roundFinished: Boolean get() = logic.isComplete
     override val musicActive: Boolean get() = hasStarted && !roundFinished
+    override val handsMeet: Boolean get() = logic.currentStep.move.keys.any { it.guide.handsMeet }
     override val panel: RectF? get() = hud.panel.takeIf { hasStarted && !roundFinished }
     override val currentMusicMood: MusicMood? get() = if (musicActive) logic.currentStep.section.mood else null
 

@@ -681,3 +681,14 @@ private object GuideFigure {
         }
     }
 }
+
+/** Wrists this close to each other, in trunk lengths, could look crossed to the camera. */
+private const val HANDS_NEAR = 0.30f
+
+/** Whether this pose has the hands together in front of the chest, as in a boxer's guard or with the palms together. */
+internal val PoseGuide.handsMeet: Boolean
+    get() {
+        val shoulders = (leftArm.start.y + rightArm.start.y) / 2f
+        val chest = shoulders - 0.40f..shoulders + 0.90f
+        return leftArm.end.y in chest && rightArm.end.y in chest && abs(leftArm.end.x - rightArm.end.x) < HANDS_NEAR
+    }

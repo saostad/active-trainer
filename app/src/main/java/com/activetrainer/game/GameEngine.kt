@@ -919,7 +919,7 @@ class GameEngine(
             !player.isCoasting && player.menuMotionPose(transform, settings.landmarkVisibility)
                 ?.let { pose ->
                     (!fromMenu || abs(pose.shoulderCenter.x - GameSpace.WIDTH / 2f) <= GameSpace.WIDTH * settings.menuCenterWidthPercent / 200f) &&
-                        pose.isCrossedArmsExit(settings.exitPoseTolerancePercent / 100f)
+                        pose.isCrossedArmsExit(settings.exitPoseTolerancePercent / 100f, handsMeet = !fromMenu && game?.handsMeet == true)
                 } == true
         }
         val preferredSlot = matched.firstOrNull { it.trackId == exitTracker.playerSlot }?.trackId

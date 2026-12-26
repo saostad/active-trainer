@@ -41,6 +41,7 @@ import com.activetrainer.game.motion.circuitPose
 import com.activetrainer.game.motion.computeBreathState
 import com.activetrainer.game.motion.CoachStage
 import com.activetrainer.game.motion.demoAt
+import com.activetrainer.game.motion.handsMeet
 import com.activetrainer.game.motion.opening
 import com.activetrainer.game.motion.moveKey
 import com.activetrainer.game.motion.with
@@ -404,6 +405,7 @@ internal class PersonalTrainerGame(
 
     override val roundFinished: Boolean get() = logic.isComplete
     override val musicActive: Boolean get() = hasStarted && !roundFinished
+    override val handsMeet: Boolean get() = logic.currentStep.exercise.move.keys.any { it.guide.handsMeet }
     override val panel: RectF? get() = hud.panel.takeIf { hasStarted && !roundFinished }
     override val currentMusicMood: MusicMood? get() = if (musicActive) logic.currentStep.section.mood else null
 
@@ -548,8 +550,10 @@ internal class PersonalTrainerGame(
                 tr("Good form", "فرم درست"),
                 if (judged > 0 && good == judged) Studio.GOOD else Studio.TEXT,
             )
-        } else {
+        } else if (step.mode !is PlannedStepMode.TimedWork) {
             HudMetric("${AppLocale.num(logic.totalReps)}", tr("Total reps", "کل تکرارها"))
+        } else {
+            null
         }
 
         hud.drawHeader(
@@ -561,7 +565,7 @@ internal class PersonalTrainerGame(
             ),
             clock = SessionHud.clock(logic.remainingEstimatedSeconds),
             clockLabel = tr("Remaining", "باقی‌مانده"),
-            metrics = listOf(primaryMetric, secondaryMetric),
+            metrics = listOfNotNull(primaryMetric, secondaryMetric),
             segments = sectionWeights,
             progress = logic.sessionProgress,
         )

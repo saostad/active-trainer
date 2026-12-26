@@ -308,8 +308,12 @@ internal class MenuGestures {
 /**
  * True when both wrists cross in front of the chest in an "X" exit pose.
  * [MotionPose] orders shoulders so [MotionPose.left] is screen-left regardless of camera mirroring.
+ * With [handsMeet] the exercise itself brings the hands together there, so only wrists well past each other count.
  */
-internal fun MotionPose.isCrossedArmsExit(tolerance: Float = com.activetrainer.settings.AppSettings().exitPoseTolerancePercent / 100f): Boolean {
+internal fun MotionPose.isCrossedArmsExit(
+    tolerance: Float = com.activetrainer.settings.AppSettings().exitPoseTolerancePercent / 100f,
+    handsMeet: Boolean = false,
+): Boolean {
     val lh = left.hand ?: return false
     val rh = right.hand ?: return false
     if (torsoHeight <= 1f) return false
@@ -320,6 +324,7 @@ internal fun MotionPose.isCrossedArmsExit(tolerance: Float = com.activetrainer.s
     if (abs((lh.x + rh.x) * 0.5f - center.x) > torsoHeight * 0.48f) return false
 
     val crossing = (lh.x - rh.x) / torsoHeight
+    if (handsMeet) return crossing >= PLAIN_CROSSING
     if (crossing > 0f && crossing >= 0.12f - tolerance) return true
     if (abs(crossing) > tolerance) return false
 
@@ -329,6 +334,9 @@ internal fun MotionPose.isCrossedArmsExit(tolerance: Float = com.activetrainer.s
     return leftElbow.x < minOf(lh.x, rh.x) && rightElbow.x > maxOf(lh.x, rh.x) &&
         leftElbow.y > lh.y && rightElbow.y > rh.y && abs(lh.y - rh.y) > abs(lh.x - rh.x)
 }
+
+/** How far past each other, in trunk lengths, the wrists of plainly crossed arms are. */
+private const val PLAIN_CROSSING = 0.35f
 
 /**
  * Tracks a sustained crossed-arms "X" hold during active gameplay with a silent initial grace window

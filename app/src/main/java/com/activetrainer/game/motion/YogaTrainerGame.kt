@@ -57,12 +57,17 @@ internal class YogaTrainerLogic(
     val stageLeftMs: Long
         get() = when (stage) {
             YogaTrainerStage.TRANSITION -> transitionMs - stageElapsedMs
-            YogaTrainerStage.PRACTICE -> maxAttemptMs - stageElapsedMs
+            YogaTrainerStage.PRACTICE -> attemptMs - stageElapsedMs
             else -> 0L
         }
     val transitionProgress: Float get() = (stageElapsedMs.toFloat() / transitionMs.coerceAtLeast(1L)).coerceIn(0f, 1f)
     var sessionElapsedMs = 0L
         private set
+
+    /** While a mistake is being put right the try at a pose gets that much longer. */
+    var clockWaits = false
+    private var waitedMs = 0L
+    private val attemptMs: Long get() = maxAttemptMs + waitedMs
 
     private val transitionMs: Long get() = transitionsMs[poseIndex]
     private val log = StepLog(playerCount)
@@ -83,7 +88,7 @@ internal class YogaTrainerLogic(
     val stageSecondsLeft: Int
         get() = when (stage) {
             YogaTrainerStage.TRANSITION -> ceil(((transitionMs - stageElapsedMs).coerceAtLeast(0L)) / 1000.0).toInt()
-            YogaTrainerStage.PRACTICE -> ceil(((maxAttemptMs - stageElapsedMs).coerceAtLeast(0L)) / 1000.0).toInt()
+            YogaTrainerStage.PRACTICE -> ceil(((attemptMs - stageElapsedMs).coerceAtLeast(0L)) / 1000.0).toInt()
             else -> 0
         }
 
@@ -103,6 +108,7 @@ internal class YogaTrainerLogic(
         if (stage == YogaTrainerStage.COMPLETE || dtMs <= 0L) return
         sessionElapsedMs += dtMs
         stageElapsedMs += dtMs
+        if (stage == YogaTrainerStage.PRACTICE && clockWaits) waitedMs += dtMs
 
         for (slot in holdProgressMs.indices) {
             val fb = YogaFormCoach.coach(currentPose, poses[slot], tolerance, form)
@@ -119,6 +125,7 @@ internal class YogaTrainerLogic(
                 if (stageElapsedMs >= transitionMs) {
                     stage = YogaTrainerStage.PRACTICE
                     stageElapsedMs = 0L
+                    waitedMs = 0L
                     holdProgressMs.fill(0f)
                     alignedMs.fill(0L)
                 }
@@ -148,7 +155,8 @@ internal class YogaTrainerLogic(
                     stage = YogaTrainerStage.MASTERED
                     stageElapsedMs = 0L
                     events += TrainerEvent.POSE_MASTERED
-                } else if (stageElapsedMs >= maxAttemptMs) {
+                } else if (stageElapsedMs >= attemptMs && lastFeedback.none { it?.aligned == true }) {
+                    // A pose held right when the time runs out may be held to its end.
                     logPose()
                     events += TrainerEvent.POSE_SKIPPED
                     advanceToNextPose()
@@ -177,6 +185,7 @@ internal class YogaTrainerLogic(
         holdProgressMs.fill(0f)
         stage = YogaTrainerStage.PRACTICE
         stageElapsedMs = 0L
+        waitedMs = 0L
     }
 
     private fun advanceToNextPose() {
@@ -250,6 +259,7 @@ internal class YogaTrainerGame(
 
     override val roundFinished: Boolean get() = logic.isComplete
     override val musicActive: Boolean get() = hasStarted && !roundFinished
+    override val handsMeet: Boolean get() = currentYogaPose.guide.handsMeet
     override val panel: RectF? get() = hud.panel.takeIf { hasStarted && !roundFinished }
     override val currentMusicMood: MusicMood? get() = if (musicActive) MusicMood.CALM else null
 
@@ -279,6 +289,7 @@ internal class YogaTrainerGame(
 
         voice.configure(settings)
         if (!voice.countIn(dtMs, poses.isNotEmpty())) return
+        logic.clockWaits = voice.holdsClock
         logic.advance(dtMs, poses)
         if (logic.currentPose != lastPoseShown) {
             previousGuide = lastPoseShown.shown
@@ -482,10 +493,14 @@ internal class YogaTrainerGame(
                 HudMetric(tr("$bestMastered / ${curriculum.size}", "${AppLocale.num(bestMastered)} از ${AppLocale.num(curriculum.size)}"), tr("Poses mastered", "حرکات موفق")),
                 HudMetric(tr("$avgAlign%", "${AppLocale.num(avgAlign)}٪"), tr("Average form", "میانگین فرم")),
             ),
-            note = tr(
-                "Practise the poses you did not master at an easier level, then build up your hold time.",
-                "حرکاتی را که کامل نشدند در سطح آسان‌تر تمرین کنید و کم‌کم زمان نگه‌داشتن را بیشتر کنید.",
-            ),
+            note = if (bestMastered >= curriculum.size) {
+                tr("You held every pose with good form.", "همهٔ حرکت‌ها را با فرم درست نگه داشتید.")
+            } else {
+                tr(
+                    "Practise the poses you did not master at an easier level, then build up your hold time.",
+                    "حرکاتی را که کامل نشدند در سطح آسان‌تر تمرین کنید و کم‌کم زمان نگه‌داشتن را بیشتر کنید.",
+                )
+            },
             players = participants.map { slot ->
                 PlayerLine(
                     AppLocale.playerLabel(slot),

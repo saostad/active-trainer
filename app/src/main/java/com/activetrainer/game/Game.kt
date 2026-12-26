@@ -54,6 +54,8 @@ interface Game {
     val musicActive: Boolean get() = false
     /** The current exercise checks fingers or wrists, so hands should be tracked. */
     val wantsHands: Boolean get() = false
+    /** The current move brings the hands together in front of the chest, which must not pass for the crossed arms that end a session. */
+    val handsMeet: Boolean get() = false
     /** How far right of centre the session wants the camera picture, so a wide panel leaves the person in view. */
     val cameraShift: Float get() = 0f
     /** The panel this session has drawn over the picture, if any; what is drawn on a person's body stays out of it. */

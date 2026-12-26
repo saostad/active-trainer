@@ -349,6 +349,7 @@ internal class DeskReliefGame(
 
     override val roundFinished: Boolean get() = logic.isComplete
     override val musicActive: Boolean get() = hasStarted && !roundFinished
+    override val handsMeet: Boolean get() = logic.currentStep.exercise.let { it.guideA.handsMeet || it.guideB.handsMeet }
     override val panel: RectF? get() = hud.panel.takeIf { hasStarted && !roundFinished }
     override val wantsHands: Boolean
         get() = hasStarted && !roundFinished && (logic.formCoach.usesHands || logic.currentStep.exercise.trackingKind.readsFingers)

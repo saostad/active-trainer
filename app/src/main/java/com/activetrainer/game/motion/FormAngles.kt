@@ -372,12 +372,13 @@ internal class LegCalibration : LegLengths {
 
     val ready: Boolean get() = ratios.all { it > 0f }
 
-    fun observe(pose: MotionPose, dtMs: Long) {
+    /** [resting] people may wait bent over the start of a move, which says nothing about how tall they stand. */
+    fun observe(pose: MotionPose, dtMs: Long, resting: Boolean = false) {
         val width = shoulderWidth(pose) ?: return
         // Turned sideways, every leg would look long against the narrow shoulders.
         if (!pose.facesCamera) return
         val keep = (1f - FORGET_PER_SECOND * dtMs / 1000f).coerceIn(0f, 1f)
-        for (i in ratios.indices) ratios[i] *= keep
+        if (!resting) for (i in ratios.indices) ratios[i] *= keep
         fun learn(index: Int, a: Point?, b: Point?) {
             if (a == null || b == null) return
             ratios[index] = maxOf(ratios[index], a.distanceTo(b) / width)
