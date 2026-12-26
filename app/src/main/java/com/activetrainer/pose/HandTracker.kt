@@ -10,6 +10,7 @@ import androidx.core.graphics.createBitmap
 import com.activetrainer.core.NoticeCenter
 import com.activetrainer.i18n.tr
 import com.activetrainer.settings.AppSettings
+import com.activetrainer.settings.SettingSpecs
 import com.activetrainer.settings.Processor
 import com.google.mediapipe.framework.image.BitmapImageBuilder
 import com.google.mediapipe.tasks.core.BaseOptions
@@ -269,8 +270,8 @@ class HandTracker(
         /** Side of the square each wrist crop is scaled to: near the hand model's own input size. */
         const val CROP_PX = 256
 
-        /** Two hands for each of up to three coached people. */
-        const val MAX_CROPS = 6
+        /** Two hands for each person who can take part at once. */
+        val MAX_CROPS = 2 * SettingSpecs.maxPlayers.max.toInt()
 
         /** A body this far (normalized) from where the session last saw a coached person is someone else. */
         const val MAX_BODY_SHIFT = 0.15f

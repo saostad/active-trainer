@@ -225,6 +225,45 @@ internal object Studio {
         return if (alignEnd) left else left + width
     }
 
+    /** [count] small figures side by side from [left], each [height] tall; returns the row's right edge. */
+    fun people(canvas: Canvas, count: Int, left: Float, top: Float, height: Float, color: Int): Float {
+        val width = height * PERSON_WIDTH
+        val pitch = height * PERSON_PITCH
+        fill.color = color
+        for (i in 0 until count) {
+            val cx = left + i * pitch + width / 2f
+            canvas.drawCircle(cx, top + height * 0.24f, height * 0.22f, fill)
+            // Shoulders: the upper half of a rounded shape, cut flat at the chest.
+            rect.set(cx - width / 2f, top + height * 0.54f, cx + width / 2f, top + height * 1.46f)
+            canvas.drawArc(rect, 180f, 180f, true, fill)
+        }
+        return left + peopleWidth(count, height)
+    }
+
+    fun peopleWidth(count: Int, height: Float): Float = height * ((count - 1).coerceAtLeast(0) * PERSON_PITCH + PERSON_WIDTH)
+
+    private const val PERSON_WIDTH = 0.8f
+    private const val PERSON_PITCH = 0.92f
+
+    /**
+     * How many people can take part: as many figures as there are places, and the number in words, centred in a band
+     * from [left] to [right]. Solo has its own colour, so it stands out among sessions for several.
+     */
+    fun peopleBadge(canvas: Canvas, limit: Int, left: Float, top: Float, right: Float, height: Float) {
+        val color = if (limit <= 1) CALM else ACCENT
+        roundRect(canvas, left, top, right, top + height, height / 2f, ColorUtils.setAlphaComponent(color, 0x2E))
+        val label = peopleLabel(limit)
+        val icon = height * 0.5f
+        val icons = peopleWidth(limit, icon)
+        val gap = height * 0.22f
+        val size = fit(label, right - left - height * 0.6f - icons - gap, height * 0.54f)
+        val text = measure(label, size, Weight.SEMIBOLD)
+        val start = (left + right - icons - gap - text) / 2f
+        val rtl = AppLocale.isPersian
+        people(canvas, limit, if (rtl) start + text + gap else start, top + (height - icon) / 2f, icon, color)
+        text(canvas, label, if (rtl) start else start + icons + gap, top + height / 2f + size * 0.36f, size, TEXT, Weight.SEMIBOLD, shadow = false)
+    }
+
     // ---- Paragraphs ----------------------------------------------------------------------------------------------
 
     /** Caches wrapped text so paragraphs are laid out only when their text, width or language changes. */

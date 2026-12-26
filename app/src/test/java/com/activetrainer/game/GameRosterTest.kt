@@ -145,7 +145,7 @@ class GameRosterTest {
             for (setting in 1..4) {
                 val cap = minOf(kind.supportedPlayers, setting)
                 assertEquals(cap, kind.playerLimit(setting))
-                assertEquals(if (cap == 1) "Solo" else "1–$cap Players", kind.playersLabel(setting))
+                assertEquals(if (cap == 1) "Solo" else "1–$cap people", kind.playersLabel(setting))
             }
         }
         val players = (0..3).map { person(it, 0.2f + it * 0.17f, raiseLeft = true) }

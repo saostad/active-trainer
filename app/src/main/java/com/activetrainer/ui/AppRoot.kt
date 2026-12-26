@@ -322,6 +322,7 @@ private fun HomeScreen(
                 SessionCard(
                     engine = engine,
                     selected = engine.selectedGame,
+                    maxPlayers = currentSettings.maxPlayers,
                     yogaDuration = currentSettings.yogaSessionDuration,
                     onYogaDurationChange = { dur -> app.settings.update { it.copy(yogaSessionDuration = dur) } },
                     workoutDuration = currentSettings.workoutDuration,
@@ -494,6 +495,7 @@ private fun StatusLine(label: String, value: String, ok: Boolean) {
 private fun SessionCard(
     engine: EngineStatus,
     selected: GameKind,
+    maxPlayers: Int,
     yogaDuration: YogaDuration,
     onYogaDurationChange: (YogaDuration) -> Unit,
     workoutDuration: WorkoutDuration,
@@ -553,7 +555,10 @@ private fun SessionCard(
     var choosing by remember { mutableStateOf(false) }
     Card {
         Column(Modifier.padding(12.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(selected.title, style = MaterialTheme.typography.titleLarge)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(selected.title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                PeopleBadge(selected.playerLimit(maxPlayers))
+            }
             Text(selected.description, style = MaterialTheme.typography.bodyMedium)
             if (selected == GameKind.YOGA_FLOW) {
                 SettingDropdownRow(
@@ -624,6 +629,7 @@ private fun SessionCard(
                                     onSelect(kind)
                                     choosing = false
                                 },
+                                trailingIcon = { PeopleBadge(kind.playerLimit(maxPlayers)) },
                             )
                         }
                     }

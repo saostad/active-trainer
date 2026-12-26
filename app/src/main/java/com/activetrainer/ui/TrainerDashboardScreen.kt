@@ -213,11 +213,15 @@ internal fun TrainerDashboardScreen(
                                 )
                             }
 
-                            Text(
-                                todayPlan.focusSummary,
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    todayPlan.focusSummary,
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                PeopleBadge(1)
+                            }
 
                             if (todayPlan.coachNotes.isNotEmpty()) {
                                 todayPlan.coachNotes.forEach { note ->

@@ -295,8 +295,9 @@ internal class GameMenuOverlay(private val context: Context? = null) {
             )
             val artW = 250f
             val artL = if (rtl) bounds.right - 16f - artW else bounds.left + 16f
-            imageDst.set(artL, bounds.top + 16f, artL + artW, bounds.bottom - 16f)
+            imageDst.set(artL, bounds.top + 16f, artL + artW, bounds.bottom - 16f - PEOPLE_BADGE - 10f)
             drawIllustration(this, kind, imageDst, 18f)
+            Studio.peopleBadge(this, kind.playerLimit(engine.settings.maxPlayers), artL, imageDst.bottom + 10f, artL + artW, PEOPLE_BADGE)
 
             val textL = if (rtl) bounds.left + 32f else imageDst.right + 32f
             val textR = if (rtl) imageDst.left - 32f else bounds.right - 32f
@@ -585,9 +586,9 @@ internal class GameMenuOverlay(private val context: Context? = null) {
         val infoR = if (rtl) imageDst.left - 56f else r - 40f
         val x = if (rtl) infoR else infoL
         var chipX = x
-        for (label in listOf(selected.category, selected.playersLabel(engine.settings.maxPlayers))) {
-            chipX = Studio.chip(canvas, label, chipX, t + 44f, Studio.TEXT, 0x1FFFFFFF, 22f, 46f, alignEnd = rtl) + if (rtl) -12f else 12f
-        }
+        chipX = Studio.chip(canvas, selected.category, chipX, t + 44f, Studio.TEXT, 0x1FFFFFFF, 22f, PEOPLE_BADGE, alignEnd = rtl) + if (rtl) -12f else 12f
+        val badgeL = if (rtl) chipX - DETAIL_BADGE else chipX
+        Studio.peopleBadge(canvas, selected.playerLimit(engine.settings.maxPlayers), badgeL, t + 44f, badgeL + DETAIL_BADGE, PEOPLE_BADGE)
         val titleSize = Studio.fit(selected.title, infoR - infoL, 72f, 48f, Studio.Weight.DISPLAY)
         Studio.text(canvas, selected.title, x, t + 196f, titleSize, Studio.TEXT, Studio.Weight.DISPLAY, align)
         detailDescription.draw(canvas, selected.description, infoL, t + 236f, (infoR - infoL).toInt(), Studio.TEXT_MUTED, maxLines = 6)
@@ -631,6 +632,10 @@ internal class GameMenuOverlay(private val context: Context? = null) {
         /** The same for the hand's pointer. */
         const val POINTER_EASE_MS = 45f
         const val CARD_CORNER = 24f
+
+        /** How tall the badge with the number of people is, and how wide on a session's own page. */
+        const val PEOPLE_BADGE = 50f
+        const val DETAIL_BADGE = 260f
 
         /** Illustrations kept: every session on screen with its neighbours, and a session's own page. */
         const val PICTURES = 16

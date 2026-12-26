@@ -84,6 +84,10 @@ interface Game {
     fun release() {}
 }
 
+/** How many people can take part in a session together, up to [limit]. */
+fun peopleLabel(limit: Int): String =
+    if (limit <= 1) tr("Solo", "تک‌نفره") else tr("1–$limit people", "۱ تا ${AppLocale.num(limit)} نفره")
+
 enum class GameKind(
     private val enTitle: String,
     private val faTitle: String,
@@ -206,11 +210,7 @@ enum class GameKind(
 
     fun playerLimit(configuredPlayers: Int): Int = minOf(configuredPlayers, supportedPlayers)
 
-    fun playersLabel(configuredPlayers: Int): String {
-        val limit = playerLimit(configuredPlayers)
-        return if (limit == 1) tr("Solo", "تک‌نفره")
-        else tr("1–$limit Players", "۱ تا ${AppLocale.num(limit)} نفره")
-    }
+    fun playersLabel(configuredPlayers: Int): String = peopleLabel(playerLimit(configuredPlayers))
 
     fun offset(delta: Int): GameKind = entries[(ordinal + delta).mod(entries.size)]
     val previous: GameKind get() = offset(-1)
