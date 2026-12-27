@@ -310,6 +310,8 @@ data class AppSettings(
     val cameraBrightnessPercent: Int = 45,
     val showCameraPicture: Boolean = true,
     val showSkeleton: Boolean = true,
+    /** During active exercises, only show the skeleton for someone whose form needs adjustment, with the wrong limb in yellow. */
+    val skeletonOnlyOnMistake: Boolean = true,
     val skeletonOpacityPercent: Int = 45,
     val sceneryOpacityPercent: Int = 65,
     val mirrorView: Boolean = true,

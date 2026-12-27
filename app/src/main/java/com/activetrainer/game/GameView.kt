@@ -20,6 +20,7 @@ import com.activetrainer.i18n.AppLocale
 import com.activetrainer.i18n.tr
 import com.activetrainer.pose.FrameTransform
 import com.activetrainer.pose.HandLandmarks
+import com.activetrainer.pose.PlayerTracker
 import com.activetrainer.pose.PoseLandmarks
 import kotlin.math.PI
 import kotlin.math.abs
@@ -330,150 +331,178 @@ class GameView(
         // During a live round these are the same enrolled poses the game receives, with roster slot numbers.
         // One person trains in a neutral white; player colours only appear when several people share the screen.
         val solo = engine.players.size <= 1
+        val activeGame = if (inRound) engine.game else null
+        val checkingForm = activeGame?.checkingForm == true
+        val onlyOnMistake = inRound && checkingForm && s.skeletonOnlyOnMistake
+        val addressedSlot = if (inRound && !solo) activeGame?.addressedSlot else null
+        val screenPlaces = if (inRound && !solo) {
+            com.activetrainer.game.motion.groupPlaces(
+                engine.players.associate { it.slot to transform.mapX(PlayerTracker.poseCentre(it.landmarks).first) },
+            )
+        } else {
+            emptyMap()
+        }
         for (p in engine.players) {
+            val highlight = if (inRound && checkingForm) activeGame.formHighlight(p.slot) else null
+            val drawBody = !onlyOnMistake || highlight == null || highlight.hasMistake
+            val wrongParts = highlight?.wrongParts.orEmpty()
+            val isAddressed = addressedSlot != null && addressedSlot == p.slot
             val color = if (solo) Studio.FIGURE else Palette.player(p.slot)
+            val effectiveRoundAlpha = if (isAddressed || wrongParts.isNotEmpty()) maxOf(roundAlpha, 200) else roundAlpha
             // Over the cards the body stays faint, with the pointer standing for the hand.
             val isMenuController = !(menuOverlay && pointing) && (controllerSlot == null || p.trackId == controllerSlot)
             val isNamedController = menuOverlay && controllerSlot != null && p.trackId == controllerSlot
-            boneAura.color = ColorUtils.setAlphaComponent(
-                color,
-                when {
-                    inRound -> roundAlpha / 4
-                    menuOverlay && isMenuController -> 48
-                    menuOverlay -> 20
-                    else -> 72
-                },
-            )
-            bone.color = ColorUtils.setAlphaComponent(
-                color,
-                when {
-                    inRound -> roundAlpha
-                    menuOverlay && isMenuController -> 150
-                    menuOverlay -> 68
-                    else -> 255
-                },
-            )
             val lm = if (menuOverlay && engine.menuGestures.active == MenuGesture.CONFIRM) {
                 engine.menuGestures.confirmedPose?.takeIf { it.slot == p.slot }?.landmarks ?: p.landmarks
             } else p.landmarks
-            for ((a, b) in PoseLandmarks.CONNECTIONS) {
-                val la = lm.getOrNull(a) ?: continue
-                val lb = lm.getOrNull(b) ?: continue
-                if (la.visibility < minVis || lb.visibility < minVis) continue
-                if (menuOverlay) {
-                    canvas.drawLine(
-                        transform.mapX(la.x),
-                        transform.mapY(la.y),
-                        transform.mapX(lb.x),
-                        transform.mapY(lb.y),
-                        boneAura,
-                    )
-                }
-                canvas.drawLine(
-                    transform.mapX(la.x),
-                    transform.mapY(la.y),
-                    transform.mapX(lb.x),
-                    transform.mapY(lb.y),
-                    bone,
-                )
-            }
-            val jointFill = ColorUtils.setAlphaComponent(
-                color,
-                when {
-                    inRound -> roundAlpha
-                    menuOverlay && isMenuController -> 165
-                    menuOverlay -> 75
-                    else -> 255
-                },
-            )
-            val jointCore = ColorUtils.setAlphaComponent(
-                if (solo) Studio.BACKDROP else Color.WHITE,
-                when {
-                    inRound -> roundAlpha
-                    menuOverlay && isMenuController -> 190
-                    menuOverlay -> 85
-                    else -> 255
-                },
-            )
-            for (idx in KEY_JOINTS) {
-                val pt = lm.getOrNull(idx)?.takeIf { it.visibility >= minVis } ?: continue
-                val jx = transform.mapX(pt.x)
-                val jy = transform.mapY(pt.y)
-                joint.color = jointFill
-                canvas.drawCircle(jx, jy, 8f, joint)
-                joint.color = jointCore
-                canvas.drawCircle(jx, jy, 3.5f, joint)
-            }
-            fingerBone.color = bone.color
-            for (hand in p.hands.values) {
-                for ((a, b) in HandLandmarks.CONNECTIONS) {
-                    val ha = hand.points.getOrNull(a) ?: continue
-                    val hb = hand.points.getOrNull(b) ?: continue
-                    canvas.drawLine(transform.mapX(ha.x), transform.mapY(ha.y), transform.mapX(hb.x), transform.mapY(hb.y), fingerBone)
-                }
-            }
-            if (menuOverlay && isMenuController) {
-                val showHoldRing = activeGesture && controllerSlot == p.trackId
-                for (wristIdx in WRIST_JOINTS) {
-                    val pt = lm.getOrNull(wristIdx)?.takeIf { it.visibility >= handVis } ?: continue
-                    val wx = transform.mapX(pt.x)
-                    val wy = transform.mapY(pt.y)
-                    proxStrokePaint.strokeWidth = 4f
-                    proxStrokePaint.color = ColorUtils.setAlphaComponent(color, 180)
-                    canvas.drawCircle(wx, wy, 22f, proxStrokePaint)
-                    if (showHoldRing) {
-                        proxStrokePaint.strokeWidth = 3f
-                        proxStrokePaint.color = ColorUtils.setAlphaComponent(Color.WHITE, 145)
-                        canvas.drawCircle(wx, wy, 28f, proxStrokePaint)
-                    }
-                }
-            }
             val head = lm.getOrNull(PoseLandmarks.NOSE)?.takeIf { it.visibility >= minVis }
-            head?.let {
-                val nx = transform.mapX(it.x)
-                val ny = transform.mapY(it.y)
-                joint.color = ColorUtils.setAlphaComponent(
+            if (drawBody) {
+                val screenLeftIsAnatLeft =
+                    (lm.getOrNull(PoseLandmarks.LEFT_SHOULDER)?.let { transform.mapX(it.x) } ?: 0f) <=
+                    (lm.getOrNull(PoseLandmarks.RIGHT_SHOULDER)?.let { transform.mapX(it.x) } ?: 1f)
+                val baseAuraColor = ColorUtils.setAlphaComponent(
                     color,
                     when {
-                        inRound -> roundAlpha / 3
-                        menuOverlay && isMenuController -> 62
-                        menuOverlay -> 28
-                        else -> 95
+                        inRound -> effectiveRoundAlpha / 4
+                        menuOverlay && isMenuController -> 48
+                        menuOverlay -> 20
+                        else -> 72
                     },
                 )
-                canvas.drawCircle(nx, ny, 20f, joint)
-                joint.color = ColorUtils.setAlphaComponent(
+                val baseBoneColor = ColorUtils.setAlphaComponent(
                     color,
                     when {
-                        inRound -> roundAlpha
-                        menuOverlay && isMenuController -> 142
-                        menuOverlay -> 72
+                        inRound -> effectiveRoundAlpha
+                        menuOverlay && isMenuController -> 150
+                        menuOverlay -> 68
                         else -> 255
                     },
                 )
-                canvas.drawCircle(nx, ny, 10f, joint)
-                if (!inRound && (engine.players.size > 1 || isNamedController && !pointing)) {
-                    val pillY = (ny - 44f).coerceIn(132f, GameSpace.HEIGHT - 60f)
-                    val tagAlpha = when {
-                        menuOverlay && isMenuController -> 215
-                        menuOverlay -> 105
-                        else -> 255
-                    }
-                    val bg = if (menuOverlay) {
-                        ColorUtils.setAlphaComponent(0xFF0D182A.toInt(), if (isMenuController) 205 else 115)
-                    } else 0xD80D182A.toInt()
-                    val label = if (isNamedController) {
-                        if (engine.players.size > 1) tr("P${p.slot + 1} · CONTROL", "${AppLocale.playerTag(p.slot)} · کنترل")
-                        else tr("CONTROL", "کنترل منو")
+                for ((a, b) in PoseLandmarks.CONNECTIONS) {
+                    val la = lm.getOrNull(a) ?: continue
+                    val lb = lm.getOrNull(b) ?: continue
+                    if (la.visibility < minVis || lb.visibility < minVis) continue
+                    val ax = transform.mapX(la.x)
+                    val ay = transform.mapY(la.y)
+                    val bx = transform.mapX(lb.x)
+                    val by = transform.mapY(lb.y)
+                    val isWrongBone = wrongParts.isNotEmpty() && isBoneWrong(a, b, wrongParts, screenLeftIsAnatLeft)
+                    if (isWrongBone) {
+                        boneAura.strokeWidth = 24f
+                        boneAura.color = ColorUtils.setAlphaComponent(MISTAKE_YELLOW, 110)
+                        canvas.drawLine(ax, ay, bx, by, boneAura)
+                        boneAura.strokeWidth = 18f
+                        bone.strokeWidth = 11f
+                        bone.color = MISTAKE_YELLOW
+                        canvas.drawLine(ax, ay, bx, by, bone)
+                        bone.strokeWidth = 6f
                     } else {
-                        AppLocale.playerTag(p.slot)
+                        if (menuOverlay) {
+                            boneAura.color = baseAuraColor
+                            canvas.drawLine(ax, ay, bx, by, boneAura)
+                        }
+                        bone.color = baseBoneColor
+                        canvas.drawLine(ax, ay, bx, by, bone)
                     }
-                    tagText.typeface = DisplayFont.uiBold
-                    val halfW = maxOf(tagText.measureText(label) * 0.5f + 20f, if (isNamedController) 76f else 34f)
-                    val border = ColorUtils.setAlphaComponent(if (isNamedController) 0xFFFACC15.toInt() else color, tagAlpha)
-                    ArcadeArt.drawGlassPill(canvas, nx - halfW, pillY - 26f, nx + halfW, pillY + 8f, 14f, bg, border, if (isNamedController) 2.5f else 2f)
-                    tagText.color = ColorUtils.setAlphaComponent(if (isNamedController) 0xFFFACC15.toInt() else color, tagAlpha)
-                    canvas.drawText(label, nx, pillY, tagText)
+                }
+                val jointFill = ColorUtils.setAlphaComponent(
+                    color,
+                    when {
+                        inRound -> effectiveRoundAlpha
+                        menuOverlay && isMenuController -> 165
+                        menuOverlay -> 75
+                        else -> 255
+                    },
+                )
+                val jointCore = ColorUtils.setAlphaComponent(
+                    if (solo) Studio.BACKDROP else Color.WHITE,
+                    when {
+                        inRound -> effectiveRoundAlpha
+                        menuOverlay && isMenuController -> 190
+                        menuOverlay -> 85
+                        else -> 255
+                    },
+                )
+                for (idx in KEY_JOINTS) {
+                    val pt = lm.getOrNull(idx)?.takeIf { it.visibility >= minVis } ?: continue
+                    val jx = transform.mapX(pt.x)
+                    val jy = transform.mapY(pt.y)
+                    val isWrongJoint = wrongParts.isNotEmpty() && isJointWrong(idx, wrongParts, screenLeftIsAnatLeft)
+                    joint.color = if (isWrongJoint) MISTAKE_YELLOW else jointFill
+                    canvas.drawCircle(jx, jy, if (isWrongJoint) 11f else 8f, joint)
+                    joint.color = if (isWrongJoint) Studio.BACKDROP else jointCore
+                    canvas.drawCircle(jx, jy, if (isWrongJoint) 4.5f else 3.5f, joint)
+                }
+                fingerBone.color = baseBoneColor
+                for (hand in p.hands.values) {
+                    for ((a, b) in HandLandmarks.CONNECTIONS) {
+                        val ha = hand.points.getOrNull(a) ?: continue
+                        val hb = hand.points.getOrNull(b) ?: continue
+                        canvas.drawLine(transform.mapX(ha.x), transform.mapY(ha.y), transform.mapX(hb.x), transform.mapY(hb.y), fingerBone)
+                    }
+                }
+                if (menuOverlay && isMenuController) {
+                    val showHoldRing = activeGesture && controllerSlot == p.trackId
+                    for (wristIdx in WRIST_JOINTS) {
+                        val pt = lm.getOrNull(wristIdx)?.takeIf { it.visibility >= handVis } ?: continue
+                        val wx = transform.mapX(pt.x)
+                        val wy = transform.mapY(pt.y)
+                        proxStrokePaint.strokeWidth = 4f
+                        proxStrokePaint.color = ColorUtils.setAlphaComponent(color, 180)
+                        canvas.drawCircle(wx, wy, 22f, proxStrokePaint)
+                        if (showHoldRing) {
+                            proxStrokePaint.strokeWidth = 3f
+                            proxStrokePaint.color = ColorUtils.setAlphaComponent(Color.WHITE, 145)
+                            canvas.drawCircle(wx, wy, 28f, proxStrokePaint)
+                        }
+                    }
+                }
+                head?.let {
+                    val nx = transform.mapX(it.x)
+                    val ny = transform.mapY(it.y)
+                    joint.color = ColorUtils.setAlphaComponent(
+                        color,
+                        when {
+                            inRound -> effectiveRoundAlpha / 3
+                            menuOverlay && isMenuController -> 62
+                            menuOverlay -> 28
+                            else -> 95
+                        },
+                    )
+                    canvas.drawCircle(nx, ny, 20f, joint)
+                    joint.color = ColorUtils.setAlphaComponent(
+                        color,
+                        when {
+                            inRound -> effectiveRoundAlpha
+                            menuOverlay && isMenuController -> 142
+                            menuOverlay -> 72
+                            else -> 255
+                        },
+                    )
+                    canvas.drawCircle(nx, ny, 10f, joint)
+                    if (!inRound && (engine.players.size > 1 || isNamedController && !pointing)) {
+                        val pillY = (ny - 44f).coerceIn(132f, GameSpace.HEIGHT - 60f)
+                        val tagAlpha = when {
+                            menuOverlay && isMenuController -> 215
+                            menuOverlay -> 105
+                            else -> 255
+                        }
+                        val bg = if (menuOverlay) {
+                            ColorUtils.setAlphaComponent(0xFF0D182A.toInt(), if (isMenuController) 205 else 115)
+                        } else 0xD80D182A.toInt()
+                        val label = if (isNamedController) {
+                            if (engine.players.size > 1) tr("P${p.slot + 1} · CONTROL", "${AppLocale.playerTag(p.slot)} · کنترل")
+                            else tr("CONTROL", "کنترل منو")
+                        } else {
+                            AppLocale.playerTag(p.slot)
+                        }
+                        tagText.typeface = DisplayFont.uiBold
+                        val halfW = maxOf(tagText.measureText(label) * 0.5f + 20f, if (isNamedController) 76f else 34f)
+                        val border = ColorUtils.setAlphaComponent(if (isNamedController) 0xFFFACC15.toInt() else color, tagAlpha)
+                        ArcadeArt.drawGlassPill(canvas, nx - halfW, pillY - 26f, nx + halfW, pillY + 8f, 14f, bg, border, if (isNamedController) 2.5f else 2f)
+                        tagText.color = ColorUtils.setAlphaComponent(if (isNamedController) 0xFFFACC15.toInt() else color, tagAlpha)
+                        canvas.drawText(label, nx, pillY, tagText)
+                    }
                 }
             }
             if (inRound && !solo) {
@@ -489,12 +518,22 @@ class GameView(
                     anchorX = transform.mapX((left.x + right.x) / 2f)
                     anchorY = transform.mapY((left.y + right.y) / 2f) - 100f
                 }
-                val x = anchorX.coerceIn(44f, GameSpace.WIDTH - 44f)
-                val y = anchorY.coerceIn(132f, GameSpace.HEIGHT - 60f)
-                ArcadeArt.drawGlassPill(canvas, x - 39f, y - 31f, x + 39f, y + 9f, 15f, 0xD80D182A.toInt(), color, 2.5f)
+                val label = com.activetrainer.game.motion.GroupCoaching.tagWithPlace(p.slot, screenPlaces[p.slot])
                 tagText.typeface = DisplayFont.uiBold
+                val halfW = maxOf(tagText.measureText(label) * 0.5f + 18f, 44f)
+                val tagBounds = com.activetrainer.game.motion.GroupCoaching.unobscuredXRange(activeGame?.panel, 14f)
+                val minX = tagBounds.start + halfW
+                val maxX = (tagBounds.endInclusive - halfW).coerceAtLeast(minX)
+                val x = anchorX.coerceIn(minX, maxX)
+                val y = anchorY.coerceIn(132f, GameSpace.HEIGHT - 60f)
+                val border = if (isAddressed) Studio.WARN else color
+                val bg = if (isAddressed) 0xEE181B24.toInt() else 0xD80D182A.toInt()
+                if (isAddressed) {
+                    Studio.roundRect(canvas, x - halfW - 4f, y - 35f, x + halfW + 4f, y + 13f, 19f, ColorUtils.setAlphaComponent(Studio.WARN, 0x44))
+                }
+                ArcadeArt.drawGlassPill(canvas, x - halfW, y - 31f, x + halfW, y + 9f, 15f, bg, border, if (isAddressed) 3.5f else 2.5f)
                 tagText.color = Color.WHITE
-                canvas.drawText(AppLocale.playerTag(p.slot), x, y, tagText)
+                canvas.drawText(label, x, y, tagText)
             }
         }
     }
@@ -740,6 +779,12 @@ class GameView(
         }
 
         val missing = roster.missingSlots
+        val bannerGraceMs = if (roster.hasActivePlayers) {
+            engine.settings.playerLossToleranceMs
+        } else {
+            (engine.settings.playerSignalGapSeconds * 1000).toLong()
+        }
+        val visibleMissing = roster.missingSlotsSince(bannerGraceMs)
         if (roster.pausedForMissingPlayers && !engine.proximity.isGamePaused && !engine.exitTracker.isOverlayVisible) {
             canvas.drawColor(0x88060B16.toInt())
             val cx = GameSpace.WIDTH / 2f
@@ -766,9 +811,9 @@ class GameView(
                 0xFF94A3B8.toInt(),
                 outlineWidth = 3f,
             )
-        } else if (missing.isNotEmpty() && !engine.proximity.isGamePaused && !engine.exitTracker.isOverlayVisible) {
+        } else if (visibleMissing.isNotEmpty() && !engine.proximity.isGamePaused && !engine.exitTracker.isOverlayVisible) {
             val cx = GameSpace.WIDTH / 2f
-            val names = missing.joinToString(tr(" & ", " و ")) { AppLocale.playerTag(it) }
+            val names = visibleMissing.joinToString(tr(" & ", " و ")) { AppLocale.playerTag(it) }
             val msg = if (roster.hasActivePlayers) {
                 tr("$names untracked · Raise one hand to rejoin", "$names خارج از کادر · برای بازگشت دست را بالا ببر")
             } else {
@@ -852,7 +897,53 @@ class GameView(
         }
     }
 
+    private fun isBoneWrong(a: Int, b: Int, wrong: Set<BodyPart>, screenLeftIsAnatLeft: Boolean): Boolean {
+        val leftArm = if (screenLeftIsAnatLeft) BodyPart.SCREEN_LEFT_ARM else BodyPart.SCREEN_RIGHT_ARM
+        val rightArm = if (screenLeftIsAnatLeft) BodyPart.SCREEN_RIGHT_ARM else BodyPart.SCREEN_LEFT_ARM
+        val leftLeg = if (screenLeftIsAnatLeft) BodyPart.SCREEN_LEFT_LEG else BodyPart.SCREEN_RIGHT_LEG
+        val rightLeg = if (screenLeftIsAnatLeft) BodyPart.SCREEN_RIGHT_LEG else BodyPart.SCREEN_LEFT_LEG
+        return when {
+            a == PoseLandmarks.LEFT_SHOULDER && b == PoseLandmarks.RIGHT_SHOULDER ->
+                BodyPart.SHOULDERS in wrong || BodyPart.TRUNK in wrong
+            (a == PoseLandmarks.LEFT_SHOULDER && b == PoseLandmarks.LEFT_ELBOW) ||
+                (a == PoseLandmarks.LEFT_ELBOW && b == PoseLandmarks.LEFT_WRIST) ||
+                (a == PoseLandmarks.LEFT_WRIST && b == PoseLandmarks.LEFT_INDEX) -> leftArm in wrong
+            (a == PoseLandmarks.RIGHT_SHOULDER && b == PoseLandmarks.RIGHT_ELBOW) ||
+                (a == PoseLandmarks.RIGHT_ELBOW && b == PoseLandmarks.RIGHT_WRIST) ||
+                (a == PoseLandmarks.RIGHT_WRIST && b == PoseLandmarks.RIGHT_INDEX) -> rightArm in wrong
+            (a == PoseLandmarks.LEFT_HIP && b == PoseLandmarks.LEFT_KNEE) ||
+                (a == PoseLandmarks.LEFT_KNEE && b == PoseLandmarks.LEFT_ANKLE) ||
+                (a == PoseLandmarks.LEFT_ANKLE && b == PoseLandmarks.LEFT_FOOT_INDEX) -> leftLeg in wrong
+            (a == PoseLandmarks.RIGHT_HIP && b == PoseLandmarks.RIGHT_KNEE) ||
+                (a == PoseLandmarks.RIGHT_KNEE && b == PoseLandmarks.RIGHT_ANKLE) ||
+                (a == PoseLandmarks.RIGHT_ANKLE && b == PoseLandmarks.RIGHT_FOOT_INDEX) -> rightLeg in wrong
+            (a == PoseLandmarks.LEFT_SHOULDER && b == PoseLandmarks.LEFT_HIP) ||
+                (a == PoseLandmarks.RIGHT_SHOULDER && b == PoseLandmarks.RIGHT_HIP) ||
+                (a == PoseLandmarks.LEFT_HIP && b == PoseLandmarks.RIGHT_HIP) -> BodyPart.TRUNK in wrong
+            else -> false
+        }
+    }
+
+    private fun isJointWrong(idx: Int, wrong: Set<BodyPart>, screenLeftIsAnatLeft: Boolean): Boolean {
+        val leftArm = if (screenLeftIsAnatLeft) BodyPart.SCREEN_LEFT_ARM else BodyPart.SCREEN_RIGHT_ARM
+        val rightArm = if (screenLeftIsAnatLeft) BodyPart.SCREEN_RIGHT_ARM else BodyPart.SCREEN_LEFT_ARM
+        val leftLeg = if (screenLeftIsAnatLeft) BodyPart.SCREEN_LEFT_LEG else BodyPart.SCREEN_RIGHT_LEG
+        val rightLeg = if (screenLeftIsAnatLeft) BodyPart.SCREEN_RIGHT_LEG else BodyPart.SCREEN_LEFT_LEG
+        return when (idx) {
+            PoseLandmarks.LEFT_SHOULDER -> leftArm in wrong || BodyPart.SHOULDERS in wrong || BodyPart.TRUNK in wrong
+            PoseLandmarks.RIGHT_SHOULDER -> rightArm in wrong || BodyPart.SHOULDERS in wrong || BodyPart.TRUNK in wrong
+            PoseLandmarks.LEFT_ELBOW, PoseLandmarks.LEFT_WRIST -> leftArm in wrong
+            PoseLandmarks.RIGHT_ELBOW, PoseLandmarks.RIGHT_WRIST -> rightArm in wrong
+            PoseLandmarks.LEFT_HIP -> leftLeg in wrong || BodyPart.TRUNK in wrong
+            PoseLandmarks.RIGHT_HIP -> rightLeg in wrong || BodyPart.TRUNK in wrong
+            PoseLandmarks.LEFT_KNEE, PoseLandmarks.LEFT_ANKLE -> leftLeg in wrong
+            PoseLandmarks.RIGHT_KNEE, PoseLandmarks.RIGHT_ANKLE -> rightLeg in wrong
+            else -> false
+        }
+    }
+
     private companion object {
+        const val MISTAKE_YELLOW = 0xFFFACC15.toInt()
         val WRIST_JOINTS = intArrayOf(PoseLandmarks.LEFT_WRIST, PoseLandmarks.RIGHT_WRIST)
         val KEY_JOINTS = intArrayOf(
             PoseLandmarks.LEFT_SHOULDER, PoseLandmarks.RIGHT_SHOULDER,

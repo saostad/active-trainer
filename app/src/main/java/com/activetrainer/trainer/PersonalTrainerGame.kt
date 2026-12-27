@@ -12,6 +12,7 @@ import com.activetrainer.game.GameEffects
 import com.activetrainer.game.GameKind
 import com.activetrainer.game.GameSummary
 import com.activetrainer.game.ParticleStyle
+import com.activetrainer.game.PlayerFormHighlight
 import com.activetrainer.game.Studio
 import com.activetrainer.game.motion.AngleOverlay
 import com.activetrainer.game.motion.CircuitCount
@@ -23,6 +24,7 @@ import com.activetrainer.game.motion.CoachStep
 import com.activetrainer.game.motion.CoachStyle
 import com.activetrainer.game.motion.ExerciseMusclesLibrary
 import com.activetrainer.game.motion.FormCheckConfig
+import com.activetrainer.game.motion.GroupCoaching
 import com.activetrainer.game.motion.HudMetric
 import com.activetrainer.game.motion.KeyCycle
 import com.activetrainer.game.motion.KeyFrame
@@ -384,6 +386,7 @@ internal class PersonalTrainerGame(
     private val coachStage = CoachStage(hud, shapes)
     private var lastPose: MotionPose? = null
     private var showJointAngles = settings.showJointAngles
+    private var skeletonOnlyOnMistake = settings.skeletonOnlyOnMistake
 
     private val frame: KeyFrame get() = KeyCycle.at(logic.currentStep.exercise.move, logic.stageElapsedMs)
 
@@ -411,6 +414,19 @@ internal class PersonalTrainerGame(
     override val musicActive: Boolean get() = hasStarted && !roundFinished
     override val handsMeet: Boolean get() = logic.currentStep.exercise.move.keys.any { it.guide.handsMeet }
     override val panel: RectF? get() = hud.panel.takeIf { hasStarted && !roundFinished }
+    override val checkingForm: Boolean get() = hasStarted && !logic.isComplete && logic.stage == TrainerStage.WORK
+    override fun formHighlight(slot: Int): PlayerFormHighlight? {
+        if (!checkingForm || slot != 0) return null
+        val update = logic.lastUpdate
+        val readout = logic.formCoach.readout(0)
+        return GroupCoaching.highlightFrom(
+            slot = 0,
+            wrongAngles = readout?.wrong.orEmpty(),
+            status = update?.stretchStatus,
+            fault = update?.fault,
+            attention = voice.attention,
+        )
+    }
     override val currentMusicMood: MusicMood? get() = if (musicActive) logic.currentStep.section.mood else null
 
     override fun animateResults(dtMs: Long) {
@@ -426,6 +442,7 @@ internal class PersonalTrainerGame(
         val pose = if (transform == null) null else players.firstOrNull()?.circuitPose(move, transform, settings.landmarkVisibility)
         lastPose = pose
         showJointAngles = settings.showJointAngles
+        skeletonOnlyOnMistake = settings.skeletonOnlyOnMistake
 
         voice.configure(settings)
         if (!voice.countIn(dtMs, pose != null)) return
@@ -662,7 +679,9 @@ internal class PersonalTrainerGame(
         if (!hasStarted || logic.isComplete || logic.stage != TrainerStage.WORK) return
         val pose = lastPose ?: return
         val readout = logic.formCoach.readout(0) ?: return
-        angles.draw(canvas, pose, readout, showJointAngles)
+        if (!skeletonOnlyOnMistake || readout.wrong.isNotEmpty()) {
+            angles.draw(canvas, pose, readout, showJointAngles, onlyWrong = skeletonOnlyOnMistake)
+        }
     }
 
     private val sectionWeights: List<Float> = plan.steps

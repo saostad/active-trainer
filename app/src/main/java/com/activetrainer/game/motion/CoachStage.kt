@@ -35,7 +35,15 @@ internal class CoachStage(private val hud: SessionHud, private val shapes: Party
         own: (Canvas, Float, Float, Float) -> Unit,
     ) {
         val demo = CoachDemos.of(moveKey)
-        val worded = voice.caption?.let { card.copy(cue = it, cueColor = Studio.TEXT) } ?: card
+        val att = voice.attention
+        val worded = voice.caption?.let { text ->
+            val tagged = if (att != null && att.slot != null && att.place != null && text != att.place.clip()?.text(AppLocale.current)) {
+                "${GroupCoaching.tagWithPlace(att.slot, att.place)}: $text"
+            } else {
+                text
+            }
+            card.copy(cue = tagged, cueColor = if (att?.fixed == true) Studio.GOOD else Studio.TEXT)
+        } ?: card
         val showing = if (demo == null) Showing.OWN else voice.showing
         val mistake = demo?.mistake
         if (showing == Showing.COMPARE && mistake != null && DemoFigure.showsComparison) {

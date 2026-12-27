@@ -686,4 +686,68 @@ class PlayerTrackerTest {
         ).filterNot { it.isCoasting }
         assertEquals(listOf(starter.trackId), recovered.map { it.trackId })
     }
+
+    @Test
+    fun missingPlayersDistantCandidateDoesNotCancelLiveLockedPlayer() {
+        val tracker = PlayerTracker()
+        val p1 = poseWithTorso(0.32f, 0.52f, 0.22f)
+        val p2 = poseWithTorso(0.68f, 0.52f, 0.22f)
+        val shirt = TorsoAppearance.sample(p1, 0.5f) { _, _ -> 0x303844 }!!
+        val initial = tracker.assign(
+            listOf(p1, p2), maxSlots = 3, timestampMs = 100L, appearances = listOf(shirt, shirt),
+        )
+        val id1 = initial.first { it.landmarks == p1 }.trackId
+        val id2 = initial.first { it.landmarks == p2 }.trackId
+        val reserved = setOf(id1, id2)
+
+        // P2 briefly drops out while P1 crouches/shifts slightly (raising P1's local cost above 1.0).
+        // P2's distant match onto P1's pose must NEVER cancel P1's active local lock.
+        val p1Shifted = poseWithTorso(0.36f, 0.56f, 0.16f)
+        val p1DimShirt = TorsoAppearance.sample(p1Shifted, 0.5f) { _, _ -> 0x4C5460 }!!
+        val after = tracker.assign(
+            listOf(p1Shifted), maxSlots = 3, timestampMs = 150L,
+            reservedTrackIds = reserved, appearances = listOf(p1DimShirt), trackSpectators = true,
+        ).filterNot { it.isCoasting }
+        assertEquals(listOf(id1), after.map { it.trackId })
+    }
+
+    @Test
+    fun twoSideBySideLockedPlayersInSimilarShirtsDoNotMutuallyCancel() {
+        val tracker = PlayerTracker()
+        val p1 = poseWithTorso(0.41f, 0.52f, 0.26f)
+        val p2 = poseWithTorso(0.57f, 0.52f, 0.26f)
+        val shirt = TorsoAppearance.sample(p1, 0.5f) { _, _ -> 0x2F3640 }!!
+        val initial = tracker.assign(
+            listOf(p1, p2), maxSlots = 3, timestampMs = 100L, appearances = listOf(shirt, shirt),
+        )
+        val id1 = initial.first { it.landmarks == p1 }.trackId
+        val id2 = initial.first { it.landmarks == p2 }.trackId
+        val reserved = setOf(id1, id2)
+
+        // Both stand close enough that each is within the other's local reach, yet the 1-to-1 pairing is clear.
+        val next = tracker.assign(
+            listOf(poseWithTorso(0.42f, 0.53f, 0.25f), poseWithTorso(0.56f, 0.53f, 0.25f)),
+            maxSlots = 3, timestampMs = 150L,
+            reservedTrackIds = reserved, appearances = listOf(shirt, shirt), trackSpectators = true,
+        ).filterNot { it.isCoasting }
+        assertEquals(listOf(id1, id2), next.map { it.trackId })
+    }
+
+    @Test
+    fun enrolledPlayerSquattingNearDepthLimitStaysLocked() {
+        val tracker = PlayerTracker()
+        val standing = poseWithTorso(0.45f, 0.50f, 0.13f)
+        val shirt = TorsoAppearance.sample(standing, 0.5f) { _, _ -> 0x2567CB }!!
+        val starter = tracker.assign(
+            listOf(standing), maxSlots = 3, minTorsoHeight = 0.12f, timestampMs = 100L, appearances = listOf(shirt),
+        ).single()
+
+        // Squatting foreshortens torso height to 0.08f (< 0.12 * 0.85) while staying in place.
+        val squatted = poseWithTorso(0.45f, 0.56f, 0.08f)
+        val kept = tracker.assign(
+            listOf(squatted), maxSlots = 3, minTorsoHeight = 0.12f, timestampMs = 150L,
+            reservedTrackIds = setOf(starter.trackId), appearances = listOf(shirt), trackSpectators = true,
+        ).filterNot { it.isCoasting }
+        assertEquals(listOf(starter.trackId), kept.map { it.trackId })
+    }
 }

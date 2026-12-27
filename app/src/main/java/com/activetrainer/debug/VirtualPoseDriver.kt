@@ -78,6 +78,9 @@ class VirtualPoseDriver(private val engine: GameEngine) {
     /** Swings the screen-left shin around the knee by this many degrees, to show form feedback on a bent knee. */
     var leftKneeOffsetDegrees = 0f
 
+    /** Which player slot receives [leftKneeOffsetDegrees]; null applies it to every simulated player. */
+    var kneeOffsetSlot: Int? = null
+
     /** Where the first player's right hand points in the menu, out and down from its shoulder in trunk heights; null lets it hang. */
     internal var pointing: Point? = null
 
@@ -138,14 +141,15 @@ class VirtualPoseDriver(private val engine: GameEngine) {
             return buildStandingPose(baseCx, baseHipY, torso, leftHand, rightHand, mirror)
         }
 
+        val bendKnee = kneeOffsetSlot == null || kneeOffsetSlot == slot
         return when (game) {
-            is YogaTrainerGame -> buildPoseFromGuide(baseCx, baseHipY, torso, game.currentYogaPose.guide, mirror)
-            is YogaFlowGame -> buildPoseFromGuide(baseCx, baseHipY, torso, game.currentYogaPose.guide, mirror)
-            is MorningWorkoutGame -> buildPoseFromGuide(baseCx, baseHipY, torso, game.activeGuide, mirror)
+            is YogaTrainerGame -> buildPoseFromGuide(baseCx, baseHipY, torso, game.currentYogaPose.guide, mirror, bendKnee)
+            is YogaFlowGame -> buildPoseFromGuide(baseCx, baseHipY, torso, game.currentYogaPose.guide, mirror, bendKnee)
+            is MorningWorkoutGame -> buildPoseFromGuide(baseCx, baseHipY, torso, game.activeGuide, mirror, bendKnee)
             // Joining takes an upright body, so a session that opens lying down is waited for sitting on the mat, as the coach asks.
-            is DeskReliefGame -> buildPoseFromGuide(baseCx, baseHipY, torso, if (game.waitingForPlayer) SITTING else game.activeGuide, mirror)
-            is CircuitGame -> buildPoseFromGuide(baseCx, baseHipY, torso, if (game.waitingForPlayer) SITTING else game.activeGuide, mirror)
-            is PersonalTrainerGame -> buildPoseFromGuide(baseCx, baseHipY, torso, game.activeGuide, mirror)
+            is DeskReliefGame -> buildPoseFromGuide(baseCx, baseHipY, torso, if (game.waitingForPlayer) SITTING else game.activeGuide, mirror, bendKnee)
+            is CircuitGame -> buildPoseFromGuide(baseCx, baseHipY, torso, if (game.waitingForPlayer) SITTING else game.activeGuide, mirror, bendKnee)
+            is PersonalTrainerGame -> buildPoseFromGuide(baseCx, baseHipY, torso, game.activeGuide, mirror, bendKnee)
             else -> {
                 val breathe = sin(t * 2f) * 8f
                 val aim = pointing.takeIf { slot == 0 }
@@ -181,7 +185,14 @@ class VirtualPoseDriver(private val engine: GameEngine) {
         return packLandmarks(nose, ls, rs, le, re, leftHand, rightHand, lHip, rHip, lKnee, rKnee, lAnkle, rAnkle, mirror)
     }
 
-    private fun buildPoseFromGuide(cx: Float, hipY: Float, torso: Float, guide: PoseGuide, mirror: Boolean): List<Landmark> {
+    private fun buildPoseFromGuide(
+        cx: Float,
+        hipY: Float,
+        torso: Float,
+        guide: PoseGuide,
+        mirror: Boolean,
+        applyKneeOffset: Boolean = true,
+    ): List<Landmark> {
         // The feet stay where they stand and the hips come down in a squat; a guide keeps the hips still instead.
         val feet = (guide.leftLeg.end.y + guide.rightLeg.end.y) / 2f
         val rise = if (feet in SQUATTING_FEET) (STANDING_FEET - feet) * torso else 0f
@@ -195,7 +206,7 @@ class VirtualPoseDriver(private val engine: GameEngine) {
         val lHip = place(guide.leftLeg.start)
         val lKnee = place(guide.leftLeg.joint)
         val lAnkle = place(guide.leftLeg.end).let { ankle ->
-            if (leftKneeOffsetDegrees == 0f) return@let ankle
+            if (!applyKneeOffset || leftKneeOffsetDegrees == 0f) return@let ankle
             val rad = Math.toRadians(leftKneeOffsetDegrees.toDouble())
             val dx = ankle.x - lKnee.x
             val dy = ankle.y - lKnee.y

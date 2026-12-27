@@ -108,6 +108,7 @@ class SettingsRepository internal constructor(private val prefs: SharedPreferenc
             discLean = readEnum(KEY_DISC_LEAN, AppSettings().discLean),
             showCameraPicture = readBool(KEY_CAMERA_PICTURE, AppSettings().showCameraPicture),
             showSkeleton = readBool(KEY_SKELETON, AppSettings().showSkeleton),
+            skeletonOnlyOnMistake = readBool(KEY_SKELETON_ONLY_ON_MISTAKE, AppSettings().skeletonOnlyOnMistake),
             showJointAngles = readBool(KEY_SHOW_JOINT_ANGLES, AppSettings().showJointAngles),
             figure3d = readBool(KEY_FIGURE_3D, AppSettings().figure3d),
             handCloseUp = readBool(KEY_HAND_CLOSE_UP, AppSettings().handCloseUp),
@@ -199,6 +200,7 @@ class SettingsRepository internal constructor(private val prefs: SharedPreferenc
             .putString(KEY_DISC_LEAN, s.discLean.name)
             .putBoolean(KEY_CAMERA_PICTURE, s.showCameraPicture)
             .putBoolean(KEY_SKELETON, s.showSkeleton)
+            .putBoolean(KEY_SKELETON_ONLY_ON_MISTAKE, s.skeletonOnlyOnMistake)
             .putBoolean(KEY_SHOW_JOINT_ANGLES, s.showJointAngles)
             .putBoolean(KEY_FIGURE_3D, s.figure3d)
             .putBoolean(KEY_HAND_CLOSE_UP, s.handCloseUp)
@@ -297,6 +299,7 @@ class SettingsRepository internal constructor(private val prefs: SharedPreferenc
         const val KEY_DISC_LEAN = "discLean"
         const val KEY_CAMERA_PICTURE = "showCameraPicture"
         const val KEY_SKELETON = "showSkeleton"
+        const val KEY_SKELETON_ONLY_ON_MISTAKE = "skeletonOnlyOnMistake"
         const val KEY_SHOW_JOINT_ANGLES = "showJointAngles"
         const val KEY_FIGURE_3D = "figure3d"
         const val KEY_HAND_CLOSE_UP = "handCloseUp"

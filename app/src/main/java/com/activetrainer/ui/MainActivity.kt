@@ -263,6 +263,10 @@ class MainActivity : ComponentActivity() {
         if (intent.hasExtra("sim_knee_offset")) {
             sim.leftKneeOffsetDegrees = intent.getIntExtra("sim_knee_offset", 0).toFloat()
         }
+        if (intent.hasExtra("sim_knee_slot")) {
+            val s = intent.getIntExtra("sim_knee_slot", -1)
+            sim.kneeOffsetSlot = s.takeIf { it >= 0 }
+        }
         if (intent.hasExtra("sim_desk_jump") || intent.hasExtra("sim_desk_rest")) {
             app.engine.debugJumpDeskRelief(
                 intent.getStringExtra("sim_desk_jump"),

@@ -6,12 +6,14 @@ import com.activetrainer.audio.MusicMood
 import com.activetrainer.audio.SoundFx
 import com.activetrainer.audio.VoiceClip
 import com.activetrainer.audio.VoiceCue
-import com.activetrainer.game.figure.DemoFigure
 import com.activetrainer.game.Game
+import com.activetrainer.game.GameEffects
 import com.activetrainer.game.GameKind
-import com.activetrainer.game.GameSpace
 import com.activetrainer.game.GameProgressRepository
 import com.activetrainer.game.GameSummary
+import com.activetrainer.game.Palette
+import com.activetrainer.game.PlayerFormHighlight
+import com.activetrainer.game.Studio
 import com.activetrainer.i18n.AppLocale
 import com.activetrainer.i18n.tr
 import com.activetrainer.pose.FrameTransform
@@ -19,6 +21,7 @@ import com.activetrainer.pose.TrackedPlayer
 import com.activetrainer.settings.AppSettings
 import com.activetrainer.trainer.ExerciseLogEntry
 import kotlin.math.ceil
+import kotlin.math.sin
 
 internal enum class YogaFlowStage { TRANSITION, HOLD, COMPLETE }
 internal enum class FlowEvent { ENTER_HOLD, ENTER_TRANSITION, SESSION_COMPLETE }
@@ -174,20 +177,41 @@ internal class YogaFlowGame(
     private var previousGuide = schedule.first().pose.shown
     private var lastPoseShown = schedule.first().pose
     private var morphMs = MORPH_MS
-    private val studio = YogaFlowStudio(durationMinutes, logic)
+    private val fx = GameEffects()
+    private val shapes = PartyCanvas()
+    private val hud = SessionHud()
+    private val coachStage = CoachStage(hud, shapes)
+    private val angles = AngleOverlay()
+    private var lastPoses: Map<Int, MotionPose> = emptyMap()
+    private var showJointAngles = settings.showJointAngles
+    private var skeletonOnlyOnMistake = settings.skeletonOnlyOnMistake
 
     internal val currentYogaPose: YogaPose get() = logic.currentStep.pose
 
     override val roundFinished: Boolean get() = logic.isComplete
     override val musicActive: Boolean get() = hasStarted && !roundFinished
     override val handsMeet: Boolean get() = currentYogaPose.guide.handsMeet
-
-    /** The class fills the whole screen, with words where the person's body would be drawn. */
-    override val panel: RectF? get() = wholeScreen.takeIf { hasStarted }
-    private val wholeScreen = RectF(0f, 0f, GameSpace.WIDTH, GameSpace.HEIGHT)
+    override val panel: RectF? get() = hud.panel.takeIf { hasStarted && !roundFinished }
+    override val addressedSlot: Int? get() = voice.attention?.slot
+    override val checkingForm: Boolean get() = hasStarted && !logic.isComplete && logic.stage == YogaFlowStage.HOLD
+    override fun formHighlight(slot: Int): PlayerFormHighlight? {
+        if (!checkingForm) return null
+        val fb = logic.lastFeedback.getOrNull(slot) ?: return null
+        return GroupCoaching.highlightFrom(
+            slot = slot,
+            wrongAngles = fb.form.results.filterNot { it.ok },
+            status = fb.status,
+            attention = voice.attention,
+        )
+    }
     override val currentMusicMood: MusicMood? get() = if (musicActive) MusicMood.CALM else null
 
+    override fun animateResults(dtMs: Long) {
+        fx.update(dtMs)
+    }
+
     override fun update(dtMs: Long, players: List<TrackedPlayer>, transform: FrameTransform?, settings: AppSettings) {
+        fx.update(dtMs)
         if (logic.isComplete) return
 
         val poses = if (transform == null) emptyMap() else buildMap {
@@ -197,6 +221,9 @@ internal class YogaFlowGame(
                 }
             }
         }
+        lastPoses = poses
+        showJointAngles = settings.showJointAngles
+        skeletonOnlyOnMistake = settings.skeletonOnlyOnMistake
 
         voice.configure(settings)
         if (!voice.countIn(dtMs, poses.isNotEmpty())) return
@@ -265,19 +292,172 @@ internal class YogaFlowGame(
     }
 
     override fun draw(canvas: Canvas) {
-        when {
-            logic.isComplete -> studio.drawCompletion(canvas)
-            !hasStarted -> studio.drawArrival(
-                canvas,
-                if (voice.waiting) null else ceil(voice.countdownLeftMs / 1000.0).toInt(),
+        if (logic.isComplete) {
+            drawCompletion(canvas)
+            fx.draw(canvas)
+            return
+        }
+        if (!hasStarted) {
+            if (voice.waiting) drawWaiting(canvas) else drawCountdown(canvas)
+            return
+        }
+
+        val step = logic.currentStep
+        val pose = step.pose
+        val holding = logic.stage == YogaFlowStage.HOLD
+        val participants = logic.participants.sorted()
+        val primary = participants.firstOrNull() ?: 0
+        val fb = logic.lastFeedback.getOrNull(primary)
+        val places = GroupCoaching.placesOf(lastPoses)
+        val attention = if (holding) voice.attention else null
+        val groupCue = GroupCoaching.panelCue(
+            participants = participants,
+            poses = lastPoses,
+            attention = attention,
+            defaultCue = pose.cue,
+            slotCue = { slot -> logic.lastFeedback.getOrNull(slot)?.coachingCue },
+            slotAligned = { slot -> logic.lastFeedback.getOrNull(slot)?.aligned == true },
+            slotHasFault = { slot -> logic.lastFeedback.getOrNull(slot)?.form?.allOk == false },
+        )
+        val breathCycle = (logic.stageElapsedMs % breathMs) / breathMs.toFloat()
+        hud.drawHeader(
+            canvas,
+            session = kind.title,
+            step = tr(
+                "Pose ${logic.stepIndex + 1} of ${logic.totalSteps} · ${step.phase.title}",
+                "حرکت ${AppLocale.num(logic.stepIndex + 1)} از ${AppLocale.num(logic.totalSteps)} · ${step.phase.title}",
+            ),
+            clock = SessionHud.clock(logic.remainingSessionSeconds),
+            clockLabel = tr("Remaining", "باقی‌مانده"),
+            metrics = listOf(
+                HudMetric(
+                    tr("${((fb?.alignment ?: 0f) * 100).toInt()}%", "${AppLocale.num(((fb?.alignment ?: 0f) * 100).toInt())}٪"),
+                    tr("Form", "فرم"),
+                    if (holding && fb?.aligned == true) Studio.GOOD else Studio.TEXT,
+                ),
+                HudMetric(tr("${logic.alignedSeconds[primary]}s", "${AppLocale.num(logic.alignedSeconds[primary])} ث"), tr("Aligned", "هماهنگ")),
+            ),
+            segments = phaseWeights,
+            progress = logic.sessionProgress,
+        )
+        hud.drawPlayers(
+            canvas,
+            participants.map { slot ->
+                val state = if (holding && logic.lastFeedback.getOrNull(slot)?.aligned == true) {
+                    tr("Matched", "دقیق")
+                } else {
+                    tr("${logic.alignedSeconds[slot]}s", "${AppLocale.num(logic.alignedSeconds[slot])} ث")
+                }
+                PlayerLine(
+                    GroupCoaching.tagWithPlace(slot, places[slot]),
+                    state,
+                    Palette.player(slot),
+                    highlighted = attention?.slot == slot,
+                )
+            },
+        )
+
+        val muscles = ExerciseMusclesLibrary.forYoga(pose)
+        val pulsePhase = logic.elapsedMs / 250f
+        val card = CoachCard(
+            stage = if (holding) tr("Hold gently", "به‌آرامی نگه دار") else tr("Move into position", "به حالت حرکت برو"),
+            stageColor = when {
+                !holding -> Studio.CALM
+                fb?.aligned == true -> Studio.GOOD
+                else -> Studio.ACCENT
+            },
+            ringValue = "${logic.stageSecondsLeft}",
+            ringFraction = 1f - logic.stageProgress,
+            title = pose.title,
+            subtitle = pose.sanskrit,
+            hint = if (breathCycle < 0.5f) tr("Inhale", "دم") else tr("Exhale", "بازدم"),
+            cue = if (holding) groupCue.text else pose.cue,
+            cueColor = if (holding) groupCue.color else Studio.TEXT,
+            nextLabel = if (logic.nextStep != null) tr("Next", "بعدی") else tr("Final pose", "حرکت آخر"),
+            next = logic.nextStep?.pose?.demo(),
+            previewPhase = pulsePhase,
+            muscles = muscles,
+            musclePulse = 0.5f + 0.5f * sin(pulsePhase),
+        )
+        val morphT = (morphMs.toFloat() / MORPH_MS).coerceIn(0f, 1f)
+        coachStage.draw(canvas, card, voice, pose.moveKey, pulsePhase) { c, cx, cy, scale ->
+            previousGuide.drawBlend(
+                c, shapes, pose.shown, morphT, cx, cy, scale, Studio.FIGURE,
+                if (holding) fb?.status?.with(fb.form) else null, pulsePhase, muscles = muscles,
             )
-            else -> {
-                val guide = lastPoseShown.shown
-                val progress = (morphMs.toFloat() / MORPH_MS).coerceIn(0f, 1f)
-                val mistake = if (voice.showing == Showing.COMPARE && DemoFigure.showsComparison) CoachDemos.of(lastPoseShown.moveKey)?.mistake else null
-                studio.drawPractice(canvas, previousGuide, guide, progress, mistake, voice.showingMs)
+        }
+        fx.draw(canvas)
+    }
+
+    override fun drawForeground(canvas: Canvas) {
+        if (!hasStarted || logic.isComplete) return
+        val holding = logic.stage == YogaFlowStage.HOLD
+        val places = GroupCoaching.placesOf(lastPoses)
+        val attention = if (holding) voice.attention else null
+        for ((slot, pose) in lastPoses) {
+            val feedback = logic.lastFeedback.getOrNull(slot)
+            val report = feedback?.form
+            val wrong = report?.results?.filterNot { it.ok }.orEmpty()
+            val showForSlot = !skeletonOnlyOnMistake || wrong.isNotEmpty() || feedback?.aligned == false
+            if (holding && report != null && showForSlot) {
+                angles.draw(canvas, pose, AngleReadout(report, emptySet(), wrong), showJointAngles, onlyWrong = skeletonOnlyOnMistake)
+            }
+            if (holding) {
+                val liveCue = feedback?.takeIf { !it.aligned && report?.allOk == false }?.coachingCue
+                GroupCoaching.drawBodyCallout(canvas, pose, slot, places[slot], attention, liveCue, avoidPanel = hud.panel)
             }
         }
+    }
+
+    /** Steps per phase, in order, for the header's segmented progress bar. */
+    private val phaseWeights: List<Float> = YogaPhase.entries
+        .map { phase -> schedule.filter { it.phase == phase }.sumOf { it.totalMs }.toFloat() }
+        .filter { it > 0f }
+
+    private fun drawWaiting(canvas: Canvas) {
+        val phases = YogaPhase.entries.filter { phase -> schedule.any { it.phase == phase } }
+        hud.drawWaiting(
+            canvas,
+            eyebrow = tr("Guided class", "کلاس راهنما"),
+            title = kind.title,
+            facts = tr(
+                "$durationMinutes min · ${logic.totalSteps} poses · Flow smoothly from warm-up to stretch",
+                "${AppLocale.num(durationMinutes)} دقیقه · ${AppLocale.num(logic.totalSteps)} حرکت · جریان آرام از گرم‌کردن تا کشش",
+            ),
+            sections = phases.map { it.title to it.accentColor },
+            instruction = tr("Leave room to stretch and keep your whole body in view", "فضای کافی برای کشش داشته باشید و تمام بدنتان در کادر باشد"),
+        )
+    }
+
+    private fun drawCountdown(canvas: Canvas) {
+        val left = voice.countdownLeftMs
+        val num = ceil(left / 1000.0).toInt().coerceAtLeast(1)
+        val frac = ((left % 1000L).let { if (it == 0L) 1000L else it }) / 1000f
+        hud.drawCountdown(canvas, num, frac, tr("Get ready", "آماده شوید"), logic.currentStep.pose.title)
+    }
+
+    private fun drawCompletion(canvas: Canvas) {
+        val participants = logic.participants.sorted()
+        val bestAligned = logic.alignedSeconds.maxOrNull() ?: 0
+        val avgAlign = if (participants.isEmpty()) 0 else participants.sumOf { logic.averageAlignmentPercent(it) } / participants.size
+        hud.drawSummary(
+            canvas,
+            eyebrow = tr("Class complete", "کلاس کامل شد"),
+            title = kind.title,
+            stats = listOf(
+                HudMetric(tr("$durationMinutes min", "${AppLocale.num(durationMinutes)} دقیقه"), tr("Duration", "مدت")),
+                HudMetric(tr("${bestAligned}s", "${AppLocale.num(bestAligned)} ث"), tr("Time aligned", "زمان هماهنگ")),
+                HudMetric(tr("$avgAlign%", "${AppLocale.num(avgAlign)}٪"), tr("Average form", "میانگین فرم")),
+            ),
+            note = tr("Take a moment to rest and breathe slowly.", "لحظه‌ای استراحت کنید و آرام نفس بکشید."),
+            players = participants.map { slot ->
+                PlayerLine(
+                    AppLocale.playerLabel(slot),
+                    tr("${logic.alignedSeconds[slot]}s matched · ${logic.averageAlignmentPercent(slot)}%", "${AppLocale.num(logic.alignedSeconds[slot])} ث هماهنگ · ${AppLocale.num(logic.averageAlignmentPercent(slot))}٪"),
+                    Palette.player(slot),
+                )
+            },
+        )
     }
 
     private companion object {

@@ -93,6 +93,10 @@ internal class GameRoster(
     val missingSlots: List<Int> get() = enrolled.keys.filter { slot ->
         slot < maxGameSlots && slot !in lastEliminatedSlots && activePlayers.none { it.slot == slot }
     }
+    /** Missing seats that have stayed untracked for at least [minMissingMs], avoiding 1-frame flicker banners. */
+    fun missingSlotsSince(minMissingMs: Long): List<Int> = missingSlots.filter { slot ->
+        (slotMissingMs[slot] ?: 0L) >= minMissingMs
+    }
     val pausedSlots: List<Int> get() = if (pausedForMissingPlayers) playableEnrolledSlots() else emptyList()
 
     private fun playableEnrolledSlots(): List<Int> = enrolled.keys.filter { slot ->

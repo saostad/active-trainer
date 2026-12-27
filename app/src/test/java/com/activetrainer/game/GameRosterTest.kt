@@ -492,4 +492,22 @@ class GameRosterTest {
         }
         assertEquals(identities, frame(observation(0.35f, blue), observation(0.67f, red)).map { it.trackId })
     }
+
+    @Test
+    fun briefTrackingFlickerDoesNotTriggerMissingBannerBeforeGrace() {
+        val p1 = person(trackId = 0, x = 0.30f)
+        val p2 = person(trackId = 1, x = 0.70f, raiseRight = true)
+        val roster = GameRoster()
+        roster.startRound(maxGameSlots = 2, starter = p1, timestampMs = 100L)
+        roster.update(700L, 800L, listOf(p1, p2), transform, 0.5f, emptySet())
+
+        // 200ms blip: slot is momentarily missing, but banner grace (2000ms) keeps the UI quiet.
+        roster.update(200L, 1_000L, listOf(p2), transform, 0.5f, emptySet())
+        assertEquals(listOf(0), roster.missingSlots)
+        assertTrue(roster.missingSlotsSince(2_000L).isEmpty())
+
+        // After staying missing for 2000ms total, the missing banner is allowed to appear.
+        roster.update(1_800L, 2_800L, listOf(p2), transform, 0.5f, emptySet())
+        assertEquals(listOf(0), roster.missingSlotsSince(2_000L))
+    }
 }

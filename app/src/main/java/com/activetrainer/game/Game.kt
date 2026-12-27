@@ -39,6 +39,15 @@ data class GameSummary(
     val statusBadge: String? = null,
 )
 
+/** Body parts on screen that can be highlighted in yellow when a person's form needs adjustment. */
+enum class BodyPart { SCREEN_LEFT_ARM, SCREEN_RIGHT_ARM, SCREEN_LEFT_LEG, SCREEN_RIGHT_LEG, TRUNK, SHOULDERS }
+
+/** Per-player mistake state for in-round skeleton rendering. */
+data class PlayerFormHighlight(
+    val hasMistake: Boolean,
+    val wrongParts: Set<BodyPart> = emptySet(),
+)
+
 internal interface EliminationAwareGame {
     fun setEliminatedPlayers(slots: Set<Int>)
 }
@@ -60,6 +69,12 @@ interface Game {
     val cameraShift: Float get() = 0f
     /** The panel this session has drawn over the picture, if any; what is drawn on a person's body stays out of it. */
     val panel: RectF? get() = null
+    /** The player slot the coach is actively addressing right now, for highlighting their tag on screen. */
+    val addressedSlot: Int? get() = null
+    /** True while the session is actively checking form (work/hold/practice stages, not waiting/countdown). */
+    val checkingForm: Boolean get() = false
+    /** Per-player mistake & wrong-limb highlight during active form checks, or null if not checked. */
+    fun formHighlight(slot: Int): PlayerFormHighlight? = null
     /** The mood of music the session wants now, or null for silence. */
     val currentMusicMood: MusicMood? get() = if (musicActive) kind.musicMood else null
     fun update(dtMs: Long, players: List<TrackedPlayer>, transform: FrameTransform?, settings: AppSettings)

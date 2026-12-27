@@ -111,42 +111,76 @@ class PlayerTracker {
         val localLockedSlots = HashSet<Int>()
         val margin = (1f - tolerance) / 2f
         val observedReturns = HashSet<Int>()
-        for (best in locked.sortedBy { it.score }) {
-            if (sizes[best.pose] < minTorsoHeight * DEPTH_HYSTERESIS_FACTOR) continue
-            if (locked.any { other -> other != best &&
-                    (other.slot == best.slot || other.pose == best.pose) && other.score <= best.score + margin
-                }
-            ) continue
-            // An already tracked independent bystander with an equally plausible claim makes the pose unsafe to use.
-            if (slots.any { (slot, other) ->
-                    slot !in reserved && other.independentBystander && other.appearance != null &&
-                        timestampMs - other.lastSeenMs <= maxOf(signalGraceMs, localRecoveryMs) &&
-                        identityMatch(other, centres[best.pose], sizes[best.pose], colors[best.pose],
-                            aspectRatio, timestampMs, signalGraceMs, localRecoveryMs, tolerance)?.let {
-                            it.kind != MatchKind.DISTANT &&
-                                (best.match.kind == MatchKind.MOTION || it.score <= best.score + margin)
-                        } == true
-                }
-            ) continue
-            if (best.match.kind == MatchKind.DISTANT) {
-                val trackId = reserved.getValue(best.slot).trackId
-                val centre = centres[best.pose]
-                val previous = returnObservations[trackId]?.takeIf {
-                    timestampMs - it.lastSeenMs in 1L..signalGraceMs &&
-                        centreDistance(it.centre, centre, aspectRatio) <= sizes[best.pose] * tolerance
-                }
-                val firstSeen = previous?.firstSeenMs ?: timestampMs
-                if (timestampMs - firstSeen < signalGraceMs) {
-                    observedReturns += trackId
-                    returnObservations[trackId] = ReturnObservation(centre, firstSeen, timestampMs)
-                    continue
-                }
-            } else {
-                localLockedSlots += best.slot
+        val continuousLocked = locked.filter { it.match.kind != MatchKind.DISTANT }
+        val distantLocked = locked.filter { it.match.kind == MatchKind.DISTANT }
+
+        fun isResolvedByDistinctPairing(best: LockedMatch, other: LockedMatch, pool: List<LockedMatch>): Boolean {
+            if (other.pose == best.pose) {
+                val otherSlot = other.slot
+                val partner = pool.filter {
+                    it.slot == otherSlot && it.pose != best.pose && it.pose !in poseToSlot
+                }.minByOrNull { it.score } ?: return false
+                if (partner.score >= other.score) return false
+                val cross = pool.firstOrNull { it.slot == best.slot && it.pose == partner.pose }?.score
+                return cross == null || best.score + partner.score + margin < other.score + cross
             }
-            poseToSlot[best.pose] = best.slot
-            usedSlots += best.slot
+            val otherPose = other.pose
+            val partner = pool.filter {
+                it.pose == otherPose && it.slot != best.slot && it.slot !in usedSlots
+            }.minByOrNull { it.score } ?: return false
+            if (partner.score >= other.score) return false
+            val cross = pool.firstOrNull { it.slot == partner.slot && it.pose == best.pose }?.score
+            return cross == null || best.score + partner.score + margin < other.score + cross
         }
+
+        fun assignLockedPool(pool: List<LockedMatch>) {
+            for (best in pool.sortedBy { it.score }) {
+                if (best.pose in poseToSlot || best.slot in usedSlots) continue
+                if (sizes[best.pose] < minTorsoHeight * RESERVED_DEPTH_HYSTERESIS_FACTOR) continue
+                if (pool.any { other ->
+                        other != best &&
+                            other.pose !in poseToSlot &&
+                            other.slot !in usedSlots &&
+                            (other.slot == best.slot || other.pose == best.pose) &&
+                            other.score <= best.score + margin &&
+                            !isResolvedByDistinctPairing(best, other, pool)
+                    }
+                ) continue
+                // An already tracked independent bystander with an equally plausible claim makes the pose unsafe to use.
+                if (slots.any { (slot, other) ->
+                        slot !in reserved && other.independentBystander && other.appearance != null &&
+                            timestampMs - other.lastSeenMs <= maxOf(signalGraceMs, localRecoveryMs) &&
+                            identityMatch(other, centres[best.pose], sizes[best.pose], colors[best.pose],
+                                aspectRatio, timestampMs, signalGraceMs, localRecoveryMs, tolerance)?.let {
+                                it.kind != MatchKind.DISTANT &&
+                                    (best.match.kind == MatchKind.MOTION || it.score <= best.score + margin)
+                            } == true
+                    }
+                ) continue
+                if (best.match.kind == MatchKind.DISTANT) {
+                    val trackId = reserved.getValue(best.slot).trackId
+                    val centre = centres[best.pose]
+                    val previous = returnObservations[trackId]?.takeIf {
+                        timestampMs - it.lastSeenMs in 1L..signalGraceMs &&
+                            centreDistance(it.centre, centre, aspectRatio) <= sizes[best.pose] * tolerance
+                    }
+                    val firstSeen = previous?.firstSeenMs ?: timestampMs
+                    if (timestampMs - firstSeen < signalGraceMs) {
+                        observedReturns += trackId
+                        returnObservations[trackId] = ReturnObservation(centre, firstSeen, timestampMs)
+                        continue
+                    }
+                } else {
+                    localLockedSlots += best.slot
+                }
+                poseToSlot[best.pose] = best.slot
+                usedSlots += best.slot
+            }
+        }
+
+        // Resolve active local/motion locks first so a missing player's distant candidate can never cancel a live lock.
+        assignLockedPool(continuousLocked)
+        assignLockedPool(distantLocked)
         returnObservations.keys.retainAll(observedReturns)
 
         // Stage B: Bounded, scale-aware matching to existing active or recently seen slots.
@@ -208,7 +242,7 @@ class PlayerTracker {
             val onRecentlyMissingReserved = reserved.any { (rSlot, rState) ->
                 rSlot !in usedSlots &&
                     timestampMs > 0L && rState.lastSeenMs > 0L &&
-                    (timestampMs - rState.lastSeenMs) in 0L..signalGraceMs &&
+                    (timestampMs - rState.lastSeenMs) in 0L..maxOf(signalGraceMs, localRecoveryMs) &&
                     centreDistance(centres[pose], rState.x to rState.y, aspectRatio) <=
                         maxOf(sizes[pose], rState.size) * tolerance * 1.5f &&
                     (rState.appearance == null || colors[pose] == null ||
@@ -839,7 +873,7 @@ class PlayerTracker {
         private const val VISIBILITY_THRESHOLD = 0.15f
         private const val MIN_COMPARABLE_SIZE = 0.01f
         private const val ACTIVE_MATCH_DIST = 0.26f
-        private const val ACTIVE_MAX_SCALE_CHANGE = 0.45f
+        private const val ACTIVE_MAX_SCALE_CHANGE = 0.55f
         private const val MISSING_COLOR_PENALTY = 0.35f
         private const val APPEARANCE_EMA_WEIGHT = 0.05f
         private const val SOLO_MATCH_DIST = 0.65f
@@ -847,6 +881,7 @@ class PlayerTracker {
         private const val ACTIVE_DROP_THRESHOLD_MS = 400L
         private const val DEPTH_HYSTERESIS_DIST = 0.25f
         private const val DEPTH_HYSTERESIS_FACTOR = 0.85f
+        private const val RESERVED_DEPTH_HYSTERESIS_FACTOR = 0.55f
         private const val MAX_SIZE_SWAP_RATIO = 1.75f
         private const val CLOSE_OVERLAP_DIST = 0.10f
         private const val SIZE_PENALTY_WEIGHT = 0.8f

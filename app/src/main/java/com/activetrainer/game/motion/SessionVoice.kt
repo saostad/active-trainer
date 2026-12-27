@@ -206,6 +206,15 @@ internal enum class Showing {
     COMPARE,
 }
 
+/** Who the coach is speaking to right now (or just addressed), for on-body and panel callouts. */
+internal data class CoachAttention(
+    /** The addressed player slot, or null when addressing everyone together. */
+    val slot: Int?,
+    val place: GroupPlace?,
+    val text: String,
+    val fixed: Boolean = false,
+)
+
 /** One moment of a session. */
 internal class VoiceFrame(
     val step: Int,
@@ -270,6 +279,11 @@ internal class SessionVoice(
     private var scripted = false
 
     private var waitedForFixMs = 0L
+    private var attentionClip: CoachAttention? = null
+    private var attentionLeftMs = 0L
+
+    /** The active or recent spoken correction/praise and who it is directed at. */
+    val attention: CoachAttention? get() = attentionClip?.takeIf { attentionLeftMs > 0L }
 
     /** A mistake was mentioned and not yet put right, so the move's clock should wait. */
     val holdsClock: Boolean get() = working && !counting && corrections.waiting && waitedForFixMs < config.fixWaitMs
@@ -395,12 +409,16 @@ internal class SessionVoice(
         announced = null
         if (!f.working) {
             gapMs = LEAD_MS
+            attentionClip = null
+            attentionLeftMs = 0L
             extra?.let(queue::add)
             script?.pause?.let(queue::addAll)
             return
         }
         corrections.startStep(script?.step?.seated == true)
         waitedForFixMs = 0L
+        attentionClip = null
+        attentionLeftMs = 0L
         praised = false
         halfwaySaid = false
         goodMs = 0L
@@ -424,6 +442,10 @@ internal class SessionVoice(
     private fun advance(dtMs: Long) {
         gapMs = (gapMs - dtMs).coerceAtLeast(0L)
         sinceUnseenMs += dtMs
+        if (attentionLeftMs > 0L) {
+            attentionLeftMs = (attentionLeftMs - dtMs).coerceAtLeast(0L)
+            if (attentionLeftMs == 0L) attentionClip = null
+        }
         val line = current ?: return
         currentMs += dtMs
         if (currentMs < currentLength) return
@@ -472,9 +494,17 @@ internal class SessionVoice(
         }
         if (f.stageMs < SETTLE_MS) return
         corrections.next(script.line(MoveLine.WRONG), script.line(MoveLine.DO))?.let {
-            val lead = it.who?.durationMs(language()) ?: 0L
-            val line = listOf(PlannedLine(it.clip, it.about), PlannedLine(it.brief)).firstOrNull { l -> l.clip.durationMs(language()) + lead <= room } ?: return@let
+            val lang = language()
+            val lead = it.who?.let { w -> w.durationMs(lang) + GAP_MS } ?: 0L
+            val line = listOf(PlannedLine(it.clip, it.about), PlannedLine(it.brief)).firstOrNull { l -> l.clip.durationMs(lang) + lead <= room } ?: return@let
             corrections.spoken(it)
+            attentionClip = CoachAttention(
+                slot = it.slot,
+                place = it.place,
+                text = line.clip.text(lang),
+                fixed = it.kind == null,
+            )
+            attentionLeftMs = lead + line.clip.durationMs(lang) + ATTENTION_LINGER_MS
             if (it.who == null) return say(line)
             queue.addFirst(line)
             return say(PlannedLine(it.who))
@@ -545,6 +575,9 @@ internal class SessionVoice(
 
         /** Moves shorter than this are over before a halfway point is worth calling. */
         private const val HALFWAY_FROM_MS = 25_000L
+
+        /** How long an on-body/panel callout stays readable after the coach finishes saying it. */
+        private const val ATTENTION_LINGER_MS = 2_500L
     }
 }
 

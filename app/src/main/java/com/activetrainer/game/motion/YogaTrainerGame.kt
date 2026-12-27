@@ -18,6 +18,7 @@ import com.activetrainer.game.GameSpace
 import com.activetrainer.game.GameSummary
 import com.activetrainer.game.Palette
 import com.activetrainer.game.ParticleStyle
+import com.activetrainer.game.PlayerFormHighlight
 import com.activetrainer.game.Studio
 import com.activetrainer.i18n.AppLocale
 import com.activetrainer.i18n.tr
@@ -245,6 +246,7 @@ internal class YogaTrainerGame(
     private val angles = AngleOverlay()
     private var lastPoses: Map<Int, MotionPose> = emptyMap()
     private var showJointAngles = settings.showJointAngles
+    private var skeletonOnlyOnMistake = settings.skeletonOnlyOnMistake
 
     internal val currentYogaPose: YogaPose get() = logic.currentPose
 
@@ -261,6 +263,18 @@ internal class YogaTrainerGame(
     override val musicActive: Boolean get() = hasStarted && !roundFinished
     override val handsMeet: Boolean get() = currentYogaPose.guide.handsMeet
     override val panel: RectF? get() = hud.panel.takeIf { hasStarted && !roundFinished }
+    override val addressedSlot: Int? get() = voice.attention?.slot
+    override val checkingForm: Boolean get() = hasStarted && !logic.isComplete && logic.stage == YogaTrainerStage.PRACTICE
+    override fun formHighlight(slot: Int): PlayerFormHighlight? {
+        if (!checkingForm) return null
+        val fb = logic.lastFeedback.getOrNull(slot) ?: return null
+        return GroupCoaching.highlightFrom(
+            slot = slot,
+            wrongAngles = fb.form.results.filterNot { it.ok },
+            status = fb.status,
+            attention = voice.attention,
+        )
+    }
     override val currentMusicMood: MusicMood? get() = if (musicActive) MusicMood.CALM else null
 
     override fun animateResults(dtMs: Long) {
@@ -286,6 +300,7 @@ internal class YogaTrainerGame(
 
         lastPoses = poses
         showJointAngles = settings.showJointAngles
+        skeletonOnlyOnMistake = settings.skeletonOnlyOnMistake
 
         voice.configure(settings)
         if (!voice.countIn(dtMs, poses.isNotEmpty())) return
@@ -369,8 +384,19 @@ internal class YogaTrainerGame(
         }
 
         val pose = logic.currentPose
-        val fb = logic.lastFeedback.firstOrNull()
         val primary = participants.firstOrNull() ?: 0
+        val fb = logic.lastFeedback.getOrNull(primary)
+        val places = GroupCoaching.placesOf(lastPoses)
+        val attention = voice.attention
+        val groupCue = GroupCoaching.panelCue(
+            participants = participants,
+            poses = lastPoses,
+            attention = attention,
+            defaultCue = pose.cue,
+            slotCue = { slot -> logic.lastFeedback.getOrNull(slot)?.coachingCue },
+            slotAligned = { slot -> logic.lastFeedback.getOrNull(slot)?.aligned == true },
+            slotHasFault = { slot -> logic.lastFeedback.getOrNull(slot)?.form?.allOk == false },
+        )
         val breathCycle = (logic.stageElapsedMs % breathMs) / breathMs.toFloat()
         hud.drawHeader(
             canvas,
@@ -395,7 +421,12 @@ internal class YogaTrainerGame(
         hud.drawPlayers(
             canvas,
             participants.map { slot ->
-                PlayerLine(AppLocale.playerTag(slot), tr("${logic.masteredCounts[slot]} mastered", "${AppLocale.num(logic.masteredCounts[slot])} حرکت"), Palette.player(slot))
+                PlayerLine(
+                    GroupCoaching.tagWithPlace(slot, places[slot]),
+                    tr("${logic.masteredCounts[slot]} mastered", "${AppLocale.num(logic.masteredCounts[slot])} حرکت"),
+                    Palette.player(slot),
+                    highlighted = attention?.slot == slot,
+                )
             },
         )
 
@@ -430,9 +461,13 @@ internal class YogaTrainerGame(
             cue = when (stage) {
                 YogaTrainerStage.TRANSITION -> pose.cue
                 YogaTrainerStage.MASTERED -> tr("Good form. Take a calm breath before the next pose.", "فرم خوبی بود. پیش از حرکت بعدی یک نفس آرام بکشید.")
-                else -> fb?.coachingCue ?: pose.cue
+                else -> groupCue.text
             },
-            cueColor = if (stage == YogaTrainerStage.MASTERED || stage == YogaTrainerStage.PRACTICE && fb?.aligned == true) Studio.GOOD else Studio.TEXT,
+            cueColor = when (stage) {
+                YogaTrainerStage.MASTERED -> Studio.GOOD
+                YogaTrainerStage.PRACTICE -> groupCue.color
+                else -> Studio.TEXT
+            },
             nextLabel = if (logic.nextPose != null) tr("Next", "بعدی") else tr("Final pose", "حرکت آخر"),
             next = logic.nextPose?.demo(),
             previewPhase = pulsePhase,
@@ -448,9 +483,20 @@ internal class YogaTrainerGame(
 
     override fun drawForeground(canvas: Canvas) {
         if (!hasStarted || logic.isComplete || logic.stage == YogaTrainerStage.MASTERED) return
+        val places = GroupCoaching.placesOf(lastPoses)
+        val attention = if (logic.stage == YogaTrainerStage.PRACTICE) voice.attention else null
         for ((slot, pose) in lastPoses) {
-            val report = logic.lastFeedback.getOrNull(slot)?.form ?: continue
-            angles.draw(canvas, pose, AngleReadout(report, emptySet(), report.results.filterNot { it.ok }), showJointAngles)
+            val feedback = logic.lastFeedback.getOrNull(slot)
+            val report = feedback?.form
+            val wrong = report?.results?.filterNot { it.ok }.orEmpty()
+            val showForSlot = !skeletonOnlyOnMistake || wrong.isNotEmpty() || feedback?.aligned == false
+            if (report != null && showForSlot) {
+                angles.draw(canvas, pose, AngleReadout(report, emptySet(), wrong), showJointAngles, onlyWrong = skeletonOnlyOnMistake)
+            }
+            if (logic.stage == YogaTrainerStage.PRACTICE) {
+                val liveCue = feedback?.takeIf { !it.aligned && report?.allOk == false }?.coachingCue
+                GroupCoaching.drawBodyCallout(canvas, pose, slot, places[slot], attention, liveCue, avoidPanel = hud.panel)
+            }
         }
     }
 

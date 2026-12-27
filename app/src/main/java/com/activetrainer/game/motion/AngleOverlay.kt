@@ -30,13 +30,13 @@ internal class AngleOverlay {
     private val limb = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
-        color = Studio.ALERT
+        color = 0xFFFACC15.toInt()
     }
     private val oval = RectF()
 
-    fun draw(canvas: Canvas, pose: MotionPose, readout: AngleReadout, showAngles: Boolean) {
+    fun draw(canvas: Canvas, pose: MotionPose, readout: AngleReadout, showAngles: Boolean, onlyWrong: Boolean = false) {
         for (result in readout.wrong) drawMistake(canvas, pose, result.target.angle)
-        if (showAngles) drawAngles(canvas, pose, readout.report, readout.neutral)
+        if (showAngles) drawAngles(canvas, pose, readout.report, readout.neutral, onlyWrong)
     }
 
     /** The two body segments that meet in the wrong joint, or the trunk, wide enough to see from across the room. */
@@ -56,13 +56,16 @@ internal class AngleOverlay {
         }
     }
 
-    private fun drawAngles(canvas: Canvas, pose: MotionPose, report: FormReport, neutral: Set<AngleTarget>) {
+    private fun drawAngles(canvas: Canvas, pose: MotionPose, report: FormReport, neutral: Set<AngleTarget>, onlyWrong: Boolean) {
         fun colorOf(result: FormCheckResult) = when {
             result.target in neutral -> Studio.TEXT
             result.ok -> Studio.GOOD
             else -> Studio.WARN
         }
-        val (hand, body) = report.results.filterNot { it.target.quiet && (it.ok || it.target in neutral) }.partition { it.target.angle.handAngle }
+        val shown = report.results.filterNot {
+            (onlyWrong && it.ok) || (it.target.quiet && (it.ok || it.target in neutral))
+        }
+        val (hand, body) = shown.partition { it.target.angle.handAngle }
         for ((screenLeft, results) in hand.groupBy { it.target.angle.screenLeft == true }) {
             drawHand(canvas, pose, if (screenLeft) pose.left else pose.right, results, ::colorOf)
         }

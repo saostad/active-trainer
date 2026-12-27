@@ -18,6 +18,7 @@ import com.activetrainer.game.GameSpace
 import com.activetrainer.game.GameSummary
 import com.activetrainer.game.Palette
 import com.activetrainer.game.ParticleStyle
+import com.activetrainer.game.PlayerFormHighlight
 import com.activetrainer.game.Studio
 import com.activetrainer.game.figure.DemoFigure
 import com.activetrainer.i18n.AppLocale
@@ -300,6 +301,7 @@ internal class DeskReliefGame(
     private val angles = AngleOverlay()
     private var lastPoses: Map<Int, MotionPose> = emptyMap()
     private var showJointAngles = settings.showJointAngles
+    private var skeletonOnlyOnMistake = settings.skeletonOnlyOnMistake
     private val fingersTracked = settings.fingerTracking
     private val figurePulseMs = settings.figurePulseMs.toFloat()
     private var ambientClockMs = 0L
@@ -356,6 +358,20 @@ internal class DeskReliefGame(
     override val musicActive: Boolean get() = hasStarted && !roundFinished
     override val handsMeet: Boolean get() = logic.currentStep.exercise.let { it.guideA.handsMeet || it.guideB.handsMeet }
     override val panel: RectF? get() = hud.panel.takeIf { hasStarted && !roundFinished }
+    override val addressedSlot: Int? get() = voice.attention?.slot
+    override val checkingForm: Boolean get() = !hand && hasStarted && !logic.isComplete && logic.stage == DeskReliefStage.WORK
+    override fun formHighlight(slot: Int): PlayerFormHighlight? {
+        if (!checkingForm) return null
+        val update = logic.lastUpdates.getOrNull(slot)
+        val readout = logic.formCoach.readout(slot)
+        return GroupCoaching.highlightFrom(
+            slot = slot,
+            wrongAngles = readout?.wrong.orEmpty(),
+            status = update?.stretchStatus,
+            fault = update?.fault,
+            attention = voice.attention,
+        )
+    }
     override val wantsHands: Boolean
         get() = hasStarted && !roundFinished && (logic.formCoach.usesHands || logic.currentStep.exercise.trackingKind.readsFingers)
     override val cameraShift: Float
@@ -394,6 +410,7 @@ internal class DeskReliefGame(
 
         lastPoses = poses
         showJointAngles = settings.showJointAngles
+        skeletonOnlyOnMistake = settings.skeletonOnlyOnMistake
 
         val running = hasStarted
         if (!voice.countIn(dtMs, poses.isNotEmpty(), waitLine)) return
@@ -601,6 +618,8 @@ internal class DeskReliefGame(
             segments = if (hand) schedule.map { it.totalMs.toFloat() } else phaseWeights,
             progress = logic.sessionProgress,
         )
+        val places = GroupCoaching.placesOf(lastPoses)
+        val attention = if (isRest) null else voice.attention
         hud.drawPlayers(
             canvas,
             participants.map { slot ->
@@ -609,12 +628,21 @@ internal class DeskReliefGame(
                 } else {
                     tr("${logic.stepReps[slot]} reps", "${AppLocale.num(logic.stepReps[slot])} تکرار")
                 }
-                PlayerLine(AppLocale.playerTag(slot), value, Palette.player(slot))
+                PlayerLine(GroupCoaching.tagWithPlace(slot, places[slot]), value, Palette.player(slot), highlighted = attention?.slot == slot)
             },
         )
 
-        val update = logic.lastUpdates.firstOrNull { it != null }
+        val update = logic.lastUpdates.getOrNull(primary) ?: logic.lastUpdates.firstOrNull { it != null }
         val aligned = !isRest && logic.lastUpdates.any { it?.stretchAligned == true }
+        val groupCue = GroupCoaching.panelCue(
+            participants = participants,
+            poses = lastPoses,
+            attention = attention,
+            defaultCue = ex.cue,
+            slotCue = { slot -> logic.lastUpdates.getOrNull(slot)?.cue },
+            slotAligned = { slot -> logic.lastUpdates.getOrNull(slot)?.stretchAligned == true },
+            slotHasFault = { slot -> logic.formCoach.readout(slot)?.wrong?.isNotEmpty() == true },
+        )
         val coached = plan
         val coachedFrame = coached?.frameAt(planMs)
         val caption = coached?.takeIf { voice.captions && (hand || !isRest) }?.captionAt(planMs)?.spoken(AppLocale.current)?.text
@@ -669,8 +697,8 @@ internal class DeskReliefGame(
             } else {
                 ex.motionHint
             },
-            cue = caption ?: if (isRest) ex.cue else update?.cue ?: ex.cue,
-            cueColor = if (aligned && caption == null) Studio.GOOD else Studio.TEXT,
+            cue = caption ?: if (isRest) ex.cue else groupCue.text,
+            cueColor = if (caption != null || isRest) Studio.TEXT else groupCue.color,
             nextLabel = if (logic.nextStep != null) tr("Next", "بعدی") else tr("Final exercise", "حرکت آخر"),
             next = logic.nextStep?.exercise?.demoAt(logic.stageElapsedMs, handHoldMs),
             previewPhase = pulsePhase,
@@ -717,9 +745,14 @@ internal class DeskReliefGame(
 
     override fun drawForeground(canvas: Canvas) {
         if (hand || !hasStarted || logic.isComplete || logic.stage != DeskReliefStage.WORK) return
+        val places = GroupCoaching.placesOf(lastPoses)
+        val attention = voice.attention
         for ((slot, pose) in lastPoses) {
-            val readout = logic.formCoach.readout(slot) ?: continue
-            angles.draw(canvas, pose, readout, showJointAngles)
+            val readout = logic.formCoach.readout(slot)
+            val showForSlot = !skeletonOnlyOnMistake || readout?.wrong?.isNotEmpty() == true
+            if (readout != null && showForSlot) angles.draw(canvas, pose, readout, showJointAngles, onlyWrong = skeletonOnlyOnMistake)
+            val liveCue = logic.lastUpdates.getOrNull(slot)?.cue?.takeIf { readout?.wrong?.isNotEmpty() == true }
+            GroupCoaching.drawBodyCallout(canvas, pose, slot, places[slot], attention, liveCue, avoidPanel = hud.panel)
         }
     }
 

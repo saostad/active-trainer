@@ -173,4 +173,29 @@ class SessionVoiceTest {
         assertEquals(pages, (0..100).map { CaptionPages.at(long, it / 100f) }.distinct())
         assertEquals("Short lines stay whole", listOf("One. Two."), CaptionPages.split("One. Two."))
     }
+
+    @Test
+    fun `group correction addresses the right person, exposes attention, and plays who then fix`() {
+        val voice = SessionVoice(listOf(SpokenStep("desk:QUAD_SET", 0L, 30_000L)), CoachStyle.DESK, config.copy(fullExplanations = 0), memory, out, 0) { AppLanguage.ENGLISH }
+        voice.begin()
+        val wrong = FormReport(listOf(FormChecker.judge(AngleTarget(BodyAngle.LEFT_KNEE, 180f, AngleRule.AT_LEAST), 120f, 15f)))
+        val right = FormReport(listOf(FormChecker.judge(AngleTarget(BodyAngle.LEFT_KNEE, 180f, AngleRule.AT_LEAST), 178f, 15f)))
+        val people = listOf(
+            PersonForm(0, right, held = true, good = true, x = 400f),
+            PersonForm(1, wrong, held = true, good = false, x = 1_400f),
+        )
+        var ms = 0L
+        repeat(160) {
+            voice.frame(STEP_MS, VoiceFrame(0, true, ms, 30_000L - ms, people = people))
+            ms += STEP_MS
+            out.nowMs = ms
+        }
+        val clips = out.said.map { it.clip.clipId }
+        val whoIdx = clips.indexOf("who_right")
+        assertTrue("Expected who_right in $clips", whoIdx >= 0)
+        assertEquals("fix_knee_straighten_left", clips.getOrNull(whoIdx + 1))
+        val att = voice.attention
+        assertEquals(1, att?.slot)
+        assertEquals(GroupPlace.RIGHT, att?.place)
+    }
 }

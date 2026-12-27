@@ -72,7 +72,7 @@ internal data class HandCard(
 )
 
 /** A participant's live line when more than one person is training. */
-internal data class PlayerLine(val label: String, val value: String, val color: Int)
+internal data class PlayerLine(val label: String, val value: String, val color: Int, val highlighted: Boolean = false)
 
 /**
  * The shared training-session layout for the camera-based sessions: a header with the step, clock and key
@@ -201,7 +201,16 @@ internal class SessionHud {
         if (players.size < 2) return
         var y = 218f
         for (p in players) {
-            Studio.chip(canvas, "${p.label}  ${p.value}", mx(GameSpace.WIDTH - EDGE), y, Studio.TEXT, 0xB3121418.toInt(), 24f, 48f, p.color, alignEnd = !rtl)
+            val text = "${p.label}  ${p.value}"
+            val x = mx(GameSpace.WIDTH - EDGE)
+            val alignEnd = !rtl
+            val bg = if (p.highlighted) 0xEC1B2230.toInt() else 0xB3121418.toInt()
+            val edge = Studio.chip(canvas, text, x, y, Studio.TEXT, bg, 24f, 48f, p.color, alignEnd = alignEnd)
+            if (p.highlighted) {
+                val left = minOf(edge, x)
+                val right = maxOf(edge, x)
+                Studio.outline(canvas, left, y, right, y + 48f, 24f, Studio.WARN, 3f)
+            }
             y += 60f
         }
     }

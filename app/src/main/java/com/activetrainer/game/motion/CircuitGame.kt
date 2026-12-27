@@ -16,6 +16,7 @@ import com.activetrainer.game.GameSpace
 import com.activetrainer.game.GameSummary
 import com.activetrainer.game.Palette
 import com.activetrainer.game.ParticleStyle
+import com.activetrainer.game.PlayerFormHighlight
 import com.activetrainer.game.Studio
 import com.activetrainer.i18n.AppLocale
 import com.activetrainer.i18n.tr
@@ -236,6 +237,7 @@ internal class CircuitGame(
     private val angles = AngleOverlay()
     private var lastPoses: Map<Int, MotionPose> = emptyMap()
     private var showJointAngles = settings.showJointAngles
+    private var skeletonOnlyOnMistake = settings.skeletonOnlyOnMistake
     private val figurePulseMs = settings.figurePulseMs.toFloat()
     private var ambientClockMs = 0L
 
@@ -293,6 +295,20 @@ internal class CircuitGame(
     override val musicActive: Boolean get() = hasStarted && !roundFinished
     override val handsMeet: Boolean get() = logic.currentStep.move.keys.any { it.guide.handsMeet }
     override val panel: RectF? get() = hud.panel.takeIf { hasStarted && !roundFinished }
+    override val addressedSlot: Int? get() = voice.attention?.slot
+    override val checkingForm: Boolean get() = hasStarted && !logic.isComplete && logic.stage == CircuitStage.WORK && galleryPage == null
+    override fun formHighlight(slot: Int): PlayerFormHighlight? {
+        if (!checkingForm) return null
+        val update = logic.lastUpdates.getOrNull(slot)
+        val readout = logic.formCoach.readout(slot)
+        return GroupCoaching.highlightFrom(
+            slot = slot,
+            wrongAngles = readout?.wrong.orEmpty(),
+            status = update?.stretchStatus,
+            fault = update?.fault,
+            attention = voice.attention,
+        )
+    }
     override val currentMusicMood: MusicMood? get() = if (musicActive) logic.currentStep.section.mood else null
 
     override fun animateResults(dtMs: Long) {
@@ -313,6 +329,7 @@ internal class CircuitGame(
         }
         lastPoses = poses
         showJointAngles = settings.showJointAngles
+        skeletonOnlyOnMistake = settings.skeletonOnlyOnMistake
 
         voice.configure(settings)
         if (!voice.countIn(dtMs, poses.isNotEmpty())) return
@@ -429,6 +446,8 @@ internal class CircuitGame(
             segments = sectionWeights,
             progress = logic.sessionProgress,
         )
+        val places = GroupCoaching.placesOf(lastPoses)
+        val attention = if (isRest) null else voice.attention
         hud.drawPlayers(
             canvas,
             participants.map { slot ->
@@ -437,12 +456,21 @@ internal class CircuitGame(
                 } else {
                     tr("${logic.stepReps[slot]} reps", "${AppLocale.num(logic.stepReps[slot])} تکرار")
                 }
-                PlayerLine(AppLocale.playerTag(slot), value, Palette.player(slot))
+                PlayerLine(GroupCoaching.tagWithPlace(slot, places[slot]), value, Palette.player(slot), highlighted = attention?.slot == slot)
             },
         )
 
-        val update = logic.lastUpdates.firstOrNull { it != null }
+        val update = logic.lastUpdates.getOrNull(primary) ?: logic.lastUpdates.firstOrNull { it != null }
         val aligned = !isRest && logic.lastUpdates.any { it?.stretchAligned == true }
+        val groupCue = GroupCoaching.panelCue(
+            participants = participants,
+            poses = lastPoses,
+            attention = attention,
+            defaultCue = move.cue,
+            slotCue = { slot -> logic.lastUpdates.getOrNull(slot)?.cue },
+            slotAligned = { slot -> logic.lastUpdates.getOrNull(slot)?.stretchAligned == true },
+            slotHasFault = { slot -> logic.formCoach.readout(slot)?.wrong?.isNotEmpty() == true },
+        )
         val breath = computeBreathState(logic.stageElapsedMs, breathMs)
         val shown = frame.shownKey
         val waterBreak = isRest && step.rest == CircuitRest.WATER_BREAK
@@ -479,8 +507,8 @@ internal class CircuitGame(
                     else -> tr("Get into position", "در وضعیت حرکت بعدی قرار بگیر")
                 }
             },
-            cue = if (isRest) move.cue else update?.cue ?: move.cue,
-            cueColor = if (aligned) Studio.GOOD else Studio.TEXT,
+            cue = if (isRest) move.cue else groupCue.text,
+            cueColor = if (isRest) Studio.TEXT else groupCue.color,
             nextLabel = if (logic.nextStep != null) tr("Next", "بعدی") else tr("Final exercise", "حرکت آخر"),
             next = logic.nextStep?.move?.demoAt(logic.stageElapsedMs),
             previewPhase = pulsePhase,
@@ -514,9 +542,14 @@ internal class CircuitGame(
 
     override fun drawForeground(canvas: Canvas) {
         if (!hasStarted || logic.isComplete || logic.stage != CircuitStage.WORK || galleryPage != null) return
+        val places = GroupCoaching.placesOf(lastPoses)
+        val attention = voice.attention
         for ((slot, pose) in lastPoses) {
-            val readout = logic.formCoach.readout(slot) ?: continue
-            angles.draw(canvas, pose, readout, showJointAngles)
+            val readout = logic.formCoach.readout(slot)
+            val showForSlot = !skeletonOnlyOnMistake || readout?.wrong?.isNotEmpty() == true
+            if (readout != null && showForSlot) angles.draw(canvas, pose, readout, showJointAngles, onlyWrong = skeletonOnlyOnMistake)
+            val liveCue = logic.lastUpdates.getOrNull(slot)?.cue?.takeIf { readout?.wrong?.isNotEmpty() == true }
+            GroupCoaching.drawBodyCallout(canvas, pose, slot, places[slot], attention, liveCue, avoidPanel = hud.panel)
         }
     }
 

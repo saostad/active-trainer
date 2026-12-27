@@ -563,6 +563,18 @@ fun SettingsScreen(repo: SettingsRepository, playStats: PlayStatsRepository, onB
                         }
                     }
                     if (s.showSkeleton) {
+                        item {
+                            SwitchRow(
+                                tr("Only show skeleton on mistakes", "نمایش اسکلت فقط هنگام اشتباه"),
+                                s.skeletonOnlyOnMistake,
+                                tr(
+                                    "During exercises, only draw the skeleton for whoever needs a correction, highlighting the wrong arm, leg or torso in yellow.",
+                                    "حین تمرین، اسکلت فقط برای کسی نشان داده می‌شود که حرکت را اشتباه انجام می‌دهد و دست، پا یا بالاتنهٔ اشتباه زرد می‌شود.",
+                                ),
+                            ) { v ->
+                                update { it.copy(skeletonOnlyOnMistake = v) }
+                            }
+                        }
                         item(SettingSpecs.skeletonOpacityPercent.key) { NumberRow(SettingSpecs.skeletonOpacityPercent, s, update) }
                     }
                     item(SettingSpecs.figurePulseMs.key) { NumberRow(SettingSpecs.figurePulseMs, s, update) }

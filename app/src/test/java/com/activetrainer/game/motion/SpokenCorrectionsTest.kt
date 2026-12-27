@@ -142,4 +142,107 @@ class SpokenCorrectionsTest {
         corrections.configure(config.copy(corrections = false))
         assertNull(corrections.next(wrong))
     }
+
+    @Test
+    fun `brief flicker of a teammate still addresses the person doing it wrong`() {
+        fun at(slot: Int, x: Float, report: FormReport) = PersonForm(slot, report, held = true, good = report.allOk, x = x)
+        hold(1_800L, at(0, 400f, fine), at(1, 1_400f, knees))
+        // Left teammate flickers out for 300ms while right person's fault crosses hold threshold.
+        hold(300L, at(1, 1_400f, knees))
+        val c = requireNotNull(next())
+        assertEquals("knee_bend", c.kind)
+        assertEquals(1, c.slot)
+        assertEquals(GroupPlace.RIGHT, c.place)
+        assertEquals("who_right", c.who?.clipId)
+    }
+
+    @Test
+    fun `a teammates good rep does not falsely clear the other persons correction`() {
+        fun rep(slot: Int, x: Float, n: Int, report: FormReport) =
+            PersonForm(slot, report, judgedReps = n, countedReps = n, x = x)
+
+        corrections.observe(100L, listOf(rep(0, 400f, 1, fine), rep(1, 1_400f, 1, knees)))
+        corrections.observe(100L, listOf(rep(0, 400f, 1, fine), rep(1, 1_400f, 2, knees)))
+        val c = requireNotNull(next())
+        assertEquals(1, c.slot)
+        assertEquals("who_right", c.who?.clipId)
+        corrections.spoken(c)
+
+        // Left person finishes a good rep -> right person has NOT fixed it yet!
+        corrections.observe(100L, listOf(rep(0, 400f, 2, fine), rep(1, 1_400f, 2, knees)))
+        assertNull("Teammate's good rep must not trigger FIXED for slot 1", next())
+
+        // Right person fixes their rep -> NOW coach praises FIXED for slot 1!
+        corrections.observe(100L, listOf(rep(0, 400f, 2, fine), rep(1, 1_400f, 3, fine)))
+        val praise = requireNotNull(next())
+        assertSame(VoiceCue.FIXED, praise.clip)
+        assertEquals(1, praise.slot)
+        assertEquals(GroupPlace.RIGHT, praise.place)
+    }
+
+    @Test
+    fun `correcting one player up to the repeat limit does not silence their teammate`() {
+        val once = SpokenCorrections(config.copy(correctionRepeats = 1, correctionGapMs = 0L)).apply { startStep(false) }
+        fun at(slot: Int, x: Float, report: FormReport) = PersonForm(slot, report, held = true, good = report.allOk, x = x)
+
+        repeat(25) { once.observe(100L, listOf(at(0, 400f, knees), at(1, 1_400f, fine))) }
+        val first = requireNotNull(once.next(null))
+        assertEquals(0, first.slot)
+        assertEquals("who_left", first.who?.clipId)
+        once.spoken(first)
+
+        // Now slot 0 is fine and slot 1 makes the same mistake -> slot 1 still gets coached!
+        repeat(25) { once.observe(100L, listOf(at(0, 400f, fine), at(1, 1_400f, knees))) }
+        val fixed = requireNotNull(once.next(null))
+        assertSame(VoiceCue.FIXED, fixed.clip)
+        once.spoken(fixed)
+
+        val second = requireNotNull(once.next(null))
+        assertEquals(1, second.slot)
+        assertEquals("who_right", second.who?.clipId)
+    }
+
+    @Test
+    fun `group panel cue highlights Player 2 with their side when Player 1 is aligned`() {
+        fun poseAt(x: Float) = MotionPose(
+            left = Arm(Point(x - 40f, 400f), Point(x - 60f, 520f)),
+            right = Arm(Point(x + 40f, 400f), Point(x + 60f, 520f)),
+            hipCenter = Point(x, 620f),
+            torsoHeight = 220f,
+        )
+        val poses = mapOf(0 to poseAt(400f), 1 to poseAt(1_400f))
+        val cue = GroupCoaching.panelCue(
+            participants = listOf(0, 1),
+            poses = poses,
+            attention = null,
+            defaultCue = "Hold",
+            slotCue = { slot -> if (slot == 0) "Great alignment!" else "Raise left arm higher" },
+            slotAligned = { slot -> slot == 0 },
+            slotHasFault = { slot -> slot == 1 },
+        )
+        assertEquals(1, cue.targetSlot)
+        assertTrue("Expected P2 and Right in '${cue.text}'", cue.text.contains("P2") && cue.text.contains("Right"))
+        assertTrue("Expected Player 2's cue in '${cue.text}'", cue.text.contains("Raise left arm higher"))
+    }
+
+    @Test
+    fun `form highlight marks only players with mistakes and maps the exact wrong limb`() {
+        val clean = GroupCoaching.highlightFrom(slot = 0)
+        assertFalse(clean.hasMistake)
+        assertTrue(clean.wrongParts.isEmpty())
+
+        val badArm = GroupCoaching.highlightFrom(
+            slot = 1,
+            wrongAngles = listOf(fault(BodyAngle.LEFT_SHOULDER, 25f)),
+        )
+        assertTrue(badArm.hasMistake)
+        assertEquals(setOf(com.activetrainer.game.BodyPart.SCREEN_LEFT_ARM), badArm.wrongParts)
+
+        val badKnee = GroupCoaching.highlightFrom(
+            slot = 1,
+            wrongAngles = listOf(fault(BodyAngle.RIGHT_KNEE, 22f)),
+        )
+        assertTrue(badKnee.hasMistake)
+        assertEquals(setOf(com.activetrainer.game.BodyPart.SCREEN_RIGHT_LEG), badKnee.wrongParts)
+    }
 }

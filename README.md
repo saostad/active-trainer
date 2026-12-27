@@ -8,7 +8,7 @@ Tracks bodies locally on the device using MediaPipe BlazePose or YOLO26-Pose Lit
 ## Sessions
 
 - **Yoga Trainer**: Full guided pose-by-pose yoga practice with live form coaching, joint-angle checks shown on your body (knees, elbows, arms, trunk lean), and mastery holds.
-- **Yoga Flow**: Complete 15, 20, or 30-minute yoga classes flowing smoothly from warm-up to deep stretch.
+- **Yoga Flow**: Complete 15, 20, or 30-minute yoga classes flowing smoothly from warm-up to deep stretch, with live camera feedback and joint-angle checks beside the 3D coach.
 - **Morning Workout**: 10, 15, 20, or 30-minute full-body morning workouts covering warm-up, cardio, strength, and cool-down stretches with automatic rep counting and per-rep form checks (squat depth, knee lift, overhead reach) scored as good-form reps. Squats count facing the camera or side-on: the app learns how tall you stand and measures how far you come down.
 - **Desk & Mouse Relief**: Targeted 5, 10, 15, or 20-minute physiotherapy & mobility routine built specifically for prolonged desk sitting, mouse, and keyboard use — covering wrists & forearms (median nerve glide, wrist flexor release), tech-neck & mouse-shoulder tension, chest opening & scapular retraction (W-to-Y wall angels, scapular rows, thoracic open-book sweeps), and hip/glute reactivation, with joint-angle checks on every held stretch and rep, and finger tracking for the hand and wrist stretches (open palms, spread fingers, wrists bent back). Moves of one body area run back to back with a short get-ready (5 s by default) showing the next starting position, and a breathing break (15 s, can be turned off) comes after each area; the 5-minute break runs straight through.
 - **Finger & Hand Care**: Seated 8-minute routine for stiff fingers, coached entirely by voice in English or Persian: spider fingers, hook to fist, a hook stretch on the table, a hook grip pull, and spread and clasp. The coach shows and explains each move on large 3D hands, then keeps time, gives tips and answers what the camera sees, so nothing has to be read. Captions, the time per move and the hold length are in Settings.
@@ -65,7 +65,7 @@ Every session is coached aloud in English or Persian, so it can be followed from
 first sessions the coach explains a move in full (its purpose, starting position, how to do it, the common mistake,
 and in the knee and back sessions what to do if it hurts) while the figure shows it: arrows for the direction, a close-up
 of small movements, and the mistake beside the right way. Later it only names the move. During the move it says the one
-correction that matters most, once it lasts, and says so when it is put right. How often, how soon and how much it says is
+correction that matters most, once it lasts, and says so when it is put right. With more than one person in front of the camera, the coach names who it is talking to (left, middle or right) and shows a callout above their head; by default only a person with a form mistake shows a skeleton, with the wrong limb lit in yellow (Settings → "Display, sound & language" → "Skeleton only on mistake"). How often, how soon and how much it says is
 in Settings → "Voice coach".
 
 Knee Care, Back Pain Core, the three care sessions and the two hand routines ask a signed-in person how much it hurts, 0 to 10, before and after; hold a
