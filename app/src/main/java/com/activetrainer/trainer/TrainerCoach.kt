@@ -416,6 +416,13 @@ internal object TrainerCoach {
             )
         }
 
+        // More rounds of the same moves, up to the time the person chose; someone who was away for long gets just one.
+        val round = steps.filter { it.section == SEC_SUPPORT }
+        if (!deloadActive) for (step in generateSequence(round) { it }.takeWhile { it.isNotEmpty() }.flatten()) {
+            if (steps.sumOf { it.estimatedSeconds } + coolDownReserve + step.estimatedSeconds > budgetSeconds) break
+            steps += step.copy(index = steps.size)
+        }
+
         // 4) Cool-Down (2 gentle safe stretches)
         val coolCandidates = listOf("open_arms", "lift_up", "forward_fold")
         var coolAdded = 0

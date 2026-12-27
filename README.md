@@ -29,6 +29,10 @@ Rounds, work, rest and break lengths for the interval, cardio, core, care and st
 
 ## Everyone's own trainer
 
+A new profile is made with one short question to a page: name, age, sex, a photo (a selfie, the rear camera or the gallery),
+pains and limits, goal, fitness and time. With a heart condition the last three make way for one page about the heart.
+Everything can be changed later in the profile, where the coach's look and voice are too.
+
 A profile holds a person's photo, age, limitations and goals, and their own coach: a woman or a man, whose voice, how
 fast they talk, music, captions and text size. They come with the person, so nobody changes them for anybody else. From
 60 on, or with a heart condition or poor balance, a profile starts with large text, a slower voice, captions, calm music

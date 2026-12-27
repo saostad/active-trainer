@@ -39,6 +39,8 @@ import com.activetrainer.pose.CameraController
 import com.activetrainer.pose.HandTracker
 import com.activetrainer.pose.SyntheticHands
 import com.activetrainer.pose.PoseTracker
+import com.activetrainer.pose.SelfieCamera
+import com.activetrainer.settings.AnalysisResolution
 import com.activetrainer.settings.YogaDuration
 import com.activetrainer.trainer.BiologicalSex
 import com.activetrainer.trainer.FitnessLevel
@@ -61,6 +63,7 @@ enum class CameraPermission { UNKNOWN, GRANTED, DENIED }
 class MainActivity : ComponentActivity() {
     private lateinit var analysisExecutor: ExecutorService
     private lateinit var camera: CameraController
+    private val selfie = SelfieCamera()
     private lateinit var tracker: PoseTracker
     private lateinit var hands: HandTracker
     private lateinit var tv: TvDisplayController
@@ -94,9 +97,11 @@ class MainActivity : ComponentActivity() {
             app.engine.submitFrame(frame)
             hands.submit(frame, app.engine.handRequest)
         }
-        camera = CameraController(this, app.notices, analysisExecutor, shouldProcess = { stillPhoto == null && !tracker.isBusy() }) { bitmap, rotationDegrees ->
-            tracker.ensureConfigured(PoseTracker.Config.from(app.settings.settings.value))
-            tracker.process(bitmap, rotationDegrees)
+        camera = CameraController(this, app.notices, analysisExecutor, shouldProcess = { selfie.facing.value != null || stillPhoto == null && !tracker.isBusy() }) { bitmap, rotationDegrees ->
+            if (!selfie.offer(bitmap, rotationDegrees)) {
+                tracker.ensureConfigured(PoseTracker.Config.from(app.settings.settings.value))
+                tracker.process(bitmap, rotationDegrees)
+            }
         }
         tv = TvDisplayController(this, app.engine, app.notices)
         val simDriver = if (BuildConfig.DEBUG) VirtualPoseDriver(app.engine).also { virtualPose = it } else null
@@ -108,6 +113,7 @@ class MainActivity : ComponentActivity() {
                     app = app,
                     permission = permission,
                     cameraStatus = camera.status,
+                    selfie = selfie,
                     trackerStatus = tracker.status,
                     tvState = tv.state,
                     onRequestPermission = ::requestOrOpenSettings,
@@ -123,12 +129,14 @@ class MainActivity : ComponentActivity() {
 
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                combine(permission, app.settings.settings, simDriver?.running ?: flowOf(false)) { p, s, sim ->
-                    Triple(p, s, sim)
-                }.collect { (p, s, sim) ->
-                    if (sim) camera.unbind()
-                    else if (p == CameraPermission.GRANTED && hasCameraPermission()) camera.bind(s.camera, s.resolution)
-                }
+                combine(permission, app.settings.settings, simDriver?.running ?: flowOf(false), selfie.facing) { p, s, sim, photo ->
+                    {
+                        if (sim && photo == null) camera.unbind()
+                        else if (p == CameraPermission.GRANTED && hasCameraPermission()) {
+                            if (photo != null) camera.bind(photo, AnalysisResolution.HD) else camera.bind(s.camera, s.resolution)
+                        }
+                    }
+                }.collect { apply -> apply() }
             }
         }
 

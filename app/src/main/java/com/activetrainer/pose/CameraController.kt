@@ -111,7 +111,10 @@ class CameraController(
             .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
             .setTargetRotation(activity.display?.rotation ?: Surface.ROTATION_90)
             .build()
-        analysis.setAnalyzer(analysisExecutor, ::analyze)
+        analysis.setAnalyzer(analysisExecutor) { proxy ->
+            followDisplay(analysis)
+            analyze(proxy)
+        }
 
         provider.unbindAll()
         val camera = provider.bindToLifecycle(activity, selector, analysis)
@@ -183,6 +186,12 @@ class CameraController(
         }, ContextCompat.getMainExecutor(activity))
     }
 
+    /** Keeps the picture upright when the phone is turned around to the other landscape side. */
+    private fun followDisplay(analysis: ImageAnalysis) {
+        val rotation = activity.display?.rotation ?: return
+        if (rotation != analysis.targetRotation) ContextCompat.getMainExecutor(activity).execute { analysis.targetRotation = rotation }
+    }
+
     private fun analyze(proxy: ImageProxy) {
         try {
             if (!shouldProcess()) return
@@ -249,11 +258,11 @@ class CameraController(
         }
     }
 
-    private companion object {
+    companion object {
         const val KEY_START = "camera-start"
-        const val KEY_CHOICE = "camera-choice"
-        const val KEY_ZOOM = "camera-zoom"
-        const val KEY_FRAME = "camera-frame"
-        const val BITMAP_RING_SIZE = 5
+        private const val KEY_CHOICE = "camera-choice"
+        private const val KEY_ZOOM = "camera-zoom"
+        private const val KEY_FRAME = "camera-frame"
+        private const val BITMAP_RING_SIZE = 5
     }
 }

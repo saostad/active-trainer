@@ -843,8 +843,10 @@ class GameView(
         val fallbacks = engine.notices.items.value.filter { it.fallback || it.level == NoticeLevel.ERROR }
         val rtl = AppLocale.isPersian
         fallbacks.take(3).forEachIndexed { i, n ->
+            // The menus say at the bottom what to do next, so there it goes to the top.
+            val y = if (engine.menuVisible) 26f + i * 32f else GameSpace.HEIGHT - 18f - i * 32f
             Studio.text(
-                canvas, "⚠ ${n.message}", if (rtl) GameSpace.WIDTH - 24f else 24f, GameSpace.HEIGHT - 18f - i * 32f, 22f,
+                canvas, "⚠ ${n.message}", if (rtl) GameSpace.WIDTH - 24f else 24f, y, 22f,
                 Studio.WARN, Studio.Weight.MEDIUM, if (rtl) Paint.Align.RIGHT else Paint.Align.LEFT, maxWidth = GameSpace.WIDTH - 48f,
             )
         }

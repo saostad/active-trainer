@@ -361,4 +361,13 @@ class TrainerCoachAndSessionTest {
         assertEquals(null, service.pendingCheckIn.value)
         assertEquals(SessionRpe.JUST_RIGHT, repo.activeSessions.value.first().rpe)
     }
+
+    @Test
+    fun `a session takes about as long as the person chose, whatever the goal`() {
+        for (goal in GoalTrack.entries) for (minutes in ProfileValidator.ALLOWED_DURATIONS) {
+            val person = TrainerCoach.calibrateProfile(ProfileSetup(name = "Test", age = "40", goal = goal, minutes = minutes).profile())
+            val plan = TrainerCoach.buildDailyPlan(person, emptyList(), AppSettings())
+            assertTrue("$goal for $minutes min takes ${plan.estimatedMinutes}", plan.estimatedMinutes in minutes - 3..minutes)
+        }
+    }
 }

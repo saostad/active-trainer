@@ -1,5 +1,6 @@
 package com.activetrainer.ui
 
+import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -68,6 +69,7 @@ import com.activetrainer.i18n.AppLocale
 import com.activetrainer.i18n.tr
 import com.activetrainer.pose.CameraController
 import com.activetrainer.pose.PoseTracker
+import com.activetrainer.pose.SelfieCamera
 import com.activetrainer.settings.DeskReliefDuration
 import com.activetrainer.settings.KneeCareDuration
 import com.activetrainer.settings.WorkoutDuration
@@ -82,6 +84,7 @@ fun AppRoot(
     app: ActiveTrainerApp,
     permission: StateFlow<CameraPermission>,
     cameraStatus: StateFlow<CameraController.Status>,
+    selfie: SelfieCamera,
     trackerStatus: StateFlow<PoseTracker.Status>,
     tvState: StateFlow<TvState>,
     onRequestPermission: () -> Unit,
@@ -169,33 +172,40 @@ fun AppRoot(
                     )
                 }
 
-                // Full-screen profile creation / editor
-                if (editing) {
+                val save: (UserProfile, Bitmap?) -> String? = { draft, photo ->
+                    val err = app.trainer.saveProfile(draft, selectAfterSave = true, storePhoto = photo?.let { { app.photos.save(it) } })
+                    if (err == null) {
+                        creatingProfile = false
+                        editingProfile = null
+                    }
+                    err
+                }
+                if (creatingProfile) {
+                    val camera by cameraStatus.collectAsStateWithLifecycle()
+                    val notices by app.notices.items.collectAsStateWithLifecycle()
+                    ProfileWizard(
+                        selfie = selfie,
+                        cameraState = notices.firstOrNull { it.key == CameraController.KEY_START }?.message ?: camera.label,
+                        onSave = save,
+                        onCancel = { creatingProfile = false },
+                    )
+                }
+                editingProfile?.let { existing ->
                     ProfileEditorScreen(
-                        existing = editingProfile,
+                        existing = existing,
                         everyone = app.settings.everyone,
-                        onSave = { draft, photo ->
-                            val err = app.trainer.saveProfile(draft, selectAfterSave = true, storePhoto = photo?.let { { app.photos.save(it) } })
-                            if (err == null) {
-                                creatingProfile = false
-                                editingProfile = null
-                            }
-                            err
-                        },
+                        onSave = save,
                         onTryVoice = { settings ->
                             CoachVoice.use(settings.coachVoice, settings.voiceSpeedPercent)
                             app.sound.configure(settings)
                             app.sound.speak(VoiceCue.VOICE_SAMPLE, interrupt = true)
                         },
-                        onDelete = editingProfile?.let { existing ->
-                            { id ->
-                                app.trainer.repository.deleteProfile(id)
-                                editingProfile = null
-                            }
+                        onDelete = { id ->
+                            app.trainer.repository.deleteProfile(id)
+                            editingProfile = null
                         },
                         onCancel = {
                             app.settings.restoreVoice()
-                            creatingProfile = false
                             editingProfile = null
                         },
                     )

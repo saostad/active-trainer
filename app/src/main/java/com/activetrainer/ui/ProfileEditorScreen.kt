@@ -58,7 +58,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.activetrainer.app
 import com.activetrainer.i18n.AppLocale
 import com.activetrainer.i18n.tr
 import com.activetrainer.settings.AppSettings
@@ -72,6 +71,7 @@ import com.activetrainer.trainer.FitnessLevel
 import com.activetrainer.trainer.GoalTrack
 import com.activetrainer.trainer.PersonalGoal
 import com.activetrainer.trainer.PhysicalLimitation
+import com.activetrainer.trainer.ProfileSetup
 import com.activetrainer.trainer.ProfileValidator
 import com.activetrainer.trainer.UserProfile
 import kotlinx.coroutines.Dispatchers
@@ -83,49 +83,46 @@ import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 
 /**
- * Landscape-friendly studio screen for creating or editing a Personal Trainer profile. [everyone] are the settings
+ * Everything about a profile, to change it; [ProfileWizard] makes new ones. [everyone] are the settings
  * without anybody's own on top; [onSave] gets a newly picked photo too, and [onTryVoice] lets a coach's voice be heard.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ProfileEditorScreen(
-    existing: UserProfile?,
+    existing: UserProfile,
     everyone: AppSettings,
     onSave: (UserProfile, Bitmap?) -> String?,
     onTryVoice: (AppSettings) -> Unit,
-    onDelete: ((String) -> Unit)? = null,
+    onDelete: (String) -> Unit,
     onCancel: () -> Unit,
 ) {
     BackHandler(onBack = onCancel)
 
     val currentYear = remember { Year.now().value }
-    var name by remember(existing?.id) { mutableStateOf(existing?.name.orEmpty()) }
-    var avatarColor by remember(existing?.id) { mutableIntStateOf(existing?.avatarColor ?: AvatarPalette.COLORS.first()) }
-    var ageText by remember(existing?.id) { mutableStateOf(existing?.age(currentYear)?.toString().orEmpty()) }
-    var sex by remember(existing?.id) { mutableStateOf(existing?.sex ?: BiologicalSex.UNSPECIFIED) }
-    var level by remember(existing?.id) { mutableStateOf(existing?.fitnessLevel ?: FitnessLevel.BEGINNER) }
-    var showBodyMetrics by remember(existing?.id) { mutableStateOf(existing?.heightCm != null || existing?.weightKg != null) }
-    var heightText by remember(existing?.id) { mutableStateOf(existing?.heightCm?.toString().orEmpty()) }
-    var weightText by remember(existing?.id) { mutableStateOf(existing?.weightKg?.let { if (it % 1f == 0f) it.toInt().toString() else it.toString() }.orEmpty()) }
-    var limitations by remember(existing?.id) { mutableStateOf(existing?.limitations.orEmpty()) }
-    var selectedGoals by remember(existing?.id) {
-        mutableStateOf(
-            existing?.goals?.associateBy { it.track }
-                ?: mapOf(GoalTrack.PUSH_UPS to PersonalGoal(track = GoalTrack.PUSH_UPS, targetValue = 20)),
-        )
+    var name by remember(existing.id) { mutableStateOf(existing.name) }
+    var avatarColor by remember(existing.id) { mutableIntStateOf(existing.avatarColor) }
+    var ageText by remember(existing.id) { mutableStateOf(existing.age(currentYear)?.toString().orEmpty()) }
+    var sex by remember(existing.id) { mutableStateOf(existing.sex) }
+    var level by remember(existing.id) { mutableStateOf(existing.fitnessLevel) }
+    var showBodyMetrics by remember(existing.id) { mutableStateOf(existing.heightCm != null || existing.weightKg != null) }
+    var heightText by remember(existing.id) { mutableStateOf(existing.heightCm?.toString().orEmpty()) }
+    var weightText by remember(existing.id) { mutableStateOf(existing.weightKg?.let { if (it % 1f == 0f) it.toInt().toString() else it.toString() }.orEmpty()) }
+    var limitations by remember(existing.id) { mutableStateOf(existing.limitations) }
+    var selectedGoals by remember(existing.id) {
+        mutableStateOf(existing.goals.associateBy { it.track })
     }
-    var preferredMinutes by remember(existing?.id) { mutableIntStateOf(existing?.preferredMinutes ?: 15) }
-    var daysPerWeek by remember(existing?.id) { mutableIntStateOf(existing?.daysPerWeek ?: 3) }
-    var photo by remember(existing?.id) { mutableStateOf(existing?.photo) }
-    var picked by remember(existing?.id) { mutableStateOf<Bitmap?>(null) }
+    var preferredMinutes by remember(existing.id) { mutableIntStateOf(existing.preferredMinutes) }
+    var daysPerWeek by remember(existing.id) { mutableIntStateOf(existing.daysPerWeek) }
+    var photo by remember(existing.id) { mutableStateOf(existing.photo) }
+    var picked by remember(existing.id) { mutableStateOf<Bitmap?>(null) }
     var cropping by remember { mutableStateOf<Pair<Bitmap, PhotoCrop>?>(null) }
-    var style by remember(existing?.id) { mutableStateOf(existing?.style.orEmpty()) }
+    var style by remember(existing.id) { mutableStateOf(existing.style) }
     val thisMonth = remember { YearMonth.now() }
-    var monthsText by remember(existing?.id) {
-        mutableStateOf(existing?.heartSurgery?.let { ChronoUnit.MONTHS.between(it, thisMonth).toString() }.orEmpty())
+    var monthsText by remember(existing.id) {
+        mutableStateOf(existing.heartSurgery?.let { ChronoUnit.MONTHS.between(it, thisMonth).toString() }.orEmpty())
     }
-    var doctorApproved by remember(existing?.id) { mutableStateOf(existing?.doctorApproved ?: false) }
-    var emergencyText by remember(existing?.id) { mutableStateOf(existing?.emergencyPhone.orEmpty()) }
+    var doctorApproved by remember(existing.id) { mutableStateOf(existing.doctorApproved) }
+    var emergencyText by remember(existing.id) { mutableStateOf(existing.emergencyPhone.orEmpty()) }
     var confirmDelete by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val heart = PhysicalLimitation.HEART in limitations
@@ -138,8 +135,7 @@ internal fun ProfileEditorScreen(
                 cropping = withContext(Dispatchers.Default) { readPicture(context.contentResolver, uri).let { it to faceCrop(context, it) } }
                 error = null
             } catch (e: IOException) {
-                error = tr("This photo could not be opened. Choose another one.", "این عکس باز نشد. عکس دیگری انتخاب کنید.")
-                context.app.notices.error("profile-photo", error.orEmpty(), "profile", "photo could not be read", e)
+                error = context.photoNotRead(e)
             }
         }
     }
@@ -170,8 +166,8 @@ internal fun ProfileEditorScreen(
             v
         }
         val months = monthsText.trim().takeIf { it.isNotEmpty() }?.toLongOrNull()
-        val goalsList = if (heart && existing == null) listOf(PersonalGoal(track = GoalTrack.GENERAL_FITNESS)) else selectedGoals.values.toList()
-        val draft = (existing ?: UserProfile(name = name)).copy(
+        val goalsList = selectedGoals.values.toList()
+        val draft = existing.copy(
             name = name.trim(),
             avatarColor = avatarColor,
             birthYear = parsedAge?.let { currentYear - it },
@@ -186,10 +182,10 @@ internal fun ProfileEditorScreen(
             photo = photo,
             style = style,
             // Kept as it was stored unless the number of months was changed.
-            heartSurgery = existing?.heartSurgery?.takeIf { ChronoUnit.MONTHS.between(it, thisMonth) == months }
+            heartSurgery = existing.heartSurgery?.takeIf { ChronoUnit.MONTHS.between(it, thisMonth) == months }
                 ?: months?.let(thisMonth::minusMonths),
             doctorApproved = heart && doctorApproved,
-            heartLevel = existing?.heartLevel?.takeIf { heart } ?: 1,
+            heartLevel = if (heart) existing.heartLevel else 1,
             emergencyPhone = emergencyText.trim().takeIf { it.isNotEmpty() },
         )
         error = onSave(draft, picked)
@@ -217,23 +213,21 @@ internal fun ProfileEditorScreen(
                     Text(tr("← Back", "→ بازگشت"), maxLines = 1)
                 }
                 Text(
-                    if (existing == null) tr("New Profile", "ساخت پروفایل جدید") else tr("Edit Profile", "ویرایش پروفایل"),
+                    tr("Edit Profile", "ویرایش پروفایل"),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f),
                 )
-                if (existing != null && onDelete != null) {
-                    if (!confirmDelete) {
-                        TextButton(onClick = { confirmDelete = true }) {
-                            Text(tr("Delete", "حذف"), color = MaterialTheme.colorScheme.error)
-                        }
-                    } else {
-                        Button(
-                            onClick = { onDelete(existing.id) },
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                        ) {
-                            Text(tr("Confirm delete", "تأیید حذف"), maxLines = 1)
-                        }
+                if (!confirmDelete) {
+                    TextButton(onClick = { confirmDelete = true }) {
+                        Text(tr("Delete", "حذف"), color = MaterialTheme.colorScheme.error)
+                    }
+                } else {
+                    Button(
+                        onClick = { onDelete(existing.id) },
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                    ) {
+                        Text(tr("Confirm delete", "تأیید حذف"), maxLines = 1)
                     }
                 }
                 Button(onClick = ::submit, contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp)) {
@@ -266,7 +260,7 @@ internal fun ProfileEditorScreen(
                 ) {
                     EditorSectionCard(tr("Profile", "مشخصات فردی")) {
                         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                            val shown = (existing ?: UserProfile(name = name)).copy(name = name, avatarColor = avatarColor, photo = photo)
+                            val shown = existing.copy(name = name, avatarColor = avatarColor, photo = photo)
                             val choose = { pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
                             ProfileAvatar(shown, 84.dp, Modifier.clickable(onClickLabel = tr("Choose a photo", "انتخاب عکس"), onClick = choose), picked)
                             OutlinedButton(onClick = choose) {
@@ -364,10 +358,6 @@ internal fun ProfileEditorScreen(
                                     selectedColor = MaterialTheme.colorScheme.error.copy(alpha = 0.85f),
                                 ) {
                                     limitations = if (active) limitations - lim else limitations + lim
-                                    if (lim == PhysicalLimitation.HEART && !active && existing == null) {
-                                        preferredMinutes = 20
-                                        daysPerWeek = 5
-                                    }
                                 }
                             }
                         }
@@ -397,7 +387,7 @@ internal fun ProfileEditorScreen(
                                 )
                                 OutlinedTextField(
                                     value = emergencyText,
-                                    onValueChange = { emergencyText = dialled(it) },
+                                    onValueChange = { emergencyText = ProfileSetup.dialled(it) },
                                     label = { Text(tr("Emergency phone", "تلفن اضطراری"), maxLines = 1) },
                                     singleLine = true,
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
@@ -424,7 +414,7 @@ internal fun ProfileEditorScreen(
                                     selectedGoals = if (active) {
                                         if (selectedGoals.size > 1) selectedGoals - track else selectedGoals
                                     } else {
-                                        val existingGoal = existing?.goals?.firstOrNull { it.track == track }
+                                        val existingGoal = existing.goals.firstOrNull { it.track == track }
                                             ?: PersonalGoal(track = track, targetValue = track.defaultTarget)
                                         selectedGoals + (track to existingGoal)
                                     }
@@ -487,7 +477,7 @@ internal fun ProfileEditorScreen(
                         }
                     }
 
-                    val draft = (existing ?: UserProfile(name = name)).copy(
+                    val draft = existing.copy(
                         limitations = limitations, birthYear = ageText.toIntOrNull()?.let { currentYear - it },
                     )
                     MyCoachCard(
@@ -521,10 +511,6 @@ internal fun ProfileEditorScreen(
         }
     }
 }
-
-/** What can be dialled of [typed], with Persian digits as plain ones. */
-private fun dialled(typed: String): String =
-    typed.mapNotNull { c -> if (c.isDigit()) c.digitToInt().digitToChar() else c.takeIf { it in "+*#" } }.joinToString("").take(20)
 
 /** How the coach looks and sounds for this person, and how easy the app is to read. */
 @OptIn(ExperimentalLayoutApi::class)

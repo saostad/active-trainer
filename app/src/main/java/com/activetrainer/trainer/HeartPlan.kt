@@ -21,6 +21,10 @@ import kotlin.math.roundToInt
 internal object HeartPlan {
     const val ENGINE = "active-trainer-heart-v1"
 
+    /** What a new heart patient starts with: short, on most days of the week. */
+    const val USUAL_MINUTES = 20
+    const val USUAL_DAYS = 5
+
     private val WARM_UP = CircuitSection("Warm-Up", "گرم‌کردن", 0xFFFBBF24.toInt(), MusicMood.CALM)
     private val EFFORT = CircuitSection("Heart Work", "تمرین قلب", 0xFFFB7185.toInt(), MusicMood.CALM)
     private val COOL_DOWN = CircuitSection("Cool-Down", "سردکردن", 0xFF60A5FA.toInt(), MusicMood.CALM)

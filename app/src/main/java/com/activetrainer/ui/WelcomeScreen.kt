@@ -93,14 +93,6 @@ fun WelcomeScreen(
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold,
                         )
-                        Text(
-                            tr(
-                                "Create a profile with your age, limits, and goals to get adaptive daily workouts that grow with your strength.",
-                                "پروفایل خود را با سن، محدودیت‌های جسمی و هدفتان بسازید تا برنامهٔ روزانه متناسب با پیشرفت بدنی شما تنظیم شود.",
-                            ),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
                         Row(
                             Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
