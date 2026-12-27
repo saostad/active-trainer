@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -32,6 +33,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,6 +53,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.activetrainer.ActiveTrainerApp
 import com.activetrainer.BuildConfig
+import com.activetrainer.audio.CoachVoice
+import com.activetrainer.audio.VoiceCue
 import com.activetrainer.core.Notice
 import com.activetrainer.core.NoticeLevel
 import com.activetrainer.display.TvDisplayController.TvState
@@ -59,8 +63,6 @@ import com.activetrainer.game.EngineStatus
 import com.activetrainer.game.GameKind
 import com.activetrainer.game.GameView
 import com.activetrainer.game.MenuView
-import com.activetrainer.audio.CoachVoice
-import com.activetrainer.audio.VoiceCue
 import com.activetrainer.i18n.AppLanguage
 import com.activetrainer.i18n.AppLocale
 import com.activetrainer.i18n.tr
@@ -70,13 +72,10 @@ import com.activetrainer.settings.DeskReliefDuration
 import com.activetrainer.settings.KneeCareDuration
 import com.activetrainer.settings.WorkoutDuration
 import com.activetrainer.settings.YogaDuration
-import com.activetrainer.trainer.PhysicalLimitation
 import com.activetrainer.trainer.ProfileSessionState
-import com.activetrainer.trainer.TrainingProgress
 import com.activetrainer.trainer.UserProfile
-import kotlinx.coroutines.flow.StateFlow
-import java.time.LocalDate
 import java.util.Locale
+import kotlinx.coroutines.flow.StateFlow
 
 @Composable
 fun AppRoot(
@@ -94,9 +93,7 @@ fun AppRoot(
     val currentSettings by app.settings.settings.collectAsStateWithLifecycle()
     val sessionState by app.trainer.repository.sessionState.collectAsStateWithLifecycle()
     val profiles by app.trainer.repository.profiles.collectAsStateWithLifecycle()
-    val lastProfileId by app.trainer.repository.lastProfileId.collectAsStateWithLifecycle()
     val activeSessions by app.trainer.repository.activeSessions.collectAsStateWithLifecycle()
-    val pendingCheckIn by app.trainer.pendingCheckIn.collectAsStateWithLifecycle()
     val lastAdaptation by app.trainer.lastAdaptation.collectAsStateWithLifecycle()
 
     var editingProfile by remember { mutableStateOf<UserProfile?>(null) }
@@ -115,111 +112,65 @@ fun AppRoot(
             val inActiveSession = menu.game != null || menu.askingPain
             val activeProfile = (sessionState as? ProfileSessionState.Active)?.profile
             val home = activeProfile != null && menu.menuView == MenuView.HOME
-            val simpleHome = currentSettings.largeText && !showDetails
-            BackHandler(enabled = !inActiveSession && home && currentSettings.largeText && showDetails) { showDetails = false }
+            val details = home && showDetails
+            LaunchedEffect(home) { if (!home) showDetails = false }
+            val editing = creatingProfile || editingProfile != null
+            LaunchedEffect(editing) { app.engine.phoneBusy = editing }
             BackHandler(enabled = menu.menuPage == ArcadePage.GAMES && menu.canGoBackInMenu) { app.engine.goBackInMenu() }
+            BackHandler(enabled = details) { showDetails = false }
             Box(Modifier.fillMaxSize()) {
                 when {
-                    // Any running camera session (Personal Trainer, Baseline, or Free Session) runs full-screen in HomeScreen.
-                    inActiveSession || sessionState == ProfileSessionState.Guest || (activeProfile != null && !home) -> {
-                        HomeScreen(
-                            app = app,
-                            cameraStatus = cameraStatus,
-                            trackerStatus = trackerStatus,
-                            tvState = tvState,
-                            onOpenSettings = app.engine::openSettings,
-                            activeProfile = activeProfile,
-                            onReturnToTrainer = {
-                                app.engine.showHome()
-                                if (activeProfile == null) app.trainer.repository.showProfilePicker()
-                            },
-                            simStatus = simStatus,
-                            onToggleSim = onToggleSim,
-                        )
-                    }
-
-                    activeProfile != null -> {
-                        val todayPlan = remember(activeProfile, activeSessions, currentSettings) {
+                    activeProfile != null && details -> TrainerDashboardScreen(
+                        profile = activeProfile,
+                        todayPlan = remember(activeProfile, activeSessions, currentSettings) {
                             app.trainer.buildTodayPlan(activeProfile, currentSettings)
-                        }
-                        val switchProfile = {
-                            showDetails = false
+                        },
+                        onBack = { showDetails = false },
+                        history = activeSessions,
+                        lastAdaptation = lastAdaptation,
+                        settings = currentSettings,
+                        onStartToday = app.engine::startToday,
+                        onStartBaseline = {
                             app.trainer.clearLastAdaptation()
-                            app.trainer.repository.showProfilePicker()
-                        }
-                        if (simpleHome) PersonalHomeScreen(
-                            profile = activeProfile,
-                            todayPlan = todayPlan,
-                            daysThisWeek = remember(activeSessions, currentSettings.language) {
-                                TrainingProgress.weeks(activeSessions, 1, LocalDate.now(), TrainingProgress.firstDayOfWeek()).single().days
-                            },
-                            lastAdaptation = lastAdaptation,
-                            onStart = app.engine::startToday,
-                            onSessions = app.engine::showAllGames,
-                            onDetails = { showDetails = true },
-                            onEditProfile = { editingProfile = activeProfile },
-                            onSwitchProfile = switchProfile,
-                        ) else TrainerDashboardScreen(
-                            profile = activeProfile,
-                            todayPlan = todayPlan,
-                            onBack = if (currentSettings.largeText) ({ showDetails = false }) else null,
-                            history = activeSessions,
-                            lastAdaptation = lastAdaptation,
-                            settings = currentSettings,
-                            onStartToday = app.engine::startToday,
-                            onStartBaseline = {
-                                app.trainer.clearLastAdaptation()
-                                val baseline = app.trainer.buildBaselinePlan(activeProfile, currentSettings)
-                                app.engine.startPersonalSession(baseline)
-                            },
-                            onOpenFreeSessions = app.engine::showAllGames,
-                            onSwitchProfile = switchProfile,
-                            onEditProfile = { editingProfile = activeProfile },
-                            onOpenSettings = app.engine::openSettings,
-                            onToggleLanguage = toggleLanguage,
-                            onDismissAdaptation = app.trainer::clearLastAdaptation,
-                        )
-                    }
-
-                    else -> {
-                        ProfilePickerScreen(
-                            profiles = profiles,
-                            lastProfileId = lastProfileId,
-                            language = currentSettings.language,
-                            onToggleLanguage = toggleLanguage,
-                            onSelectProfile = { p ->
-                                app.trainer.clearLastAdaptation()
-                                app.trainer.repository.selectProfile(p.id)
-                            },
-                            onCreateProfile = { creatingProfile = true },
-                            onEditProfile = { p -> editingProfile = p },
-                            onContinueAsGuest = {
-                                app.trainer.repository.enterGuestMode()
-                            },
-                            onOpenSettings = app.engine::openSettings,
-                        )
-                    }
-                }
-
-                // Post-session 1-tap RPE / pain check-in overlay
-                pendingCheckIn?.let { pending ->
-                    TrainerCheckInOverlay(
-                        pending = pending,
-                        heartCare = profiles.any { it.id == pending.profileId && it.heartCare },
-                        onSubmit = { rpe, pain, addLim ->
-                            app.trainer.submitCheckIn(rpe, pain, addLim, currentSettings)
-                            app.engine.showHome()
-                            if (PhysicalLimitation.HEART in pain) app.engine.restToday()
+                            val baseline = app.trainer.buildBaselinePlan(activeProfile, currentSettings)
+                            app.engine.startPersonalSession(baseline)
                         },
-                        onSkip = {
-                            app.trainer.dismissCheckIn()
-                            app.engine.showHome()
-                        },
+                        onOpenFreeSessions = app.engine::showAllGames,
+                        onSwitchProfile = app.engine::showPeople,
+                        onEditProfile = { editingProfile = activeProfile },
+                        onOpenSettings = app.engine::openSettings,
+                        onToggleLanguage = toggleLanguage,
+                        onDismissAdaptation = app.trainer::clearLastAdaptation,
+                    )
+
+                    sessionState == ProfileSessionState.Choosing && profiles.isEmpty() && !inActiveSession -> WelcomeScreen(
+                        language = currentSettings.language,
+                        onToggleLanguage = toggleLanguage,
+                        onCreateProfile = { creatingProfile = true },
+                        onContinueAsGuest = { app.trainer.repository.enterGuestMode() },
+                        onOpenSettings = app.engine::openSettings,
+                    )
+
+                    // Every page that is used from across the room is the same picture on the phone as on the TV.
+                    else -> HomeScreen(
+                        app = app,
+                        cameraStatus = cameraStatus,
+                        trackerStatus = trackerStatus,
+                        tvState = tvState,
+                        choosingPerson = sessionState == ProfileSessionState.Choosing,
+                        onOpenSettings = app.engine::openSettings,
+                        activeProfile = activeProfile,
+                        onReturnToTrainer = if (activeProfile != null) app.engine::showHome else app.engine::showPeople,
+                        onDetails = { showDetails = true },
+                        onEditProfile = { editingProfile = activeProfile },
+                        onCreateProfile = { creatingProfile = true },
+                        simStatus = simStatus,
+                        onToggleSim = onToggleSim,
                     )
                 }
 
                 // Full-screen profile creation / editor
-                if (creatingProfile || editingProfile != null) {
+                if (editing) {
                     ProfileEditorScreen(
                         existing = editingProfile,
                         everyone = app.settings.everyone,
@@ -290,9 +241,13 @@ private fun HomeScreen(
     cameraStatus: StateFlow<CameraController.Status>,
     trackerStatus: StateFlow<PoseTracker.Status>,
     tvState: StateFlow<TvState>,
+    choosingPerson: Boolean,
     onOpenSettings: () -> Unit,
     activeProfile: UserProfile?,
     onReturnToTrainer: () -> Unit,
+    onDetails: () -> Unit,
+    onEditProfile: () -> Unit,
+    onCreateProfile: () -> Unit,
     simStatus: StateFlow<Boolean>? = null,
     onToggleSim: (() -> Unit)? = null,
 ) {
@@ -306,7 +261,10 @@ private fun HomeScreen(
     var panelHidden by rememberSaveable { mutableStateOf(true) }
     // The questions to a heart patient have the screen to themselves.
     val asking = engine.game == null && engine.menuView in setOf(MenuView.READY, MenuView.STOPPED, MenuView.UNWELL)
-    val showPanel = (tv.connected || !panelHidden) && !asking
+    val home = engine.game == null && engine.menuView == MenuView.HOME && activeProfile != null
+    // The phone's own controls go with the sessions; the other pages fill the screen.
+    val aboutSessions = !choosingPerson && (engine.game != null || engine.menuView == MenuView.GRID || engine.menuView == MenuView.DETAIL)
+    val showPanel = (tv.connected || !panelHidden) && aboutSessions
     val toggleLanguage: () -> Unit = {
         val next = if (currentSettings.language == AppLanguage.PERSIAN) AppLanguage.ENGLISH else AppLanguage.PERSIAN
         app.settings.update { it.copy(language = next) }
@@ -407,23 +365,34 @@ private fun HomeScreen(
                     Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    CornerButton(
+                    if (aboutSessions) CornerButton(
                         label = "☰",
                         description = tr("Phone controls", "کنترل گوشی"),
                         onClick = { panelHidden = false },
                     )
+                    if (home) {
+                        CornerButton(label = "☰", description = tr("Programme and progress", "برنامه و پیشرفت"), onClick = onDetails)
+                        CornerButton(label = "", description = tr("Edit profile", "ویرایش پروفایل"), onClick = onEditProfile, person = activeProfile)
+                    }
+                    if (choosingPerson) CornerButton(label = "+", description = tr("New profile", "پروفایل جدید"), onClick = onCreateProfile)
+                    if (home || choosingPerson) CornerButton(label = "⚙", description = tr("Settings", "تنظیمات"), onClick = onOpenSettings)
                     CornerButton(
                         label = if (currentSettings.language == AppLanguage.PERSIAN) "EN" else "فا",
                         description = tr("Switch language", "تغییر زبان"),
                         onClick = toggleLanguage,
                     )
-                    if (engine.game == null) {
+                    if (engine.game == null && !home && !choosingPerson) {
                         CornerButton(
                             label = if (activeProfile != null) activeProfile.initials else "👤",
                             description = tr("Personal trainer", "مربی شخصی"),
                             onClick = onReturnToTrainer,
                             person = activeProfile,
                         )
+                    }
+                }
+                if (home && activeProfile.needsDoctor) {
+                    Button(onClick = onEditProfile, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 32.dp).heightIn(min = 64.dp)) {
+                        Text(tr("Open profile", "باز کردن پروفایل"), style = MaterialTheme.typography.titleLarge, maxLines = 1)
                     }
                 }
                 // Place the stage-advance pill on the open far bottom corner so it never overlaps the Coach Card.

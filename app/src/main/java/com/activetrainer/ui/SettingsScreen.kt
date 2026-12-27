@@ -103,7 +103,7 @@ private enum class SettingsCategory(
         "تعداد بازی، زمان کل و میانگین مدت بازی برای همه بازی‌ها در بازه دلخواه",
     ),
     GESTURES(
-        "Hands-free game menu",
+        "Hands-free menu",
         "منوی حرکتی بدون لمس",
         "Arm reach, gesture hold time, and how to exit",
         "گستره حرکت دست، زمان نگه داشتن ژست‌ها و روش خروج از بازی",
@@ -397,6 +397,14 @@ fun SettingsScreen(repo: SettingsRepository, playStats: PlayStatsRepository, onB
                     if (s.fingerTracking) SettingSpecs.fingers.forEach { spec -> item(spec.key) { NumberRow(spec, s, update) } }
                 }
                 if (category == SettingsCategory.GESTURES) {
+                    item("voiceGuide") {
+                        SwitchRow(
+                            tr("Spoken guide", "راهنمای صوتی"),
+                            s.voiceGuide,
+                            tr("The coach greets whoever stands in front of the camera and says how to choose.", "مربی به هر کس جلوی دوربین بایستد سلام می‌کند و می‌گوید چطور انتخاب کند."),
+                        ) { v -> update { it.copy(voiceGuide = v) } }
+                    }
+                    if (s.voiceGuide) SettingSpecs.guide.forEach { spec -> item(spec.key) { NumberRow(spec, s, update) } }
                     SettingSpecs.gestureMenu.forEach { spec ->
                         if (spec.key == "exitHoldSeconds") {
                             item("exitGestureEnabled") {
@@ -570,6 +578,7 @@ fun SettingsScreen(repo: SettingsRepository, playStats: PlayStatsRepository, onB
                     item { SwitchRow(tr("Sound effects", "افکت‌های صوتی"), s.soundOn) { v -> update { it.copy(soundOn = v) } } }
                     item { SwitchRow(tr("Background music", "موسیقی پس‌زمینه"), s.musicOn) { v -> update { it.copy(musicOn = v) } } }
                     if (s.musicOn) {
+                        item { SwitchRow(tr("Music in the menus", "موسیقی در منوها"), s.menuMusic) { v -> update { it.copy(menuMusic = v) } } }
                         item { ChoiceRow(tr("Music style", "سبک موسیقی"), MusicStyle.entries, s.musicStyle, { it.label }) { v -> update { it.copy(musicStyle = v) } } }
                     }
                     item {

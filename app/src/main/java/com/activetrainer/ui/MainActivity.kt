@@ -246,7 +246,10 @@ class MainActivity : ComponentActivity() {
         }
         if (intent.hasExtra("sim_point")) {
             // "out,down" in trunk heights from the right shoulder, e.g. "0.3,-0.4" for the top right card, or "off".
-            val parts = intent.getStringExtra("sim_point").orEmpty().split(',').mapNotNull { it.trim().toFloatOrNull() }
+            // With ",left" after them it is the left hand, from the left shoulder.
+            val point = intent.getStringExtra("sim_point").orEmpty()
+            sim.pointingLeft = point.endsWith(",left")
+            val parts = point.removeSuffix(",left").split(',').mapNotNull { it.trim().toFloatOrNull() }
             sim.pointing = if (parts.size == 2) Point(parts[0], parts[1]) else null
         }
         if (intent.hasExtra("sim_knee_offset")) {

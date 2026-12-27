@@ -9,7 +9,7 @@ import kotlin.math.abs
 import kotlin.math.floor
 
 /**
- * The session picker: two rows of cards, two columns of them on the screen at once. `games` are the sessions to pick from.
+ * Two rows of cards to point at, two columns of them on the screen at once.
  */
 internal object MenuGrid {
     const val ROWS = 2
@@ -46,13 +46,13 @@ internal object MenuGrid {
     private fun indexAt(column: Int, row: Int, total: Int): Int =
         if (canScroll(total)) column.mod(columnCount(total)) * ROWS + row else row * VISIBLE_COLUMNS + column
 
-    fun gameAt(column: Int, row: Int, games: List<GameKind> = GameKind.entries): GameKind? {
-        if (row !in 0 until ROWS || !canScroll(games.size) && column !in 0 until VISIBLE_COLUMNS) return null
-        return games.getOrNull(indexAt(column, row, games.size))
+    fun <T> cardAt(column: Int, row: Int, cards: List<T>): T? {
+        if (row !in 0 until ROWS || !canScroll(cards.size) && column !in 0 until VISIBLE_COLUMNS) return null
+        return cards.getOrNull(indexAt(column, row, cards.size))
     }
 
-    fun gameInCell(firstColumn: Int, cell: Int, games: List<GameKind> = GameKind.entries): GameKind? =
-        if (cell !in 0 until CELLS) null else gameAt(firstColumn + cell % VISIBLE_COLUMNS, cell / VISIBLE_COLUMNS, games)
+    fun <T> cardInCell(firstColumn: Int, cell: Int, cards: List<T>): T? =
+        if (cell !in 0 until CELLS) null else cardAt(firstColumn + cell % VISIBLE_COLUMNS, cell / VISIBLE_COLUMNS, cards)
 
     fun firstColumnShowing(kind: GameKind, current: Int, games: List<GameKind> = GameKind.entries): Int {
         if (!canScroll(games.size)) return 0
@@ -71,14 +71,14 @@ internal object MenuGrid {
         return out
     }
 
-    fun gameAtPoint(scroll: Float, x: Float, y: Float, games: List<GameKind> = GameKind.entries): GameKind? {
+    fun <T> cardAtPoint(scroll: Float, x: Float, y: Float, cards: List<T>): T? {
         if (x < LEFT || x > GameSpace.WIDTH - LEFT || y < TOP || y > BOTTOM) return null
         val gridX = x - LEFT + scroll * COLUMN_PITCH
         val gridY = y - TOP
         val column = floor(gridX / COLUMN_PITCH).toInt()
         val row = floor(gridY / ROW_PITCH).toInt()
         if (gridX - column * COLUMN_PITCH > CARD_WIDTH || gridY - row * ROW_PITCH > CARD_HEIGHT) return null
-        return gameAt(column, row, games)
+        return cardAt(column, row, cards)
     }
 
     val LEFT_ARROW_MIDDLE = Point(LEFT / 2f, (TOP + BOTTOM) / 2f)
@@ -136,7 +136,7 @@ internal data class GridTuning(
 )
 
 /**
- * A pointer over the session cards that follows a raised hand. The comfortable reach of either arm, from hanging at the
+ * A pointer over the cards that follows a raised hand. The comfortable reach of either arm, from hanging at the
  * hip to over the head and from across the chest to out at the side, is stretched over the whole grid, and the card under
  * the pointer is the one that opens. An arm straight out to the side is on the arrow there.
  */

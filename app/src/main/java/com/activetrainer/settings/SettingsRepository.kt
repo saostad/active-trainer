@@ -129,6 +129,8 @@ class SettingsRepository internal constructor(private val prefs: SharedPreferenc
             preferHdmiAudio = readBool(KEY_HDMI_AUDIO, AppSettings().preferHdmiAudio),
             soundOn = readBool(KEY_SOUND, AppSettings().soundOn),
             musicOn = readBool(KEY_MUSIC, AppSettings().musicOn),
+            voiceGuide = readBool(KEY_VOICE_GUIDE, AppSettings().voiceGuide),
+            menuMusic = readBool(KEY_MENU_MUSIC, AppSettings().menuMusic),
             musicStyle = readEnum(KEY_MUSIC_STYLE, AppSettings().musicStyle),
             handCoachCaptions = readBool(KEY_HAND_COACH_CAPTIONS, AppSettings().handCoachCaptions),
             // Replaces the hand coach's own on/off switch: off meant never explaining.
@@ -215,6 +217,8 @@ class SettingsRepository internal constructor(private val prefs: SharedPreferenc
             .putBoolean(KEY_HDMI_AUDIO, s.preferHdmiAudio)
             .putBoolean(KEY_SOUND, s.soundOn)
             .putBoolean(KEY_MUSIC, s.musicOn)
+            .putBoolean(KEY_VOICE_GUIDE, s.voiceGuide)
+            .putBoolean(KEY_MENU_MUSIC, s.menuMusic)
             .putString(KEY_MUSIC_STYLE, s.musicStyle.name)
             .putBoolean(KEY_HAND_COACH_CAPTIONS, s.handCoachCaptions)
             .putBoolean(KEY_SPOKEN_CORRECTIONS, s.spokenCorrections)
@@ -312,6 +316,8 @@ class SettingsRepository internal constructor(private val prefs: SharedPreferenc
         const val KEY_HDMI_AUDIO = "preferHdmiAudio"
         const val KEY_SOUND = "soundOn"
         const val KEY_MUSIC = "musicOn"
+        const val KEY_VOICE_GUIDE = "voiceGuide"
+        const val KEY_MENU_MUSIC = "menuMusic"
         const val KEY_MUSIC_STYLE = "musicStyle"
         const val KEY_HAND_COACH_CAPTIONS = "handCoachCaptions"
         const val KEY_HAND_COACH_EXPLAINS = "handCoachExplains"

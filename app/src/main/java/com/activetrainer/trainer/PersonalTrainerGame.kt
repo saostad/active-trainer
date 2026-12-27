@@ -713,10 +713,7 @@ internal class PersonalTrainerGame(
                 HudMetric(AppLocale.num(logic.totalReps), tr("Reps", "تکرارها")),
                 HudMetric(tr("${logic.totalActiveSeconds}s", "${AppLocale.num(logic.totalActiveSeconds)} ث"), tr("Active hold", "زمان نگه‌داشتن")),
             ),
-            note = tr(
-                "Rate how today's session felt on your phone so your trainer adapts the next workout.",
-                "روی گوشی ثبت کن تمرین امروز چطور بود تا مربی برنامهٔ جلسهٔ بعدی را دقیق‌تر تنظیم کند.",
-            ),
+            note = null,
             players = emptyList(),
         )
     }

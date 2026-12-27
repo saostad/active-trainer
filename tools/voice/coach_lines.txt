@@ -231,7 +231,6 @@ hold_120 | Hold for one hundred and twenty seconds. | صد و بیست ثانی�
 set_done | And stop. | و تمام.
 
 # A person's own start page, and the heart programme
-home_hello | Hello! Your exercise for today is ready. Raise one hand to start. | سلام! تمرین امروزت آماده است. هر وقت خواستی، با بالا بردن یک دست شروع کن.
 voice_sample | This is how I sound. We will train together. | صدای من این‌طور است. با هم تمرین می‌کنیم.
 heart_ready | How do you feel today? If you feel well, raise one hand. If you have chest pain, dizziness, or trouble breathing, hold your left arm out to the side. | امروز حالت چطور است؟ اگر خوبی، با بالا بردن یک دست شروع کن. اگر درد سینه، سرگیجه یا تنگی نفس داری، دست چپت را به کنار باز کن.
 heart_unwell | Then we rest today. Sit down, and tell someone how you feel. If your chest hurts, or you can't breathe well, call emergency now. | پس امروز استراحت می‌کنیم. بنشین و به کسی بگو چه حالی داری. اگر سینه‌ات درد می‌کند یا نفست تنگ است، همین حالا به اورژانس زنگ بزن.
@@ -240,3 +239,124 @@ heart_talk | Can you still talk easily? If not, slow down. | هنوز راحت �
 heart_breathe | Keep breathing. Never hold your breath. | نفس بکش و هیچ‌وقت نفست را حبس نکن.
 heart_cool_down | Now we slow down. Don't stop all at once. Let your heart settle. | حالا کم‌کم آرام می‌شویم. یک‌باره نایست. بگذار قلبت آرام شود.
 heart_done | Well done. That was good for your heart. Walk slowly for a minute, then sit down and rest. | آفرین. این تمرین برای قلبت خوب بود. یک دقیقه آهسته قدم بزن، بعد بنشین و استراحت کن.
+
+# The spoken guide of the menus: it greets whoever comes in front of the camera and says what each page is for and how to choose
+guide_morning | Good morning! I'm glad to see you. | سلام، صبحت بخیر. خوشحالم که می‌بینمت.
+guide_day | Hello! I'm glad to see you. | سلام! خوشحالم که می‌بینمت.
+guide_evening | Good evening! I'm glad to see you. | سلام، عصرت بخیر. خوشحالم که می‌بینمت.
+guide_intro | I am your coach. You choose everything with your hands, and I will show you how. | من مربی تو هستم. همه‌چیز را با دست انتخاب می‌کنی و من قدم به قدم راهنمایی‌ات می‌کنم.
+guide_middle | Step into the middle, so I can see you well. | بیا وسط، تا خوب ببینمت.
+guide_lower | First lower your hands, then choose. | اول دست‌هایت را پایین بیاور، بعد انتخاب کن.
+guide_hold | Keep your hand there. | دستت را همان‌جا نگه دار.
+guide_back | To go back, cross your arms on your chest. | برای برگشتن، دست‌هایت را ضربدری روی سینه بگذار.
+guide_back_left | To go back, hold your left arm out to the side. | برای برگشتن، دست چپت را به کنار باز کن.
+guide_stop | While you exercise, you can stop at any time: cross your arms on your chest. | وسط تمرین هر وقت خواستی تمام کنی، دست‌هایت را ضربدری روی سینه بگذار.
+guide_picker | Who is training today? | امروز چه کسی تمرین می‌کند؟
+guide_picker_how | Raise your hand, and hold it on your name. | دستت را بالا بیاور و روی اسم خودت نگه دار.
+guide_guest | Free training, without a profile. | تمرین آزاد، بدون پروفایل.
+guide_home | Your exercise for today is ready. | تمرین امروزت آماده است.
+guide_home_heart | Today's exercise is gentle, and good for your heart. | تمرین امروزت آرام است و برای قلبت خوب است.
+guide_home_how | Raise one hand, and hold it up to start. | برای شروع، یک دستت را بالا ببر و نگه دار.
+guide_home_more | For other exercises, hold your left arm out to the side. To see your progress, hold your right arm out. | برای تمرین‌های دیگر، دست چپت را به کنار باز کن. برای دیدن پیشرفتت، دست راستت را به کنار باز کن.
+guide_home_doctor | Your heart programme is ready. It starts once your doctor allows it. Record that in your profile, on the phone. | برنامهٔ قلبت آماده است. بعد از اجازهٔ پزشک شروع می‌شود. این اجازه را در پروفایلت، روی گوشی ثبت کن.
+guide_switch | If you are someone else, cross your arms on your chest. | اگر نفر دیگری هستی، دست‌هایت را ضربدری روی سینه بگذار.
+guide_grid | Here you choose an exercise. | اینجا تمرین را انتخاب می‌کنی.
+guide_grid_how | Raise your hand, and a pointer on the screen follows it. Hold it on an exercise, and it opens. | دستت را بالا بیاور. نشانگر روی صفحه دنبال دستت می‌آید. روی هر تمرین نگهش داری، باز می‌شود.
+guide_grid_more | To see more exercises, hold one arm straight out to the side. | برای دیدن تمرین‌های بیشتر، یک دستت را صاف به کنار باز کن.
+guide_chosen | You opened this exercise. | این تمرین را انتخاب کردی.
+guide_detail_how | To start, raise one hand and hold it up. To see all the exercises again, hold your left arm out to the side. | برای شروع، یک دستت را بالا ببر و نگه دار. برای برگشتن به همهٔ تمرین‌ها، دست چپت را به کنار باز کن.
+guide_length_how | To change how long it takes, hold your right arm out to the side. | برای عوض کردن مدت تمرین، دست راستت را به کنار باز کن.
+guide_again_how | To do it again, raise one hand. To see all the exercises, hold your left arm out to the side. | برای تکرار تمرین، یک دستت را بالا ببر. برای دیدن همهٔ تمرین‌ها، دست چپت را به کنار باز کن.
+guide_done_how | Raise one hand to go on. | برای ادامه، یک دستت را بالا ببر.
+guide_check_in | How was it today? | تمرین امروز چطور بود؟
+guide_check_in_how | Raise your hand, and hold it on your answer. | دستت را بالا بیاور و روی جوابت نگه دار.
+guide_pain_where | Where did it hurt? | کجای بدنت درد گرفت؟
+guide_thanks | Thank you. I will think of that next time. | ممنون که گفتی. دفعهٔ بعد حواسم به آن هست.
+effort_too_easy | Too easy. | خیلی راحت بود.
+effort_just_right | Just right. | برایم مناسب بود.
+effort_hard | It was hard. | برایم سخت بود.
+effort_pain | Something hurt. | یک جای بدنم درد گرفت.
+effort_unwell | Something hurt, or you felt unwell. | جایی درد گرفت یا حالت بد شد.
+area_knee_pain | Your knee. | زانو درد گرفت.
+area_lower_back_pain | Your lower back. | کمر درد گرفت.
+area_shoulder_pain | Your shoulder. | شانه درد گرفت.
+area_neck_pain | Your neck. | گردن درد گرفت.
+area_wrist_pain | Your wrist. | مچ دست درد گرفت.
+area_heart | Chest pain, a racing heart, dizziness, or trouble breathing. | درد سینه، تپش قلب، سرگیجه یا تنگی نفس.
+progress_week_0 | You have not exercised yet this week. Today is a good day to begin. | این هفته هنوز تمرین نکرده‌ای. امروز روز خوبی برای شروع است.
+progress_week_1 | You exercised on one day this week. A good start. | این هفته یک روز تمرین کردی. شروع خوبی است.
+progress_week_2 | You exercised on two days this week. Well done. | این هفته دو روز تمرین کردی. آفرین.
+progress_week_3 | You exercised on three days this week. Well done. | این هفته سه روز تمرین کردی. آفرین.
+progress_week_4 | You exercised on four days this week. Well done. | این هفته چهار روز تمرین کردی. آفرین.
+progress_week_5 | You exercised on five days this week. Well done. | این هفته پنج روز تمرین کردی. آفرین.
+progress_week_6 | You exercised on six days this week. Well done. | این هفته شش روز تمرین کردی. آفرین.
+progress_week_7 | You exercised every day this week. Wonderful. | این هفته هر روز تمرین کردی. عالی است.
+minutes_2 | It takes about two minutes. | حدود دو دقیقه طول می‌کشد.
+minutes_3 | It takes about three minutes. | حدود سه دقیقه طول می‌کشد.
+minutes_4 | It takes about four minutes. | حدود چهار دقیقه طول می‌کشد.
+minutes_5 | It takes about five minutes. | حدود پنج دقیقه طول می‌کشد.
+minutes_6 | It takes about six minutes. | حدود شش دقیقه طول می‌کشد.
+minutes_7 | It takes about seven minutes. | حدود هفت دقیقه طول می‌کشد.
+minutes_8 | It takes about eight minutes. | حدود هشت دقیقه طول می‌کشد.
+minutes_9 | It takes about nine minutes. | حدود نه دقیقه طول می‌کشد.
+minutes_10 | It takes about ten minutes. | حدود ده دقیقه طول می‌کشد.
+minutes_11 | It takes about eleven minutes. | حدود یازده دقیقه طول می‌کشد.
+minutes_12 | It takes about twelve minutes. | حدود دوازده دقیقه طول می‌کشد.
+minutes_13 | It takes about thirteen minutes. | حدود سیزده دقیقه طول می‌کشد.
+minutes_14 | It takes about fourteen minutes. | حدود چهارده دقیقه طول می‌کشد.
+minutes_15 | It takes about fifteen minutes. | حدود پانزده دقیقه طول می‌کشد.
+minutes_20 | It takes about twenty minutes. | حدود بیست دقیقه طول می‌کشد.
+minutes_25 | It takes about twenty-five minutes. | حدود بیست و پنج دقیقه طول می‌کشد.
+minutes_30 | It takes about thirty minutes. | حدود سی دقیقه طول می‌کشد.
+minutes_35 | It takes about thirty-five minutes. | حدود سی و پنج دقیقه طول می‌کشد.
+minutes_40 | It takes about forty minutes. | حدود چهل دقیقه طول می‌کشد.
+minutes_45 | It takes about forty-five minutes. | حدود چهل و پنج دقیقه طول می‌کشد.
+minutes_50 | It takes about fifty minutes. | حدود پنجاه دقیقه طول می‌کشد.
+minutes_55 | It takes about fifty-five minutes. | حدود پنجاه و پنج دقیقه طول می‌کشد.
+minutes_60 | It takes about sixty minutes. | حدود شصت دقیقه طول می‌کشد.
+
+# The songs, for the page of a session
+song_yoga_zen | A calm song is playing. It is called Zen Garden. | یک آهنگ آرام پخش می‌شود، به نام باغ آرامش.
+song_zen_breeze | A calm song is playing. It is called Zen Breeze. | یک آهنگ آرام پخش می‌شود، به نام نسیم آرامش.
+song_starlight_hop | A calm song is playing. It is called Starlight Hop. | یک آهنگ آرام پخش می‌شود، به نام نور ستاره‌ها.
+song_dream | A calm song is playing. It is called Dream. | یک آهنگ آرام پخش می‌شود، به نام رؤیا.
+song_funky_house | A cheerful song is playing. It is called Funky House. | یک آهنگ شاد پخش می‌شود، به نام خانهٔ شادی.
+song_cool_city | A cheerful song is playing. It is called Cool City. | یک آهنگ شاد پخش می‌شود، به نام شهر خنک.
+song_slampe | A cheerful song is playing. It is called Slampe. | یک آهنگ شاد پخش می‌شود، به نام اسلامپه.
+song_tuesday_night | A cheerful song is playing. It is called On a Tuesday Night. | یک آهنگ شاد پخش می‌شود، به نام سه‌شنبه شب.
+song_city_on_speed | A fast song is playing. It is called City on Speed. | یک آهنگ تند پخش می‌شود، به نام شهر پرسرعت.
+song_espelhar | A fast song is playing. It is called Espelhar. | یک آهنگ تند پخش می‌شود، به نام آینه.
+song_technomania | A fast song is playing. It is called Technomania. | یک آهنگ تند پخش می‌شود، به نام شور تکنو.
+song_joyfully | A fast song is playing. It is called Joyfully. | یک آهنگ تند پخش می‌شود، به نام با شادی.
+
+# What each session is, for the menus
+session_yoga_trainer | Yoga Trainer. | تمرین با مربی یوگا.
+about_yoga_trainer | We learn yoga one pose at a time, and I watch how you stand. | یوگا را حرکت به حرکت یاد می‌گیریم و من حواسم به فرم بدنت هست.
+session_yoga_flow | Yoga Flow. | تمرین یوگا فلو.
+about_yoga_flow | A full yoga class, from a warm-up to deep stretches. | یک کلاس کامل یوگا، از گرم کردن تا کشش عمیق.
+session_morning_workout | Morning Workout. | ورزش صبحگاهی برای تمام بدن.
+about_morning_workout | A workout for the whole body, and I count for you. | تمرین تمام بدن است و من برایت می‌شمارم.
+session_desk_relief | Desk and Mouse Relief. | رفع خستگی میز و ماوس.
+about_desk_relief | It loosens your wrists, neck, shoulders and back after a long time sitting. | مچ، گردن، شانه و کمرت را بعد از نشستن زیاد باز می‌کند.
+session_hand_care | Finger and Hand Care. | مراقبت از دست و انگشت.
+about_hand_care | It loosens stiff fingers. | انگشت‌های خشک را نرم می‌کند.
+session_barber_hands | Barber and Beauty Hands. | دست‌های آرایشگر.
+about_barber_hands | It is for hands that work with scissors and tools all day. | برای دست‌هایی است که تمام روز با قیچی و ابزار کار می‌کنند.
+session_knee_care | Knee Care exercises. | تمرین تقویت زانو.
+about_knee_care | It makes the muscles around your knee stronger, on the floor. | ماهیچه‌های دور زانو را قوی می‌کند و روی زمین انجام می‌شود.
+session_full_body_burn | Full-Body Burn. | تمرین شدید تمام بدن.
+about_full_body_burn | It is hard and fast, with jumps. Choose it only if you are fit. | سخت و تند است و پرش دارد. فقط اگر آمادگی بدنی‌ات خوب است، انتخابش کن.
+session_low_impact_cardio | Low-Impact Cardio. | هوازی کم‌فشار.
+about_low_impact_cardio | You stand, get warm, and never jump. | ایستاده انجام می‌شود، بدنت را گرم می‌کند و پرش ندارد.
+session_back_core | Back Pain Core. | تقویت مرکز بدن برای کمردرد.
+about_back_core | It strengthens your belly and your back, on the floor. | شکم و کمرت را قوی می‌کند و روی زمین انجام می‌شود.
+session_neck_care | Neck Disc Care. | مراقبت از دیسک گردن.
+about_neck_care | These are gentle moves for a sore neck. | حرکت‌های آرامی برای گردن‌درد است.
+session_disc_care | Lower-Back Disc Care. | مراقبت از دیسک کمر.
+about_disc_care | Step by step, it takes the load off your lower back. | قدم به قدم فشار را از کمرت برمی‌دارد.
+session_vein_care | Leg Vein Care. | مراقبت از رگ‌های پا.
+about_vein_care | It helps the blood flow up out of tired, heavy legs. | کمک می‌کند خون از پاهای خسته و سنگین بالا برود.
+session_heart_health | Heart Health Cardio. | تمرین هوازی سلامت قلب.
+about_heart_health | You stand and never jump, and it keeps your heart active. | ایستاده و بدون پرش است و قلبت را فعال نگه می‌دارد.
+session_body_stretch | Full-Body Stretch. | کشش کل بدن.
+about_body_stretch | These are slow stretches for the whole body, lying down and sitting. | کشش‌های آرامی برای تمام بدن است، خوابیده و نشسته.

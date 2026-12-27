@@ -67,7 +67,7 @@ import java.time.ZoneId
 internal fun TrainerDashboardScreen(
     profile: UserProfile,
     todayPlan: PlannedWorkout,
-    onBack: (() -> Unit)?,
+    onBack: () -> Unit,
     history: List<WorkoutSessionRecord>,
     lastAdaptation: AdaptationOutcome?,
     settings: AppSettings,
@@ -96,10 +96,8 @@ internal fun TrainerDashboardScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                if (onBack != null) {
-                    OutlinedButton(onClick = onBack, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
-                        Text(tr("← Back", "→ بازگشت"), maxLines = 1)
-                    }
+                OutlinedButton(onClick = onBack, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
+                    Text(tr("← Back", "→ بازگشت"), maxLines = 1)
                 }
                 ProfileAvatar(profile, 52.dp)
                 Column(Modifier.weight(1f)) {

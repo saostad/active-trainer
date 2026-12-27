@@ -149,19 +149,25 @@ class SoundFx(context: Context, private val notices: NoticeCenter) {
      * Background tracks, grouped by [mood] into the playlists sessions ask for. The energetic and power tracks are
      * CC0 releases from OpenGameArt; docs/music-credits.md lists each source and artist.
      */
-    enum class Music(internal val resource: Int, val title: String, val mood: MusicMood) {
-        YOGA_ZEN(R.raw.music_yoga_zen, "Zen Garden", MusicMood.CALM),
-        ZEN_BREEZE(R.raw.music_zen_breeze, "Zen Breeze", MusicMood.CALM),
-        STARLIGHT_HOP(R.raw.music_starlight_hop, "Starlight Hop", MusicMood.CALM),
-        DREAM(R.raw.music_dream, "Dream", MusicMood.CALM),
-        FUNKY_HOUSE(R.raw.music_funky_house, "Funky House", MusicMood.ENERGY),
-        COOL_CITY(R.raw.music_cool_city, "Cool City", MusicMood.ENERGY),
-        SLAMPE(R.raw.music_slampe, "Slampe", MusicMood.ENERGY),
-        TUESDAY_NIGHT(R.raw.music_tuesday_night, "On a Tuesday Night", MusicMood.ENERGY),
-        CITY_ON_SPEED(R.raw.music_city_on_speed, "City on Speed", MusicMood.POWER),
-        ESPELHAR(R.raw.music_espelhar, "Espelhar", MusicMood.POWER),
-        TECHNOMANIA(R.raw.music_technomania, "Technomania 101", MusicMood.POWER),
-        JOYFULLY(R.raw.music_joyfully_loop, "Joyfully", MusicMood.POWER),
+    enum class Music(internal val resource: Int, private val enTitle: String, private val faTitle: String, val mood: MusicMood) {
+        YOGA_ZEN(R.raw.music_yoga_zen, "Zen Garden", "باغ آرامش", MusicMood.CALM),
+        ZEN_BREEZE(R.raw.music_zen_breeze, "Zen Breeze", "نسیم آرامش", MusicMood.CALM),
+        STARLIGHT_HOP(R.raw.music_starlight_hop, "Starlight Hop", "نور ستاره‌ها", MusicMood.CALM),
+        DREAM(R.raw.music_dream, "Dream", "رؤیا", MusicMood.CALM),
+        FUNKY_HOUSE(R.raw.music_funky_house, "Funky House", "خانهٔ شادی", MusicMood.ENERGY),
+        COOL_CITY(R.raw.music_cool_city, "Cool City", "شهر خنک", MusicMood.ENERGY),
+        SLAMPE(R.raw.music_slampe, "Slampe", "اسلامپه", MusicMood.ENERGY),
+        TUESDAY_NIGHT(R.raw.music_tuesday_night, "On a Tuesday Night", "سه‌شنبه شب", MusicMood.ENERGY),
+        CITY_ON_SPEED(R.raw.music_city_on_speed, "City on Speed", "شهر پرسرعت", MusicMood.POWER),
+        ESPELHAR(R.raw.music_espelhar, "Espelhar", "آینه", MusicMood.POWER),
+        TECHNOMANIA(R.raw.music_technomania, "Technomania 101", "شور تکنو", MusicMood.POWER),
+        JOYFULLY(R.raw.music_joyfully_loop, "Joyfully", "با شادی", MusicMood.POWER),
+        ;
+
+        val title: String get() = tr(enTitle, faTitle)
+
+        /** Tells its name and what kind of song it is. */
+        val spoken: VoiceClip get() = CoachLines.get("song_${name.lowercase()}")
     }
 
     private enum class Channel { EFFECT, MUSIC }
@@ -191,6 +197,13 @@ class SoundFx(context: Context, private val notices: NoticeCenter) {
     private var voiceGain = 0f
     private var voicePlayer: MediaPlayer? = null
     private var voiceSpeaking = false
+    private var voiceClip: VoiceClip? = null
+
+    /** The line being said now. */
+    val speaking: VoiceClip? get() = voiceClip.takeIf { voiceSpeaking }
+
+    /** The song that plays now. */
+    val playing: Music? get() = jukebox.currentTrack.takeIf { musicRunning && musicGain > 0f }
     private var lastVoiceAtMs = 0L
     private val jukebox = MusicJukebox()
     private var musicPlayer: MediaPlayer? = null
@@ -322,6 +335,7 @@ class SoundFx(context: Context, private val notices: NoticeCenter) {
             mp.prepare()
             output.attach(mp)
             voiceSpeaking = true
+            voiceClip = cue
             lastVoiceAtMs = now
             applyMusicVolume()
             mp.start()

@@ -287,6 +287,16 @@ data class AppSettings(
     val menuCenterWidthPercent: Float = 40f,
     val menuGridNeutralSeconds: Float = 0.22f,
     val menuGridHoldSeconds: Float = 1.2f,
+    /** The coach greets whoever stands in front of the camera and explains every page of the menu. */
+    val voiceGuide: Boolean = true,
+    /** How long someone is in view before they are greeted, and gone before they are greeted again. */
+    val guideNoticeSeconds: Float = 1.5f,
+    val guideAwaySeconds: Int = 90,
+    /** After how long, and how many times, a page is explained again to someone who does nothing. */
+    val guideRepeatSeconds: Int = 20,
+    val guideRepeats: Int = 3,
+    /** Plays a song while someone is choosing. */
+    val menuMusic: Boolean = true,
     val menuGridColumnPercent: Float = 38f,
     val menuGridRowPercent: Float = 28f,
     val menuGridRowSplitPercent: Float = 12f,
@@ -848,6 +858,20 @@ object SettingSpecs {
             "تشویق بعد از مکث خوب", "چند ثانیه فرم درست در حرکت‌های ثابت تا مربی تشویق کند.",
             3f..20f, 1f, " s", { it.praiseHoldSeconds.toFloat() }, { s, v -> s.copy(praiseHoldSeconds = v.roundToInt()) }),
     )
+    val guide = listOf(
+        number("guideNoticeSeconds", "Greeting after", "How long someone is in front of the camera before the coach greets them.",
+            "سلام بعد از", "کسی چه مدت جلوی دوربین باشد تا مربی سلام کند.",
+            0.5f..5f, 0.5f, " s", { it.guideNoticeSeconds }, { s, v -> s.copy(guideNoticeSeconds = v) }),
+        number("guideAwaySeconds", "Greeting again after", "How long someone has to be gone to be greeted again.",
+            "سلام دوباره بعد از", "کسی چه مدت نباشد تا مربی دوباره به او سلام کند.",
+            15f..600f, 15f, " s", { it.guideAwaySeconds.toFloat() }, { s, v -> s.copy(guideAwaySeconds = v.roundToInt()) }),
+        number("guideRepeatSeconds", "Explains again after", "How long nothing happens before the coach explains again how to choose.",
+            "توضیح دوباره بعد از", "اگر کاری نکنی، مربی بعد از این مدت دوباره می‌گوید چطور انتخاب کنی.",
+            10f..60f, 5f, " s", { it.guideRepeatSeconds.toFloat() }, { s, v -> s.copy(guideRepeatSeconds = v.roundToInt()) }),
+        number("guideRepeats", "Times explained again", "How many times the coach explains a page again. 0 says it once.",
+            "تعداد توضیح دوباره", "مربی هر صفحه را چند بار دوباره توضیح بدهد. با صفر، فقط یک بار می‌گوید.",
+            0f..10f, 1f, "", { it.guideRepeats.toFloat() }, { s, v -> s.copy(guideRepeats = v.roundToInt()) }),
+    )
     val progress = listOf(
         number("progressWeeks", "Weeks in the chart", "How many weeks the weekly training chart shows.",
             "هفته‌های نمودار", "نمودار هفتگی چند هفته را نشان بدهد.",
@@ -1165,7 +1189,7 @@ object SettingSpecs {
         write = { s, v -> s.copy(idleAutoCloseMinutes = v.roundToInt()) },
     )
     val power = listOf(idleAutoCloseMinutes)
-    val all = playZone + playerLossToleranceList + tracking + fingers + round + yogaSessions + morningWorkout + deskRelief + voiceCoach + painCheck + corrections + strict + handCare + kneeCare + fullBodyBurn + lowImpactCardio + heartHealth + backCore + care + stretch + trainer + heartProgramme + easierFromAge + progress + gestureMenu + display + audio + power
+    val all = playZone + playerLossToleranceList + tracking + fingers + round + yogaSessions + morningWorkout + deskRelief + voiceCoach + painCheck + corrections + strict + handCare + kneeCare + fullBodyBurn + lowImpactCardio + heartHealth + backCore + care + stretch + trainer + heartProgramme + easierFromAge + progress + gestureMenu + guide + display + audio + power
 }
 
 /** All validation problems, or an empty list when the settings are usable. */

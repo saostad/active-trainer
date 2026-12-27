@@ -33,12 +33,25 @@ A profile holds a person's photo, age, limitations and goals, and their own coac
 fast they talk, music, captions and text size. They come with the person, so nobody changes them for anybody else. From
 60 on, or with a heart condition or poor balance, a profile starts with large text, a slower voice, captions, calm music
 and longer rests. Whoever is chosen is greeted by a page of their own, on the phone and the TV, with today's plan and one
-way to start it: a big button, or a raised hand. Sessions that do not suit their limitations are left out. Photos and
+way to start it: a raised hand, or a tap. Sessions that do not suit their limitations are left out. Photos and
 profiles stay on the device.
 
 After heart surgery or with a heart condition a person gets the [heart programme](docs/heart-programme.md): standing,
 gentle, with a long warm-up and cool-down. It starts once a doctor's approval is recorded and builds up only while
 sessions feel comfortable. It does not replace a doctor or a cardiac rehabilitation team.
+
+## Choosing without the phone
+
+Once the profiles are made, nobody has to walk up to the phone. Every page looks the same on the phone's screen and on the
+TV, and is used from in front of the camera, or by touch: raise a hand and hold the pointer on a card (who trains, which
+session, how it was, where it hurt), raise one hand to start, hold the left arm out to go back or to the other sessions,
+the right arm out for the progress page or another session length, and cross the arms to leave a page. The small round
+buttons on the phone (a new profile, editing one, settings) are only for setting things up.
+
+When someone comes into view the coach greets them and says what the page is, what was opened, what it is for, how long it
+takes, which song plays and how to choose. The name of the card under the hand is said aloud, and someone who does nothing
+is told again a few times. An empty room hears nothing. People's names are only written: the coach's lines are recordings.
+Settings → "Hands-free menu" has the timing and the switch for it.
 
 ## The coach
 

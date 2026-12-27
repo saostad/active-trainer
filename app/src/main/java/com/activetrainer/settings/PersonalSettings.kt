@@ -28,6 +28,8 @@ object PersonalSettings {
         number(SettingSpecs.voiceVolume),
         switch("handCoachCaptions", { it.handCoachCaptions }, { s, v -> s.copy(handCoachCaptions = v) }),
         switch("musicOn", { it.musicOn }, { s, v -> s.copy(musicOn = v) }),
+        switch("menuMusic", { it.menuMusic }, { s, v -> s.copy(menuMusic = v) }),
+        switch("voiceGuide", { it.voiceGuide }, { s, v -> s.copy(voiceGuide = v) }),
         choice("musicStyle", { it.musicStyle }, { s, v -> s.copy(musicStyle = v) }),
         number(SettingSpecs.musicVolume),
         switch("strictCoach", { it.strictCoach }, { s, v -> s.copy(strictCoach = v) }),

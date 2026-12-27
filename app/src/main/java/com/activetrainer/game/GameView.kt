@@ -126,20 +126,25 @@ class GameView(
                 MenuGrid.LEFT_ARROW.contains(gx, gy) -> engine.scrollGrid(-1)
                 MenuGrid.RIGHT_ARROW.contains(gx, gy) -> engine.scrollGrid(1)
                 else -> {
-                    val kind = menu.gameAtPoint(gx, gy, engine) ?: return false
-                    engine.pickGame(kind)
+                    engine.choose(menu.cardAtPoint(gx, gy, engine) ?: return false)
                 }
             }
             return true
         }
         if (engine.game == null && engine.menuView != MenuView.DETAIL) {
-            val asking = engine.menuView == MenuView.READY || engine.menuView == MenuView.STOPPED
-            val second = (if (asking) GameMenuOverlay.FEELING_WELL else GameMenuOverlay.PERSON_SECOND_CTRL).contains(gx, gy)
-            if (!second && !(if (asking) GameMenuOverlay.FEELING_BAD else GameMenuOverlay.PERSON_FIRST_CTRL).contains(gx, gy)) return false
             when (engine.menuView) {
-                MenuView.HOME -> if (second) engine.startToday() else engine.showAllGames()
-                MenuView.READY, MenuView.STOPPED -> engine.answerFeeling(well = second)
-                else -> if (second) return false else engine.showHome()
+                MenuView.HOME -> when {
+                    GameMenuOverlay.HOME_SESSIONS.contains(gx, gy) -> engine.showAllGames()
+                    GameMenuOverlay.HOME_START.contains(gx, gy) -> engine.startToday()
+                    GameMenuOverlay.HOME_PROGRESS.contains(gx, gy) -> engine.showProgress()
+                    else -> return false
+                }
+                MenuView.READY, MenuView.STOPPED -> when {
+                    GameMenuOverlay.FEELING_WELL.contains(gx, gy) -> engine.answerFeeling(well = true)
+                    GameMenuOverlay.FEELING_BAD.contains(gx, gy) -> engine.answerFeeling(well = false)
+                    else -> return false
+                }
+                else -> if (GameMenuOverlay.PERSON_FIRST_CTRL.contains(gx, gy)) engine.showHome() else return false
             }
             return true
         }
@@ -148,9 +153,11 @@ class GameView(
             engine.showHome()
             return true
         }
+        val three = engine.game == null && engine.selectedGame.withNextLength(engine.settings) != null
         when {
-            GameMenuOverlay.DETAIL_BACK_CTRL.contains(gx, gy) -> engine.showAllGames()
-            GameMenuOverlay.DETAIL_START_CTRL.contains(gx, gy) ||
+            (if (three) GameMenuOverlay.HOME_SESSIONS else GameMenuOverlay.DETAIL_BACK_CTRL).contains(gx, gy) -> engine.showAllGames()
+            three && GameMenuOverlay.HOME_PROGRESS.contains(gx, gy) -> engine.nextLength()
+            (if (three) GameMenuOverlay.HOME_START else GameMenuOverlay.DETAIL_START_CTRL).contains(gx, gy) ||
                 (engine.game == null && GameMenuOverlay.DETAIL_PREVIEW.contains(gx, gy)) -> engine.startGame(engine.selectedGame)
             else -> return false
         }
@@ -235,7 +242,7 @@ class GameView(
         }
 
         // A person's own pages are to be read, so nothing is drawn across them.
-        val personalPage = engine.game == null && engine.menuPage == ArcadePage.GAMES && engine.menuView !in setOf(MenuView.GRID, MenuView.DETAIL)
+        val personalPage = engine.game == null && engine.menuPage == ArcadePage.GAMES && !engine.pickerActive && engine.menuView !in setOf(MenuView.GRID, MenuView.DETAIL)
         val drawSkeletonOverMenu = engine.menuVisible && !calibrationPreview && engine.game?.roundFinished != true
         if (transform != null && s.showSkeleton && engine.menuVisible && !drawSkeletonOverMenu) {
             drawSkeletons(canvas, transform, menuOverlay = !calibrationPreview)
@@ -262,7 +269,11 @@ class GameView(
             engine.menuVisible -> {
                 menu.draw(canvas, engine)
                 if (frame != null && transform != null && s.showSkeleton && drawSkeletonOverMenu && !personalPage) {
-                    drawSkeletons(canvas, transform, menuOverlay = true)
+                    canvas.withSave {
+                        // The legs would run through the words on the controls below a session's page.
+                        if (!engine.gridActive) clipRect(0f, 0f, GameSpace.WIDTH, GameMenuOverlay.HOME_START.top)
+                        drawSkeletons(this, transform, menuOverlay = true)
+                    }
                 }
                 if (engine.exitTracker.isOverlayVisible) drawExitOverlay(canvas, engine)
                 if (engine.proximity.state == ProximityState.WARNING) {
@@ -308,7 +319,7 @@ class GameView(
         val roundAlpha = s.skeletonOpacityPercent * 255 / 100
         val minVis = if (menuOverlay) minOf(s.landmarkVisibility, 0.35f) else s.landmarkVisibility
         val handVis = if (menuOverlay) minOf(s.landmarkVisibility, 0.30f) else s.landmarkVisibility
-        val pointing = engine.gridActive || engine.tvProfilePickerActive
+        val pointing = engine.gridActive
         val controllerSlot = when {
             !menuOverlay -> null
             pointing -> engine.gridPointer.controller

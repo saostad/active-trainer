@@ -42,52 +42,52 @@ class MenuGridTest {
         assertEquals(8, MenuGrid.columnCount())
         assertEquals(6, MenuGrid.maxFirstColumn())
         assertTrue(MenuGrid.canScroll())
-        assertEquals(GameKind.YOGA_TRAINER, MenuGrid.gameInCell(0, 0))
-        assertEquals(GameKind.MORNING_WORKOUT, MenuGrid.gameInCell(0, 1))
-        assertEquals(GameKind.YOGA_FLOW, MenuGrid.gameInCell(0, 2))
-        assertEquals(GameKind.DESK_RELIEF, MenuGrid.gameInCell(0, 3))
-        assertNull(MenuGrid.gameInCell(0, 4))
+        assertEquals(GameKind.YOGA_TRAINER, MenuGrid.cardInCell(0, 0, GameKind.entries))
+        assertEquals(GameKind.MORNING_WORKOUT, MenuGrid.cardInCell(0, 1, GameKind.entries))
+        assertEquals(GameKind.YOGA_FLOW, MenuGrid.cardInCell(0, 2, GameKind.entries))
+        assertEquals(GameKind.DESK_RELIEF, MenuGrid.cardInCell(0, 3, GameKind.entries))
+        assertNull(MenuGrid.cardInCell(0, 4, GameKind.entries))
         // Scrolled one column, the two hand routines show beside Morning Workout and Desk Relief.
-        assertEquals(GameKind.MORNING_WORKOUT, MenuGrid.gameInCell(1, 0))
-        assertEquals(GameKind.HAND_CARE, MenuGrid.gameInCell(1, 1))
-        assertEquals(GameKind.DESK_RELIEF, MenuGrid.gameInCell(1, 2))
-        assertEquals(GameKind.BARBER_HANDS, MenuGrid.gameInCell(1, 3))
+        assertEquals(GameKind.MORNING_WORKOUT, MenuGrid.cardInCell(1, 0, GameKind.entries))
+        assertEquals(GameKind.HAND_CARE, MenuGrid.cardInCell(1, 1, GameKind.entries))
+        assertEquals(GameKind.DESK_RELIEF, MenuGrid.cardInCell(1, 2, GameKind.entries))
+        assertEquals(GameKind.BARBER_HANDS, MenuGrid.cardInCell(1, 3, GameKind.entries))
         // Knee care and the three circuits share a page.
-        assertEquals(GameKind.KNEE_CARE, MenuGrid.gameInCell(3, 0))
-        assertEquals(GameKind.LOW_IMPACT_CARDIO, MenuGrid.gameInCell(3, 1))
-        assertEquals(GameKind.FULL_BODY_BURN, MenuGrid.gameInCell(3, 2))
-        assertEquals(GameKind.BACK_CORE, MenuGrid.gameInCell(3, 3))
+        assertEquals(GameKind.KNEE_CARE, MenuGrid.cardInCell(3, 0, GameKind.entries))
+        assertEquals(GameKind.LOW_IMPACT_CARDIO, MenuGrid.cardInCell(3, 1, GameKind.entries))
+        assertEquals(GameKind.FULL_BODY_BURN, MenuGrid.cardInCell(3, 2, GameKind.entries))
+        assertEquals(GameKind.BACK_CORE, MenuGrid.cardInCell(3, 3, GameKind.entries))
         assertEquals(2, MenuGrid.firstColumnShowing(GameKind.KNEE_CARE, 0))
         // The care sessions and the heart session, and then the full-body stretch on its own.
-        assertEquals(GameKind.NECK_CARE, MenuGrid.gameInCell(5, 0))
-        assertEquals(GameKind.VEIN_CARE, MenuGrid.gameInCell(5, 1))
-        assertEquals(GameKind.DISC_CARE, MenuGrid.gameInCell(5, 2))
-        assertEquals(GameKind.HEART_HEALTH, MenuGrid.gameInCell(5, 3))
+        assertEquals(GameKind.NECK_CARE, MenuGrid.cardInCell(5, 0, GameKind.entries))
+        assertEquals(GameKind.VEIN_CARE, MenuGrid.cardInCell(5, 1, GameKind.entries))
+        assertEquals(GameKind.DISC_CARE, MenuGrid.cardInCell(5, 2, GameKind.entries))
+        assertEquals(GameKind.HEART_HEALTH, MenuGrid.cardInCell(5, 3, GameKind.entries))
         // The grid wraps round, so the last column is one step to the left of the first.
         assertEquals(-1, MenuGrid.firstColumnShowing(GameKind.BODY_STRETCH, 0))
-        assertEquals(GameKind.BODY_STRETCH, MenuGrid.gameInCell(-1, 0))
-        assertNull(MenuGrid.gameInCell(-1, 2))
+        assertEquals(GameKind.BODY_STRETCH, MenuGrid.cardInCell(-1, 0, GameKind.entries))
+        assertNull(MenuGrid.cardInCell(-1, 2, GameKind.entries))
     }
 
     @Test
     fun fewSuitableSessionsStandSideBySideAndDoNotScroll() {
         val few = listOf(GameKind.DESK_RELIEF, GameKind.HAND_CARE, GameKind.BARBER_HANDS)
         assertFalse(MenuGrid.canScroll(few.size))
-        assertEquals(few + null, (0 until MenuGrid.CELLS).map { MenuGrid.gameInCell(0, it, few) })
-        assertEquals(few[1], MenuGrid.gameAtPoint(0f, MenuGrid.LEFT + MenuGrid.COLUMN_PITCH + 20f, MenuGrid.TOP + 20f, few))
-        assertNull(MenuGrid.gameInCell(1, 1, few))
+        assertEquals(few + null, (0 until MenuGrid.CELLS).map { MenuGrid.cardInCell(0, it, few) })
+        assertEquals(few[1], MenuGrid.cardAtPoint(0f, MenuGrid.LEFT + MenuGrid.COLUMN_PITCH + 20f, MenuGrid.TOP + 20f, few))
+        assertNull(MenuGrid.cardInCell(1, 1, few))
         assertEquals(0, MenuGrid.firstColumnShowing(GameKind.BARBER_HANDS, 0, few))
     }
 
     @Test
     fun tapsLandOnEachOfTheFourCards() {
         val l = MenuGrid.LEFT
-        assertEquals(GameKind.YOGA_TRAINER, MenuGrid.gameAtPoint(0f, l + 20f, MenuGrid.TOP + 20f))
-        assertEquals(GameKind.YOGA_FLOW, MenuGrid.gameAtPoint(0f, l + 20f, MenuGrid.TOP + MenuGrid.ROW_PITCH + 20f))
-        assertEquals(GameKind.MORNING_WORKOUT, MenuGrid.gameAtPoint(0f, l + MenuGrid.COLUMN_PITCH + 20f, MenuGrid.TOP + 20f))
-        assertEquals(GameKind.DESK_RELIEF, MenuGrid.gameAtPoint(0f, l + MenuGrid.COLUMN_PITCH + 20f, MenuGrid.TOP + MenuGrid.ROW_PITCH + 20f))
-        assertNull(MenuGrid.gameAtPoint(0f, l + MenuGrid.CARD_WIDTH + MenuGrid.COLUMN_GAP / 2f, MenuGrid.TOP + 50f))
-        assertNull(MenuGrid.gameAtPoint(0f, l - 20f, MenuGrid.TOP + 50f))
+        assertEquals(GameKind.YOGA_TRAINER, MenuGrid.cardAtPoint(0f, l + 20f, MenuGrid.TOP + 20f, GameKind.entries))
+        assertEquals(GameKind.YOGA_FLOW, MenuGrid.cardAtPoint(0f, l + 20f, MenuGrid.TOP + MenuGrid.ROW_PITCH + 20f, GameKind.entries))
+        assertEquals(GameKind.MORNING_WORKOUT, MenuGrid.cardAtPoint(0f, l + MenuGrid.COLUMN_PITCH + 20f, MenuGrid.TOP + 20f, GameKind.entries))
+        assertEquals(GameKind.DESK_RELIEF, MenuGrid.cardAtPoint(0f, l + MenuGrid.COLUMN_PITCH + 20f, MenuGrid.TOP + MenuGrid.ROW_PITCH + 20f, GameKind.entries))
+        assertNull(MenuGrid.cardAtPoint(0f, l + MenuGrid.CARD_WIDTH + MenuGrid.COLUMN_GAP / 2f, MenuGrid.TOP + 50f, GameKind.entries))
+        assertNull(MenuGrid.cardAtPoint(0f, l - 20f, MenuGrid.TOP + 50f, GameKind.entries))
     }
 
     @Test
@@ -216,7 +216,7 @@ class MenuGridTest {
 
     @Test
     fun gridStatusCuesDescribePointingState() {
-        assertTrue(gridStatusCue(1, true, false, GameKind.DESK_RELIEF).text.contains("Lower your hands"))
-        assertTrue(gridStatusCue(1, true, true, GameKind.DESK_RELIEF).text.contains(GameKind.DESK_RELIEF.title))
+        assertTrue(gridStatusCue(1, true, false, GameKind.DESK_RELIEF.title).text.contains("Lower your hands"))
+        assertTrue(gridStatusCue(1, true, true, GameKind.DESK_RELIEF.title).text.contains(GameKind.DESK_RELIEF.title))
     }
 }
