@@ -17,6 +17,7 @@ object SuitableSessions {
         GameKind.FULL_BODY_BURN -> setOf(NO_FLOOR, NO_JUMPING, POOR_BALANCE, HIGH_BLOOD_PRESSURE)
         GameKind.BACK_CORE -> setOf(NO_FLOOR, HIGH_BLOOD_PRESSURE)
         GameKind.KNEE_CARE, GameKind.NECK_CARE, GameKind.DISC_CARE, GameKind.VEIN_CARE, GameKind.BODY_STRETCH -> setOf(NO_FLOOR)
+        GameKind.ADVANCED_YOGA -> setOf(NO_FLOOR, POOR_BALANCE, HIGH_BLOOD_PRESSURE)
         GameKind.DESK_RELIEF, GameKind.HAND_CARE, GameKind.BARBER_HANDS -> emptySet()
     }
 

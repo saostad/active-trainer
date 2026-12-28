@@ -37,6 +37,7 @@ import com.activetrainer.game.motion.KneeCareGuides
 import com.activetrainer.game.motion.PartyCanvas
 import com.activetrainer.game.motion.Point
 import com.activetrainer.game.motion.PoseGuide
+import com.activetrainer.game.motion.AdvancedYogaGuides
 import com.activetrainer.game.motion.StretchGuides
 import com.activetrainer.i18n.AppLanguage
 import com.activetrainer.i18n.AppLocale
@@ -421,6 +422,7 @@ internal class GameMenuOverlay(private val context: Context? = null) {
         GameKind.DISC_CARE -> CareGuides.FULL_PRESS_UP.end
         GameKind.VEIN_CARE -> CareGuides.LEGS_UP_WALL.start
         GameKind.BODY_STRETCH -> StretchGuides.KNEELING_LUNGE.end
+        GameKind.ADVANCED_YOGA -> AdvancedYogaGuides.WARRIOR_THREE.end
     }
 
     private fun drawHeader(canvas: Canvas, engine: GameEngine, subtitle: String) {

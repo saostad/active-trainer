@@ -39,6 +39,7 @@ class MusicJukeboxTest {
         assertEquals(MusicMood.CALM, GameKind.NECK_CARE.musicMood)
         assertEquals(MusicMood.CALM, GameKind.DISC_CARE.musicMood)
         assertEquals(MusicMood.CALM, GameKind.BODY_STRETCH.musicMood)
+        assertEquals(MusicMood.CALM, GameKind.ADVANCED_YOGA.musicMood)
         // One mood for every phase keeps the same playlist, so a phase change never cuts the song.
         assertTrue(DeskReliefPhase.entries.groupBy { it.program }.values.all { phases -> phases.map { it.mood }.distinct().size == 1 })
         assertEquals(MusicMood.ENERGY, DeskReliefPhase.KNEE_QUADS.mood)

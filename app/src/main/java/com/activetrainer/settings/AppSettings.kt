@@ -246,6 +246,9 @@ data class AppSettings(
     val stretchRounds: Int = 1,
     val stretchHoldSeconds: Int = 30,
     val stretchReadySeconds: Int = 10,
+    val advancedYogaRounds: Int = 1,
+    val advancedYogaHoldSeconds: Int = 35,
+    val advancedYogaReadySeconds: Int = 8,
     /** How Lower-Back Disc Care takes the weight off the spine. */
     val discRelease: DiscRelease = DiscRelease.BED,
     /** The side a sore back makes the person lean to. */
@@ -1097,6 +1100,26 @@ object SettingSpecs {
             read = { it.stretchReadySeconds.toFloat() }, write = { s, v -> s.copy(stretchReadySeconds = v.roundToInt()) },
         ),
     )
+    val advancedYoga = listOf(
+        NumberSpec(
+            "advancedYogaRounds", "Rounds", "Times through the 27-pose advanced yoga flow.",
+            1f, 3f, 1f,
+            faLabel = "دورها", faHelp = "تعداد دفعات انجام ۲۷ حرکت یوگا فلو پیشرفته.",
+            read = { it.advancedYogaRounds.toFloat() }, write = { s, v -> s.copy(advancedYogaRounds = v.roundToInt()) },
+        ),
+        NumberSpec(
+            "advancedYogaHoldSeconds", "Pose time", "Seconds in each pose of the flow.",
+            15f, 90f, 5f, enUnit = " s",
+            faLabel = "زمان هر حرکت", faHelp = "مدت ماندن در هر حرکت یوگا فلو پیشرفته.",
+            read = { it.advancedYogaHoldSeconds.toFloat() }, write = { s, v -> s.copy(advancedYogaHoldSeconds = v.roundToInt()) },
+        ),
+        NumberSpec(
+            "advancedYogaReadySeconds", "Transition time", "Seconds to flow into the next pose. The coach takes longer to explain a new one.",
+            4f, 30f, 2f, enUnit = " s",
+            faLabel = "زمان انتقال", faHelp = "فرصت رفتن به حرکت بعدی. توضیح حرکت تازه بیشتر طول می‌کشد.",
+            read = { it.advancedYogaReadySeconds.toFloat() }, write = { s, v -> s.copy(advancedYogaReadySeconds = v.roundToInt()) },
+        ),
+    )
     val trainerSetRest = NumberSpec(
         "trainerSetRestSeconds",
         "Rest between sets",
@@ -1191,7 +1214,7 @@ object SettingSpecs {
         write = { s, v -> s.copy(idleAutoCloseMinutes = v.roundToInt()) },
     )
     val power = listOf(idleAutoCloseMinutes)
-    val all = playZone + playerLossToleranceList + tracking + fingers + round + yogaSessions + morningWorkout + deskRelief + voiceCoach + painCheck + corrections + strict + handCare + kneeCare + fullBodyBurn + lowImpactCardio + heartHealth + backCore + care + stretch + trainer + heartProgramme + easierFromAge + progress + gestureMenu + guide + display + audio + power
+    val all = playZone + playerLossToleranceList + tracking + fingers + round + yogaSessions + morningWorkout + deskRelief + voiceCoach + painCheck + corrections + strict + handCare + kneeCare + fullBodyBurn + lowImpactCardio + heartHealth + backCore + care + stretch + advancedYoga + trainer + heartProgramme + easierFromAge + progress + gestureMenu + guide + display + audio + power
 }
 
 /** All validation problems, or an empty list when the settings are usable. */

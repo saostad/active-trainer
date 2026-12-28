@@ -375,7 +375,7 @@ pain | If your back hurts, turn less, and just hug the knee. | اگر کمرت �
 brief.left | Turn to the left. Sit tall, and look behind you. | به چپ بچرخ. صاف بنشین و به پشت سرت نگاه کن.
 brief.right | Turn to the right. Sit tall, and look behind you. | به راست بچرخ. صاف بنشین و به پشت سرت نگاه کن.
 
-[childs_pose] desk:CHILDS_POSE
+[childs_pose] desk:CHILDS_POSE desk:ADV_CHILDS_POSE
 why | Child's pose. Your whole back can let go here. | حالت کودک. اینجا کل کمر می‌تواند رها شود.
 start | Come onto your hands and knees, with your side to the camera. | چهار دست و پا بنشین، پهلو به دوربین.
 do | Sit your hips back toward your heels. Leave your arms long in front, tuck your chin, and breathe slowly. | لگن را به طرف پاشنه‌ها عقب ببر. دست‌ها جلو کشیده بمانند، چانه را جمع کن و آرام نفس بکش.
@@ -979,3 +979,159 @@ why | Sunrise stretch. The last one. We finish long and calm. | کشش طلوع.
 do | Sit tall, reach both hands overhead, and breathe deeply. | صاف بنشین، هر دو دست را بالای سر ببر و عمیق نفس بکش.
 wrong | Don't lift your shoulders to your ears. Reach, and keep them low. | شانه‌ها را تا گوش بالا نبر. بکش، ولی پایین نگهشان دار.
 brief | Sunrise stretch. Sit tall, reach high. | کشش طلوع. صاف بنشین، بالا بکش.
+
+# ---------------------------------------------------------------- Advanced Yoga Flow
+
+[kneeling_sweep] desk:KNEELING_SIDE_SWEEP
+why | Kneeling camel sweep. It opens your chest and ribs as you warm up. | کشش زانوزده و شتر. سینه و دنده‌ها را برای شروع تمرین باز می‌کند.
+start | Come up onto your knees, with your knees comfortably wide. | روی زانوها بلند شو و زانوها را کمی باز نگه دار.
+do | Sweep one arm overhead and lift your heart gently toward camel, then switch sides. | یک دست را از بالای سر بچرخان و سینه را آرام باز کن، بعد سمت دیگر را انجام بده.
+wrong | Don't collapse into your lower back. Lift up through your chest first. | روی پایین کمر ننشین. اول سینه را به بالا بکش.
+pain | If your knees feel tender, fold the mat under them and keep the sweep smaller. | اگر زانوهایت حساس است، زیرشان حوله بگذار و حرکت را کوچک‌تر کن.
+brief | Kneeling sweep. Reach high and open your chest. | کشش زانوزده. دست بالا و سینه باز.
+
+[cat_cow] desk:CAT_COW_FLOW
+why | Cat and cow. It wakes up every part of your spine with your breath. | گربه و گاو. تمام ستون فقرات را هماهنگ با نفس بیدار می‌کند.
+start | Come onto hands and knees, wrists under shoulders and knees under hips. | چهار دست و پا قرار بگیر، مچ‌ها زیر شانه و زانوها زیر لگن.
+do | Inhale to drop your belly and lift your chest for cow, then exhale to round into cat. | با دم شکم را رها کن و سینه را بالا بیاور، با بازدم کمر را گرد کن.
+wrong | Don't stay stiff in the middle. Move smoothly through the whole spine. | وسط کمر را خشک نگه ندار. تمام ستون فقرات را نرم حرکت بده.
+pain | If your wrists get tired, come onto your fists or slow down. | اگر مچ دست خسته شد، روی مشت قرار بگیر یا آرام‌تر برو.
+brief | Cat and cow. Flow with every breath. | گربه و گاو. هماهنگ با هر نفس.
+
+[down_dog_plank] desk:DOWN_DOG_PLANK
+why | Downward dog to plank wave. It builds heat in your shoulders, core and legs. | موج سگ سرپایین به پلانک. شانه، مرکز بدن و پاها را گرم می‌کند.
+start | Tuck your toes and press your hips high into downward-facing dog. | پنجه‌ی پا را روی زیرانداز بگذار و لگن را به سگ سرپایین بالا ببر.
+do | Ripple your spine forward into high plank, then glide back to downward dog. | مثل موج به پلانک بلند جلو بیا، بعد آرام به سگ سرپایین برگرد.
+wrong | Don't let your hips drop low in plank. Keep your belly firm. | در پلانک نگذار لگن پایین بیفتد. شکم را محکم نگه دار.
+pain | Soften your knees in downward dog, or lower your knees in plank if needed. | در سگ سرپایین زانوها را کمی نرم کن یا در پلانک زانو را زمین بگذار.
+brief | Plank to downward dog. Ripple forward and press back. | پلانک به سگ سرپایین. جلو بیا و عقب فشار بده.
+
+[high_lunge_open] desk:HIGH_LUNGE_OPEN_RIGHT=right desk:HIGH_LUNGE_OPEN_LEFT=left
+why | High lunge opener. It strengthens your legs and opens your chest. | لانج بلند باز. پاها را قوی می‌کند و سینه را باز نگه می‌دارد.
+start.right | Step your right foot forward into a high lunge, back heel lifted. | پای راست را جلو بگذار در لانج بلند، پاشنه‌ی عقب بالا باشد.
+start.left | Step your left foot forward into a high lunge, back heel lifted. | پای چپ را جلو بگذار در لانج بلند، پاشنه‌ی عقب بالا باشد.
+do | Reach both arms high overhead, lift your chest and sink steadily into the front knee. | هر دو دست را بالای سر ببر، سینه را بالا بکش و آرام در زانوی جلو بنشین.
+wrong | Don't lean your chest onto your thigh. Stay tall over your hips. | سینه را روی ران نینداز. بالاتنه را صاف بالای لگن نگه دار.
+pain | If your back knee or lower back feels strained, take a shorter stance. | اگر زانو یا کمرت فشار دید، قدمت را کوتاه‌تر کن.
+brief.right | Right high lunge. Arms high, chest open. | لانج بلند راست. دست‌ها بالا، سینه باز.
+brief.left | Left high lunge. Arms high, chest open. | لانج بلند چپ. دست‌ها بالا، سینه باز.
+
+[standing_leg_ext] desk:STANDING_LEG_EXT_RIGHT=right desk:STANDING_LEG_EXT_LEFT=left
+why | Standing leg extension. It trains active leg strength and steady balance. | کشش پای ایستاده. قدرت فعال پا و تعادل را تمرین می‌دهد.
+start.right | Shift onto your left leg and lift your right knee up toward your chest. | وزن را روی پای چپ بینداز و زانوی راست را به طرف سینه بالا بیاور.
+start.left | Shift onto your right leg and lift your left knee up toward your chest. | وزن را روی پای راست بینداز و زانوی چپ را به طرف سینه بالا بیاور.
+do | Extend your lifted leg straight out in front and hold your chest tall. | پای بالا را مستقیم جلوی خودت صاف کن و سینه را بالا نگه دار.
+wrong | Don't lean back to lift higher. Keep your standing leg strong and tall. | برای بالاتر بردن پا به عقب خم نشو. روی پای تکیه‌گاه صاف بایست.
+pain | Keep the lifted knee gently bent if your hamstring feels tight. | اگر پشت ران کشیده شد، زانوی بالا را کمی خم نگه دار.
+brief.right | Right leg extended forward. Stand tall. | پای راست صاف جلو. صاف بایست.
+brief.left | Left leg extended forward. Stand tall. | پای چپ صاف جلو. صاف بایست.
+
+[warrior_three] desk:WARRIOR_THREE_RIGHT=right desk:WARRIOR_THREE_LEFT=left
+why | Warrior three. It strengthens your glutes, back and standing ankle. | جنگجوی سه. باسن، کمر و مچ پای تکیه‌گاه را قوی می‌کند.
+start.right | Balance on your left foot and begin hinging forward from your hips. | روی پای چپ تعادل بگیر و آرام از لگن به جلو خم شو.
+start.left | Balance on your right foot and begin hinging forward from your hips. | روی پای راست تعادل بگیر و آرام از لگن به جلو خم شو.
+do | Sweep your back leg straight behind you and reach your arms forward in one line. | پای عقب را صاف پشت سرت بکش و دست‌ها را در یک خط به جلو دراز کن.
+wrong | Don't leave your chest high and leg low. Aim for one level line. | سینه را خیلی بالا نگه ندار. بدن و پای عقب در یک خط افقی باشند.
+pain | Bring your hands to your heart or soften your standing knee if balance feels shaky. | اگر تعادلت کم شد، دست‌ها را جلوی سینه بگذار یا زانوی تکیه‌گاه را کمی نرم کن.
+brief.right | Warrior three, right leg back. Long and steady. | جنگجوی سه، پای راست عقب. کشیده و ثابت.
+brief.left | Warrior three, left leg back. Long and steady. | جنگجوی سه، پای چپ عقب. کشیده و ثابت.
+
+[side_plank_lift] desk:SIDE_PLANK_LIFT_RIGHT=right desk:SIDE_PLANK_LIFT_LEFT=left
+why | Side plank star. It challenges your side core, shoulder and outer hip. | ستاره‌ی پلانک پهلو. پهلو، شانه و کنار لگن را به چالش می‌کشد.
+start.right | Press into your right hand and stack your legs into a side plank. | روی دست راست تکیه کن و بدن را در پلانک پهلو صاف نگه دار.
+start.left | Press into your left hand and stack your legs into a side plank. | روی دست چپ تکیه کن و بدن را در پلانک پهلو صاف نگه دار.
+do | Lift your hips high, reach your top arm to the ceiling and float your top leg up. | لگن را بالا ببر، دست رویی را به سقف بکش و پای رویی را بلند کن.
+wrong | Don't let your hips sink toward the mat. Keep pushing the floor away. | نگذار لگن به سمت زمین بیفتد. زیرانداز را محکم به پایین فشار بده.
+pain | Drop your bottom knee to the mat for a lighter side plank. | برای حالت سبک‌تر، زانوی پایینی را روی زیرانداز بگذار.
+brief.right | Right side plank star. Hips and top leg high. | پلانک پهلوی راست. لگن و پای رویی بالا.
+brief.left | Left side plank star. Hips and top leg high. | پلانک پهلوی چپ. لگن و پای رویی بالا.
+
+[revolved_half_moon] desk:REVOLVED_HALF_MOON_RIGHT=right desk:REVOLVED_HALF_MOON_LEFT=left
+why | Revolved half moon. It combines a deep twist with standing balance. | نیم‌ماه چرخیده. چرخش عمیق ستون فقرات را با تعادل ترکیب می‌کند.
+start.right | Stand on your right leg, hinge forward and reach your left hand toward the mat. | روی پای راست بایست، به جلو خم شو و دست چپ را به سمت زمین ببر.
+start.left | Stand on your left leg, hinge forward and reach your right hand toward the mat. | روی پای چپ بایست، به جلو خم شو و دست راست را به سمت زمین ببر.
+do | Lift your back leg level with your hip and twist your chest open as the top arm rises. | پای عقب را هم‌سطح لگن بالا بیاور و با چرخش سینه، دست بالایی را به سقف ببر.
+wrong | Don't keep your chest facing the floor. Rotate open from your ribs. | سینه را رو به زمین نگه ندار. از دنده‌ها به پهلو بچرخ.
+pain | Keep both feet down in a revolved pyramid if balancing feels too intense. | اگر تعادل سخت بود، هر دو پا را روی زمین بگذار و چرخش را انجام بده.
+brief.right | Revolved half moon, right side. Twist open and reach. | نیم‌ماه چرخیده، سمت راست. بچرخ و دست را بالا ببر.
+brief.left | Revolved half moon, left side. Twist open and reach. | نیم‌ماه چرخیده، سمت چپ. بچرخ و دست را بالا ببر.
+
+[skandasana] desk:SKANDASANA_RIGHT=right desk:SKANDASANA_LEFT=left
+why | Skandasana. This deep side lunge opens your hips, inner thighs and ankles. | اسکانداسانا. این لانج پهلوی عمیق لگن، داخل ران و مچ پا را باز می‌کند.
+start.right | Step wide and bend deeply into your right knee, extending your left leg long. | پاها را باز کن، زانوی راست را عمیق خم کن و پای چپ را صاف بکش.
+start.left | Step wide and bend deeply into your left knee, extending your right leg long. | پاها را باز کن، زانوی چپ را عمیق خم کن و پای راست را صاف بکش.
+do | Sink your hips low toward your heel, bring palms together and lift your chest tall. | لگن را پایین نزدیک پاشنه ببر، کف دست‌ها را به هم برسان و سینه را بالا نگه دار.
+wrong | Don't hunch forward over the floor. Keep your spine long and proud. | روی زمین قوز نکن. کمرت را صاف و کشیده نگه دار.
+pain | Keep your hips higher and rest your fingertips on the mat if your knee feels tight. | اگر زانویت کشیده شد، لگن را بالاتر نگه دار و نوک انگشت‌ها را روی زمین بگذار.
+brief.right | Skandasana to the right. Sink low, chest tall. | اسکانداسانا به راست. پایین بنشین، سینه صاف.
+brief.left | Skandasana to the left. Sink low, chest tall. | اسکانداسانا به چپ. پایین بنشین، سینه صاف.
+
+[fallen_star] desk:FALLEN_STAR_RIGHT=right desk:FALLEN_STAR_LEFT=left
+why | Fallen star. It opens your chest and side body with strong arm support. | ستاره‌ی افتاده. سینه و پهلو را با تکیه‌ی قوی دست باز می‌کند.
+start.right | From plank, thread your right leg across under you to the left side. | از پلانک، پای راست را از زیر بدن به سمت چپ عبور بده.
+start.left | From plank, thread your left leg across under you to the right side. | از پلانک، پای چپ را از زیر بدن به سمت راست عبور بده.
+do | Press strong through your bottom hand, lift your hips and sweep your top arm skyward. | با دست پایینی زمین را فشار بده، لگن را بالا ببر و دست رویی را به سقف باز کن.
+wrong | Don't let your hips droop toward the mat. Lift through your waist. | نگذار لگن به سمت زمین بیفتد. از پهلو بالا بکش.
+pain | Rest the outer edge of your extended foot on the mat or lower your hips gently. | لبه‌ی پای کشیده را روی زیرانداز بگذار یا لگن را آرام‌تر بالا بیاور.
+brief.right | Fallen star, right side. Hips high, chest open. | ستاره‌ی افتاده، سمت راست. لگن بالا، سینه باز.
+brief.left | Fallen star, left side. Hips high, chest open. | ستاره‌ی افتاده، سمت چپ. لگن بالا، سینه باز.
+
+[twisted_pigeon] desk:TWISTED_PIGEON_RIGHT=right desk:TWISTED_PIGEON_LEFT=left
+why | Twisted pigeon. It releases tight outer hips while adding a gentle spinal twist. | کبوتر چرخیده. کنار لگن را رها می‌کند و یک چرخش ملایم به کمر می‌دهد.
+start.right | Bring your right shin across the front of the mat and stretch your left leg back. | ساق پای راست را جلوی زیرانداز بگذار و پای چپ را صاف عقب بکش.
+start.left | Bring your left shin across the front of the mat and stretch your right leg back. | ساق پای چپ را جلوی زیرانداز بگذار و پای راست را صاف عقب بکش.
+do | Fold gently forward and walk your hands to the side to deepen the twist. | آرام به جلو خم شو و دست‌ها را به پهلو ببر تا چرخش عمیق‌تر شود.
+wrong | Don't keep your torso stiff and facing straight ahead. Let your ribs turn gently. | بالاتنه را خشک و رو به جلو نگه ندار. بگذار دنده‌ها آرام بچرخند.
+pain | If your front knee hurts, bring your heel closer to your hip or rest on your back. | اگر زانوی جلو درد گرفت، پاشنه را نزدیک‌تر به لگن بیاور یا به پشت دراز بکش.
+brief.right | Right twisted pigeon. Soft hips, gentle twist. | کبوتر چرخیده‌ی راست. لگن رها، چرخش آرام.
+brief.left | Left twisted pigeon. Soft hips, gentle twist. | کبوتر چرخیده‌ی چپ. لگن رها، چرخش آرام.
+
+[flying_splits] desk:FLYING_SPLITS_RIGHT=right desk:FLYING_SPLITS_LEFT=left
+why | Revolved flying splits. An advanced arm balance powered by your twist and core. | تعادل دست چرخیده. یک حرکت تعادلی پیشرفته با نیروی چرخش و مرکز بدن.
+start.right | Plant both hands beside your left hip and bend your elbows into a strong shelf. | هر دو دست را کنار لگن چپ روی زمین بگذار و آرنج‌ها را محکم خم کن.
+start.left | Plant both hands beside your right hip and bend your elbows into a strong shelf. | هر دو دست را کنار لگن راست روی زمین بگذار و آرنج‌ها را محکم خم کن.
+do | Lean your chest forward, lift your hips and extend both legs long off the mat. | سینه را به جلو ببر، لگن را بلند کن و هر دو پا را کشیده از زمین جدا کن.
+wrong | Don't drop your shoulders low without leaning forward. Shift weight over your hands. | بدون جلو بردن وزن، شانه‌ها را پایین نینداز. وزن را روی دست‌ها بیاور.
+pain | Stay in a deep seated twist instead if your wrists or shoulders feel any strain. | اگر مچ یا شانه‌ات فشار دید، در همان چرخش نشسته بمان.
+brief.right | Right flying splits, or seated twist. Lean forward and breathe. | تعادل دست راست، یا چرخش نشسته. وزن جلو و نفس بکش.
+brief.left | Left flying splits, or seated twist. Lean forward and breathe. | تعادل دست چپ، یا چرخش نشسته. وزن جلو و نفس بکش.
+
+[cobra_flow] desk:COBRA_FLOW
+why | Cobra backbend. It opens the front of your body and prepares you for deeper backbends. | حالت کبرا. جلوی بدن را باز می‌کند و کمر را برای خم به عقب آماده می‌کند.
+start | Lie flat on your belly with your hands beside your ribs and elbows tucked in. | صاف روی شکم دراز بکش، دست‌ها کنار دنده‌ها و آرنج‌ها جمع.
+do | Inhale and peel your chest smoothly off the mat, keeping your hips heavy. | با دم سینه را آرام از زیرانداز جدا کن و لگن را سنگین نگه دار.
+wrong | Don't shrug your shoulders or lift your hips off the mat. | شانه‌ها را بالا نبر و لگن را از زیرانداز جدا نکن.
+pain | Keep the lift low if your lower back feels compressed. | اگر پایین کمر فشار حس کرد، کمتر بالا بیا.
+brief | Cobra pose. Soft elbows, lift your chest. | حالت کبرا. آرنج‌ها نرم، سینه بالا.
+
+[locust_bow] desk:LOCUST_BOW
+why | Locust and bow. It strengthens your entire back line without loading your wrists. | ملخ و کمان. تمام پشت بدن را بدون فشار روی مچ دست قوی می‌کند.
+start | Stay on your belly with your arms resting long beside your hips. | روی شکم بمان و دست‌ها را کشیده کنار لگن بگذار.
+do | Inhale to lift your chest, arms and straight legs together, or hold your ankles for bow. | با دم سینه، دست‌ها و پاهای صاف را با هم بلند کن، یا برای کمان مچ پاها را بگیر.
+wrong | Don't crank your head up. Keep your neck long and gaze forward. | سر را خیلی به عقب نینداز. گردن را کشیده نگه دار.
+pain | Lift only your chest and keep your legs on the mat if your lower back pinches. | اگر کمرت تیر کشید، فقط سینه را بلند کن و پاها را روی زمین نگه دار.
+brief | Locust or bow. Lift long and breathe. | ملخ یا کمان. کشیده بالا بیا و نفس بکش.
+
+[extended_puppy] desk:EXTENDED_PUPPY
+why | Extended puppy pose. It melts open tight shoulders and your upper back. | حالت توله‌سگ کشیده. شانه‌های سفت و بالای کمر را عمیق باز می‌کند.
+start | Come onto your knees with your hips stacked directly above them. | روی زانوها بیا، طوری که لگن درست بالای زانوها بماند.
+do | Walk both hands far forward and let your chest and forehead melt toward the mat. | هر دو دست را تا جلو ببر و بگذار سینه و پیشانی به سمت زیرانداز پایین بروند.
+wrong | Don't sit back toward your heels. Keep your hips high over your knees. | روی پاشنه‌ها عقب ننشین. لگن را بالا و روی زانوها نگه دار.
+pain | Bend your elbows and rest your forehead on your forearms if your shoulders feel pinched. | اگر شانه‌ات فشار دید، آرنج‌ها را خم کن و پیشانی را روی ساعد بگذار.
+brief | Extended puppy. Hips high, melt your chest down. | توله‌سگ کشیده. لگن بالا، سینه به سمت زمین.
+
+[dolphin_inversion] desk:DOLPHIN_INVERSION
+why | Dolphin and forearm stand. It builds shoulder strength and teaches upside-down control. | دلفین و ایستادن روی ساعد. قدرت شانه و کنترل حرکت وارونه را می‌سازد.
+start | Place your forearms on the mat, tuck your toes and lift your hips high into dolphin. | ساعدها را روی زیرانداز بگذار، پنجه‌ی پا را تکیه بده و لگن را بالا ببر.
+do | Press firmly through your forearms and float one leg high, with the option for forearm stand. | ساعدها را محکم فشار بده و یک پا را بالا ببر، یا با کنترل روی ساعد بایست.
+wrong | Don't let your elbows splay wide. Keep them right under your shoulders. | نگذار آرنج‌ها از هم باز شوند. درست زیر شانه‌ها نگهشان دار.
+pain | Stay grounded in dolphin with bent knees if inversions don't feel right today. | اگر امروز حرکت وارونه مناسب نیست، با زانوی نرم در همان دلفین بمان.
+brief | Dolphin or forearm stand. Press strong, lift high. | دلفین یا ایستادن روی ساعد. محکم فشار بده و بالا برو.
+
+[savasana_rest] desk:SAVASANA_REST
+why | Final savasana. Stillness lets your heart settle and lets your body absorb the practice. | شاواسانا و آرامش پایانی. سکون ضربان قلب را آرام می‌کند تا اثر تمرین در بدن بنشیند.
+start | Roll gently onto your back, stretch your legs long and let your feet fall open. | آرام به پشت دراز بکش، پاها را کشیده و رها بگذار.
+do | Rest your arms beside you with palms up, close your eyes and let go of all effort. | دست‌ها را کنار بدن و کف دست رو به سقف بگذار، چشم‌ها را ببند و همه‌چیز را رها کن.
+wrong | Don't hold tension in your jaw or neck. Let the floor carry your whole weight. | فک و گردن را سفت نگه ندار. بگذار زمین تمام وزنت را بگیرد.
+pain | Bend your knees with feet on the mat if that feels gentler on your lower back. | اگر برای کمرت راحت‌تر است، زانوها را خم کن و کف پاها را روی زیرانداز بگذار.
+brief | Final savasana. Be completely still and breathe. | شاواسانا. کاملاً آرام بمان و نفس بکش.

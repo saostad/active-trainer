@@ -157,10 +157,10 @@ internal object MoveMistakes {
     /** Far enough round to see the back bend, near enough to know the pose. */
     private const val SIDE_ON = 58f
 
-    val families: Set<String> get() = kinds.keys + CareGuides.MISTAKES.keys + StretchGuides.MISTAKES.keys
+    val families: Set<String> get() = kinds.keys + CareGuides.MISTAKES.keys + StretchGuides.MISTAKES.keys + AdvancedYogaGuides.MISTAKES.keys
 
     fun of(family: String, poses: List<PoseGuide>, peak: PoseGuide): MistakeDemo? {
-        (CareGuides.MISTAKES[family] ?: StretchGuides.MISTAKES[family])?.let { care ->
+        (CareGuides.MISTAKES[family] ?: StretchGuides.MISTAKES[family] ?: AdvancedYogaGuides.MISTAKES[family])?.let { care ->
             // The other side of a side-on move faces the other way.
             val turned = poses.first().view == GuideView.FACING_LEFT
             fun PoseGuide.sided() = if (turned) mirrored() else this

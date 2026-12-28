@@ -36,9 +36,9 @@ class MenuGridTest {
     }
 
     @Test
-    fun fifteenSessionsScrollAcrossATwoByTwoGrid() {
+    fun sixteenSessionsScrollAcrossATwoByTwoGrid() {
         val sessions = GameKind.entries
-        assertEquals(15, sessions.size)
+        assertEquals(16, sessions.size)
         assertEquals(8, MenuGrid.columnCount())
         assertEquals(6, MenuGrid.maxFirstColumn())
         assertTrue(MenuGrid.canScroll())
@@ -66,7 +66,7 @@ class MenuGridTest {
         // The grid wraps round, so the last column is one step to the left of the first.
         assertEquals(-1, MenuGrid.firstColumnShowing(GameKind.BODY_STRETCH, 0))
         assertEquals(GameKind.BODY_STRETCH, MenuGrid.cardInCell(-1, 0, GameKind.entries))
-        assertNull(MenuGrid.cardInCell(-1, 2, GameKind.entries))
+        assertEquals(GameKind.ADVANCED_YOGA, MenuGrid.cardInCell(-1, 2, GameKind.entries))
     }
 
     @Test

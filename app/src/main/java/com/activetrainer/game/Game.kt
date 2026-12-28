@@ -203,20 +203,26 @@ enum class GameKind(
         "Sixteen gentle stretches for stiff bodies, from the lower back and hips to the neck: lying down, kneeling, then sitting.",
         "شانزده کشش آرام برای بدن‌های خشک، از کمر و لگن تا گردن: اول خوابیده، بعد روی زانو و بعد نشسته.",
         "Mobility", "تحرک و اصلاح", 4, 0xFF2DD4BF.toInt(), 0xFFA78BFA.toInt(),
+    ),
+    ADVANCED_YOGA(
+        "Advanced Yoga Flow", "یوگا فلو پیشرفته",
+        "A fast-paced 20-minute full-body yoga flow with minimal cues: lunges, Warrior Three, Side Plank, Skandasana, Fallen Star, Pigeon, Flying Splits, backbends and Dolphin.",
+        "کلاس ۲۰ دقیقه‌ای یوگا فلو پیشرفته و تمام‌بدن: لانج و جنگجوی سه، پلانک پهلو، اسکانداسانا، ستاره‌ی افتاده، کبوتر چرخیده، تعادل دست، خم به عقب و دلفین.",
+        "Yoga", "یوگا", 4, 0xFF818CF8.toInt(), 0xFFC084FC.toInt(),
     );
 
     /** A therapy session, where it matters how much something hurts before and after. */
     val therapy: Boolean
         get() = when (this) {
             KNEE_CARE, BACK_CORE, HAND_CARE, BARBER_HANDS, NECK_CARE, DISC_CARE, VEIN_CARE -> true
-            YOGA_TRAINER, YOGA_FLOW, MORNING_WORKOUT, DESK_RELIEF, FULL_BODY_BURN, LOW_IMPACT_CARDIO, HEART_HEALTH, BODY_STRETCH -> false
+            YOGA_TRAINER, YOGA_FLOW, MORNING_WORKOUT, DESK_RELIEF, FULL_BODY_BURN, LOW_IMPACT_CARDIO, HEART_HEALTH, BODY_STRETCH, ADVANCED_YOGA -> false
         }
 
     /** Whether the coach has running shoes on; on the mat and in therapy the feet are bare. */
     val shoes: Boolean
         get() = when (this) {
             MORNING_WORKOUT, FULL_BODY_BURN, LOW_IMPACT_CARDIO, HEART_HEALTH -> true
-            YOGA_TRAINER, YOGA_FLOW, DESK_RELIEF, HAND_CARE, BARBER_HANDS, KNEE_CARE, BACK_CORE, NECK_CARE, DISC_CARE, VEIN_CARE, BODY_STRETCH -> false
+            YOGA_TRAINER, YOGA_FLOW, DESK_RELIEF, HAND_CARE, BARBER_HANDS, KNEE_CARE, BACK_CORE, NECK_CARE, DISC_CARE, VEIN_CARE, BODY_STRETCH, ADVANCED_YOGA -> false
         }
 
     val title: String get() = tr(enTitle, faTitle)
@@ -233,7 +239,7 @@ enum class GameKind(
 
     internal val musicMood: MusicMood
         get() = when (this) {
-            YOGA_TRAINER, YOGA_FLOW, HAND_CARE, BARBER_HANDS, NECK_CARE, DISC_CARE, BODY_STRETCH -> MusicMood.CALM
+            YOGA_TRAINER, YOGA_FLOW, HAND_CARE, BARBER_HANDS, NECK_CARE, DISC_CARE, BODY_STRETCH, ADVANCED_YOGA -> MusicMood.CALM
             MORNING_WORKOUT, DESK_RELIEF, KNEE_CARE, BACK_CORE, VEIN_CARE -> MusicMood.ENERGY
             FULL_BODY_BURN, LOW_IMPACT_CARDIO, HEART_HEALTH -> MusicMood.POWER
         }
@@ -261,6 +267,7 @@ enum class GameKind(
             DISC_CARE -> DeskReliefGame(limited, sound, progress, memory, ReliefProgram.DISC)
             VEIN_CARE -> DeskReliefGame(limited, sound, progress, memory, ReliefProgram.VEINS)
             BODY_STRETCH -> DeskReliefGame(limited, sound, progress, memory, ReliefProgram.STRETCH)
+            ADVANCED_YOGA -> DeskReliefGame(limited, sound, progress, memory, ReliefProgram.ADVANCED_YOGA)
         }
     }
 }

@@ -74,7 +74,10 @@ internal enum class CareCheck(
     CHEST_OPENS,
 
     /** How high over the shoulders a hand at the head is, in trunk lengths. */
-    HAND_OVER_HEAD;
+    HAND_OVER_HEAD,
+
+    /** How the trunk pitches on hands and knees or between plank and downward dog, positive shoulders over hips. */
+    SPINE_ARCH;
 
     /** What it reads on [pose], or null when what it needs is not in view. */
     fun of(pose: MotionPose): Float? {
@@ -113,6 +116,7 @@ internal enum class CareCheck(
             KNEE_UP_SITTING -> legs.mapNotNull { leg -> leg.knee?.let { (hips.y - it.y) / trunk } }.maxOrNull()?.let { if (rise < SLOPED) idle else it }
             CHEST_OPENS -> thighs().average(1)
             HAND_OVER_HEAD -> arms.mapNotNull { arm -> arm.hand?.let { if (abs(it.x - pose.shoulderCenter.x) > trunk * BESIDE_HEAD) idle else (pose.shoulderCenter.y - it.y) / trunk } }.maxOrNull()
+            SPINE_ARCH -> rise
         }
     }
 

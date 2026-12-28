@@ -55,6 +55,7 @@ welcome_neck | Welcome to neck care. If pain or tingling travels further down yo
 welcome_disc | Welcome to lower back care. Pain that moves out of your leg toward your back is good news. If it goes further down the leg, stop. | به تمرین دیسک کمر خوش آمدی. اگر درد از پا به طرف کمر جمع شد، خبر خوبی است. اگر بیشتر به طرف پا رفت، تمرین را قطع کن.
 welcome_veins | Welcome to leg care. Your calf muscles are a pump. Every move here pushes tired blood back up. | به تمرین رگ‌های پا خوش آمدی. عضله‌ی ساق مثل یک پمپ است. هر حرکت، خون را از پا بالا می‌فرستد.
 welcome_stretch | Welcome to the full-body stretch. You don't need to be flexible. Go only as far as a gentle pull, never into pain. | به کشش کل بدن خوش آمدی. لازم نیست بدنت نرم باشد. فقط تا یک کشش ملایم برو، نه تا درد.
+welcome_adv_yoga | Welcome to advanced yoga flow. Move smoothly with your breath, and listen to your body. | به یوگا فلو پیشرفته خوش آمدی. هماهنگ با نفست و روان حرکت کن و به بدنت گوش بده.
 welcome_desk | Time for a desk break. Let's loosen your wrists, shoulders and back. | وقت استراحت از میز است. مچ، شانه و کمر را نرم می‌کنیم.
 welcome_yoga | Welcome to yoga. Follow my shape, and let your breath lead. | به یوگا خوش آمدی. مثل من حرکت کن و بگذار نفس راهنما باشد.
 welcome_workout | Welcome. I'll show you each move first, then we do it together. | خوش آمدی. اول هر حرکت را نشان می‌دهم، بعد با هم انجام می‌دهیم.
@@ -360,3 +361,5 @@ session_heart_health | Heart Health Cardio. | تمرین هوازی سلامت �
 about_heart_health | You stand and never jump, and it keeps your heart active. | ایستاده و بدون پرش است و قلبت را فعال نگه می‌دارد.
 session_body_stretch | Full-Body Stretch. | کشش کل بدن.
 about_body_stretch | These are slow stretches for the whole body, lying down and sitting. | کشش‌های آرامی برای تمام بدن است، خوابیده و نشسته.
+session_advanced_yoga | Advanced Yoga Flow. | تمرین یوگا فلو پیشرفته.
+about_advanced_yoga | A fast twenty-minute full-body flow with lunges, balances, twists, backbends and inversions. | یک کلاس بیست دقیقه‌ای پیشرفته با لانج، تعادل، چرخش، خم به عقب و حرکت وارونه.

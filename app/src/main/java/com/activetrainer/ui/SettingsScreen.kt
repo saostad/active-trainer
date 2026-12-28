@@ -535,6 +535,9 @@ fun SettingsScreen(repo: SettingsRepository, playStats: PlayStatsRepository, onB
 
                     item { Section(tr("Full-Body Stretch", "کشش کل بدن")) }
                     SettingSpecs.stretch.forEach { spec -> item(spec.key) { NumberRow(spec, s, update) } }
+
+                    item { Section(tr("Advanced Yoga Flow", "یوگا فلو پیشرفته")) }
+                    SettingSpecs.advancedYoga.forEach { spec -> item(spec.key) { NumberRow(spec, s, update) } }
                 }
                 if (category == SettingsCategory.DISPLAY) {
                     item("language_display_picker") {

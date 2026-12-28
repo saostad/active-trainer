@@ -25,7 +25,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CareSessionsTest {
-    private val programs = listOf(ReliefProgram.NECK, ReliefProgram.DISC, ReliefProgram.VEINS, ReliefProgram.STRETCH)
+    private val programs = listOf(ReliefProgram.NECK, ReliefProgram.DISC, ReliefProgram.VEINS, ReliefProgram.STRETCH, ReliefProgram.ADVANCED_YOGA)
     private val careMoves = DeskExercise.entries.filter { it.phase.program in programs }
     private val standing = PoseGuide.REST.toTestPose()
 
@@ -74,6 +74,14 @@ class CareSessionsTest {
         assertEquals(DeskExercise.LYING_TWIST_RIGHT, stretch.first())
         assertEquals(DeskExercise.NECK_PULL_LEFT, stretch.last())
         assertEquals(stretch + stretch, DeskReliefPlanner.careMoves(ReliefProgram.STRETCH, AppSettings(stretchRounds = 2)))
+
+        // Advanced Yoga Flow: 27 moves from Child's Pose through inversions to Savasana.
+        val advYoga = DeskReliefPlanner.careMoves(ReliefProgram.ADVANCED_YOGA, AppSettings())
+        assertEquals(27, advYoga.size)
+        assertEquals(advYoga.size, advYoga.toSet().size)
+        assertEquals(DeskExercise.ADV_CHILDS_POSE, advYoga.first())
+        assertEquals(DeskExercise.SAVASANA_REST, advYoga.last())
+        assertEquals(20, DeskReliefPlanner.careMinutes(ReliefProgram.ADVANCED_YOGA, AppSettings()))
     }
 
     @Test
@@ -90,6 +98,11 @@ class CareSessionsTest {
         val pairs = sides.values.mapNotNull { right -> sides[right.name.replace("_RIGHT", "_LEFT")]?.takeIf { it != right }?.let { right to it } }
         assertEquals(7, pairs.size)
         for ((right, left) in pairs) for ((a, b) in listOf(right.guideA to left.guideA, right.guideB to left.guideB)) assertEquals(right.name, a.toTestPose(), b.mirrored().toTestPose())
+
+        val advSides = DeskExercise.entries.filter { it.phase.program == ReliefProgram.ADVANCED_YOGA }.associateBy { it.name }
+        val advPairs = advSides.values.mapNotNull { right -> advSides[right.name.replace("_RIGHT", "_LEFT")]?.takeIf { it != right }?.let { right to it } }
+        assertEquals(9, advPairs.size)
+        for ((right, left) in advPairs) for ((a, b) in listOf(right.guideA to left.guideA, right.guideB to left.guideB)) assertEquals(right.name, a.toTestPose(), b.mirrored().toTestPose())
     }
 
     @Test
@@ -121,7 +134,7 @@ class CareSessionsTest {
     @Test
     fun everyMoveGetsItsWorkAndEveryMoveButTheFirstItsPause() {
         val settings = AppSettings(careWorkSeconds = 60, careRestSeconds = 20)
-        for (program in programs - ReliefProgram.STRETCH) {
+        for (program in programs - ReliefProgram.STRETCH - ReliefProgram.ADVANCED_YOGA) {
             val steps = DeskReliefPlanner.careSchedule(program, settings)
             assertEquals(steps.indices.toList(), steps.map { it.index })
             assertEquals(0L, steps.first().restMs)
@@ -219,7 +232,7 @@ class CareSessionsTest {
 
     @Test
     fun theCareSettingsReadBackWhatTheyWrite() {
-        for (spec in SettingSpecs.care + SettingSpecs.stretch) {
+        for (spec in SettingSpecs.care + SettingSpecs.stretch + SettingSpecs.advancedYoga) {
             val written = spec.write(AppSettings(), spec.max)
             assertEquals(spec.key, spec.max, spec.read(written), 0.01f)
             assertTrue(spec.key, spec.read(AppSettings()) in spec.min..spec.max)

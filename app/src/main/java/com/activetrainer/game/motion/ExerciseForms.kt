@@ -148,6 +148,17 @@ internal object DeskForms {
         DeskExercise.FIGURE_FOUR_RIGHT, DeskExercise.FIGURE_FOUR_LEFT, DeskExercise.KNEELING_LUNGE_RIGHT, DeskExercise.KNEELING_LUNGE_LEFT,
         DeskExercise.KNEELING_HAMSTRING_RIGHT, DeskExercise.KNEELING_HAMSTRING_LEFT, DeskExercise.SEATED_TURN_LEFT, DeskExercise.SEATED_TURN_RIGHT,
         DeskExercise.CHILDS_POSE, DeskExercise.CHEST_OPENER, DeskExercise.NECK_PULL_RIGHT, DeskExercise.NECK_PULL_LEFT,
+        DeskExercise.ADV_CHILDS_POSE, DeskExercise.KNEELING_SIDE_SWEEP, DeskExercise.CAT_COW_FLOW, DeskExercise.DOWN_DOG_PLANK,
+        DeskExercise.HIGH_LUNGE_OPEN_RIGHT, DeskExercise.HIGH_LUNGE_OPEN_LEFT,
+        DeskExercise.STANDING_LEG_EXT_RIGHT, DeskExercise.STANDING_LEG_EXT_LEFT,
+        DeskExercise.WARRIOR_THREE_RIGHT, DeskExercise.WARRIOR_THREE_LEFT,
+        DeskExercise.SIDE_PLANK_LIFT_RIGHT, DeskExercise.SIDE_PLANK_LIFT_LEFT,
+        DeskExercise.REVOLVED_HALF_MOON_RIGHT, DeskExercise.REVOLVED_HALF_MOON_LEFT,
+        DeskExercise.SKANDASANA_RIGHT, DeskExercise.SKANDASANA_LEFT,
+        DeskExercise.FALLEN_STAR_RIGHT, DeskExercise.FALLEN_STAR_LEFT,
+        DeskExercise.TWISTED_PIGEON_RIGHT, DeskExercise.TWISTED_PIGEON_LEFT,
+        DeskExercise.FLYING_SPLITS_RIGHT, DeskExercise.FLYING_SPLITS_LEFT,
+        DeskExercise.COBRA_FLOW, DeskExercise.LOCUST_BOW, DeskExercise.EXTENDED_PUPPY, DeskExercise.DOLPHIN_INVERSION, DeskExercise.SAVASANA_REST,
         -> ExerciseForm.NONE
     }
 }

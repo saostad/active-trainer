@@ -91,6 +91,7 @@ internal fun GameKind.minutes(s: AppSettings, memory: CoachMemory): Int? = when 
     GameKind.DISC_CARE -> DeskReliefPlanner.careMinutes(ReliefProgram.DISC, s)
     GameKind.VEIN_CARE -> DeskReliefPlanner.careMinutes(ReliefProgram.VEINS, s)
     GameKind.BODY_STRETCH -> DeskReliefPlanner.careMinutes(ReliefProgram.STRETCH, s)
+    GameKind.ADVANCED_YOGA -> DeskReliefPlanner.careMinutes(ReliefProgram.ADVANCED_YOGA, s)
 }
 
 private inline fun <reified E : Enum<E>> E.following(): E = enumValues<E>().let { it[(ordinal + 1) % it.size] }

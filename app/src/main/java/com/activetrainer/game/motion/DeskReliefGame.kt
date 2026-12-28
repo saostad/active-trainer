@@ -212,6 +212,7 @@ internal class DeskReliefGame(
         ReliefProgram.DISC -> GameKind.DISC_CARE
         ReliefProgram.VEINS -> GameKind.VEIN_CARE
         ReliefProgram.STRETCH -> GameKind.BODY_STRETCH
+        ReliefProgram.ADVANCED_YOGA -> GameKind.ADVANCED_YOGA
     }
     private val onFloor = program.onFloor
     private val handRoutine = HandRoutine.of(program)
@@ -226,7 +227,7 @@ internal class DeskReliefGame(
         )
         ReliefProgram.KNEE -> DeskReliefPlanner.buildSchedule(settings.kneeCareDuration, settings.kneeCareWorkSeconds, settings.kneeCareRestSeconds)
         ReliefProgram.HAND, ReliefProgram.BARBER -> handSchedule(settings)
-        ReliefProgram.NECK, ReliefProgram.DISC, ReliefProgram.VEINS, ReliefProgram.STRETCH -> DeskReliefPlanner.careSchedule(program, settings)
+        ReliefProgram.NECK, ReliefProgram.DISC, ReliefProgram.VEINS, ReliefProgram.STRETCH, ReliefProgram.ADVANCED_YOGA -> DeskReliefPlanner.careSchedule(program, settings)
     }
 
     private fun handSchedule(settings: AppSettings) =
@@ -255,6 +256,7 @@ internal class DeskReliefGame(
             ReliefProgram.DISC -> CoachStyle.DISC
             ReliefProgram.VEINS -> CoachStyle.VEINS
             ReliefProgram.STRETCH -> CoachStyle.STRETCH
+            ReliefProgram.ADVANCED_YOGA -> CoachStyle.ADVANCED_YOGA
         },
         config = SpokenCoachConfig.from(settings),
         memory = memory,
@@ -454,6 +456,7 @@ internal class DeskReliefGame(
         ReliefProgram.DISC -> VoiceCue.DONE_DISC
         ReliefProgram.VEINS -> VoiceCue.DONE_VEINS
         ReliefProgram.STRETCH -> VoiceCue.DONE_STRETCH
+        ReliefProgram.ADVANCED_YOGA -> VoiceCue.YOGA_COMPLETE
     }
 
     private val waitLine: VoiceClip? get() = if (hand) HandCoachLine.HAND_WAIT else voice.waitLine
@@ -764,7 +767,7 @@ internal class DeskReliefGame(
         exercise.trackingKind != DeskTrackingKind.FOLLOW && (fingersTracked || !exercise.trackingKind.readsFingers)
 
     /** What held time is called: a quad set is a hold, not a stretch. */
-    private val holdLabel: String get() = if (onFloor && program != ReliefProgram.STRETCH) tr("Hold time", "زمان نگه‌داشتن") else tr("Stretch time", "زمان کشش")
+    private val holdLabel: String get() = if (onFloor && program != ReliefProgram.STRETCH && program != ReliefProgram.ADVANCED_YOGA) tr("Hold time", "زمان نگه‌داشتن") else tr("Flow time", "زمان حرکت")
 
     /** Good-form reps out of judged reps in this exercise, e.g. "7/9". */
     private fun goodFormMetric(slot: Int): HudMetric {
@@ -822,6 +825,7 @@ internal class DeskReliefGame(
                 )
                 ReliefProgram.VEINS -> careFacts(tr("A chair, a mat and a free wall", "صندلی، زیرانداز و یک دیوار خالی"))
                 ReliefProgram.STRETCH -> careFacts(tr("A mat", "زیرانداز"))
+                ReliefProgram.ADVANCED_YOGA -> careFacts(tr("A yoga mat · Advanced", "زیرانداز یوگا · پیشرفته"))
             },
             sections = if (hand) schedule.map { it.exercise.title to it.exercise.phase.accentColor } else phases.map { it.title to it.accentColor },
             instruction = when (program) {
@@ -832,6 +836,7 @@ internal class DeskReliefGame(
                 ReliefProgram.DISC -> tr("Stand where the camera sees your whole body, with room to lie side-on", "جایی بایست که دوربین تمام بدنت را ببیند و بتوانی از پهلو دراز بکشی")
                 ReliefProgram.VEINS -> tr("Sit on the chair side-on to the camera, with your whole body in view", "روی صندلی پهلو به دوربین بنشین تا تمام بدنت دیده شود")
                 ReliefProgram.STRETCH -> tr("Sit on a mat side-on to the camera, with your whole body in view", "روی زیرانداز پهلو به دوربین بنشین تا تمام بدنت دیده شود")
+                ReliefProgram.ADVANCED_YOGA -> tr("Place a mat side-on to the camera with room to stand and reach overhead", "زیرانداز را پهلو به دوربین بگذار تا در حالت ایستاده و خوابیده تمام بدنت دیده شود")
             },
         )
     }
@@ -889,6 +894,10 @@ internal class DeskReliefGame(
                 ReliefProgram.STRETCH -> tr(
                     "Do this most days: a stiff body loosens over weeks, not in one session. Stretch to a gentle pull, never into pain.",
                     "بیشتر روزها انجامش بده: بدن خشک در چند هفته نرم می‌شود، نه یک جلسه. تا جایی بکش که کشش ملایم حس کنی، نه درد.",
+                )
+                ReliefProgram.ADVANCED_YOGA -> tr(
+                    "Strong practice. Take a slow breath in stillness and come back whenever you want a focused flow.",
+                    "تمرین فوق‌العاده‌ای بود. یک نفس عمیق در سکون بکش و هر زمان که یک فلو متمرکز خواستی دوباره برگرد.",
                 )
                 ReliefProgram.DESK -> tr(
                     "Repeat a short relief break every 2–3 hours of desk work to keep wrists, shoulders and back comfortable.",
