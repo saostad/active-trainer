@@ -109,7 +109,7 @@ enum class HandCoachLine(private val en: Spoken, private val fa: Spoken) : Voice
     ),
     GLIDE_HOOK(
         Spoken("Hook.", 339L, 401L),
-        Spoken("قلاب.", 601L, 590L),
+        Spoken("حالت قلاب.", 1122L, 1098L),
     ),
     GLIDE_FIST(
         Spoken("Fist.", 442L, 511L),
@@ -153,7 +153,7 @@ enum class HandCoachLine(private val en: Spoken, private val fa: Spoken) : Voice
     ),
     TABLE_FLAT(
         Spoken("And flat.", 662L, 612L),
-        Spoken("و صاف.", 570L, 560L),
+        Spoken("دست‌ها را صاف کن.", 1332L, 1322L),
     ),
     TABLE_TIP_FEEL(
         Spoken("You should feel the stretch in your fingers and palm, not in your wrists.", 4552L, 4914L),
@@ -189,7 +189,7 @@ enum class HandCoachLine(private val en: Spoken, private val fa: Spoken) : Voice
     ),
     GRIP_PULL(
         Spoken("Pull.", 343L, 427L),
-        Spoken("بکش.", 545L, 535L),
+        Spoken("حالا بکش.", 881L, 877L),
     ),
     GRIP_SWITCH(
         Spoken("Relax, and switch.", 1151L, 1206L),
@@ -229,7 +229,7 @@ enum class HandCoachLine(private val en: Spoken, private val fa: Spoken) : Voice
     ),
     CLASP_CLOSE(
         Spoken("And clasp.", 646L, 880L),
-        Spoken("و قفل.", 558L, 552L),
+        Spoken("انگشت‌ها در هم.", 1180L, 1171L),
     ),
     CLASP_TIP_WIDE(
         Spoken("Each time, try to open your fingers a little wider.", 3174L, 3327L),

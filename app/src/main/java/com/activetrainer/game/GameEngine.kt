@@ -103,6 +103,7 @@ class GameEngine(
     private var lastFrameTs = Long.MIN_VALUE
     private var lastFrameReceivedMs = 0L
     private var renderFrameCounter = 0L
+    internal val renderFrameId: Long get() = renderFrameCounter
     private var activeSessionKind: GameKind? = null
     private var activeSessionStartedAtMs = 0L
     private var activeSessionDurationMs = 0L
@@ -1036,8 +1037,14 @@ class GameEngine(
         renderFrameCounter++
         val hasTvDisplay = views.size > 1 && views.any { it.isTvPresentation }
         val redrawPhoneMirror = !hasTvDisplay || menuVisible || (renderFrameCounter % 3L == 0L)
+        // Render TV presentation first so its full-resolution 3D figure bitmaps can be reused by the phone mirror.
         for (v in views) {
-            if (v.isTvPresentation || redrawPhoneMirror) v.invalidate()
+            if (v.isTvPresentation) v.invalidate()
+        }
+        if (redrawPhoneMirror) {
+            for (v in views) {
+                if (!v.isTvPresentation) v.invalidate()
+            }
         }
 
         if (statsStartMs == 0L) statsStartMs = now

@@ -249,7 +249,7 @@ class GameView(
             drawSkeletons(canvas, transform, menuOverlay = !calibrationPreview)
         }
 
-        DemoFigure.beginFrame()
+        DemoFigure.beginFrame(engine.renderFrameId)
         if (!calibrationPreview) {
             engine.game?.let {
                 DemoFigure.shoes = it.kind.shoes

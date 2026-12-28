@@ -435,7 +435,7 @@ wrong | Don't let your shoulders climb to your ears. Keep them low. | نگذار
 brief | Two to the front, two to the sides. | دو مشت به جلو، دو مشت به پهلوها.
 
 [hoop_shot] circuit:HOOP_SHOT
-why | Squat and shoot. Big legs and high arms make your heart strong. | اسکوات و پرتاب. پاهای قوی و دست‌های بالا، قلب را قوی می‌کنند.
+why | Squat and shoot. Big legs and high arms make your heart strong. | اسکات و پرتاب. پاهای قوی و دست‌های بالا، قلب را قوی می‌کنند.
 do | Step to the side and squat. Then step in, and shoot your hands up, as if to a basketball hoop. | یک قدم به پهلو برو و پایین بنشین. بعد پاها را جمع کن و دست‌ها را بالا بینداز، انگار توپ را به حلقه می‌زنی.
 wrong | Don't let your knees fall in. Push them out over your feet. | نگذار زانوها به داخل بیفتند. زانوها را روی پاها نگه دار.
 brief | Step out, squat, step in, and shoot. | قدم به پهلو، پایین، جمع شو، و پرتاب کن.
@@ -455,7 +455,7 @@ brief | Knee up, arms up in a V. | زانو بالا، دست‌ها بالا و
 # ---------------------------------------------------------------- Desk and mouse relief
 
 [nerve_glide] desk:MEDIAN_NERVE_GLIDE
-why | Nerve glide. It eases tight forearms and tingling from the mouse. | سُر دادن عصب دست. سفتی ساعد و گزگز ناشی از موس را کم می‌کند.
+why | Nerve glide. It eases tight forearms and tingling from the mouse. | سُر دادن عصب دست. سفتی ساعد و گزگز ناشی از ماوس را کم می‌کند.
 start | Stand tall and open your arms to the sides, at shoulder height. | صاف بایست و دست‌ها را هم‌سطح شانه از دو طرف باز کن.
 do | Push your palms away. Then bend your elbows and bring your fingertips to your shoulders. | کف دست‌ها را به بیرون فشار بده. بعد آرنج‌ها را خم کن و نوک انگشت‌ها را به شانه برسان.
 wrong | Don't lift your shoulders toward your ears. Keep them low and loose. | شانه‌ها را به سمت گوش بالا نبر. پایین و رها نگهشان دار.
@@ -476,7 +476,7 @@ wrong | Don't leave your elbows bent at the top. Reach until your arms are long.
 brief | Overhead unwind. Reach long, then sweep down slowly. | کشش بالای سر. بلند بکش، بعد آهسته پایین بیاور.
 
 [shoulder_drop] desk:SHOULDER_BLADE_DROP
-why | Shoulder drop. It breaks the habit of hunching over the mouse. | رها کردن شانه. عادت جمع کردن شانه پشت موس را از بین می‌برد.
+why | Shoulder drop. It breaks the habit of hunching over the mouse. | رها کردن شانه. عادت جمع کردن شانه پشت ماوس را از بین می‌برد.
 start | Stand tall and lift your arms lightly. | صاف بایست و دست‌ها را سبک بالا بیاور.
 do | Breathe out, and press your shoulders and hands long toward the floor. | بازدم کن و شانه‌ها و دست‌ها را به سمت زمین بکش.
 wrong | Don't keep your shoulders up by your ears. Make space under your ears. | شانه‌ها را نزدیک گوش نگه ندار. بین گوش و شانه فاصله بینداز.
@@ -823,7 +823,7 @@ wrong | Don't slump over your knees. March tall. | بدنت را روی زانو
 brief | March. Knees up, arms swinging. | رژه. زانوها بالا، دست‌ها در حرکت.
 
 [hook_knee] circuit:HOOK_KNEE_RIGHT=right circuit:HOOK_KNEE_LEFT=left
-why | Hook and knee. A boxing combination for your waist and hips. | هوک و زانو. ترکیب بوکس برای پهلو و لگن.
+why | Hook and knee. A boxing combination for your waist and hips. | ضربه‌ی هوک و زانو. ترکیب بوکس برای پهلو و لگن.
 do | Hook across your body, then drive the knee up and bring your fist down to it. | یک هوک جلوی بدن بزن، بعد زانو را بالا بیاور و مشت را به آن برسان.
 wrong | Don't let your fists drop. Keep them up near your chin. | نگذار مشت‌ها پایین بیفتند. نزدیک چانه نگهشان دار.
 brief.right | Hook and knee, right side. | ضربه‌ی هوک و زانو، سمت راست.

@@ -131,18 +131,13 @@ internal object GroupCoaching {
         return GroupCue("$prefix: $cue", Studio.TEXT, needsFix)
     }
 
-    /** Horizontal [minX, maxX] range that stays clear of the side coach panel (if any). */
+    /** Horizontal [minX, maxX] range that stays clear of the side coach panel (narrow or wide hand panel). */
     fun unobscuredXRange(avoidPanel: RectF?, margin: Float = 16f): ClosedFloatingPointRange<Float> {
-        val leftBound = if (avoidPanel != null && avoidPanel.right < GameSpace.WIDTH * 0.55f) {
-            avoidPanel.right + margin
-        } else {
-            margin
-        }
-        val rightBound = if (avoidPanel != null && avoidPanel.left > GameSpace.WIDTH * 0.45f) {
-            avoidPanel.left - margin
-        } else {
-            GameSpace.WIDTH - margin
-        }
+        if (avoidPanel == null || avoidPanel.isEmpty) return margin..(GameSpace.WIDTH - margin)
+        val anchoredLeft = avoidPanel.left <= 140f && avoidPanel.right < GameSpace.WIDTH - 240f
+        val anchoredRight = avoidPanel.right >= GameSpace.WIDTH - 140f && avoidPanel.left > 240f
+        val leftBound = if (anchoredLeft) avoidPanel.right + margin else margin
+        val rightBound = if (anchoredRight) avoidPanel.left - margin else GameSpace.WIDTH - margin
         return if (rightBound > leftBound + 80f) leftBound..rightBound else margin..(GameSpace.WIDTH - margin)
     }
 

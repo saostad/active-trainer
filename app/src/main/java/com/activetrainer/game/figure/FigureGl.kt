@@ -119,21 +119,33 @@ internal class FigureGl private constructor(
 
         /** Sends this frame's figure, and leaves its vertex array bound. */
         fun send(view: FloatArray, normal: FloatArray, tint: FloatArray, open: FloatArray, glow: FloatArray) {
-            for (v in 0 until vertexCount) {
-                val o = v * FLOATS_PER_VERTEX
-                for (k in 0..2) {
-                    vertexArray[o + k] = view[v * 3 + k]
-                    vertexArray[o + 3 + k] = normal[v * 3 + k]
-                }
-                for (k in 0..3) vertexArray[o + TINT + k] = tint[v * 4 + k]
-                vertexArray[o + OPEN] = open[v]
-                vertexArray[o + OPEN + 1] = glow[v]
+            val arr = vertexArray
+            val n = vertexCount
+            var o = 0
+            var v3 = 0
+            var v4 = 0
+            for (v in 0 until n) {
+                arr[o] = view[v3]
+                arr[o + 1] = view[v3 + 1]
+                arr[o + 2] = view[v3 + 2]
+                arr[o + 3] = normal[v3]
+                arr[o + 4] = normal[v3 + 1]
+                arr[o + 5] = normal[v3 + 2]
+                arr[o + TINT] = tint[v4]
+                arr[o + TINT + 1] = tint[v4 + 1]
+                arr[o + TINT + 2] = tint[v4 + 2]
+                arr[o + TINT + 3] = tint[v4 + 3]
+                arr[o + OPEN] = open[v]
+                arr[o + OPEN + 1] = glow[v]
+                o += FLOATS_PER_VERTEX
+                v3 += 3
+                v4 += 4
             }
             vertexData.position(0)
-            vertexData.put(vertexArray).position(0)
+            vertexData.put(arr).position(0)
             GLES30.glBindVertexArray(vao)
             GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, vbo)
-            GLES30.glBufferSubData(GLES30.GL_ARRAY_BUFFER, 0, vertexCount * FLOATS_PER_VERTEX * 4, vertexData)
+            GLES30.glBufferSubData(GLES30.GL_ARRAY_BUFFER, 0, n * FLOATS_PER_VERTEX * 4, vertexData)
         }
     }
 
@@ -329,6 +341,7 @@ internal class FigureGl private constructor(
         height: Float,
         pixelsPerUnit: Float,
         prop: Prop? = null,
+        target: Bitmap? = null,
     ): Rendered? {
         if (width <= 0f || height <= 0f) return null
         val scale = min(pixelsPerUnit, sqrt(MAX_PIXELS / (width * height)))
@@ -337,7 +350,11 @@ internal class FigureGl private constructor(
 
         aimShadow(view)
 
-        val bitmap = nextBitmap(pw, ph)
+        val bitmap = if (target != null && !target.isRecycled && target.width > pw && target.height > ph) {
+            target
+        } else {
+            nextBitmap(pw, ph)
+        }
         withContext {
             ensureTarget(pw, ph)
             val mesh = meshes.getOrPut(asset) { Mesh(asset) }
@@ -446,6 +463,18 @@ internal class FigureGl private constructor(
         used = 0
     }
 
+    /** Allocates or reuses a bitmap large enough for [width] x [height] plus the 1px transparent border. */
+    fun allocateBitmap(width: Int, height: Int, previous: Bitmap?): Bitmap {
+        if (previous != null && !previous.isRecycled && previous.width > width && previous.height > height) {
+            return previous
+        }
+        return Bitmap.createBitmap(
+            roundUp(max(width + 1, previous?.width ?: 0)),
+            roundUp(max(height + 1, previous?.height ?: 0)),
+            Bitmap.Config.ARGB_8888,
+        )
+    }
+
     private fun nextBitmap(width: Int, height: Int): Bitmap {
         val slot = used++
         val current = pool.getOrNull(slot)
@@ -542,7 +571,7 @@ internal class FigureGl private constructor(
         private val SAMPLERS = listOf("uSkin", "uSkinNormal", "uParts", "uShadow", "uWear", "uWearNormal")
         private val PICTURE_UNITS = listOf(0, 1, 2, 4, 5)
         private const val SHADOW = 3
-        private const val SHADOW_SIZE = 1024
+        private const val SHADOW_SIZE = 512
 
         /** Metres kept clear round the figure in the light's view. */
         private const val SHADOW_MARGIN = 0.02f

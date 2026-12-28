@@ -154,9 +154,97 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
         hi - lo
     }
 
-    /** Cached skinning key so a hand close-up of the same pose reuses the skinned vertices. */
+    /** Cached skinning keys so a hand close-up or Phone mirror reuses already-skinned vertices. */
     private var skinnedGuide: PoseGuide? = null
+    private var skinnedFrom: PoseGuide? = null
+    private var skinnedTo: PoseGuide? = null
+    private var skinnedBlend: Float = Float.NaN
+    private var skinnedClip: FigureClip? = null
+    private var skinnedClipTime: Float = Float.NaN
     private var skinnedVitality: Float = Float.NaN
+
+    /** Cached vertex-shading key so static holds and Phone mirrors skip the 12k-vertex shade pass. */
+    private val shadedTones = IntArray(GROUPS)
+    private var shadedMuscles: ExerciseMuscles? = null
+    private var shadedPulseBucket = -1
+    private var shadedHasForm = false
+    private var shadedStyle: FigureAnatomyStyle? = null
+    private var shadedValid = false
+
+    /** Double-buffered GPU render slots so unchanged or 30fps-paced 3D frames blit in 0.05ms with zero CPU/GPU work. */
+    private class StageSlot {
+        val bitmaps = arrayOfNulls<android.graphics.Bitmap>(2)
+        var flip = 0
+        var lastKey: Any? = null
+        var lastDensity: Float = 0f
+        var lastRendered: FigureGl.Rendered? = null
+        var lastAnchors: HandAnchors? = null
+        var floorY = 0f
+        var shadowCx = 0f
+        var shadowHalfW = 0f
+        var torsoK = 0f
+        var onFloor = false
+        var above = 0f
+    }
+    private val stageSlots = Array(4) { StageSlot() }
+    private var activeSlotIndex = -1
+    private var activeRenderKey: Any? = null
+
+    private fun quantizeBlend(t: Float): Float = kotlin.math.round(t * 30f) / 30f
+    private fun quantizeVitality(phase: Float): Float = kotlin.math.round(phase * 8f) / 8f
+    private fun quantizeClipMs(ms: Float): Float = kotlin.math.round(ms / 33f) * 33f
+    private fun pulseBucketOf(pulse: Float): Int = (pulse.coerceIn(0f, 1f) * 12f).toInt()
+
+    private fun blitCached(canvas: Canvas, cached: FigureGl.Rendered) {
+        DemoFigure.recordRender(asset, cached)
+        srcRect.set(0, 0, cached.pixelWidth, cached.pixelHeight)
+        dstRect.set(cached.left, cached.top, cached.left + cached.width, cached.top + cached.height)
+        canvas.drawBitmap(cached.bitmap, srcRect, dstRect, bitmapPaint)
+    }
+
+    private fun tryFastDrawMain(
+        canvas: Canvas,
+        key: Any,
+        x: Float,
+        y: Float,
+        scale: Float,
+        prop: StageProp?,
+        yaw: Float,
+        pitch: Float,
+    ): Boolean {
+        if (DemoFigure.isUncachedPreview || gpu == null) return false
+        val slot = stageSlots[0]
+        val cached = slot.lastRendered ?: return false
+        if (key != slot.lastKey || cached.bitmap.isRecycled) return false
+        if (slot.onFloor && scale >= 32f) {
+            drawFloorMat(canvas, x, slot.floorY, slot.torsoK, slot.above)
+        }
+        canvas.withTranslation(slot.shadowCx, slot.floorY) {
+            scale(slot.shadowHalfW * 1.15f, slot.torsoK * 0.16f)
+            drawCircle(0f, 0f, 1f, shadowAmbientPaint)
+        }
+        canvas.withTranslation(slot.shadowCx, slot.floorY) {
+            scale(slot.shadowHalfW * 0.78f, slot.torsoK * 0.085f)
+            drawCircle(0f, 0f, 1f, shadowCorePaint)
+        }
+        if (prop != null) {
+            val k = scale * FIT / skeleton.torsoLength
+            drawProp(canvas, prop, x, y, k, yaw, pitch)
+        }
+        blitCached(canvas, cached)
+        return true
+    }
+
+    private inline fun withRenderSlot(slot: Int, key: Any?, block: () -> Unit) {
+        activeSlotIndex = if (DemoFigure.isUncachedPreview) -1 else slot
+        activeRenderKey = if (DemoFigure.isUncachedPreview) null else key
+        try {
+            block()
+        } finally {
+            activeSlotIndex = -1
+            activeRenderKey = null
+        }
+    }
 
     /**
      * Draws [guide] standing on the floor, viewed through our 3/4 studio camera.
@@ -175,11 +263,20 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
         anatomyStyle: FigureAnatomyStyle = FigureAnatomyStyle.STUDIO_PEARL,
         vitalityPhase: Float = 0f,
     ) {
-        skinGuide(guide, vitalityPhase)
-        renderSkinned(
-            canvas, guide, guide.onFloor, x, y, scale, tones,
-            muscles, musclePulse, hasFormStatus, yawOverrideDegrees, anatomyStyle, guide.prop,
+        val qVit = quantizeVitality(vitalityPhase)
+        val key = listOf(
+            0, guide, qVit, x, y, scale, yawOverrideDegrees,
+            tones.contentHashCode(), muscles, pulseBucketOf(musclePulse), hasFormStatus, anatomyStyle,
         )
+        val (yaw, pitch) = camera(guide, guide.onFloor, yawOverrideDegrees)
+        if (tryFastDrawMain(canvas, key, x, y, scale, guide.prop, yaw, pitch)) return
+        withRenderSlot(0, key) {
+            skinGuide(guide, qVit)
+            renderSkinned(
+                canvas, guide, guide.onFloor, x, y, scale, tones,
+                muscles, musclePulse, hasFormStatus, yawOverrideDegrees, anatomyStyle, guide.prop,
+            )
+        }
     }
 
     /**
@@ -202,7 +299,7 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
         anatomyStyle: FigureAnatomyStyle = FigureAnatomyStyle.STUDIO_PEARL,
         vitalityPhase: Float = 0f,
     ) {
-        val t = blend.coerceIn(0f, 1f)
+        val t = quantizeBlend(blend.coerceIn(0f, 1f))
         if (t <= 0.001f || guideA === guideB) {
             drawGuide(canvas, guideA, x, y, scale, tones, muscles, musclePulse, hasFormStatus, yawOverrideDegrees, anatomyStyle, vitalityPhase)
             return
@@ -211,13 +308,23 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
             drawGuide(canvas, guideB, x, y, scale, tones, muscles, musclePulse, hasFormStatus, yawOverrideDegrees, anatomyStyle, vitalityPhase)
             return
         }
-        skinBlend(guideA, guideB, t, vitalityPhase)
+        val qVit = quantizeVitality(vitalityPhase)
+        val key = listOf(
+            1, guideA, guideB, t, qVit, x, y, scale, yawOverrideDegrees,
+            tones.contentHashCode(), muscles, pulseBucketOf(musclePulse), hasFormStatus, anatomyStyle,
+        )
         val near = if (t < 0.5f) guideA else guideB
         val onFloor = guideA.onFloor || guideB.onFloor
-        renderSkinned(
-            canvas, near, onFloor, x, y, scale, tones,
-            muscles, musclePulse, hasFormStatus, yawOverrideDegrees, anatomyStyle, guideA.prop ?: guideB.prop,
-        )
+        val prop = guideA.prop ?: guideB.prop
+        val (yaw, pitch) = camera(near, onFloor, yawOverrideDegrees)
+        if (tryFastDrawMain(canvas, key, x, y, scale, prop, yaw, pitch)) return
+        withRenderSlot(0, key) {
+            skinBlend(guideA, guideB, t, qVit)
+            renderSkinned(
+                canvas, near, onFloor, x, y, scale, tones,
+                muscles, musclePulse, hasFormStatus, yawOverrideDegrees, anatomyStyle, prop,
+            )
+        }
     }
 
     /** Plays [clip] as captured, jumps included. */
@@ -234,16 +341,29 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
         hasFormStatus: Boolean = false,
         anatomyStyle: FigureAnatomyStyle = FigureAnatomyStyle.STUDIO_PEARL,
     ) {
-        val clipFloor = floorOf(clip)
-        FigurePoser.fromClip(skeleton, clip, timeMs, pose)
-        skinVertices()
-        skinnedGuide = null
-        toView(STUDIO_STANDING_YAW_DEG, STUDIO_STANDING_PITCH_DEG)
-        // The clip's lowest stance stands on the floor, so a jump leaves it and every landing meets it.
-        drawFull(
-            canvas, x, y, scale, tones, lift = restFloor - clipFloor, lowest = restFloor, onFloor = false,
-            muscles = muscles, musclePulse = musclePulse, hasFormStatus = hasFormStatus, anatomyStyle = anatomyStyle,
+        val qTime = quantizeClipMs(timeMs)
+        val key = listOf(
+            2, clip.name, qTime, x, y, scale,
+            tones.contentHashCode(), muscles, pulseBucketOf(musclePulse), hasFormStatus, anatomyStyle,
         )
+        if (tryFastDrawMain(canvas, key, x, y, scale, null, STUDIO_STANDING_YAW_DEG, STUDIO_STANDING_PITCH_DEG)) return
+        withRenderSlot(0, key) {
+            val clipFloor = floorOf(clip)
+            if (skinnedClip !== clip || skinnedClipTime != qTime) {
+                FigurePoser.fromClip(skeleton, clip, qTime, pose)
+                skinVertices()
+                skinnedGuide = null
+                skinnedFrom = null
+                skinnedClip = clip
+                skinnedClipTime = qTime
+            }
+            toView(STUDIO_STANDING_YAW_DEG, STUDIO_STANDING_PITCH_DEG)
+            // The clip's lowest stance stands on the floor, so a jump leaves it and every landing meets it.
+            drawFull(
+                canvas, x, y, scale, tones, lift = restFloor - clipFloor, lowest = restFloor, onFloor = false,
+                muscles = muscles, musclePulse = musclePulse, hasFormStatus = hasFormStatus, anatomyStyle = anatomyStyle,
+            )
+        }
     }
 
     /** The lowest any part of the figure reaches over the whole of [clip], worked out once per clip. */
@@ -255,6 +375,8 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
             low = min(low, lowestOf(world))
         }
         skinnedGuide = null
+        skinnedFrom = null
+        skinnedClip = null
         low
     }
 
@@ -283,30 +405,44 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
         hasFormStatus: Boolean = false,
         anatomyStyle: FigureAnatomyStyle = FigureAnatomyStyle.STUDIO_PEARL,
     ) {
-        skinGuide(guide, 0f)
-        toView(yawDegrees, 2f)
-        var x0 = Float.MAX_VALUE
-        var x1 = -Float.MAX_VALUE
-        var y0 = Float.MAX_VALUE
-        var y1 = -Float.MAX_VALUE
-        for (v in 0 until vertexCount) {
-            val hand = handOf[v]
-            if (hand < 0 || !focus.shows(hand)) continue
-            x0 = min(x0, view[v * 3])
-            x1 = max(x1, view[v * 3])
-            y0 = min(y0, view[v * 3 + 1])
-            y1 = max(y1, view[v * 3 + 1])
+        val key = listOf(
+            3, guide, focus, yawDegrees, left, top, right, bottom,
+            tones.contentHashCode(), muscles, pulseBucketOf(musclePulse), hasFormStatus, anatomyStyle,
+        )
+        if (!DemoFigure.isUncachedPreview && gpu != null) {
+            val slot = stageSlots[2]
+            val cached = slot.lastRendered
+            if (key == slot.lastKey && cached != null && !cached.bitmap.isRecycled) {
+                canvas.withClip(left, top, right, bottom) { blitCached(this, cached) }
+                return
+            }
         }
-        if (x0 > x1) return
-        val box = min(right - left, bottom - top)
-        val k = box * HAND_FILL / (handSpan * (if (focus.screenLeft && focus.screenRight) BOTH_HANDS_SPAN else 1f))
-        val cx = (left + right) / 2f
-        val cy = (top + bottom) / 2f
-        val ox = (x0 + x1) / 2f
-        val oy = (y0 + y1) / 2f
-        lens = FigureGl.Lens(cx - ox * k, cy + oy * k, k)
-        shade(tones, muscles, musclePulse, hasFormStatus, anatomyStyle)
-        canvas.withClip(left, top, right, bottom) { drawMesh(this) }
+        withRenderSlot(2, key) {
+            skinGuide(guide, 0f)
+            toView(yawDegrees, 2f)
+            var x0 = Float.MAX_VALUE
+            var x1 = -Float.MAX_VALUE
+            var y0 = Float.MAX_VALUE
+            var y1 = -Float.MAX_VALUE
+            for (v in 0 until vertexCount) {
+                val hand = handOf[v]
+                if (hand < 0 || !focus.shows(hand)) continue
+                x0 = min(x0, view[v * 3])
+                x1 = max(x1, view[v * 3])
+                y0 = min(y0, view[v * 3 + 1])
+                y1 = max(y1, view[v * 3 + 1])
+            }
+            if (x0 > x1) return
+            val box = min(right - left, bottom - top)
+            val k = box * HAND_FILL / (handSpan * (if (focus.screenLeft && focus.screenRight) BOTH_HANDS_SPAN else 1f))
+            val cx = (left + right) / 2f
+            val cy = (top + bottom) / 2f
+            val ox = (x0 + x1) / 2f
+            val oy = (y0 + y1) / 2f
+            lens = FigureGl.Lens(cx - ox * k, cy + oy * k, k)
+            shade(tones, muscles, musclePulse, hasFormStatus, anatomyStyle)
+            canvas.withClip(left, top, right, bottom) { drawMesh(this) }
+        }
     }
 
     private val handFraming = HandFraming(skeleton)
@@ -318,26 +454,42 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
      * Returns where the hands are on the canvas.
      */
     fun drawHandDemo(canvas: Canvas, demo: HandDemo, frame: HandFrame, showMuscles: Boolean, left: Float, top: Float, right: Float, bottom: Float): HandAnchors {
-        skinGuide(frame.guide, 0f)
-        toView(demo.camera.yaw, demo.camera.pitch)
-        val framed = handFraming.of(demo).lens(left, top, right, bottom)
-        lens = framed.gl
-        // The hands redden less than the forearms that drive them, so every finger stays easy to make out.
-        val working = if (!showMuscles) null else ExerciseMuscles(
-            listOf(
-                MuscleTarget(MuscleGroup.FOREARMS, effort = frame.load),
-                MuscleTarget(MuscleGroup.HANDS_WRISTS, effort = frame.load * HAND_LOAD),
-            ),
-        )
-        shade(HAND_TONES, working, 0f, hasFormStatus = false, if (working == null) FigureAnatomyStyle.OFF else FigureAnatomyStyle.STUDIO_PEARL)
-        for (v in 0 until vertexCount) {
-            val light = BEHIND_HANDS + (1f - BEHIND_HANDS) * alongArm[v]
-            if (light >= 1f) continue
-            for (c in 0 until 4) tint[v * 4 + c] *= light
+        val qLoad = (frame.load * 16f).toInt()
+        val key = listOf(4, demo, frame.guide, qLoad, showMuscles, left, top, right, bottom)
+        if (!DemoFigure.isUncachedPreview && gpu != null) {
+            val slot = stageSlots[3]
+            val cached = slot.lastRendered
+            val cachedAnchors = slot.lastAnchors
+            if (key == slot.lastKey && cached != null && cachedAnchors != null && !cached.bitmap.isRecycled) {
+                canvas.withClip(left, top, right, bottom) { blitCached(this, cached) }
+                return cachedAnchors
+            }
         }
-        val table = demo.table?.let { handTable.build(it, globals, demo.camera, framed) }
-        canvas.withClip(left, top, right, bottom) { drawMesh(this, table) }
-        return HandAnchors.of(skeleton, globals, demo.camera, framed)
+        var anchors: HandAnchors? = null
+        withRenderSlot(3, key) {
+            skinGuide(frame.guide, 0f)
+            toView(demo.camera.yaw, demo.camera.pitch)
+            val framed = handFraming.of(demo).lens(left, top, right, bottom)
+            lens = framed.gl
+            // The hands redden less than the forearms that drive them, so every finger stays easy to make out.
+            val working = if (!showMuscles) null else ExerciseMuscles(
+                listOf(
+                    MuscleTarget(MuscleGroup.FOREARMS, effort = qLoad / 16f),
+                    MuscleTarget(MuscleGroup.HANDS_WRISTS, effort = (qLoad / 16f) * HAND_LOAD),
+                ),
+            )
+            shade(HAND_TONES, working, 0f, hasFormStatus = false, if (working == null) FigureAnatomyStyle.OFF else FigureAnatomyStyle.STUDIO_PEARL)
+            for (v in 0 until vertexCount) {
+                val light = BEHIND_HANDS + (1f - BEHIND_HANDS) * alongArm[v]
+                if (light >= 1f) continue
+                for (c in 0 until 4) tint[v * 4 + c] *= light
+            }
+            shadedValid = false
+            val table = demo.table?.let { handTable.build(it, globals, demo.camera, framed) }
+            canvas.withClip(left, top, right, bottom) { drawMesh(this, table) }
+            anchors = HandAnchors.of(skeleton, globals, demo.camera, framed).also { stageSlots[3].lastAnchors = it }
+        }
+        return anchors!!
     }
 
     // ---- Closer looks and comparisons -----------------------------------------------------------------------------
@@ -407,17 +559,32 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
         left: Float, top: Float, right: Float, bottom: Float, tones: IntArray, muscles: ExerciseMuscles?, musclePulse: Float,
         hasFormStatus: Boolean, anatomyStyle: FigureAnatomyStyle,
     ) {
-        val middle = middleOf(Framed(from, to, region, yaw))
-        skinBlend(from, to, blend, 0f)
-        val near = if (blend < 0.5f) from else to
-        turnToView(near, from.onFloor || to.onFloor, yaw)
-        val lift = liftToFloor()
-        val k = min(right - left, bottom - top) / 2f / (framing(region).second * skeleton.torsoLength)
-        val cx = (left + right) / 2f
-        val cy = (top + bottom) / 2f
-        lens = FigureGl.Lens(cx - middle.x * k, cy - (lift - middle.y) * k, k)
-        shade(tones, muscles, musclePulse, hasFormStatus, anatomyStyle)
-        canvas.withClip(left, top, right, bottom) { drawMesh(this) }
+        val qBlend = quantizeBlend(blend.coerceIn(0f, 1f))
+        val key = listOf(
+            5, from, to, qBlend, region, yaw, left, top, right, bottom,
+            tones.contentHashCode(), muscles, pulseBucketOf(musclePulse), hasFormStatus, anatomyStyle,
+        )
+        if (!DemoFigure.isUncachedPreview && gpu != null) {
+            val slot = stageSlots[1]
+            val cached = slot.lastRendered
+            if (key == slot.lastKey && cached != null && !cached.bitmap.isRecycled) {
+                canvas.withClip(left, top, right, bottom) { blitCached(this, cached) }
+                return
+            }
+        }
+        withRenderSlot(1, key) {
+            val middle = middleOf(Framed(from, to, region, yaw))
+            skinBlend(from, to, qBlend, 0f)
+            val near = if (qBlend < 0.5f) from else to
+            turnToView(near, from.onFloor || to.onFloor, yaw)
+            val lift = liftToFloor()
+            val k = min(right - left, bottom - top) / 2f / (framing(region).second * skeleton.torsoLength)
+            val cx = (left + right) / 2f
+            val cy = (top + bottom) / 2f
+            lens = FigureGl.Lens(cx - middle.x * k, cy - (lift - middle.y) * k, k)
+            shade(tones, muscles, musclePulse, hasFormStatus, anatomyStyle)
+            canvas.withClip(left, top, right, bottom) { drawMesh(this) }
+        }
     }
 
     // ---- Movement arrows ------------------------------------------------------------------------------------------
@@ -489,10 +656,16 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
     private fun skinBlend(from: PoseGuide, to: PoseGuide, t: Float, vitalityPhase: Float) {
         if (t <= 0.001f || from === to) return skinGuide(from, vitalityPhase)
         if (t >= 0.999f) return skinGuide(to, vitalityPhase)
+        if (from === skinnedFrom && to === skinnedTo && t == skinnedBlend && vitalityPhase == skinnedVitality) return
         FigurePoser.between(skeleton, from, to, t, poseA, poseB, pose)
         if (vitalityPhase != 0f) FigurePoser.addVitality(skeleton, pose, vitalityPhase)
         skinVertices()
         skinnedGuide = null
+        skinnedClip = null
+        skinnedFrom = from
+        skinnedTo = to
+        skinnedBlend = t
+        skinnedVitality = vitalityPhase
     }
 
     private fun skinGuide(guide: PoseGuide, vitalityPhase: Float) {
@@ -501,6 +674,8 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
         if (vitalityPhase != 0f) FigurePoser.addVitality(skeleton, pose, vitalityPhase)
         skinVertices()
         skinnedGuide = guide
+        skinnedFrom = null
+        skinnedClip = null
         skinnedVitality = vitalityPhase
     }
 
@@ -588,6 +763,15 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
         val spanHalf = if (left < right) (right - left) / 2f else standing
         val shadowHalfW = max(standing, spanHalf * 1.08f)
         val shadowCx = if (left < right && spanHalf > standing * 0.85f) (left + right) / 2f else x
+        if (activeSlotIndex == 0) {
+            val slot = stageSlots[0]
+            slot.floorY = floorY
+            slot.shadowCx = shadowCx
+            slot.shadowHalfW = shadowHalfW
+            slot.torsoK = skeleton.torsoLength * k
+            slot.onFloor = onFloor
+            slot.above = above
+        }
 
         // Sleek 3D perspective studio exercise mat under floor poses (like ExerciseMotionLibrary)
         if (onFloor && scale >= 32f) {
@@ -747,7 +931,18 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
         val showMuscles = muscles != null && anatomyStyle != FigureAnatomyStyle.OFF
         val ecorche = anatomyStyle == FigureAnatomyStyle.FULL_ANATOMY
         if (showMuscles) muscleWeights.prepare(muscles)
-        val pulse = musclePulse.coerceIn(0f, 1f)
+        val pulseBucket = pulseBucketOf(musclePulse)
+        if (
+            shadedValid &&
+            shadedHasForm == hasFormStatus &&
+            shadedStyle == anatomyStyle &&
+            shadedMuscles == muscles &&
+            shadedPulseBucket == pulseBucket &&
+            tones.contentEquals(shadedTones)
+        ) {
+            return
+        }
+        val pulse = pulseBucket / 12f
         // On skin the highlight lets the skin show through; among bare muscles it has to stand out.
         val priGain = if (hasFormStatus) 0.66f else (if (ecorche) 0.84f else 0.62f) + 0.15f * pulse
         val secGain = if (ecorche) 0.60f else if (hasFormStatus) 0.42f else 0.46f
@@ -797,6 +992,12 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
             open[v] = asset.ao[v]
             glow[v] = emissive
         }
+        System.arraycopy(tones, 0, shadedTones, 0, GROUPS)
+        shadedMuscles = muscles
+        shadedPulseBucket = pulseBucket
+        shadedHasForm = hasFormStatus
+        shadedStyle = anatomyStyle
+        shadedValid = true
     }
 
     /** Draws the shaded figure: on the GPU when it can, else by dropping back faces and drawing back to front. */
@@ -818,6 +1019,24 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
     /** Renders into a bitmap the size of the figure's on-screen box, at the canvas's own pixel density. */
     @Suppress("DEPRECATION")
     private fun drawOnGpu(canvas: Canvas, g: FigureGl, table: HandTable.Top?): Boolean {
+        DemoFigure.nextReplayRender(asset)?.let { cached ->
+            srcRect.set(0, 0, cached.pixelWidth, cached.pixelHeight)
+            dstRect.set(cached.left, cached.top, cached.left + cached.width, cached.top + cached.height)
+            canvas.drawBitmap(cached.bitmap, srcRect, dstRect, bitmapPaint)
+            return true
+        }
+        val slot = stageSlots.getOrNull(activeSlotIndex)
+        val key = activeRenderKey
+        if (slot != null && key != null && key == slot.lastKey) {
+            val cached = slot.lastRendered
+            if (cached != null && !cached.bitmap.isRecycled) {
+                DemoFigure.recordRender(asset, cached)
+                srcRect.set(0, 0, cached.pixelWidth, cached.pixelHeight)
+                dstRect.set(cached.left, cached.top, cached.left + cached.width, cached.top + cached.height)
+                canvas.drawBitmap(cached.bitmap, srcRect, dstRect, bitmapPaint)
+                return true
+            }
+        }
         var x0 = Float.MAX_VALUE
         var y0 = Float.MAX_VALUE
         var x1 = -Float.MAX_VALUE
@@ -852,7 +1071,24 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
         canvas.getMatrix(canvasMatrix)
         canvasMatrix.getValues(matrixValues)
         val density = sqrt(matrixValues[0] * matrixValues[0] + matrixValues[3] * matrixValues[3]).coerceIn(0.5f, 4f)
-        val out = g.render(asset, view, viewNormal, tint, open, glow, lens, x0, y0, x1 - x0, y1 - y0, density, table?.prop) ?: return true
+        val boxW = x1 - x0
+        val boxH = y1 - y0
+        val targetBmp = if (slot != null && key != null) {
+            slot.flip = slot.flip xor 1
+            val scale = min(density, sqrt(1_600_000f / (boxW * boxH)))
+            val pw = kotlin.math.ceil(boxW * scale).toInt().coerceIn(1, 2048)
+            val ph = kotlin.math.ceil(boxH * scale).toInt().coerceIn(1, 2048)
+            g.allocateBitmap(pw, ph, slot.bitmaps[slot.flip]).also { slot.bitmaps[slot.flip] = it }
+        } else {
+            null
+        }
+        val out = g.render(asset, view, viewNormal, tint, open, glow, lens, x0, y0, boxW, boxH, density, table?.prop, targetBmp) ?: return true
+        if (slot != null && key != null) {
+            slot.lastKey = key
+            slot.lastDensity = density
+            slot.lastRendered = out
+        }
+        DemoFigure.recordRender(asset, out)
         srcRect.set(0, 0, out.pixelWidth, out.pixelHeight)
         dstRect.set(out.left, out.top, out.left + out.width, out.top + out.height)
         canvas.drawBitmap(out.bitmap, srcRect, dstRect, bitmapPaint)

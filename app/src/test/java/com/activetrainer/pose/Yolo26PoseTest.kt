@@ -188,8 +188,8 @@ class Yolo26PoseTest {
         assertTrue(PoseTracker.mediaPipePresenceConfidence(0.5f) < 0.5f)
         assertTrue(PoseTracker.mediaPipeTrackingConfidence(0.5f) < 0.5f)
         assertTrue(PoseTracker.yoloConfidence(0.5f) < 0.5f)
-        assertEquals(512 to 384, PoseTracker.mediaPipeInputSize(1280, 960))
-        assertEquals(512 to 288, PoseTracker.mediaPipeInputSize(1280, 720))
-        assertEquals(480 to 360, PoseTracker.mediaPipeInputSize(480, 360))
+        assertEquals(384 to 288, PoseTracker.mediaPipeInputSize(1280, 960))
+        assertEquals(384 to 216, PoseTracker.mediaPipeInputSize(1280, 720))
+        assertEquals(320 to 240, PoseTracker.mediaPipeInputSize(320, 240))
     }
 }

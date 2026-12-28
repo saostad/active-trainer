@@ -494,7 +494,7 @@ class PoseTracker(
         private const val YOLO_ASSET = "yolo26n_pose.tflite"
         private const val YOLO_INPUT_SIZE = LetterboxInfo.DEFAULT_INPUT_SIZE
         private const val IN_FLIGHT_TIMEOUT_MS = 350L
-        private const val MEDIAPIPE_MAX_INPUT_EDGE = 512
+        private const val MEDIAPIPE_MAX_INPUT_EDGE = 384
 
         /** Scales camera frames proportionally to at most [maxEdge] on the long side for BlazePose inference while preserving exact aspect ratio. */
         internal fun mediaPipeInputSize(width: Int, height: Int, maxEdge: Int = MEDIAPIPE_MAX_INPUT_EDGE): Pair<Int, Int> {

@@ -2,19 +2,28 @@ package com.activetrainer.pose
 
 import android.graphics.Bitmap
 import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CaptureRequest
+import android.os.Handler
+import android.os.Looper
+import android.util.Range
 import android.util.Size
 import android.view.Surface
 import androidx.activity.ComponentActivity
+import androidx.annotation.OptIn
 import androidx.camera.camera2.interop.Camera2Interop
+import androidx.camera.camera2.interop.ExperimentalCamera2Interop
 import androidx.camera.core.Camera
+import androidx.camera.core.CameraControl
 import androidx.camera.core.CameraInfo
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.CameraState
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Observer
 import com.activetrainer.core.NoticeCenter
 import com.activetrainer.i18n.tr
 import com.activetrainer.settings.AnalysisResolution
@@ -44,6 +53,12 @@ class CameraController(
 
     private var bound: Pair<CameraChoice, AnalysisResolution>? = null
     private var frameErrorReported = false
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var boundCamera: Camera? = null
+    private var boundCameraStateObserver: Observer<CameraState>? = null
+    private var pendingUltrawideZoom = false
+    private var zoomRetryCount = 0
+    private var zoomRetryRunnable: Runnable? = null
     // Ring of reusable RGBA bitmaps touched strictly on analysisExecutor to avoid 3.7 MB LOS allocations per frame.
     private val bitmapRing = arrayOfNulls<Bitmap>(BITMAP_RING_SIZE)
     private var ringIndex = 0
@@ -65,8 +80,8 @@ class CameraController(
                 notices.error(
                     KEY_START,
                     tr(
-                        "The camera could not start. Close other camera apps and reopen Active Kids.",
-                        "دوربین روشن نشد. برنامه‌های دیگر دوربین را ببندید و اکتیو کیدز را دوباره باز کنید.",
+                        "The camera could not start. Close other camera apps and reopen Active Trainer.",
+                        "دوربین روشن نشد. برنامه‌های دیگر دوربین را ببندید و اکتیو ترینر را دوباره باز کنید.",
                     ),
                     "camera",
                     "bindToLifecycle failed",
@@ -80,6 +95,7 @@ class CameraController(
     fun unbind() {
         if (bound == null) return
         bound = null
+        clearZoomTracking()
         _status.value = Status(active = false, label = tr("Camera stopped", "دوربین متوقف شد"))
         val future = ProcessCameraProvider.getInstance(activity)
         future.addListener({
@@ -87,16 +103,27 @@ class CameraController(
                 future.get().unbindAll()
                 notices.clear("camera-stop")
             } catch (e: Exception) {
-                notices.error("camera-stop", tr("Camera could not stop. Close Active Kids and reopen it.",
+                notices.error("camera-stop", tr("Camera could not stop. Close Active Trainer and reopen it.",
                     "دوربین متوقف نشد. برنامه را ببندید و دوباره باز کنید."), "camera", "unbindAll failed", e)
             }
         }, ContextCompat.getMainExecutor(activity))
     }
 
-    private fun bindWith(provider: ProcessCameraProvider, choice: CameraChoice, resolution: AnalysisResolution) {
-        val (selector, label) = chooseCamera(provider, choice)
+    private fun clearZoomTracking() {
+        zoomRetryRunnable?.let { mainHandler.removeCallbacks(it) }
+        zoomRetryRunnable = null
+        boundCameraStateObserver?.let { obs -> boundCamera?.cameraInfo?.cameraState?.removeObserver(obs) }
+        boundCameraStateObserver = null
+        boundCamera = null
+        pendingUltrawideZoom = false
+        zoomRetryCount = 0
+    }
 
-        val analysis = ImageAnalysis.Builder()
+    @OptIn(ExperimentalCamera2Interop::class)
+    private fun bindWith(provider: ProcessCameraProvider, choice: CameraChoice, resolution: AnalysisResolution) {
+        val (selector, label, chosenInfo) = chooseCamera(provider, choice)
+
+        val analysisBuilder = ImageAnalysis.Builder()
             .setResolutionSelector(
                 ResolutionSelector.Builder()
                     .setResolutionStrategy(
@@ -110,35 +137,76 @@ class CameraController(
             .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
             .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
             .setTargetRotation(activity.display?.rotation ?: Surface.ROTATION_90)
-            .build()
+        // Prefer a steady 30 fps AE range so indoor evening lighting doesn't drop body tracking to 15 fps.
+        preferredFpsRange(chosenInfo)?.let { range ->
+            @Suppress("DEPRECATION")
+            Camera2Interop.Extender(analysisBuilder)
+                .setCaptureRequestOption(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, range)
+        }
+        val analysis = analysisBuilder.build()
         analysis.setAnalyzer(analysisExecutor) { proxy ->
             followDisplay(analysis)
             analyze(proxy)
         }
 
+        clearZoomTracking()
         provider.unbindAll()
         val camera = provider.bindToLifecycle(activity, selector, analysis)
+        boundCamera = camera
         val actual = analysis.resolutionInfo?.resolution?.let { "${it.width}×${it.height}" }
         _status.value = Status(active = true, label = label, resolution = actual)
-        if (choice == CameraChoice.REAR_WIDEST) zoomOutFully(camera, label, actual)
+        if (choice == CameraChoice.REAR_WIDEST) {
+            pendingUltrawideZoom = true
+            zoomRetryCount = 0
+            val observer = Observer<CameraState> { state ->
+                if (state.type == CameraState.Type.OPEN && pendingUltrawideZoom && boundCamera === camera) {
+                    zoomOutFully(camera, label, actual)
+                }
+            }
+            boundCameraStateObserver = observer
+            camera.cameraInfo.cameraState.observe(activity, observer)
+            if (camera.cameraInfo.cameraState.value?.type == CameraState.Type.OPEN) {
+                zoomOutFully(camera, label, actual)
+            }
+        } else {
+            notices.clear(KEY_ZOOM)
+        }
+    }
+
+    /** Picks a fixed 30 fps (or high-floor 24–30 fps) AE range supported by [info] for snappy pose tracking. */
+    private fun preferredFpsRange(info: CameraInfo?): Range<Int>? {
+        val ranges = info?.let {
+            runCatching {
+                Camera2Interop.getCameraCharacteristics(it)
+                    .get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES)
+            }.getOrNull()
+        } ?: return null
+        return ranges.firstOrNull { it.lower == 30 && it.upper == 30 }
+            ?: ranges.firstOrNull { it.lower >= 24 && it.upper == 30 }
     }
 
     /** Picks the camera; for "widest", the rear camera with the shortest focal length. */
-    private fun chooseCamera(provider: ProcessCameraProvider, choice: CameraChoice): Pair<CameraSelector, String> {
+    private fun chooseCamera(provider: ProcessCameraProvider, choice: CameraChoice): Triple<CameraSelector, String, CameraInfo?> {
         val wantFront = choice == CameraChoice.FRONT
         val primary = if (wantFront) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
         if (!provider.hasCamera(primary)) {
             val other = if (wantFront) CameraSelector.DEFAULT_BACK_CAMERA else CameraSelector.DEFAULT_FRONT_CAMERA
+            val otherFacing = if (wantFront) CameraSelector.LENS_FACING_BACK else CameraSelector.LENS_FACING_FRONT
             notices.fallback(
                 KEY_CHOICE,
                 if (wantFront) tr("The front camera isn't available, so the other camera is used.", "دوربین جلو در دسترس نیست؛ از دوربین پشت استفاده می‌شود.")
                 else tr("The rear camera isn't available, so the other camera is used.", "دوربین پشت در دسترس نیست؛ از دوربین جلو استفاده می‌شود."),
                 "camera", "open ${choice.name}", "no such camera", "opposite camera",
             )
-            return other to if (wantFront) tr("Rear camera", "دوربین پشت") else tr("Front camera", "دوربین جلو")
+            val fallbackInfo = provider.availableCameraInfos.firstOrNull { it.lensFacing == otherFacing }
+            return Triple(other, if (wantFront) tr("Rear camera", "دوربین پشت") else tr("Front camera", "دوربین جلو"), fallbackInfo)
         }
         notices.clear(KEY_CHOICE)
-        if (choice != CameraChoice.REAR_WIDEST) return primary to choice.label
+        val primaryFacing = if (wantFront) CameraSelector.LENS_FACING_FRONT else CameraSelector.LENS_FACING_BACK
+        if (choice != CameraChoice.REAR_WIDEST) {
+            val info = provider.availableCameraInfos.firstOrNull { it.lensFacing == primaryFacing }
+            return Triple(primary, choice.label, info)
+        }
 
         val backCameras = provider.availableCameraInfos.filter { it.lensFacing == CameraSelector.LENS_FACING_BACK }
         val widest: CameraInfo? = backCameras.minByOrNull { info ->
@@ -146,15 +214,17 @@ class CameraController(
                 .get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)
                 ?.minOrNull() ?: Float.MAX_VALUE
         }
-        if (widest == null) return primary to tr("Rear camera", "دوربین پشت")
+        if (widest == null) return Triple(primary, tr("Rear camera", "دوربین پشت"), backCameras.firstOrNull())
         val selector = CameraSelector.Builder().addCameraFilter { infos -> infos.filter { it == widest } }.build()
-        return selector to tr("Rear camera (widest lens)", "دوربین پشت (عریض‌ترین لنز)")
+        return Triple(selector, tr("Rear camera (widest lens)", "دوربین پشت (عریض‌ترین لنز)"), widest)
     }
 
-    /** On Pixels the ultrawide is reached through zoom below 1×. If that's not offered, say so. */
+    /** On Pixels the ultrawide is reached through zoom below 1×. Wait for the camera to become active before giving up. */
     private fun zoomOutFully(camera: Camera, label: String, resolution: String?) {
+        if (boundCamera !== camera || !pendingUltrawideZoom) return
         val minZoom = camera.cameraInfo.zoomState.value?.minZoomRatio ?: 1f
         if (minZoom >= 0.99f) {
+            pendingUltrawideZoom = false
             notices.fallback(
                 KEY_ZOOM,
                 tr(
@@ -168,11 +238,25 @@ class CameraController(
         }
         val zoomFuture = camera.cameraControl.setZoomRatio(minZoom)
         zoomFuture.addListener({
+            if (boundCamera !== camera) return@addListener
             try {
                 zoomFuture.get()
+                pendingUltrawideZoom = false
                 notices.clear(KEY_ZOOM)
                 _status.value = Status(active = true, label = label, zoomRatio = minZoom, resolution = resolution)
             } catch (e: Exception) {
+                val canceled = e is CameraControl.OperationCanceledException ||
+                    e.cause is CameraControl.OperationCanceledException ||
+                    e.message?.contains("Camera is not active", ignoreCase = true) == true
+                if (canceled && zoomRetryCount < MAX_ZOOM_RETRIES) {
+                    zoomRetryCount++
+                    zoomRetryRunnable?.let { mainHandler.removeCallbacks(it) }
+                    val retry = Runnable { zoomOutFully(camera, label, resolution) }
+                    zoomRetryRunnable = retry
+                    mainHandler.postDelayed(retry, ZOOM_RETRY_DELAY_MS)
+                    return@addListener
+                }
+                pendingUltrawideZoom = false
                 notices.fallback(
                     KEY_ZOOM,
                     tr(
@@ -264,5 +348,7 @@ class CameraController(
         private const val KEY_ZOOM = "camera-zoom"
         private const val KEY_FRAME = "camera-frame"
         private const val BITMAP_RING_SIZE = 5
+        private const val MAX_ZOOM_RETRIES = 6
+        private const val ZOOM_RETRY_DELAY_MS = 250L
     }
 }

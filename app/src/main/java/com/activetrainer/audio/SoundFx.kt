@@ -646,7 +646,7 @@ class SoundFx(context: Context, private val notices: NoticeCenter) {
             if (focused) notices.clear(FOCUS_NOTICE)
             else focusNotice("Android did not grant audio focus")
         } catch (e: RuntimeException) {
-            notices.error(FOCUS_NOTICE, tr("Game audio couldn't start. Reopen Active Kids to retry.", "صدای بازی شروع نشد. برنامه را دوباره باز کنید."),
+            notices.error(FOCUS_NOTICE, tr("Game audio couldn't start. Reopen Active Trainer to retry.", "صدای بازی شروع نشد. برنامه را دوباره باز کنید."),
                 "audio", "requestAudioFocus failed", e)
         }
         return focused

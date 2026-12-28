@@ -18,7 +18,7 @@ move_first | Here is the first move. | این اولین حرکت است.
 move_next | Next move. | حرکت بعدی.
 move_last | This is the last move. | این آخرین حرکت است.
 set_same | Rest. Then we do the same move again. | استراحت کن. بعد همین حرکت را دوباره انجام می‌دهیم.
-rest_march | Keep marching. | به رژه ادامه بده.
+rest_march | Keep marching. | رژه را ادامه بده.
 rest_water | Water break. Drink a little, and breathe. | وقت آب است. کمی آب بنوش و نفس بکش.
 do_with_me | Now do it with me. | حالا همراه من انجام بده.
 
@@ -152,7 +152,7 @@ reps_5 | Five repetitions. | پنج تکرار.
 reps_6 | Six repetitions. | شش تکرار.
 reps_7 | Seven repetitions. | هفت تکرار.
 reps_8 | Eight repetitions. | هشت تکرار.
-reps_9 | Nine repetitions. | نه تکرار.
+reps_9 | Nine repetitions. | نه تا تکرار.
 reps_10 | Ten repetitions. | ده تکرار.
 reps_11 | Eleven repetitions. | یازده تکرار.
 reps_12 | Twelve repetitions. | دوازده تکرار.
@@ -228,7 +228,7 @@ hold_105 | Hold for one hundred and five seconds. | صد و پنج ثانیه ن
 hold_110 | Hold for one hundred and ten seconds. | صد و ده ثانیه نگه دار.
 hold_115 | Hold for one hundred and fifteen seconds. | صد و پانزده ثانیه نگه دار.
 hold_120 | Hold for one hundred and twenty seconds. | صد و بیست ثانیه نگه دار.
-set_done | And stop. | و تمام.
+set_done | And stop. | تمام شد.
 
 # A person's own start page, and the heart programme
 voice_sample | This is how I sound. We will train together. | صدای من این‌طور است. با هم تمرین می‌کنیم.
@@ -274,7 +274,7 @@ guide_pain_where | Where did it hurt? | کجای بدنت درد گرفت؟
 guide_thanks | Thank you. I will think of that next time. | ممنون که گفتی. دفعهٔ بعد حواسم به آن هست.
 effort_too_easy | Too easy. | خیلی راحت بود.
 effort_just_right | Just right. | برایم مناسب بود.
-effort_hard | It was hard. | برایم سخت بود.
+effort_hard | It was hard. | خیلی سخت بود.
 effort_pain | Something hurt. | یک جای بدنم درد گرفت.
 effort_unwell | Something hurt, or you felt unwell. | جایی درد گرفت یا حالت بد شد.
 area_knee_pain | Your knee. | زانو درد گرفت.
@@ -327,12 +327,12 @@ song_tuesday_night | A cheerful song is playing. It is called On a Tuesday Night
 song_city_on_speed | A fast song is playing. It is called City on Speed. | یک آهنگ تند پخش می‌شود، به نام شهر پرسرعت.
 song_espelhar | A fast song is playing. It is called Espelhar. | یک آهنگ تند پخش می‌شود، به نام آینه.
 song_technomania | A fast song is playing. It is called Technomania. | یک آهنگ تند پخش می‌شود، به نام شور تکنو.
-song_joyfully | A fast song is playing. It is called Joyfully. | یک آهنگ تند پخش می‌شود، به نام با شادی.
+song_joyfully | A fast song is playing. It is called Joyfully. | یک آهنگ تند پخش می‌شود، نامش با شادی است.
 
 # What each session is, for the menus
 session_yoga_trainer | Yoga Trainer. | تمرین با مربی یوگا.
 about_yoga_trainer | We learn yoga one pose at a time, and I watch how you stand. | یوگا را حرکت به حرکت یاد می‌گیریم و من حواسم به فرم بدنت هست.
-session_yoga_flow | Yoga Flow. | تمرین یوگا فلو.
+session_yoga_flow | Yoga Flow. | یوگا فلو، جریان حرکت.
 about_yoga_flow | A full yoga class, from a warm-up to deep stretches. | یک کلاس کامل یوگا، از گرم کردن تا کشش عمیق.
 session_morning_workout | Morning Workout. | ورزش صبحگاهی برای تمام بدن.
 about_morning_workout | A workout for the whole body, and I count for you. | تمرین تمام بدن است و من برایت می‌شمارم.

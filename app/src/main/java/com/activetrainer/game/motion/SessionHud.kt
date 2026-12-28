@@ -113,6 +113,11 @@ internal class SessionHud {
 
     private val previewShapes = PartyCanvas()
     private val closeUpClip = Path()
+    private var previewBitmap: android.graphics.Bitmap? = null
+    private var previewCanvas: Canvas? = null
+    private var previewCacheKey: List<Any?>? = null
+    private var previewLastDrawMs = 0L
+    private val previewBitmapPaint = Paint(Paint.FILTER_BITMAP_FLAG)
 
     private val sidePaint = Paint()
     private var sideShift = 0f
@@ -349,8 +354,38 @@ internal class SessionHud {
             Studio.roundRect(canvas, l, previewTop, r, previewTop + height, 16f, CLOSE_UP_FILL)
             closeUpClip.rewind()
             closeUpClip.addRoundRect(l, previewTop, r, previewTop + height, 16f, 16f, Path.Direction.CW)
+            val pw = PREVIEW_WIDTH.toInt().coerceAtLeast(1)
+            val ph = height.toInt().coerceAtLeast(1)
+            val staticPreview = next.from === next.to && next.clip == null && next.handDemo == null
+            val key = listOf(
+                next.title, next.from, next.to, next.hands, next.handDemo, next.clip,
+                DemoFigure.enabled, DemoFigure.shoes, DemoFigure.anatomyStyle, DemoFigure.showMuscles,
+                DemoFigure.isReady, DemoFigure.activeCoach,
+            )
+            val nowMs = android.os.SystemClock.uptimeMillis()
+            val existing = previewBitmap
+            val needsAlloc = existing == null || existing.isRecycled || existing.width != pw || existing.height != ph
+            val needsRedraw = needsAlloc || key != previewCacheKey || (!staticPreview && nowMs - previewLastDrawMs >= NEXT_PREVIEW_REFRESH_MS)
+            val activeBmp = if (needsAlloc) {
+                android.graphics.Bitmap.createBitmap(pw, ph, android.graphics.Bitmap.Config.ARGB_8888).also {
+                    previewBitmap = it
+                    previewCanvas = Canvas(it)
+                }
+            } else {
+                existing
+            }
+            if (needsRedraw) {
+                val pc = previewCanvas ?: Canvas(activeBmp).also { previewCanvas = it }
+                activeBmp.eraseColor(android.graphics.Color.TRANSPARENT)
+                // Preview thumbnail runs outside the main stage replay slot so TV/Phone reuse stays aligned.
+                DemoFigure.withUncachedPreview {
+                    next.preview(pc, previewShapes, pw / 2f, 0f, pw.toFloat(), ph.toFloat(), card.previewPhase)
+                }
+                previewCacheKey = key
+                previewLastDrawMs = nowMs
+            }
             canvas.withClip(closeUpClip) {
-                next.preview(this, previewShapes, cx, previewTop, PREVIEW_WIDTH, height, card.previewPhase)
+                drawBitmap(activeBmp, l, previewTop, previewBitmapPaint)
             }
         }
     }
@@ -632,6 +667,8 @@ internal class SessionHud {
         private const val HAND_PILL_HEIGHT = 52f
         private const val HAND_CAPTION_SIZE = 34f
         const val PANEL_BOTTOM = GameSpace.HEIGHT - 20f
+        /** Refresh cadence for animated upcoming-move thumbnails; static poses render once per move. */
+        private const val NEXT_PREVIEW_REFRESH_MS = 200L
 
         /** Where the figure stands across the stage, and where the hand close-up starts, when there is one. */
         const val CLOSE_UP_FIGURE_CENTRE = 0.27f

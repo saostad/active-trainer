@@ -88,6 +88,46 @@ internal object DemoFigure {
     /** Whether the GPU has been tried for this coach; it is set up on the drawing thread. */
     private var gpuTried = false
 
+    /**
+     * Within-frame 3D render cache shared across TV and Phone views drawing the same Choreographer tick.
+     * The first view (TV) renders fresh OpenGL bitmaps; the second view (Phone mirror) blits them directly.
+     */
+    private class CachedRender(val asset: FigureAsset, val rendered: FigureGl.Rendered)
+    private var lastEngineFrameId: Long = Long.MIN_VALUE
+    private val frameRenders = ArrayList<CachedRender>(4)
+    private var replayCursor = 0
+    private var replaying = false
+    private var uncachedPreviewDepth = 0
+
+    internal val isReady: Boolean get() = onStage
+    internal val activeCoach: DemoCoach? get() = model?.coach
+    internal val isReplaying: Boolean get() = replaying && uncachedPreviewDepth == 0
+    internal val isUncachedPreview: Boolean get() = uncachedPreviewDepth > 0
+
+    internal fun recordRender(asset: FigureAsset, rendered: FigureGl.Rendered) {
+        if (uncachedPreviewDepth == 0 && !replaying) {
+            frameRenders.add(CachedRender(asset, rendered))
+        }
+    }
+
+    internal fun nextReplayRender(asset: FigureAsset): FigureGl.Rendered? {
+        if (!isReplaying) return null
+        val entry = frameRenders.getOrNull(replayCursor) ?: return null
+        if (entry.asset !== asset) return null
+        replayCursor++
+        return entry.rendered
+    }
+
+    /** Runs [block] without participating in the TV->Phone frame replay list (used for offscreen thumbnail caches). */
+    internal inline fun withUncachedPreview(block: () -> Unit) {
+        uncachedPreviewDepth++
+        try {
+            block()
+        } finally {
+            uncachedPreviewDepth--
+        }
+    }
+
     /** True when the 3D figure is drawn and hand close-ups are on, so a session can make room for one. */
     val showsHands: Boolean get() = handCloseUp && current() != null
 
@@ -329,10 +369,19 @@ internal object DemoFigure {
         return true
     }
 
-    /** Call once at the start of each frame, before any figure is drawn. */
-    fun beginFrame() {
+    /** Call once at the start of each view's draw pass, before any figure is drawn. */
+    fun beginFrame(engineFrameId: Long = Long.MIN_VALUE) {
         changeCoach()
         onStage = model?.ready == true
+        if (engineFrameId != Long.MIN_VALUE && engineFrameId == lastEngineFrameId && frameRenders.isNotEmpty()) {
+            replaying = true
+            replayCursor = 0
+            return
+        }
+        lastEngineFrameId = engineFrameId
+        replaying = false
+        replayCursor = 0
+        frameRenders.clear()
         gpu?.beginFrame()
     }
 
