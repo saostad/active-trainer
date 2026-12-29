@@ -99,3 +99,8 @@ object AppLocale {
 
 /** Concise top-level helper for inline English/Persian string selection. */
 internal fun tr(en: String, fa: String): String = AppLocale.tr(en, fa)
+
+/** Keep both versions when a message can outlive the current language selection. */
+data class LocalizedText(val en: String, val fa: String = en) {
+    val value: String get() = tr(en, fa)
+}

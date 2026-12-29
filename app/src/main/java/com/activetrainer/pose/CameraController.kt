@@ -25,7 +25,7 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Observer
 import com.activetrainer.core.NoticeCenter
-import com.activetrainer.i18n.tr
+import com.activetrainer.i18n.LocalizedText
 import com.activetrainer.settings.AnalysisResolution
 import com.activetrainer.settings.CameraChoice
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,6 +37,13 @@ import java.util.concurrent.Executor
 internal fun CameraChoice.usesRearZoom(boundFacing: Int): Boolean =
     this == CameraChoice.REAR_WIDEST && boundFacing == CameraSelector.LENS_FACING_BACK
 
+internal val CameraChoice.unavailableMessage: LocalizedText
+    get() = if (this == CameraChoice.FRONT) {
+        LocalizedText("Front camera unavailable. Using the rear camera.", "دوربین جلو در دسترس نیست؛ از دوربین پشت استفاده می‌شود.")
+    } else {
+        LocalizedText("Rear camera unavailable. Using the front camera.", "دوربین پشت در دسترس نیست؛ از دوربین جلو استفاده می‌شود.")
+    }
+
 /** Opens the chosen camera with CameraX and hands RGBA bitmaps + rotationDegrees to [onBitmap] on [analysisExecutor]. */
 class CameraController(
     private val activity: ComponentActivity,
@@ -47,10 +54,12 @@ class CameraController(
 ) {
     data class Status(
         val active: Boolean = false,
-        val label: String = "Camera not started",
+        private val labelText: LocalizedText = LocalizedText("Camera not started", "دوربین هنوز روشن نشده است"),
         val zoomRatio: Float? = null,
         val resolution: String? = null,
-    )
+    ) {
+        val label: String get() = labelText.value
+    }
 
     private val _status = MutableStateFlow(Status())
     val status: StateFlow<Status> = _status
@@ -72,7 +81,7 @@ class CameraController(
     fun bind(choice: CameraChoice, resolution: AnalysisResolution) {
         if (bound == choice to resolution) return
         bound = choice to resolution
-        _status.value = Status(label = tr("Starting camera…", "در حال روشن کردن دوربین…"))
+        _status.value = Status(labelText = LocalizedText("Starting camera…", "در حال روشن کردن دوربین…"))
         val future = ProcessCameraProvider.getInstance(activity)
         future.addListener({
             try {
@@ -80,10 +89,10 @@ class CameraController(
                 notices.clear(KEY_START)
             } catch (e: Exception) {
                 bound = null
-                _status.value = Status(label = tr("Camera failed to start", "خطا در روشن شدن دوربین"))
+                _status.value = Status(labelText = LocalizedText("Camera failed to start", "خطا در روشن شدن دوربین"))
                 notices.error(
                     KEY_START,
-                    tr(
+                    LocalizedText(
                         "The camera could not start. Close other camera apps and reopen Active Trainer.",
                         "دوربین روشن نشد. برنامه‌های دیگر دوربین را ببندید و اکتیو ترینر را دوباره باز کنید.",
                     ),
@@ -100,14 +109,14 @@ class CameraController(
         if (bound == null) return
         bound = null
         clearZoomTracking()
-        _status.value = Status(active = false, label = tr("Camera stopped", "دوربین متوقف شد"))
+        _status.value = Status(active = false, labelText = LocalizedText("Camera stopped", "دوربین متوقف شد"))
         val future = ProcessCameraProvider.getInstance(activity)
         future.addListener({
             try {
                 future.get().unbindAll()
                 notices.clear("camera-stop")
             } catch (e: Exception) {
-                notices.error("camera-stop", tr("Camera could not stop. Close Active Trainer and reopen it.",
+                notices.error("camera-stop", LocalizedText("Camera could not stop. Close Active Trainer and reopen it.",
                     "دوربین متوقف نشد. برنامه را ببندید و دوباره باز کنید."), "camera", "unbindAll failed", e)
             }
         }, ContextCompat.getMainExecutor(activity))
@@ -158,7 +167,7 @@ class CameraController(
         val camera = provider.bindToLifecycle(activity, selector, analysis)
         boundCamera = camera
         val actual = analysis.resolutionInfo?.resolution?.let { "${it.width}×${it.height}" }
-        _status.value = Status(active = true, label = label, resolution = actual)
+        _status.value = Status(active = true, labelText = label, resolution = actual)
         if (choice.usesRearZoom(camera.cameraInfo.lensFacing)) {
             pendingUltrawideZoom = true
             zoomRetryCount = 0
@@ -190,7 +199,7 @@ class CameraController(
     }
 
     /** Picks the camera; for "widest", the rear camera with the shortest focal length. */
-    private fun chooseCamera(provider: ProcessCameraProvider, choice: CameraChoice): Triple<CameraSelector, String, CameraInfo?> {
+    private fun chooseCamera(provider: ProcessCameraProvider, choice: CameraChoice): Triple<CameraSelector, LocalizedText, CameraInfo?> {
         val wantFront = choice == CameraChoice.FRONT
         val primary = if (wantFront) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
         if (!provider.hasCamera(primary)) {
@@ -198,18 +207,17 @@ class CameraController(
             val otherFacing = if (wantFront) CameraSelector.LENS_FACING_BACK else CameraSelector.LENS_FACING_FRONT
             notices.fallback(
                 KEY_CHOICE,
-                if (wantFront) tr("Front camera unavailable. Using the rear camera.", "دوربین جلو در دسترس نیست؛ از دوربین پشت استفاده می‌شود.")
-                else tr("Rear camera unavailable. Using the front camera.", "دوربین پشت در دسترس نیست؛ از دوربین جلو استفاده می‌شود."),
+                choice.unavailableMessage,
                 "camera", "open ${choice.name}", "no such camera", "opposite camera",
             )
             val fallbackInfo = provider.availableCameraInfos.firstOrNull { it.lensFacing == otherFacing }
-            return Triple(other, if (wantFront) tr("Rear camera", "دوربین پشت") else tr("Front camera", "دوربین جلو"), fallbackInfo)
+            return Triple(other, if (wantFront) LocalizedText("Rear camera", "دوربین پشت") else LocalizedText("Front camera", "دوربین جلو"), fallbackInfo)
         }
         notices.clear(KEY_CHOICE)
         val primaryFacing = if (wantFront) CameraSelector.LENS_FACING_FRONT else CameraSelector.LENS_FACING_BACK
         if (choice != CameraChoice.REAR_WIDEST) {
             val info = provider.availableCameraInfos.firstOrNull { it.lensFacing == primaryFacing }
-            return Triple(primary, choice.label, info)
+            return Triple(primary, choice.localizedLabel, info)
         }
 
         val backCameras = provider.availableCameraInfos.filter { it.lensFacing == CameraSelector.LENS_FACING_BACK }
@@ -218,26 +226,26 @@ class CameraController(
                 .get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)
                 ?.minOrNull() ?: Float.MAX_VALUE
         }
-        if (widest == null) return Triple(primary, tr("Rear camera", "دوربین پشت"), backCameras.firstOrNull())
+        if (widest == null) return Triple(primary, LocalizedText("Rear camera", "دوربین پشت"), backCameras.firstOrNull())
         val selector = CameraSelector.Builder().addCameraFilter { infos -> infos.filter { it == widest } }.build()
-        return Triple(selector, tr("Rear camera (widest lens)", "دوربین پشت (عریض‌ترین لنز)"), widest)
+        return Triple(selector, LocalizedText("Rear camera (widest lens)", "دوربین پشت (عریض‌ترین لنز)"), widest)
     }
 
     /** On Pixels the ultrawide is reached through zoom below 1×. Wait for the camera to become active before giving up. */
-    private fun zoomOutFully(camera: Camera, label: String, resolution: String?) {
+    private fun zoomOutFully(camera: Camera, label: LocalizedText, resolution: String?) {
         if (boundCamera !== camera || !pendingUltrawideZoom) return
         val minZoom = camera.cameraInfo.zoomState.value?.minZoomRatio ?: 1f
         if (minZoom >= 0.99f) {
             pendingUltrawideZoom = false
             notices.fallback(
                 KEY_ZOOM,
-                tr(
+                LocalizedText(
                     "This camera doesn't offer an ultrawide view to apps, so the normal rear view is used. Stand further back.",
                     "این دوربین نمای فوق‌عریض در اختیار برنامه‌ها نمی‌گذارد؛ از نمای عادی استفاده می‌شود. کمی عقب‌تر بایستید.",
                 ),
                 "camera", "zoom below 1x", "minZoomRatio=$minZoom", "zoom 1x",
             )
-            _status.value = Status(active = true, label = label, zoomRatio = 1f, resolution = resolution)
+            _status.value = Status(active = true, labelText = label, zoomRatio = 1f, resolution = resolution)
             return
         }
         val zoomFuture = camera.cameraControl.setZoomRatio(minZoom)
@@ -247,7 +255,7 @@ class CameraController(
                 zoomFuture.get()
                 pendingUltrawideZoom = false
                 notices.clear(KEY_ZOOM)
-                _status.value = Status(active = true, label = label, zoomRatio = minZoom, resolution = resolution)
+                _status.value = Status(active = true, labelText = label, zoomRatio = minZoom, resolution = resolution)
             } catch (e: Exception) {
                 val canceled = e is CameraControl.OperationCanceledException ||
                     e.cause is CameraControl.OperationCanceledException ||
@@ -263,13 +271,13 @@ class CameraController(
                 pendingUltrawideZoom = false
                 notices.fallback(
                     KEY_ZOOM,
-                    tr(
+                    LocalizedText(
                         "Couldn't switch to the ultrawide view, so the normal rear view is used.",
                         "تغییر به نمای فوق‌عریض ممکن نشد؛ از نمای عادی دوربین پشت استفاده می‌شود.",
                     ),
                     "camera", "setZoomRatio($minZoom)", e.javaClass.simpleName + ": " + e.message, "zoom 1x",
                 )
-                _status.value = Status(active = true, label = label, zoomRatio = 1f, resolution = resolution)
+                _status.value = Status(active = true, labelText = label, zoomRatio = 1f, resolution = resolution)
             }
         }, ContextCompat.getMainExecutor(activity))
     }
@@ -292,7 +300,7 @@ class CameraController(
                 frameErrorReported = true
                 notices.error(
                     KEY_FRAME,
-                    tr("Some camera frames could not be read.", "برخی فریم‌های دوربین قابل خواندن نبودند."),
+                    LocalizedText("Some camera frames could not be read.", "برخی فریم‌های دوربین قابل خواندن نبودند."),
                     "camera", "analyze frame failed", e,
                 )
             }

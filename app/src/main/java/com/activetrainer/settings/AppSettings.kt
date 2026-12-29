@@ -3,16 +3,18 @@ package com.activetrainer.settings
 import com.activetrainer.audio.MusicMood
 import com.activetrainer.i18n.AppLanguage
 import com.activetrainer.i18n.AppLocale
+import com.activetrainer.i18n.LocalizedText
 import com.activetrainer.i18n.tr
 import java.util.Locale
 import kotlin.math.roundToInt
 
-enum class CameraChoice(private val enLabel: String, private val faLabel: String) {
+enum class CameraChoice(enLabel: String, faLabel: String) {
     REAR_WIDEST("Rear, widest (ultrawide)", "پشت، فوق‌عریض (اولتراواید)"),
     REAR("Rear, main", "پشت، اصلی"),
     FRONT("Front", "جلو");
 
-    val label: String get() = tr(enLabel, faLabel)
+    internal val localizedLabel = LocalizedText(enLabel, faLabel)
+    val label: String get() = localizedLabel.value
 }
 
 enum class AnalysisResolution(private val enLabel: String, private val faLabel: String, val width: Int, val height: Int) {
