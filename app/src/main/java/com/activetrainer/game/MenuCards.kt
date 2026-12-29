@@ -6,6 +6,12 @@ import com.activetrainer.audio.VoiceCue
 import com.activetrainer.game.motion.CircuitPlanner
 import com.activetrainer.game.motion.CircuitProgram
 import com.activetrainer.game.motion.CoachMemory
+import com.activetrainer.game.motion.CoachStyle
+import com.activetrainer.game.motion.SessionScript
+import com.activetrainer.game.motion.SpokenCoachConfig
+import com.activetrainer.game.motion.YogaSessionPlanner
+import com.activetrainer.game.motion.spokenStep
+import com.activetrainer.game.motion.wholeMinutes
 import com.activetrainer.game.motion.DeskReliefPlanner
 import com.activetrainer.game.motion.HandCareSession
 import com.activetrainer.game.motion.HandRoutine
@@ -28,9 +34,32 @@ internal sealed interface MenuCard {
         override val spoken get() = VoiceCue.GUIDE_EXPLORER
     }
 
-    data class Session(val kind: GameKind) : MenuCard {
+    /** Shared by the TV grid and the phone session picker. */
+    sealed interface SessionOption : MenuCard {
+        fun contains(kind: GameKind): Boolean
+        fun playerLimit(maxPlayers: Int): Int
+    }
+
+    data class Session(val kind: GameKind) : SessionOption {
+        override fun contains(kind: GameKind) = this.kind == kind
+        override fun playerLimit(maxPlayers: Int) = kind.playerLimit(maxPlayers)
         override val title get() = kind.title
         override val spoken get() = kind.spokenName
+    }
+
+    /** One card on the main session grid that opens the Yoga level picker. */
+    data class YogaGroup(val levels: List<GameKind>) : SessionOption {
+        override fun contains(kind: GameKind) = kind in levels
+        override fun playerLimit(maxPlayers: Int) = levels.maxOf { it.playerLimit(maxPlayers) }
+        val summary get() = levels.joinToString(" · ") { requireNotNull(it.yogaLevel) }
+        override val title get() = tr("Yoga", "یوگا")
+        override val spoken get() = VoiceCue.GROUP_YOGA
+    }
+
+    /** Returns from a sub-menu (such as Yoga levels) to the full session grid. */
+    data object Back : MenuCard {
+        override val title get() = tr("‹  All sessions", "همه تمرین‌ها  ›")
+        override val spoken get() = VoiceCue.GUIDE_ALL_SESSIONS
     }
 
     /** Names cannot be spoken: the lines are recordings. */
@@ -59,6 +88,38 @@ internal sealed interface MenuCard {
     }
 
     companion object {
+        /**
+         * Cards for the main session grid: when two or more yoga levels are available, they collapse into a single
+         * [YogaGroup] card at the position of the first yoga session so the user picks Yoga first and then a level.
+         */
+        fun sessionsForGrid(sessions: List<GameKind>): List<SessionOption> {
+            val yoga = sessions.filter { it.isYoga }
+            if (yoga.size < 2) return sessions.map(::Session)
+            var addedGroup = false
+            return buildList {
+                for (kind in sessions) {
+                    if (kind.isYoga) {
+                        if (!addedGroup) {
+                            add(YogaGroup(yoga))
+                            addedGroup = true
+                        }
+                    } else {
+                        add(Session(kind))
+                    }
+                }
+            }
+        }
+
+        /** Only siblings are reachable by swiping a detail page. */
+        fun detailSessions(selected: GameKind, sessions: List<GameKind>): List<GameKind> {
+            if (sessions.count { it.isYoga } < 2) return sessions
+            return sessions.filter { it.isYoga == selected.isYoga }
+        }
+
+        /** Cards for the Yoga level picker: the available yoga levels followed by a Back card. */
+        fun yogaLevels(sessions: List<GameKind>): List<MenuCard> =
+            sessions.filter { it.isYoga }.map(::Session) + Back
+
         /** Everybody, and at the end the way in for a visitor. */
         fun people(profiles: List<UserProfile>): List<MenuCard> = profiles.map(::Person) + Guest
 
@@ -97,6 +158,19 @@ internal fun GameKind.minutes(s: AppSettings, memory: CoachMemory): Int? = when 
     GameKind.VEIN_CARE -> DeskReliefPlanner.careMinutes(ReliefProgram.VEINS, s)
     GameKind.BODY_STRETCH -> DeskReliefPlanner.careMinutes(ReliefProgram.STRETCH, s)
     GameKind.ADVANCED_YOGA -> DeskReliefPlanner.careMinutes(ReliefProgram.ADVANCED_YOGA, s)
+}
+
+/** Work plus the actual spoken introductions for this profile. The duration control still selects the base class. */
+internal fun GameKind.coachedMinutes(s: AppSettings, memory: CoachMemory): Int? {
+    val (style, steps) = when (this) {
+        GameKind.YOGA_FLOW -> CoachStyle.YOGA to YogaSessionPlanner.buildFlowSchedule(
+            s.yogaSessionDuration, s.yogaFlowHoldSeconds, s.yogaFlowRestSeconds,
+        ).map { it.spokenStep() }
+        GameKind.ADVANCED_YOGA -> CoachStyle.ADVANCED_YOGA to
+            DeskReliefPlanner.careSchedule(ReliefProgram.ADVANCED_YOGA, s).map { it.spokenStep(onFloor = true) }
+        else -> return minutes(s, memory)
+    }
+    return wholeMinutes(SessionScript.write(steps, style, SpokenCoachConfig.from(s), memory).sumOf { it.step.workMs + it.pauseMs })
 }
 
 private inline fun <reified E : Enum<E>> E.following(): E = enumValues<E>().let { it[(ordinal + 1) % it.size] }

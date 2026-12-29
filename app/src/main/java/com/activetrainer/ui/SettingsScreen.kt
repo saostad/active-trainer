@@ -499,8 +499,10 @@ fun SettingsScreen(repo: SettingsRepository, playStats: PlayStatsRepository, onB
                     if (s.painCheck) SettingSpecs.painCheck.forEach { spec -> item(spec.key) { NumberRow(spec, s, update) } }
 
                     item { Section(tr("Yoga sessions", "جلسات یوگا")) }
-                    item { ChoiceRow(tr("Yoga Flow duration", "مدت یوگا فلو"), YogaDuration.entries, s.yogaSessionDuration, { it.label }) { v -> update { it.copy(yogaSessionDuration = v) } } }
+                    item { ChoiceRow(tr("Intermediate Yoga duration", "مدت یوگا ساده"), YogaDuration.entries, s.yogaSessionDuration, { it.label }) { v -> update { it.copy(yogaSessionDuration = v) } } }
                     SettingSpecs.yogaSessions.forEach { spec -> item(spec.key) { NumberRow(spec, s, update) } }
+                    item { Section(tr("Advanced Yoga", "یوگا حرفه‌ای")) }
+                    SettingSpecs.advancedYoga.forEach { spec -> item(spec.key) { NumberRow(spec, s, update) } }
                     item { Section(tr("Morning Workout", "ورزش صبحگاهی")) }
                     item { ChoiceRow(tr("Workout duration", "مدت ورزش"), WorkoutDuration.entries, s.workoutDuration, { it.label }) { v -> update { it.copy(workoutDuration = v) } } }
                     SettingSpecs.morningWorkout.forEach { spec -> item(spec.key) { NumberRow(spec, s, update) } }
@@ -536,8 +538,6 @@ fun SettingsScreen(repo: SettingsRepository, playStats: PlayStatsRepository, onB
                     item { Section(tr("Full-Body Stretch", "کشش کل بدن")) }
                     SettingSpecs.stretch.forEach { spec -> item(spec.key) { NumberRow(spec, s, update) } }
 
-                    item { Section(tr("Advanced Yoga Flow", "یوگا فلو پیشرفته")) }
-                    SettingSpecs.advancedYoga.forEach { spec -> item(spec.key) { NumberRow(spec, s, update) } }
                 }
                 if (category == SettingsCategory.DISPLAY) {
                     item("language_display_picker") {

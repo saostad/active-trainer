@@ -186,15 +186,14 @@ internal object StretchGuides {
     val MISTAKES: Map<String, CareGuides.Mistake> by lazy {
         fun PoseGuide.leaned(trunk: Float, pelvis: Float = trunk): PoseGuide {
             val shoulder = toward(trunk, 1f).let { Point(it.z, -it.y) }
-            fun GuideLimb.from(p: Point) = copy(start = p, joint = Point(joint.x + p.x - start.x, joint.y + p.y - start.y), end = Point(end.x + p.x - start.x, end.y + p.y - start.y))
-            return copy(leftArm = leftArm.from(shoulder), rightArm = rightArm.from(shoulder), pelvisPitch = 90f - pelvis)
+            return copy(leftArm = leftArm.movedTo(shoulder), rightArm = rightArm.movedTo(shoulder), pelvisPitch = 90f - pelvis)
         }
         // The chest is up, but the hands still hold the head the way they did folded forward.
         fun PoseGuide.elbowsClosed(): PoseGuide {
             val folded = CHEST_OPENER.start
             val hand = folded.leftHand!!.copy(palm = Vec3(-0.25f, 0.50f, 0.83f))
-            fun GuideLimb.closed() = copy(aim = (folded.leftArm.aim as ArmAim.Holding).copy(elbow = Vec3(0.15f, 0.45f, 1f)))
-            return copy(leftArm = leftArm.closed(), rightArm = rightArm.closed(), leftHand = hand, rightHand = hand.mirrored())
+            val closed = (folded.leftArm.aim as ArmAim.Holding).copy(elbow = Vec3(0.15f, 0.45f, 1f))
+            return copy(leftArm = leftArm.copy(aim = closed), rightArm = rightArm.copy(aim = closed), leftHand = hand, rightHand = hand.mirrored())
         }
         val twist = LYING_TWIST.end
         val lunge = KNEELING_LUNGE.end

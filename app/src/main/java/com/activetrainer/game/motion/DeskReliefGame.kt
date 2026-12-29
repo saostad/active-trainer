@@ -195,6 +195,22 @@ internal class DeskReliefLogic(
     }
 }
 
+/** The same pauses are used in the menu estimate and when the session plays. */
+internal fun ScheduledDeskStep.spokenStep(onFloor: Boolean): SpokenStep {
+    val hand = HandDemos.of(exercise, 0L) != null
+    return SpokenStep(
+        move = exercise.moveKey.takeUnless { hand },
+        restMs = restMs,
+        workMs = workMs,
+        opener = when {
+            onFloor || breathingBreak -> VoiceCue.REST_BREATHE
+            hand -> VoiceCue.MOVE_NEXT
+            else -> null
+        },
+        onFloor = onFloor,
+    )
+}
+
 /** A guided relief session: the desk break, or with [program] the knee-care floor routine, a coached hand routine, or a neck, lower-back or vein care session. */
 internal class DeskReliefGame(
     settings: AppSettings,
@@ -245,20 +261,7 @@ internal class DeskReliefGame(
         DeskReliefPlanner.handSchedule(handMoves, settings.handCareWorkSeconds) { i, _ -> routine[i].introMs }
 
     private val voice = SessionVoice(
-        steps = planned.map { step ->
-            SpokenStep(
-                // The hand moves have their own coaching.
-                move = step.exercise.moveKey.takeIf { HandDemos.of(step.exercise, 0L) == null },
-                restMs = step.restMs,
-                workMs = step.workMs,
-                opener = when {
-                    onFloor || step.breathingBreak -> VoiceCue.REST_BREATHE
-                    HandDemos.of(step.exercise, 0L) != null -> VoiceCue.MOVE_NEXT
-                    else -> null
-                },
-                onFloor = onFloor,
-            )
-        },
+        steps = planned.map { it.spokenStep(onFloor) },
         style = when (program) {
             ReliefProgram.DESK -> CoachStyle.DESK
             ReliefProgram.KNEE -> CoachStyle.KNEE

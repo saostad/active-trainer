@@ -264,6 +264,9 @@ guide_switch | If you are someone else, cross your arms on your chest. | اگر 
 guide_grid | Here you choose an exercise. | اینجا تمرین را انتخاب می‌کنی.
 guide_grid_how | Raise your hand, and a pointer on the screen follows it. Hold it on an exercise, and it opens. | دستت را بالا بیاور. نشانگر روی صفحه دنبال دستت می‌آید. روی هر تمرین نگهش داری، باز می‌شود.
 guide_grid_more | To see more exercises, hold one arm straight out to the side. | برای دیدن تمرین‌های بیشتر، یک دستت را صاف به کنار باز کن.
+guide_yoga_levels | Choose your yoga level: beginner, intermediate, or advanced. | سطح یوگای خودت را انتخاب کن: آموزشی، ساده یا حرفه‌ای.
+guide_all_sessions | Back to all exercises. | برگشت به همهٔ تمرین‌ها.
+group_yoga | Choose your yoga level. | سطح یوگا را انتخاب کن.
 guide_chosen | You opened this exercise. | این تمرین را انتخاب کردی.
 guide_detail_how | To start, raise one hand and hold it up. To see all the exercises again, hold your left arm out to the side. | برای شروع، یک دستت را بالا ببر و نگه دار. برای برگشتن به همهٔ تمرین‌ها، دست چپت را به کنار باز کن.
 guide_length_how | To change how long it takes, hold your right arm out to the side. | برای عوض کردن مدت تمرین، دست راستت را به کنار باز کن.
@@ -331,9 +334,9 @@ song_technomania | A fast song is playing. It is called Technomania. | یک آه
 song_joyfully | A fast song is playing. It is called Joyfully. | یک آهنگ تند پخش می‌شود، نامش با شادی است.
 
 # What each session is, for the menus
-session_yoga_trainer | Yoga Trainer. | تمرین با مربی یوگا.
+session_yoga_trainer | Yoga for beginners. | یوگا آموزشی.
 about_yoga_trainer | We learn yoga one pose at a time, and I watch how you stand. | یوگا را حرکت به حرکت یاد می‌گیریم و من حواسم به فرم بدنت هست.
-session_yoga_flow | Yoga Flow. | یوگا فلو، جریان حرکت.
+session_yoga_flow | Intermediate yoga. | یوگا ساده.
 about_yoga_flow | A full yoga class, from a warm-up to deep stretches. | یک کلاس کامل یوگا، از گرم کردن تا کشش عمیق.
 session_morning_workout | Morning Workout. | ورزش صبحگاهی برای تمام بدن.
 about_morning_workout | A workout for the whole body, and I count for you. | تمرین تمام بدن است و من برایت می‌شمارم.
@@ -361,7 +364,7 @@ session_heart_health | Heart Health Cardio. | تمرین هوازی سلامت �
 about_heart_health | You stand and never jump, and it keeps your heart active. | ایستاده و بدون پرش است و قلبت را فعال نگه می‌دارد.
 session_body_stretch | Full-Body Stretch. | کشش کل بدن.
 about_body_stretch | These are slow stretches for the whole body, lying down and sitting. | کشش‌های آرامی برای تمام بدن است، خوابیده و نشسته.
-session_advanced_yoga | Advanced Yoga Flow. | تمرین یوگا فلو پیشرفته.
-about_advanced_yoga | A fast twenty-minute full-body flow with lunges, balances, twists, backbends and inversions. | یک کلاس بیست دقیقه‌ای پیشرفته با لانج، تعادل، چرخش، خم به عقب و حرکت وارونه.
+session_advanced_yoga | Advanced yoga. | تمرین یوگا در سطح حرفه‌ای.
+about_advanced_yoga | This full body flow includes lunges, twists, and balances. | در این کلاس پیشرفته، حرکت‌های تعادلی، چرخش و خم به عقب را تمرین می‌کنیم.
 
 guide_explorer | Explore muscles and plan your workout. | انتخاب عضله و برنامهٔ تمرین.

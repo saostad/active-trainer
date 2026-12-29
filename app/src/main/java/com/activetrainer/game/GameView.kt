@@ -161,10 +161,10 @@ class GameView(
         }
         val three = engine.game == null && engine.selectedGame.withNextLength(engine.settings) != null
         when {
-            (if (three) GameMenuOverlay.HOME_SESSIONS else GameMenuOverlay.DETAIL_BACK_CTRL).contains(gx, gy) -> engine.showAllGames()
+            (if (three) GameMenuOverlay.HOME_SESSIONS else GameMenuOverlay.DETAIL_BACK_CTRL).contains(gx, gy) -> engine.leaveDetail()
             three && GameMenuOverlay.HOME_PROGRESS.contains(gx, gy) -> engine.nextLength()
             (if (three) GameMenuOverlay.HOME_START else GameMenuOverlay.DETAIL_START_CTRL).contains(gx, gy) ||
-                (engine.game == null && GameMenuOverlay.DETAIL_PREVIEW.contains(gx, gy)) -> engine.startGame(engine.selectedGame)
+                (engine.game == null && GameMenuOverlay.detailPreview(AppLocale.isPersian).contains(gx, gy)) -> engine.startGame(engine.selectedGame)
             else -> return false
         }
         return true
@@ -248,7 +248,8 @@ class GameView(
         }
 
         // A person's own pages are to be read, so nothing is drawn across them.
-        val personalPage = engine.game == null && engine.menuPage == ArcadePage.GAMES && !engine.pickerActive && engine.menuView !in setOf(MenuView.GRID, MenuView.DETAIL)
+        val personalPage = engine.game == null && engine.menuPage == ArcadePage.GAMES && !engine.pickerActive &&
+            engine.menuView !in setOf(MenuView.GRID, MenuView.YOGA_LEVELS, MenuView.DETAIL)
         val drawSkeletonOverMenu = engine.menuVisible && !calibrationPreview && engine.game?.roundFinished != true
         if (transform != null && s.showSkeleton && engine.menuVisible && !drawSkeletonOverMenu) {
             drawSkeletons(canvas, transform, menuOverlay = !calibrationPreview)

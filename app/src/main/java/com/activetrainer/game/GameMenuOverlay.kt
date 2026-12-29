@@ -121,7 +121,7 @@ internal class GameMenuOverlay(private val context: Context? = null) {
             return
         }
 
-        val slideOffsetX = detailSlide(selected, engine.sessions)
+        val slideOffsetX = detailSlide(selected, engine.detailSessions)
         if (!replay) {
             drawDetailBackdrop(canvas, engine)
             canvas.withTranslation(slideOffsetX, 0f) { drawGameDetail(this, engine, selected) }
@@ -132,7 +132,8 @@ internal class GameMenuOverlay(private val context: Context? = null) {
         drawStatusLine(canvas, cue, 1050f)
         val startLabel = if (replay) tr("Start again", "شروع مجدد") else tr("Start ›", "شروع ›")
         val three = !replay && selected.withNextLength(engine.settings) != null
-        control(canvas, if (three) HOME_SESSIONS else DETAIL_BACK_CTRL, tr("‹  All sessions", "همه تمرین‌ها  ›"), tr("Left arm out", "دست چپ به کنار"), MenuGesture.PREVIOUS, gestures, engine.menuSuspended)
+        val backLabel = if (engine.backToYoga) tr("‹  Yoga", "یوگا  ›") else tr("‹  All sessions", "همه تمرین‌ها  ›")
+        control(canvas, if (three) HOME_SESSIONS else DETAIL_BACK_CTRL, backLabel, tr("Left arm out", "دست چپ به کنار"), MenuGesture.PREVIOUS, gestures, engine.menuSuspended)
         control(canvas, if (three) HOME_START else DETAIL_START_CTRL, startLabel, tr("Raise one hand", "یک دست را بالا ببر"), MenuGesture.CONFIRM, gestures, engine.menuSuspended)
         if (three) {
             val length = selected.minutes(engine.settings, engine.coachMemory)?.let(::minutesText).orEmpty()
@@ -200,12 +201,13 @@ internal class GameMenuOverlay(private val context: Context? = null) {
         val person = engine.trainer?.repository?.activeProfile
         val title = when {
             engine.pickerActive -> tr("Who is training today?", "امروز چه کسی تمرین می‌کند؟")
+            engine.menuView == MenuView.YOGA_LEVELS -> tr("Yoga · Choose your level", "یوگا · سطح خود را انتخاب کنید")
             engine.menuView == MenuView.CHECK_IN -> tr("How was it today?", "تمرین امروز چطور بود؟")
             engine.menuView == MenuView.PAIN_AREA -> tr("Where did it hurt?", "کجا درد گرفت؟")
-            person == null || cards.size == GameKind.entries.size -> tr("Choose a session", "یک جلسه انتخاب کنید")
+            person == null || engine.sessions.size == GameKind.entries.size -> tr("Choose a session", "یک جلسه انتخاب کنید")
             else -> tr("Sessions that suit ${person.name}", "جلسه‌های مناسب ${person.name}")
         }
-        if (engine.menuView == MenuView.GRID || engine.pickerActive) drawHeader(canvas, engine, title)
+        if (engine.menuView == MenuView.GRID || engine.menuView == MenuView.YOGA_LEVELS || engine.pickerActive) drawHeader(canvas, engine, title)
         else Studio.text(canvas, title, 960f, 160f, 84f, Studio.TEXT, Studio.Weight.DISPLAY, Paint.Align.CENTER)
 
         val page = if (engine.pickerActive) "people" else engine.menuView
@@ -271,8 +273,9 @@ internal class GameMenuOverlay(private val context: Context? = null) {
                 if (rtl) bounds.left + 24f else x, bounds.top + 180f, 345, Studio.TEXT_MUTED)
         }
         is MenuCard.Session -> drawGridCard(canvas, engine, shown.kind, bounds, focus, progress)
+        is MenuCard.YogaGroup -> drawYogaGroupCard(canvas, engine, shown, bounds, focus, progress)
         is MenuCard.Person -> drawPersonCard(canvas, shown.profile, bounds, focus, progress)
-        MenuCard.Guest, is MenuCard.Effort, is MenuCard.Area -> drawWordCard(canvas, shown, bounds, focus, progress)
+        MenuCard.Guest, MenuCard.Back, is MenuCard.Effort, is MenuCard.Area -> drawWordCard(canvas, shown, bounds, focus, progress)
     }
 
     /** Runs [content] on a card's panel, grown a little under the pointer, with the hold ring around it. */
@@ -323,7 +326,7 @@ internal class GameMenuOverlay(private val context: Context? = null) {
             SessionRpe.PAIN -> Studio.ALERT
             null -> if ((shown as? MenuCard.Area)?.area == PhysicalLimitation.HEART) Studio.ALERT else Studio.ACCENT
         }
-        canvas.onCard(bounds, color, if (shown == MenuCard.Guest) Studio.HAIRLINE else color, focus, progress) {
+        canvas.onCard(bounds, color, if (shown == MenuCard.Guest || shown == MenuCard.Back) Studio.HAIRLINE else color, focus, progress) {
             val words = cardWords.getOrPut(shown) { Studio.Paragraph(if (shown.title.length > LONG_TITLE) 46f else 68f, Studio.Weight.SEMIBOLD, 1.15f, 1f) }
             val width = (bounds.width() - 80f).toInt()
             val height = words.layout(shown.title, width, alignment = Layout.Alignment.ALIGN_CENTER).height
@@ -347,7 +350,8 @@ internal class GameMenuOverlay(private val context: Context? = null) {
             val x = if (rtl) textR else textL
             val align = if (rtl) Paint.Align.RIGHT else Paint.Align.LEFT
             val width = textR - textL
-            Studio.eyebrow(canvas, kind.category, x, bounds.top + 62f, Studio.ACCENT, 19f, align)
+            val eyebrow = if (engine.menuView == MenuView.YOGA_LEVELS) kind.yogaLevel ?: kind.category else kind.category
+            Studio.eyebrow(canvas, eyebrow, x, bounds.top + 62f, Studio.ACCENT, 19f, align)
             Studio.text(canvas, kind.title, x, bounds.top + 114f, Studio.fit(kind.title, width, 42f, 30f), Studio.TEXT, Studio.Weight.SEMIBOLD, align)
             cardDescriptions.getOrPut(kind) { Studio.Paragraph(24f, Studio.Weight.REGULAR, 1.22f) }
                 .draw(canvas, kind.description, textL, bounds.top + 140f, width.toInt(), Studio.TEXT_MUTED, maxLines = 3)
@@ -355,9 +359,47 @@ internal class GameMenuOverlay(private val context: Context? = null) {
         }
     }
 
+    private val yogaGroupDescription = Studio.Paragraph(24f, Studio.Weight.REGULAR, 1.22f)
+
+    private fun drawYogaGroupCard(canvas: Canvas, engine: GameEngine, group: MenuCard.YogaGroup, bounds: RectF, focus: Boolean, progress: Float) {
+        val rtl = AppLocale.isPersian
+        val levels = group.levels
+        canvas.onCard(bounds, Studio.ACCENT, Studio.HAIRLINE, focus, progress) {
+            val artW = 250f
+            val artL = if (rtl) bounds.right - 16f - artW else bounds.left + 16f
+            imageDst.set(artL, bounds.top + 16f, artL + artW, bounds.bottom - 16f - PEOPLE_BADGE - 10f)
+            drawIllustration(canvas, levels.first(), imageDst, 18f)
+            val limit = group.playerLimit(engine.settings.maxPlayers)
+            Studio.peopleBadge(canvas, limit, artL, imageDst.bottom + 10f, artL + artW, PEOPLE_BADGE)
+
+            val textL = if (rtl) bounds.left + 32f else imageDst.right + 32f
+            val textR = if (rtl) imageDst.left - 32f else bounds.right - 32f
+            val x = if (rtl) textR else textL
+            val align = if (rtl) Paint.Align.RIGHT else Paint.Align.LEFT
+            val width = textR - textL
+            Studio.eyebrow(canvas, tr("${levels.size} levels", "${AppLocale.num(levels.size)} سطح"), x, bounds.top + 62f, Studio.ACCENT, 19f, align)
+            Studio.text(canvas, group.title, x, bounds.top + 114f, Studio.fit(group.title, width, 42f, 30f), Studio.TEXT, Studio.Weight.SEMIBOLD, align)
+            val summary = group.summary
+            yogaGroupDescription.draw(canvas, summary, textL, bounds.top + 140f, width.toInt(), Studio.TEXT_MUTED, maxLines = 3)
+            val rounds = levels.sumOf { engine.progress.statsFor(it).roundsPlayed }
+            val meta = if (rounds > 0) {
+                tr("Choose level · Completed $rounds×", "انتخاب سطح · ${AppLocale.num(rounds)} بار انجام شده")
+            } else {
+                tr("Choose your level", "انتخاب سطح")
+            }
+            Studio.text(canvas, meta, x, bounds.bottom - 30f, 22f, Studio.TEXT_FAINT, Studio.Weight.MEDIUM, align, maxWidth = width)
+        }
+    }
+
     /** The session's length and how often it has been completed, e.g. "15 min · Completed 3×". */
     private fun sessionMeta(engine: GameEngine, kind: GameKind): String {
-        val length = kind.minutes(engine.settings, engine.coachMemory)?.let(::minutesText) ?: tr("Self-paced", "با سرعت خودتان")
+        val time = engine.menuMinutes(kind)
+        val base = if (kind.isYoga) kind.minutes(engine.settings, engine.coachMemory) else null
+        val length = when {
+            time == null -> tr("Self-paced", "با سرعت خودتان")
+            base != null && time > base -> tr("≈ $time min with coaching", "با توضیحات مربی حدود ${AppLocale.num(time)} دقیقه")
+            else -> minutesText(time)
+        }
         val rounds = engine.progress.statsFor(kind).roundsPlayed
         return if (rounds > 0) tr("$length · Completed $rounds×", "$length · ${AppLocale.num(rounds)} بار انجام شده") else length
     }
@@ -746,9 +788,7 @@ internal class GameMenuOverlay(private val context: Context? = null) {
         Studio.panel(canvas, l, t, r, b, Studio.RADIUS, color = Studio.SURFACE_SOLID)
 
         // The session's illustration, large, on the leading side.
-        val previewW = DETAIL_PREVIEW.width()
-        val previewL = if (rtl) r - (DETAIL_PREVIEW.left - l) - previewW else DETAIL_PREVIEW.left
-        imageDst.set(previewL, DETAIL_PREVIEW.top, previewL + previewW, DETAIL_PREVIEW.bottom)
+        imageDst.set(detailPreview(rtl))
         drawIllustration(canvas, selected, imageDst, 22f)
         val align = if (rtl) Paint.Align.RIGHT else Paint.Align.LEFT
         Studio.text(canvas, sessionMeta(engine, selected), if (rtl) imageDst.right else imageDst.left, imageDst.bottom + 62f, 28f, Studio.TEXT_MUTED, Studio.Weight.MEDIUM, align)
@@ -842,7 +882,9 @@ internal class GameMenuOverlay(private val context: Context? = null) {
         const val LONG_TITLE = 24
 
         val DETAIL_CARD = RectF(96f, 120f, 1824f, 790f)
-        val DETAIL_PREVIEW = RectF(136f, 160f, 1036f, 666.25f)
+        private val preview = RectF(136f, 160f, 1036f, 666.25f)
+        private val mirroredPreview = RectF(GameSpace.WIDTH - preview.right, preview.top, GameSpace.WIDTH - preview.left, preview.bottom)
+        fun detailPreview(rtl: Boolean) = if (rtl) mirroredPreview else preview
         val DETAIL_BACK_CTRL = RectF(300f, 855f, 864f, 1002f)
         val DETAIL_START_CTRL = RectF(1056f, 855f, 1620f, 1002f)
     }
@@ -878,7 +920,7 @@ internal fun mainMenuStatusCue(
         )
     }
     else -> MainMenuCue(
-        text = tr("Raise one hand to start · Left arm out for all sessions", "یک دست بالا: شروع · دست چپ به کنار: همه جلسه‌ها"),
+        text = tr("Raise one hand to start · Left arm out to go back", "برای شروع یک دست را بالا ببر · برای بازگشت دست چپ را به کنار ببر"),
         textColor = Color.WHITE,
         dotColor = 0xFF4ADE80.toInt(),
     )

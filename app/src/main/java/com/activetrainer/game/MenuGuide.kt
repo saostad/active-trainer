@@ -46,10 +46,22 @@ internal object GuidePages {
         }
     }
 
-    fun session(kind: GameKind, s: AppSettings, memory: CoachMemory): GuidePage {
+    fun yogaLevels(levels: List<GameKind>): GuidePage =
+        GuidePage(MenuView.YOGA_LEVELS to levels, listOf(VoiceCue.GUIDE_GRID_HOW), listOf(VoiceCue.GUIDE_BACK)) {
+            val all = levels == GameKind.entries.filter { it.isYoga }
+            listOf(if (all) VoiceCue.GUIDE_YOGA_LEVELS else VoiceCue.GROUP_YOGA, VoiceCue.GUIDE_GRID_HOW)
+        }
+
+    private val startAndBack = listOf(VoiceCue.GUIDE_HOME_HOW, VoiceCue.GUIDE_BACK_LEFT)
+
+    fun session(
+        kind: GameKind, s: AppSettings, memory: CoachMemory, backToYoga: Boolean = false,
+        minutes: Int? = kind.coachedMinutes(s, memory),
+    ): GuidePage {
         val length = listOf(VoiceCue.GUIDE_LENGTH_HOW).filter { kind.withNextLength(s) != null }
-        return GuidePage(kind, listOf(VoiceCue.GUIDE_DETAIL_HOW), length + VoiceCue.GUIDE_STOP) {
-            listOfNotNull(VoiceCue.GUIDE_CHOSEN, kind.spokenName, kind.spokenAbout, kind.minutes(s, memory)?.let(::spokenMinutes), VoiceCue.GUIDE_DETAIL_HOW) + length
+        val how = if (backToYoga) startAndBack else listOf(VoiceCue.GUIDE_DETAIL_HOW)
+        return GuidePage(kind, how, length + VoiceCue.GUIDE_STOP) {
+            listOfNotNull(VoiceCue.GUIDE_CHOSEN, kind.spokenName, kind.spokenAbout, minutes?.let(::spokenMinutes)) + how + length
         }
     }
 
@@ -69,8 +81,12 @@ internal object GuidePages {
     }
 
     /** The results of [session]. */
-    fun finished(session: Game): GuidePage {
-        val how = listOf(if (session.isPersonalSession) VoiceCue.GUIDE_DONE_HOW else VoiceCue.GUIDE_AGAIN_HOW)
+    fun finished(session: Game, backToYoga: Boolean): GuidePage {
+        val how = when {
+            session.isPersonalSession -> listOf(VoiceCue.GUIDE_DONE_HOW)
+            backToYoga -> startAndBack
+            else -> listOf(VoiceCue.GUIDE_AGAIN_HOW)
+        }
         return GuidePage(session, how) { how }
     }
 }

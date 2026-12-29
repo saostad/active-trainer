@@ -208,4 +208,57 @@ class MenuGuideTest {
         assertEquals(YogaDuration.entries.first(), s.yogaSessionDuration)
         assertNull(GameKind.NECK_CARE.withNextLength(s))
     }
+
+    @Test
+    fun `yoga group and level picker have spoken cues`() {
+        val group = MenuCard.YogaGroup(listOf(GameKind.YOGA_TRAINER, GameKind.YOGA_FLOW, GameKind.ADVANCED_YOGA))
+        assertEquals(VoiceCue.GROUP_YOGA, group.spoken)
+        assertEquals(VoiceCue.GUIDE_ALL_SESSIONS, MenuCard.Back.spoken)
+        assertTrue(group.spoken.text(AppLanguage.PERSIAN).isNotBlank())
+        assertTrue(MenuCard.Back.spoken.text(AppLanguage.PERSIAN).isNotBlank())
+        val page = GuidePages.yogaLevels(group.levels)
+        assertEquals(listOf<VoiceClip>(VoiceCue.GUIDE_YOGA_LEVELS, VoiceCue.GUIDE_GRID_HOW), page.opening())
+        assertEquals(listOf<VoiceClip>(VoiceCue.GUIDE_BACK), page.extra)
+    }
+
+    @Test
+    fun filteredProfilesNeverSeeOrHearAnUnavailableYogaLevel() {
+        val s = AppSettings()
+        val person = UserProfile(name = "Test", limitations = setOf(PhysicalLimitation.NO_FLOOR))
+        val sessions = com.activetrainer.trainer.SuitableSessions.of(person, s)
+        val menu = MenuCard.sessionsForGrid(sessions)
+        val group = menu.filterIsInstance<MenuCard.YogaGroup>().single()
+        assertEquals(listOf(GameKind.YOGA_TRAINER, GameKind.YOGA_FLOW), group.levels)
+        assertFalse(group.contains(GameKind.ADVANCED_YOGA))
+        val speech = GuidePages.yogaLevels(group.levels).opening()
+        assertTrue(VoiceCue.GROUP_YOGA in speech)
+        assertFalse(VoiceCue.GUIDE_YOGA_LEVELS in speech)
+        assertFalse(group.spoken.text(AppLanguage.ENGLISH).contains("three", ignoreCase = true))
+        val limited = person.copy(limitations = setOf(PhysicalLimitation.POOR_BALANCE))
+        val noYoga = MenuCard.sessionsForGrid(com.activetrainer.trainer.SuitableSessions.of(limited, s))
+        assertTrue(noYoga.none { it is MenuCard.YogaGroup || it.contains(GameKind.YOGA_TRAINER) })
+    }
+
+    @Test
+    fun yogaDetailDescribesReturningToThePreviousPage() {
+        for (kind in GameKind.entries.filter { it.isYoga }) {
+            val details = GuidePages.session(kind, AppSettings(), memory, backToYoga = true)
+            assertTrue(VoiceCue.GUIDE_BACK_LEFT in details.opening())
+            assertTrue(VoiceCue.GUIDE_HOME_HOW in details.hint)
+            assertFalse(VoiceCue.GUIDE_DETAIL_HOW in details.opening())
+        }
+    }
+
+    @Test
+    fun classTimeIncludesTheCurrentCoachingScriptWithoutChangingDurationChoices() {
+        val base = AppSettings(voiceCoachOn = false)
+        val narrated = base.copy(voiceCoachOn = true, voiceVolumePercent = 100f, coachFullExplanations = 1)
+        for (kind in listOf(GameKind.YOGA_FLOW, GameKind.ADVANCED_YOGA)) {
+            val nominal = requireNotNull(kind.minutes(base, memory))
+            assertEquals(nominal, kind.coachedMinutes(base, memory))
+            assertTrue(requireNotNull(kind.coachedMinutes(narrated, memory)) > nominal)
+            assertEquals(nominal, kind.minutes(narrated, memory))
+        }
+        assertNull(GameKind.YOGA_TRAINER.coachedMinutes(narrated, memory))
+    }
 }

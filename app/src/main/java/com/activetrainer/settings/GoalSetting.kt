@@ -5,8 +5,8 @@ import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 enum class GoalSetting(private val enTitle: String, private val faTitle: String, private val defaultRate: Int) {
-    YOGA_TRAINER("Yoga Trainer", "مربی یوگا", 6),
-    YOGA_FLOW("Yoga Flow", "یوگا فلو", 4),
+    YOGA_TRAINER("Yoga for Beginners", "یوگا آموزشی", 6),
+    YOGA_FLOW("Intermediate Yoga", "یوگا ساده", 4),
     MORNING_WORKOUT("Morning Workout", "ورزش صبحگاهی", 10),
     DESK_RELIEF("Desk & Mouse Relief", "رفع خستگی میز و ماوس", 8),
     HAND_CARE("Finger & Hand Care", "مراقبت از دست و انگشت", 6),

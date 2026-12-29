@@ -252,11 +252,14 @@ internal object CoachLineData {
         CoachLine("guide_grid", "Here you choose an exercise.", 1570L, 1828L, "اینجا تمرین را انتخاب می‌کنی.", 1939L, 1935L),
         CoachLine("guide_grid_how", "Raise your hand, and a pointer on the screen follows it. Hold it on an exercise, and it opens.", 6010L, 6096L, "دستت را بالا بیاور. نشانگر روی صفحه دنبال دستت می‌آید. روی هر تمرین نگهش داری، باز می‌شود.", 6912L, 6911L),
         CoachLine("guide_grid_more", "To see more exercises, hold one arm straight out to the side.", 3654L, 3836L, "برای دیدن تمرین‌های بیشتر، یک دستت را صاف به کنار باز کن.", 4134L, 4127L),
-        CoachLine("guide_chosen", "You opened this exercise.", 1564L, 1638L, "این تمرین را انتخاب کردی.", 1736L, 1736L),
-        CoachLine("guide_detail_how", "To start, raise one hand and hold it up. To see all the exercises again, hold your left arm out to the side.", 6690L, 6872L, "برای شروع، یک دستت را بالا ببر و نگه دار. برای برگشتن به همهٔ تمرین‌ها، دست چپت را به کنار باز کن.", 7083L, 7074L),
+        CoachLine("guide_yoga_levels", "Choose your yoga level: beginner, intermediate, or advanced.", 3775L, 4183L, "سطح یوگای خودت را انتخاب کن: آموزشی، ساده یا حرفه‌ای.", 4426L, 4416L),
+        CoachLine("guide_all_sessions", "Back to all exercises.", 1403L, 1435L, "برگشت به همهٔ تمرین‌ها.", 1883L, 1868L),
     )
 
     private fun lines3() = listOf(
+        CoachLine("group_yoga", "Choose your yoga level.", 1215L, 1482L, "سطح یوگا را انتخاب کن.", 1715L, 1655L),
+        CoachLine("guide_chosen", "You opened this exercise.", 1564L, 1638L, "این تمرین را انتخاب کردی.", 1736L, 1736L),
+        CoachLine("guide_detail_how", "To start, raise one hand and hold it up. To see all the exercises again, hold your left arm out to the side.", 6690L, 6872L, "برای شروع، یک دستت را بالا ببر و نگه دار. برای برگشتن به همهٔ تمرین‌ها، دست چپت را به کنار باز کن.", 7083L, 7074L),
         CoachLine("guide_length_how", "To change how long it takes, hold your right arm out to the side.", 3849L, 4042L, "برای عوض کردن مدت تمرین، دست راستت را به کنار باز کن.", 4323L, 4314L),
         CoachLine("guide_again_how", "To do it again, raise one hand. To see all the exercises, hold your left arm out to the side.", 5619L, 6143L, "برای تکرار تمرین، یک دستت را بالا ببر. برای دیدن همهٔ تمرین‌ها، دست چپت را به کنار باز کن.", 6732L, 6716L),
         CoachLine("guide_done_how", "Raise one hand to go on.", 1468L, 1597L, "برای ادامه، یک دستت را بالا ببر.", 2376L, 2366L),
@@ -318,9 +321,9 @@ internal object CoachLineData {
         CoachLine("song_espelhar", "A fast song is playing. It is called Espelhar.", 2838L, 3067L, "یک آهنگ تند پخش می‌شود، به نام آینه.", 2667L, 2657L),
         CoachLine("song_technomania", "A fast song is playing. It is called Technomania.", 3035L, 3119L, "یک آهنگ تند پخش می‌شود، به نام شور تکنو.", 2830L, 2818L),
         CoachLine("song_joyfully", "A fast song is playing. It is called Joyfully.", 2909L, 3033L, "یک آهنگ تند پخش می‌شود، نامش با شادی است.", 3184L, 3174L),
-        CoachLine("session_yoga_trainer", "Yoga Trainer.", 873L, 1002L, "تمرین با مربی یوگا.", 1576L, 1566L),
+        CoachLine("session_yoga_trainer", "Yoga for beginners.", 1203L, 1329L, "یوگا آموزشی.", 1150L, 1146L),
         CoachLine("about_yoga_trainer", "We learn yoga one pose at a time, and I watch how you stand.", 3631L, 3713L, "یوگا را حرکت به حرکت یاد می‌گیریم و من حواسم به فرم بدنت هست.", 4352L, 4341L),
-        CoachLine("session_yoga_flow", "Yoga Flow.", 745L, 693L, "یوگا فلو، جریان حرکت.", 1957L, 1950L),
+        CoachLine("session_yoga_flow", "Intermediate yoga.", 1101L, 1237L, "یوگا ساده.", 917L, 910L),
         CoachLine("about_yoga_flow", "A full yoga class, from a warm-up to deep stretches.", 3295L, 3474L, "یک کلاس کامل یوگا، از گرم کردن تا کشش عمیق.", 3333L, 3331L),
         CoachLine("session_morning_workout", "Morning Workout.", 797L, 1074L, "ورزش صبحگاهی برای تمام بدن.", 2354L, 2341L),
         CoachLine("about_morning_workout", "A workout for the whole body, and I count for you.", 2771L, 3103L, "تمرین تمام بدن است و من برایت می‌شمارم.", 3071L, 3052L),
@@ -334,12 +337,12 @@ internal object CoachLineData {
         CoachLine("about_knee_care", "It makes the muscles around your knee stronger, on the floor.", 3741L, 4022L, "ماهیچه‌های دور زانو را قوی می‌کند و روی زمین انجام می‌شود.", 3944L, 3937L),
         CoachLine("session_full_body_burn", "Full-Body Burn.", 913L, 1072L, "تمرین شدید تمام بدن.", 1657L, 1650L),
         CoachLine("about_full_body_burn", "It is hard and fast, with jumps. Choose it only if you are fit.", 3633L, 4019L, "سخت و تند است و پرش دارد. فقط اگر آمادگی بدنی‌ات خوب است، انتخابش کن.", 5096L, 5078L),
-        CoachLine("session_low_impact_cardio", "Low-Impact Cardio.", 1190L, 1223L, "هوازی کم‌فشار.", 1163L, 1157L),
-        CoachLine("about_low_impact_cardio", "You stand, get warm, and never jump.", 2025L, 2171L, "ایستاده انجام می‌شود، بدنت را گرم می‌کند و پرش ندارد.", 3906L, 3901L),
-        CoachLine("session_back_core", "Back Pain Core.", 960L, 1038L, "تقویت مرکز بدن برای کمردرد.", 2495L, 2460L),
     )
 
     private fun lines4() = listOf(
+        CoachLine("session_low_impact_cardio", "Low-Impact Cardio.", 1190L, 1223L, "هوازی کم‌فشار.", 1163L, 1157L),
+        CoachLine("about_low_impact_cardio", "You stand, get warm, and never jump.", 2025L, 2171L, "ایستاده انجام می‌شود، بدنت را گرم می‌کند و پرش ندارد.", 3906L, 3901L),
+        CoachLine("session_back_core", "Back Pain Core.", 960L, 1038L, "تقویت مرکز بدن برای کمردرد.", 2495L, 2460L),
         CoachLine("about_back_core", "It strengthens your belly and your back, on the floor.", 3284L, 3592L, "شکم و کمرت را قوی می‌کند و روی زمین انجام می‌شود.", 3570L, 3561L),
         CoachLine("session_neck_care", "Neck Disc Care.", 900L, 1064L, "مراقبت از دیسک گردن.", 1619L, 1614L),
         CoachLine("about_neck_care", "These are gentle moves for a sore neck.", 1726L, 2380L, "حرکت‌های آرامی برای گردن‌درد است.", 2634L, 2623L),
@@ -351,8 +354,8 @@ internal object CoachLineData {
         CoachLine("about_heart_health", "You stand and never jump, and it keeps your heart active.", 3025L, 3623L, "ایستاده و بدون پرش است و قلبت را فعال نگه می‌دارد.", 3571L, 3565L),
         CoachLine("session_body_stretch", "Full-Body Stretch.", 1004L, 1256L, "کشش کل بدن.", 1129L, 1125L),
         CoachLine("about_body_stretch", "These are slow stretches for the whole body, lying down and sitting.", 4130L, 4359L, "کشش‌های آرامی برای تمام بدن است، خوابیده و نشسته.", 3684L, 3663L),
-        CoachLine("session_advanced_yoga", "Advanced Yoga Flow.", 1164L, 1323L, "تمرین یوگا فلو پیشرفته.", 2010L, 2005L),
-        CoachLine("about_advanced_yoga", "A fast twenty-minute full-body flow with lunges, balances, twists, backbends and inversions.", 5773L, 5902L, "یک کلاس بیست دقیقه‌ای پیشرفته با لانج، تعادل، چرخش، خم به عقب و حرکت وارونه.", 6068L, 6061L),
+        CoachLine("session_advanced_yoga", "Advanced yoga.", 934L, 1055L, "تمرین یوگا در سطح حرفه‌ای.", 1990L, 1989L),
+        CoachLine("about_advanced_yoga", "This full body flow includes lunges, twists, and balances.", 3810L, 3972L, "در این کلاس پیشرفته، حرکت‌های تعادلی، چرخش و خم به عقب را تمرین می‌کنیم.", 5087L, 5126L),
         CoachLine("guide_explorer", "Explore muscles and plan your workout.", 2017L, 2392L, "انتخاب عضله و برنامهٔ تمرین.", 2343L, 2214L),
         CoachLine("quad_set_why", "Quad set. It wakes up the thigh muscle that keeps your kneecap steady.", 4250L, 4245L, "سفت کردن ران. این حرکت عضله‌ی جلوی ران را بیدار می‌کند تا کشکک زانو ثابت بماند.", 6603L, 6601L),
         CoachLine("quad_set_start", "Sit on the mat with both legs straight, and lean back on your hands.", 4057L, 4427L, "روی زیرانداز بنشین، هر دو پا را صاف دراز کن و به دست‌هایت تکیه بده.", 5097L, 5092L),
@@ -417,12 +420,12 @@ internal object CoachLineData {
         CoachLine("plank_do", "Tighten your belly and your glutes, make one straight line, and keep breathing.", 4757L, 5100L, "شکم و باسن را سفت کن، بدن را یک خط صاف کن و نفس کشیدن را ادامه بده.", 5631L, 5623L),
         CoachLine("plank_wrong", "Don't let your hips sag. That hangs your weight on your lower back.", 3892L, 4149L, "نگذار لگن پایین بیفتد. وزنت روی کمر آویزان می‌شود.", 4391L, 4385L),
         CoachLine("plank_pain", "If your back hurts, put your knees down. If it still hurts, stop and rest.", 4169L, 4503L, "اگر کمر درد گرفت، زانوها را زمین بگذار. اگر باز هم درد داشت، متوقف شو و استراحت کن.", 6828L, 6815L),
-        CoachLine("plank_brief", "Plank. One straight line, belly tight, keep breathing.", 3298L, 3516L, "پلانک. یک خط صاف، شکم سفت، نفس بکش.", 3395L, 3387L),
-        CoachLine("circle_crunch_why", "Upper circle crunch. It works your upper belly without bending your lower back.", 4624L, 4933L, "کرانچ دایره‌ای. بالای شکم را کار می‌اندازد، بدون اینکه کمر خم شود.", 4857L, 4834L),
-        CoachLine("circle_crunch_start", "Lie on your back with your knees bent, and put your hands lightly behind your head.", 4817L, 5109L, "به پشت دراز بکش، زانوها را خم کن و دست‌ها را آرام پشت سر بگذار.", 5279L, 5272L),
     )
 
     private fun lines5() = listOf(
+        CoachLine("plank_brief", "Plank. One straight line, belly tight, keep breathing.", 3298L, 3516L, "پلانک. یک خط صاف، شکم سفت، نفس بکش.", 3395L, 3387L),
+        CoachLine("circle_crunch_why", "Upper circle crunch. It works your upper belly without bending your lower back.", 4624L, 4933L, "کرانچ دایره‌ای. بالای شکم را کار می‌اندازد، بدون اینکه کمر خم شود.", 4857L, 4834L),
+        CoachLine("circle_crunch_start", "Lie on your back with your knees bent, and put your hands lightly behind your head.", 4817L, 5109L, "به پشت دراز بکش، زانوها را خم کن و دست‌ها را آرام پشت سر بگذار.", 5279L, 5272L),
         CoachLine("circle_crunch_do", "Lift your shoulder blades and draw a small circle with your chest.", 4044L, 4401L, "کتف‌ها را از زمین بلند کن و با سینه یک دایره‌ی کوچک بکش.", 4081L, 4060L),
         CoachLine("circle_crunch_wrong", "Don't pull on your neck. Your hands only hold the weight of your head.", 4039L, 4267L, "گردن را با دست نکش. دست‌ها فقط وزن سر را نگه می‌دارند.", 4697L, 4692L),
         CoachLine("circle_crunch_pain", "If your neck or back hurts, lift lower, or keep your head down and only tighten your belly.", 5453L, 5637L, "اگر گردن یا کمر درد گرفت، کمتر بالا بیا، یا سر را روی زمین بگذار و فقط شکم را سفت کن.", 6418L, 6416L),
@@ -500,12 +503,12 @@ internal object CoachLineData {
         CoachLine("prone_pillow_start", "Put a pillow on the mat. Lie face down with your hips on it, your side to the camera.", 5207L, 5477L, "یک بالش روی زیرانداز بگذار. پهلو به دوربین روی شکم دراز بکش، لگن روی بالش.", 5709L, 5706L),
         CoachLine("prone_pillow_do", "Rest your forehead on your hands. Let your legs and your back go heavy, and breathe slowly.", 5305L, 5808L, "پیشانی را روی دست‌ها بگذار. پاها و کمر را سنگین و رها کن و آرام نفس بکش.", 5328L, 5322L),
         CoachLine("prone_pillow_wrong", "Don't hold your head up. Let your hands carry it.", 2715L, 3076L, "سرت را بالا نگه ندار. بگذار روی دست‌ها استراحت کند.", 4042L, 4032L),
-        CoachLine("prone_pillow_pain", "If lying like this hurts, use a thicker pillow. If it still hurts, stop here for today.", 4856L, 5410L, "اگر این حالت درد داشت، بالش ضخیم‌تری بگذار. اگر باز هم درد داشت، امروز همین‌جا تمامش کن.", 6034L, 6026L),
-        CoachLine("prone_pillow_brief", "Rest over the pillow. Forehead on your hands, back heavy.", 3530L, 3630L, "روی بالش استراحت کن. پیشانی روی دست‌ها، کمر رها.", 3653L, 3644L),
-        CoachLine("prone_rest_why", "Lying flat. Your lower back gets its natural curve back.", 3464L, 3544L, "خوابیدن صاف. قوس طبیعی کمرت برمی‌گردد.", 2959L, 2942L),
     )
 
     private fun lines6() = listOf(
+        CoachLine("prone_pillow_pain", "If lying like this hurts, use a thicker pillow. If it still hurts, stop here for today.", 4856L, 5410L, "اگر این حالت درد داشت، بالش ضخیم‌تری بگذار. اگر باز هم درد داشت، امروز همین‌جا تمامش کن.", 6034L, 6026L),
+        CoachLine("prone_pillow_brief", "Rest over the pillow. Forehead on your hands, back heavy.", 3530L, 3630L, "روی بالش استراحت کن. پیشانی روی دست‌ها، کمر رها.", 3653L, 3644L),
+        CoachLine("prone_rest_why", "Lying flat. Your lower back gets its natural curve back.", 3464L, 3544L, "خوابیدن صاف. قوس طبیعی کمرت برمی‌گردد.", 2959L, 2942L),
         CoachLine("prone_rest_start", "Take the pillow away, and lie flat on your front.", 2406L, 3008L, "بالش را بردار و صاف روی شکم دراز بکش.", 2937L, 2929L),
         CoachLine("prone_rest_do", "Rest your forehead on your hands. With every breath out, let your hips sink into the mat.", 5215L, 5612L, "پیشانی را روی دست‌ها بگذار. با هر بازدم، بگذار لگن بیشتر روی زمین سنگین شود.", 5508L, 5506L),
         CoachLine("prone_rest_wrong", "Don't look up at the screen. Keep your neck long, and just listen to me.", 4112L, 4173L, "سرت را برای دیدن صفحه بالا نیاور. گردن کشیده بماند و فقط به من گوش بده.", 5475L, 5468L),
@@ -583,12 +586,12 @@ internal object CoachLineData {
         CoachLine("legs_up_wall_wrong", "Don't let your hips lift off the floor. If they do, move back from the wall a little.", 4859L, 5290L, "نگذار لگن از زمین بلند شود. اگر بلند شد، کمی از دیوار فاصله بگیر.", 4918L, 4908L),
         CoachLine("legs_up_wall_pain", "If your legs go numb, bend your knees and rest them on your chest for a while.", 4410L, 5103L, "اگر پاهایت بی‌حس شد، زانوها را خم کن و کمی روی سینه نگه دار.", 4270L, 4263L),
         CoachLine("legs_up_wall_brief", "Legs up the wall. Knees soft, arms loose, and just breathe.", 3231L, 3721L, "پاها روی دیوار. زانوها شل، دست‌ها رها، و فقط نفس بکش.", 4100L, 4088L),
-        CoachLine("lying_twist_why", "Lying knee twist. It lets go of a stiff lower back.", 3096L, 3109L, "چرخش کمر در حالت خوابیده. خشکی پایین کمر را رها می‌کند.", 4299L, 4295L),
-        CoachLine("lying_twist_start_right", "Lie on your back with your side to the camera. Bend your right knee, and keep your left leg straight.", 5939L, 6300L, "پهلو به دوربین به پشت دراز بکش. زانوی راست را خم کن و پای چپ را صاف نگه دار.", 5353L, 5338L),
-        CoachLine("lying_twist_start_left", "Stay on your back. Now bend your left knee, and keep your right leg straight.", 4606L, 4974L, "همان‌طور به پشت بمان. حالا زانوی چپ را خم کن و پای راست را صاف نگه دار.", 4838L, 4825L),
     )
 
     private fun lines7() = listOf(
+        CoachLine("lying_twist_why", "Lying knee twist. It lets go of a stiff lower back.", 3096L, 3109L, "چرخش کمر در حالت خوابیده. خشکی پایین کمر را رها می‌کند.", 4299L, 4295L),
+        CoachLine("lying_twist_start_right", "Lie on your back with your side to the camera. Bend your right knee, and keep your left leg straight.", 5939L, 6300L, "پهلو به دوربین به پشت دراز بکش. زانوی راست را خم کن و پای چپ را صاف نگه دار.", 5353L, 5338L),
+        CoachLine("lying_twist_start_left", "Stay on your back. Now bend your left knee, and keep your right leg straight.", 4606L, 4974L, "همان‌طور به پشت بمان. حالا زانوی چپ را خم کن و پای راست را صاف نگه دار.", 4838L, 4825L),
         CoachLine("lying_twist_do_right", "With your left hand, draw the right knee over to the left. Rest your right arm out to the side, and breathe.", 6336L, 6935L, "با دست چپ، زانوی راست را به طرف چپ بکش. دست راست را به پهلو باز بگذار و نفس بکش.", 6181L, 6174L),
         CoachLine("lying_twist_do_left", "With your right hand, draw the left knee over to the right. Rest your left arm out to the side, and breathe.", 6433L, 6822L, "با دست راست، زانوی چپ را به طرف راست بکش. دست چپ را به پهلو باز بگذار و نفس بکش.", 6183L, 6175L),
         CoachLine("lying_twist_wrong", "Don't let your shoulder lift. It is fine if the knee stays high, as long as both shoulders rest on the floor.", 6562L, 6851L, "نگذار شانه از زمین بلند شود. زانو بالا بماند اشکالی ندارد، ولی هر دو شانه روی زمین باشند.", 6538L, 6528L),
@@ -666,12 +669,12 @@ internal object CoachLineData {
         CoachLine("knee_chop_do", "Clasp your hands up over one shoulder. Chop down across the other knee as it comes up. Then switch sides.", 6625L, 6780L, "دست‌ها را بالای یک شانه قفل کن. زانوی مخالف را بالا بیاور و دست‌ها را از روی آن پایین بزن. بعد طرف دیگر.", 7522L, 7513L),
         CoachLine("knee_chop_wrong", "Don't fold down to the knee. Stand tall, and bring the knee up.", 3687L, 3891L, "روی زانو خم نشو. صاف بایست و زانو را بالا بیاور.", 3537L, 3537L),
         CoachLine("knee_chop_brief", "Knee chop. Hands high, chop across the knee.", 2720L, 3101L, "تبر زدن با زانو. دست‌ها بالا، بعد از روی زانو پایین.", 3732L, 3720L),
-        CoachLine("swing_up_why", "Sit back, swing up. The big muscles of your hips get your blood moving.", 3948L, 4570L, "عقب برو و بالا تاب بده. عضله‌های بزرگ لگن خون را به حرکت می‌اندازند.", 5102L, 5097L),
-        CoachLine("swing_up_do", "Send your hips back and swing your arms behind you. Then swing up tall, onto your toes.", 5884L, 5830L, "لگن را عقب ببر و دست‌ها را پشت سرت تاب بده. بعد دست‌ها را بالا بینداز و روی پنجه بلند شو.", 6455L, 6445L),
-        CoachLine("swing_up_wrong", "Don't stop with bent elbows. Reach all the way up.", 2804L, 3114L, "بالا که رفتی آرنج‌ها خم نماند. تا آخر بکش.", 3186L, 3176L),
     )
 
     private fun lines8() = listOf(
+        CoachLine("swing_up_why", "Sit back, swing up. The big muscles of your hips get your blood moving.", 3948L, 4570L, "عقب برو و بالا تاب بده. عضله‌های بزرگ لگن خون را به حرکت می‌اندازند.", 5102L, 5097L),
+        CoachLine("swing_up_do", "Send your hips back and swing your arms behind you. Then swing up tall, onto your toes.", 5884L, 5830L, "لگن را عقب ببر و دست‌ها را پشت سرت تاب بده. بعد دست‌ها را بالا بینداز و روی پنجه بلند شو.", 6455L, 6445L),
+        CoachLine("swing_up_wrong", "Don't stop with bent elbows. Reach all the way up.", 2804L, 3114L, "بالا که رفتی آرنج‌ها خم نماند. تا آخر بکش.", 3186L, 3176L),
         CoachLine("swing_up_brief", "Hips back, then swing up onto your toes.", 2202L, 2630L, "لگن عقب، بعد تا روی پنجه بالا تاب بده.", 2825L, 2818L),
         CoachLine("wide_narrow_why", "Wide and narrow steps. Quick feet are quick work for your heart.", 3759L, 4169L, "گام باز و بسته. پای سریع، قلب را خوب به کار می‌اندازد.", 3697L, 3687L),
         CoachLine("wide_narrow_do", "Step out, out, and then in, in. Pump your arms as if you are running.", 4076L, 4109L, "یک پا بیرون، پای دیگر بیرون. بعد یکی تو، و دیگری تو. دست‌ها را مثل دویدن حرکت بده.", 5891L, 5886L),
@@ -749,12 +752,12 @@ internal object CoachLineData {
         CoachLine("squat_brief", "Squats. Hips back, chest up, and stand strong.", 2919L, 3328L, "اسکات. لگن عقب، سینه بالا، و محکم بایست.", 3589L, 3579L),
         CoachLine("squat_brief_chair", "Chair squats. Sit back slowly, and stand up strong.", 3105L, 3592L, "اسکات صندلی. آهسته به عقب بنشین و محکم بایست.", 3927L, 3925L),
         CoachLine("squat_brief_half", "Half squats. A small bend, then stand tall.", 2699L, 2906L, "نیم‌اسکات. کمی خم شو، بعد صاف بایست.", 2829L, 2822L),
-        CoachLine("hip_march_why", "Slow hip march. It loosens the front of your hips after long sitting.", 4041L, 4455L, "رژه‌ی آهسته. جلوی لگن را که از نشستن سفت شده، نرم می‌کند.", 4668L, 4667L),
-        CoachLine("hip_march_start", "Stand tall with your weight even on both feet.", 2268L, 2777L, "صاف بایست و وزنت را روی هر دو پا پخش کن.", 3141L, 3133L),
-        CoachLine("hip_march_do", "Lift one knee slowly, lower it, and lift the other.", 3192L, 3325L, "یک زانو را آهسته بالا بیاور، پایین ببر، و بعد زانوی دیگر.", 4186L, 4179L),
     )
 
     private fun lines9() = listOf(
+        CoachLine("hip_march_why", "Slow hip march. It loosens the front of your hips after long sitting.", 4041L, 4455L, "رژه‌ی آهسته. جلوی لگن را که از نشستن سفت شده، نرم می‌کند.", 4668L, 4667L),
+        CoachLine("hip_march_start", "Stand tall with your weight even on both feet.", 2268L, 2777L, "صاف بایست و وزنت را روی هر دو پا پخش کن.", 3141L, 3133L),
+        CoachLine("hip_march_do", "Lift one knee slowly, lower it, and lift the other.", 3192L, 3325L, "یک زانو را آهسته بالا بیاور، پایین ببر، و بعد زانوی دیگر.", 4186L, 4179L),
         CoachLine("hip_march_wrong", "Don't fold forward to meet your knee. Stay tall and let the knee come up.", 3919L, 4580L, "بدنت را به سمت زانو خم نکن. صاف بمان و زانو را بالا بکش.", 4823L, 4813L),
         CoachLine("hip_march_brief", "Slow hip march. Tall spine, one knee at a time.", 2945L, 3166L, "رژه‌ی آهسته. کمر صاف، زانوها یکی‌یکی.", 3274L, 3269L),
         CoachLine("side_stretch_why", "Side stretch. It makes room between your ribs and hips, and eases a stiff lower back.", 5194L, 5646L, "کشش پهلو. بین دنده‌ها و لگن فضا باز می‌کند و سفتی کمر را کم می‌کند.", 5928L, 5917L),
@@ -832,12 +835,12 @@ internal object CoachLineData {
         CoachLine("crane_do_left", "Lift your left knee high, and stretch your arms out for balance.", 3948L, 4010L, "زانوی چپ را بالا بیاور و برای تعادل دست‌ها را باز کن.", 4145L, 4104L),
         CoachLine("crane_do_right", "Lift your right knee high, and stretch your arms out for balance.", 3664L, 3908L, "زانوی راست را بالا بیاور و برای تعادل دست‌ها را باز کن.", 4158L, 4126L),
         CoachLine("crane_wrong", "Don't lean over to one side. Stand tall on the leg that holds you.", 3719L, 4070L, "بدنت را به یک طرف کج نکن. روی پای تکیه‌گاه صاف بایست.", 4392L, 4385L),
-        CoachLine("crane_brief_left", "Crane balance. Left knee high, arms wide.", 2639L, 2770L, "تعادل درنا. زانوی چپ بالا، دست‌ها باز.", 3529L, 3520L),
-        CoachLine("crane_brief_right", "Crane balance. Right knee high, arms wide.", 2628L, 2758L, "تعادل درنا. زانوی راست بالا، دست‌ها باز.", 3594L, 3583L),
-        CoachLine("heart_center_why", "Heart center. We end here, calm and quiet.", 2566L, 2704L, "مرکز قلب. اینجا آرام و ساکت تمام می‌کنیم.", 3485L, 3482L),
     )
 
     private fun lines10() = listOf(
+        CoachLine("crane_brief_left", "Crane balance. Left knee high, arms wide.", 2639L, 2770L, "تعادل درنا. زانوی چپ بالا، دست‌ها باز.", 3529L, 3520L),
+        CoachLine("crane_brief_right", "Crane balance. Right knee high, arms wide.", 2628L, 2758L, "تعادل درنا. زانوی راست بالا، دست‌ها باز.", 3594L, 3583L),
+        CoachLine("heart_center_why", "Heart center. We end here, calm and quiet.", 2566L, 2704L, "مرکز قلب. اینجا آرام و ساکت تمام می‌کنیم.", 3485L, 3482L),
         CoachLine("heart_center_do", "Bring your feet together and your palms together at your chest.", 3879L, 4180L, "پاها را کنار هم بیاور و کف دست‌ها را جلوی سینه به هم برسان.", 4810L, 4806L),
         CoachLine("heart_center_wrong", "Don't hold your shoulders up. Let them drop with your breath.", 3357L, 3634L, "شانه‌ها را بالا نگه ندار. با بازدم رهایشان کن.", 3756L, 3734L),
         CoachLine("heart_center_brief", "Heart center. Palms together, and rest.", 2528L, 2559L, "مرکز قلب. کف دست‌ها به هم، و آرام باش.", 3176L, 3174L),
@@ -915,12 +918,12 @@ internal object CoachLineData {
         CoachLine("run_why_jog", "Jog on the spot. An easy rhythm to keep your heart going.", 3368L, 3767L, "دو آرام درجا. ریتمی راحت برای فعال نگه داشتن قلب.", 4387L, 4379L),
         CoachLine("run_do", "Quick, light steps, and swing your arms from the shoulders.", 3372L, 3846L, "قدم‌های سریع و سبک، و دست‌ها را از شانه حرکت بده.", 3826L, 3819L),
         CoachLine("run_wrong", "Don't fold at the waist. Run tall.", 2130L, 2300L, "از کمر خم نشو. صاف بدو.", 2232L, 2222L),
-        CoachLine("run_brief", "Run. Fast feet, tall body.", 1846L, 2252L, "دویدن. پاها سریع، بدن صاف.", 2429L, 2409L),
-        CoachLine("run_brief_jog", "Jog. Light steps, easy arms.", 2169L, 2352L, "دو آرام. قدم سبک، دست‌ها راحت.", 2711L, 2700L),
-        CoachLine("bounce_squat_why", "Bounce squat. It keeps your thighs working without a break.", 3373L, 3593L, "اسکات فنری. ران‌ها را بی‌وقفه کار می‌اندازد.", 3551L, 3543L),
     )
 
     private fun lines11() = listOf(
+        CoachLine("run_brief", "Run. Fast feet, tall body.", 1846L, 2252L, "دویدن. پاها سریع، بدن صاف.", 2429L, 2409L),
+        CoachLine("run_brief_jog", "Jog. Light steps, easy arms.", 2169L, 2352L, "دو آرام. قدم سبک، دست‌ها راحت.", 2711L, 2700L),
+        CoachLine("bounce_squat_why", "Bounce squat. It keeps your thighs working without a break.", 3373L, 3593L, "اسکات فنری. ران‌ها را بی‌وقفه کار می‌اندازد.", 3551L, 3543L),
         CoachLine("bounce_squat_do", "Stay low in your squat, and make small bounces.", 2565L, 2913L, "در اسکات پایین بمان و فنرهای کوچک بزن.", 3203L, 3191L),
         CoachLine("bounce_squat_wrong", "Don't drop your chest forward. Keep it lifted.", 2845L, 3006L, "سینه را به جلو نینداز. بالا نگهش دار.", 3197L, 3189L),
         CoachLine("bounce_squat_brief", "Bounce squat. Stay low, chest up.", 2163L, 2263L, "اسکات فنری. پایین بمان، سینه بالا.", 3080L, 3074L),
@@ -998,12 +1001,12 @@ internal object CoachLineData {
         CoachLine("stars_brief", "Stars. Step out, reach high.", 2021L, 2023L, "ستاره. قدم به کنار، دست‌ها بالا.", 2511L, 2505L),
         CoachLine("side_steps_why", "Side steps. They keep your body moving gently.", 2622L, 2778L, "قدم به پهلو. بدن را آرام در حرکت نگه می‌دارد.", 3460L, 3451L),
         CoachLine("side_steps_do", "Step out, tap your other foot in, and go back the other way.", 3403L, 3723L, "یک قدم به کنار، پای دیگر را بیاور، و به طرف دیگر برگرد.", 4531L, 4519L),
-        CoachLine("side_steps_wrong", "Don't slump because you're tired. Lift your chest and breathe.", 3648L, 3884L, "چون خسته‌ای قوز نکن. سینه را بالا بیاور و نفس بکش.", 4138L, 4131L),
-        CoachLine("side_steps_brief", "Side steps. Easy pace, slow breath.", 2206L, 2407L, "قدم به پهلو. آرام، نفس آهسته.", 2764L, 2754L),
-        CoachLine("quad_stretch_why", "Thigh stretch. It loosens the front of your leg after hard work.", 3656L, 4049L, "کشش جلوی ران. جلوی پا را بعد از تمرین نرم می‌کند.", 4019L, 4002L),
     )
 
     private fun lines12() = listOf(
+        CoachLine("side_steps_wrong", "Don't slump because you're tired. Lift your chest and breathe.", 3648L, 3884L, "چون خسته‌ای قوز نکن. سینه را بالا بیاور و نفس بکش.", 4138L, 4131L),
+        CoachLine("side_steps_brief", "Side steps. Easy pace, slow breath.", 2206L, 2407L, "قدم به پهلو. آرام، نفس آهسته.", 2764L, 2754L),
+        CoachLine("quad_stretch_why", "Thigh stretch. It loosens the front of your leg after hard work.", 3656L, 4049L, "کشش جلوی ران. جلوی پا را بعد از تمرین نرم می‌کند.", 4019L, 4002L),
         CoachLine("quad_stretch_do_right", "Stand on your left leg, and hold your right foot behind you. Knees together.", 4758L, 5047L, "روی پای چپ بایست و پای راست را پشت سرت بگیر. زانوها کنار هم.", 5044L, 5033L),
         CoachLine("quad_stretch_do_left", "Stand on your right leg, and hold your left foot behind you. Knees together.", 4845L, 5053L, "روی پای راست بایست و پای چپ را پشت سرت بگیر. زانوها کنار هم.", 5004L, 4993L),
         CoachLine("quad_stretch_wrong", "Don't tip forward. Stand tall and push your hips gently forward.", 3708L, 4094L, "به جلو خم نشو. صاف بایست و لگن را آرام جلو بده.", 3975L, 3971L),
@@ -1081,12 +1084,12 @@ internal object CoachLineData {
         CoachLine("sunrise_brief", "Sunrise stretch. Sit tall, reach high.", 2444L, 2730L, "کشش طلوع. صاف بنشین، بالا بکش.", 2784L, 2772L),
         CoachLine("kneeling_sweep_why", "Kneeling camel sweep. It opens your chest and ribs as you warm up.", 3817L, 4028L, "کشش زانوزده و شتر. سینه و دنده‌ها را برای شروع تمرین باز می‌کند.", 5475L, 5463L),
         CoachLine("kneeling_sweep_start", "Come up onto your knees, with your knees comfortably wide.", 3438L, 3787L, "روی زانوها بلند شو و زانوها را کمی باز نگه دار.", 3604L, 3596L),
-        CoachLine("kneeling_sweep_do", "Sweep one arm overhead and lift your heart gently toward camel, then switch sides.", 5008L, 5457L, "یک دست را از بالای سر بچرخان و سینه را آرام باز کن، بعد سمت دیگر را انجام بده.", 6286L, 6270L),
-        CoachLine("kneeling_sweep_wrong", "Don't collapse into your lower back. Lift up through your chest first.", 4176L, 4309L, "روی پایین کمر ننشین. اول سینه را به بالا بکش.", 3980L, 3971L),
-        CoachLine("kneeling_sweep_pain", "If your knees feel tender, fold the mat under them and keep the sweep smaller.", 4384L, 4683L, "اگر زانوهایت حساس است، زیرشان حوله بگذار و حرکت را کوچک‌تر کن.", 5216L, 5207L),
     )
 
     private fun lines13() = listOf(
+        CoachLine("kneeling_sweep_do", "Sweep one arm overhead and lift your heart gently toward camel, then switch sides.", 5008L, 5457L, "یک دست را از بالای سر بچرخان و سینه را آرام باز کن، بعد سمت دیگر را انجام بده.", 6286L, 6270L),
+        CoachLine("kneeling_sweep_wrong", "Don't collapse into your lower back. Lift up through your chest first.", 4176L, 4309L, "روی پایین کمر ننشین. اول سینه را به بالا بکش.", 3980L, 3971L),
+        CoachLine("kneeling_sweep_pain", "If your knees feel tender, fold the mat under them and keep the sweep smaller.", 4384L, 4683L, "اگر زانوهایت حساس است، زیرشان حوله بگذار و حرکت را کوچک‌تر کن.", 5216L, 5207L),
         CoachLine("kneeling_sweep_brief", "Kneeling sweep. Reach high and open your chest.", 2702L, 3062L, "کشش زانوزده. دست بالا و سینه باز.", 3230L, 3216L),
         CoachLine("cat_cow_why", "Cat and cow. It wakes up every part of your spine with your breath.", 3916L, 4131L, "گربه و گاو. تمام ستون فقرات را هماهنگ با نفس بیدار می‌کند.", 4840L, 4832L),
         CoachLine("cat_cow_start", "Come onto hands and knees, wrists under shoulders and knees under hips.", 4325L, 4439L, "چهار دست و پا قرار بگیر، مچ‌ها زیر شانه و زانوها زیر لگن.", 4703L, 4689L),
@@ -1164,12 +1167,12 @@ internal object CoachLineData {
         CoachLine("twisted_pigeon_pain", "If your front knee hurts, bring your heel closer to your hip or rest on your back.", 4805L, 5299L, "اگر زانوی جلو درد گرفت، پاشنه را نزدیک‌تر به لگن بیاور یا به پشت دراز بکش.", 5894L, 5886L),
         CoachLine("twisted_pigeon_brief_right", "Right twisted pigeon. Soft hips, gentle twist.", 3005L, 3030L, "کبوتر چرخیده‌ی راست. لگن رها، چرخش آرام.", 3909L, 3885L),
         CoachLine("twisted_pigeon_brief_left", "Left twisted pigeon. Soft hips, gentle twist.", 2948L, 3091L, "کبوتر چرخیده‌ی چپ. لگن رها، چرخش آرام.", 3796L, 3745L),
-        CoachLine("flying_splits_why", "Revolved flying splits. An advanced arm balance powered by your twist and core.", 4704L, 5179L, "تعادل دست چرخیده. یک حرکت تعادلی پیشرفته با نیروی چرخش و مرکز بدن.", 6205L, 6192L),
-        CoachLine("flying_splits_start_right", "Plant both hands beside your left hip and bend your elbows into a strong shelf.", 4611L, 5202L, "هر دو دست را کنار لگن چپ روی زمین بگذار و آرنج‌ها را محکم خم کن.", 5106L, 5095L),
-        CoachLine("flying_splits_start_left", "Plant both hands beside your right hip and bend your elbows into a strong shelf.", 4757L, 5244L, "هر دو دست را کنار لگن راست روی زمین بگذار و آرنج‌ها را محکم خم کن.", 5064L, 5049L),
     )
 
     private fun lines14() = listOf(
+        CoachLine("flying_splits_why", "Revolved flying splits. An advanced arm balance powered by your twist and core.", 4704L, 5179L, "تعادل دست چرخیده. یک حرکت تعادلی پیشرفته با نیروی چرخش و مرکز بدن.", 6205L, 6192L),
+        CoachLine("flying_splits_start_right", "Plant both hands beside your left hip and bend your elbows into a strong shelf.", 4611L, 5202L, "هر دو دست را کنار لگن چپ روی زمین بگذار و آرنج‌ها را محکم خم کن.", 5106L, 5095L),
+        CoachLine("flying_splits_start_left", "Plant both hands beside your right hip and bend your elbows into a strong shelf.", 4757L, 5244L, "هر دو دست را کنار لگن راست روی زمین بگذار و آرنج‌ها را محکم خم کن.", 5064L, 5049L),
         CoachLine("flying_splits_do", "Lean your chest forward, lift your hips and extend both legs long off the mat.", 4552L, 4989L, "سینه را به جلو ببر، لگن را بلند کن و هر دو پا را کشیده از زمین جدا کن.", 5297L, 5279L),
         CoachLine("flying_splits_wrong", "Don't drop your shoulders low without leaning forward. Shift weight over your hands.", 5247L, 5501L, "بدون جلو بردن وزن، شانه‌ها را پایین نینداز. وزن را روی دست‌ها بیاور.", 5582L, 5571L),
         CoachLine("flying_splits_pain", "Stay in a deep seated twist instead if your wrists or shoulders feel any strain.", 4903L, 5266L, "اگر مچ یا شانه‌ات فشار دید، در همان چرخش نشسته بمان.", 4235L, 4231L),

@@ -444,8 +444,7 @@ internal object AdvancedYogaGuides {
     val MISTAKES: Map<String, CareGuides.Mistake> by lazy {
         fun PoseGuide.leaned(trunk: Float, pelvis: Float = trunk): PoseGuide {
             val shoulder = toward(trunk, 1f).let { Point(it.z, -it.y) }
-            fun GuideLimb.from(p: Point) = copy(start = p, joint = Point(joint.x + p.x - start.x, joint.y + p.y - start.y), end = Point(end.x + p.x - start.x, end.y + p.y - start.y))
-            return copy(leftArm = leftArm.from(shoulder), rightArm = rightArm.from(shoulder), pelvisPitch = 90f - pelvis)
+            return copy(leftArm = leftArm.movedTo(shoulder), rightArm = rightArm.movedTo(shoulder), pelvisPitch = 90f - pelvis)
         }
         fun PoseGuide.near(leg: LegMotion) = copy(motion = requireNotNull(motion).copy(left = leg))
         mapOf(

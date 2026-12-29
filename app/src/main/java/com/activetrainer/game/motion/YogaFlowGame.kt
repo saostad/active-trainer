@@ -142,6 +142,8 @@ internal class YogaFlowLogic(
     }
 }
 
+internal fun ScheduledYogaStep.spokenStep() = SpokenStep(pose.moveKey, restMs, holdMs)
+
 internal class YogaFlowGame(
     settings: AppSettings,
     private val sound: SoundFx,
@@ -156,7 +158,7 @@ internal class YogaFlowGame(
         restSeconds = settings.yogaFlowRestSeconds,
     )
     private val voice = SessionVoice(
-        steps = planned.map { SpokenStep(it.pose.moveKey, it.restMs, it.holdMs) },
+        steps = planned.map { it.spokenStep() },
         style = CoachStyle.YOGA,
         config = SpokenCoachConfig.from(settings),
         memory = memory,
@@ -281,7 +283,7 @@ internal class YogaFlowGame(
             voice.waiting -> "Waiting for player"
             !hasStarted -> "Get ready"
             logic.isComplete -> tr("Class Complete", "کلاس کامل شد")
-            else -> tr("$durationMinutes min Yoga Flow", "یوگا فلو ${AppLocale.num(durationMinutes)} دقیقه‌ای")
+            else -> tr("$durationMinutes min · ${kind.title}", "${kind.title} · ${AppLocale.num(durationMinutes)} دقیقه")
         }
         return GameSummary(
             phase = phaseLabel,

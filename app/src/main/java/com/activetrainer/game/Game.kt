@@ -115,13 +115,13 @@ enum class GameKind(
     val secondaryColor: Int,
 ) {
     YOGA_TRAINER(
-        "Yoga Trainer", "مربی یوگا",
+        "Yoga for Beginners", "یوگا آموزشی",
         "Pose-by-pose yoga with live form feedback. Hold each pose with good alignment to move on.",
         "تمرین کامل یوگا حرکت‌به‌حرکت با راهنمای زنده فرم بدن و نگه‌داشتن دقیق حرکات.",
         "Yoga", "یوگا", 4, 0xFF2DD4BF.toInt(), 0xFF34D399.toInt(),
     ),
     YOGA_FLOW(
-        "Yoga Flow", "یوگا فلو",
+        "Intermediate Yoga", "یوگا ساده",
         "A 15, 20 or 30-minute yoga class that flows from warm-up to deep stretch.",
         "کلاس کامل ۱۵، ۲۰ یا ۳۰ دقیقه‌ای یوگا از گرم‌کردن تا کشش عمیق و آرامش.",
         "Yoga", "یوگا", 4, 0xFF38BDF8.toInt(), 0xFF818CF8.toInt(),
@@ -205,11 +205,24 @@ enum class GameKind(
         "Mobility", "تحرک و اصلاح", 4, 0xFF2DD4BF.toInt(), 0xFFA78BFA.toInt(),
     ),
     ADVANCED_YOGA(
-        "Advanced Yoga Flow", "یوگا فلو پیشرفته",
-        "A fast-paced 20-minute full-body yoga flow with minimal cues: lunges, Warrior Three, Side Plank, Skandasana, Fallen Star, Pigeon, Flying Splits, backbends and Dolphin.",
-        "کلاس ۲۰ دقیقه‌ای یوگا فلو پیشرفته و تمام‌بدن: لانج و جنگجوی سه، پلانک پهلو، اسکانداسانا، ستاره‌ی افتاده، کبوتر چرخیده، تعادل دست، خم به عقب و دلفین.",
+        "Advanced Yoga", "یوگا حرفه‌ای",
+        "A full-body flow with lunges, twists, balances, backbends and inversions.",
+        "کلاس ۲۰ دقیقه‌ای یوگا حرفه‌ای و تمام‌بدن: لانج و جنگجوی سه، پلانک پهلو، اسکانداسانا، ستاره‌ی افتاده، کبوتر چرخیده، تعادل دست، خم به عقب و دلفین.",
         "Yoga", "یوگا", 4, 0xFF818CF8.toInt(), 0xFFC084FC.toInt(),
     );
+
+    /** True for the three yoga levels grouped under the single Yoga card in the session menu. */
+    val isYoga: Boolean
+        get() = this == YOGA_TRAINER || this == YOGA_FLOW || this == ADVANCED_YOGA
+
+    /** Short level label shown inside the Yoga level picker. */
+    val yogaLevel: String?
+        get() = when (this) {
+            YOGA_TRAINER -> tr("Beginner", "مبتدی")
+            YOGA_FLOW -> tr("Intermediate", "متوسط")
+            ADVANCED_YOGA -> tr("Advanced", "حرفه‌ای")
+            else -> null
+        }
 
     /** A therapy session, where it matters how much something hurts before and after. */
     val therapy: Boolean

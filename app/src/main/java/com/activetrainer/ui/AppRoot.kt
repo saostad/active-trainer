@@ -63,6 +63,7 @@ import com.activetrainer.game.ArcadePage
 import com.activetrainer.game.EngineStatus
 import com.activetrainer.game.GameKind
 import com.activetrainer.game.GameView
+import com.activetrainer.game.MenuCard
 import com.activetrainer.game.MenuView
 import com.activetrainer.i18n.AppLanguage
 import com.activetrainer.i18n.AppLocale
@@ -120,6 +121,9 @@ fun AppRoot(
             val editing = creatingProfile || editingProfile != null
             LaunchedEffect(editing) { app.engine.phoneBusy = editing }
             BackHandler(enabled = menu.menuPage == ArcadePage.GAMES && menu.canGoBackInMenu) { app.engine.goBackInMenu() }
+            BackHandler(enabled = menu.game?.isYoga == true && !menu.canGoBackInMenu && menu.menuPage == ArcadePage.GAMES) {
+                app.engine.stopGame()
+            }
             BackHandler(enabled = details) { showDetails = false }
             Box(Modifier.fillMaxSize()) {
                 when {
@@ -273,7 +277,9 @@ private fun HomeScreen(
     val asking = engine.game == null && engine.menuView in setOf(MenuView.READY, MenuView.STOPPED, MenuView.UNWELL)
     val home = engine.game == null && engine.menuView == MenuView.HOME && activeProfile != null
     // The phone's own controls go with the sessions; the other pages fill the screen.
-    val aboutSessions = !choosingPerson && (engine.game != null || engine.menuView == MenuView.GRID || engine.menuView == MenuView.DETAIL)
+    val aboutSessions = !choosingPerson && (
+        engine.game != null || engine.menuView == MenuView.GRID || engine.menuView == MenuView.YOGA_LEVELS || engine.menuView == MenuView.DETAIL
+    )
     val showPanel = (tv.connected || !panelHidden) && aboutSessions
     val toggleLanguage: () -> Unit = {
         val next = if (currentSettings.language == AppLanguage.PERSIAN) AppLanguage.ENGLISH else AppLanguage.PERSIAN
@@ -321,6 +327,7 @@ private fun HomeScreen(
                     kneeCareDuration = currentSettings.kneeCareDuration,
                     onKneeCareDurationChange = { dur -> app.settings.update { it.copy(kneeCareDuration = dur) } },
                     onSelect = app.engine::selectGame,
+                    onChoose = app.engine::choose,
                     onStart = app.engine::startGame,
                     onStop = app.engine::stopGame,
                 )
@@ -514,6 +521,7 @@ private fun SessionCard(
     kneeCareDuration: KneeCareDuration,
     onKneeCareDurationChange: (KneeCareDuration) -> Unit,
     onSelect: (GameKind) -> Unit,
+    onChoose: (MenuCard) -> Unit,
     onStart: (GameKind) -> Unit,
     onStop: () -> Unit,
 ) {
@@ -561,15 +569,42 @@ private fun SessionCard(
         }
         return
     }
-    var choosing by remember { mutableStateOf(false) }
+    val menuItems = remember(sessions) { MenuCard.sessionsForGrid(sessions) }
+    val yoga = menuItems.filterIsInstance<MenuCard.YogaGroup>().firstOrNull()
+    var choosing by remember(engine.menuView, selected) { mutableStateOf(false) }
+    if (engine.menuView == MenuView.YOGA_LEVELS && yoga != null) {
+        Card {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(tr("Yoga · Choose your level", "یوگا · انتخاب سطح"), style = MaterialTheme.typography.titleLarge)
+                yoga.levels.forEach { level ->
+                    OutlinedButton(onClick = { onSelect(level) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(level.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                TextButton(onClick = { onChoose(MenuCard.Back) }) { Text(MenuCard.Back.title) }
+            }
+        }
+        return
+    }
+    val group = yoga?.takeIf { selected.isYoga && engine.menuView == MenuView.GRID }
     Card {
         Column(Modifier.padding(12.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(selected.title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                PeopleBadge(selected.playerLimit(maxPlayers))
+                Text(group?.title ?: selected.title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                PeopleBadge(group?.playerLimit(maxPlayers) ?: selected.playerLimit(maxPlayers))
             }
-            Text(selected.description, style = MaterialTheme.typography.bodyMedium)
-            if (selected == GameKind.YOGA_FLOW) {
+            Text(group?.summary ?: selected.description, style = MaterialTheme.typography.bodyMedium)
+            if (selected.isYoga && yoga != null && group == null) {
+                SettingDropdownRow(
+                    label = tr("Level", "سطح"),
+                    options = yoga.levels,
+                    selectedLabel = selected.title,
+                    isSelected = { it == selected },
+                    optionLabel = { it.title },
+                    onSelect = onSelect,
+                )
+            }
+            if (selected == GameKind.YOGA_FLOW && group == null) {
                 SettingDropdownRow(
                     label = tr("Duration", "مدت"),
                     options = YogaDuration.entries,
@@ -611,11 +646,11 @@ private fun SessionCard(
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
-                    onClick = { onStart(selected) },
+                    onClick = { if (group != null) onChoose(group) else onStart(selected) },
                     modifier = Modifier.weight(1f),
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                 ) {
-                    Text(tr("Start", "شروع"), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(if (group != null) tr("Choose level", "انتخاب سطح") else tr("Start", "شروع"), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Box(Modifier.weight(1.25f)) {
                     OutlinedButton(
@@ -626,19 +661,21 @@ private fun SessionCard(
                         Text(tr("Choose session ▾", "انتخاب تمرین ▾"), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     DropdownMenu(expanded = choosing, onDismissRequest = { choosing = false }) {
-                        sessions.forEach { kind ->
+                        menuItems.forEach { item ->
+                            val isSelectedItem = item.contains(selected)
+                            val label = item.title
                             DropdownMenuItem(
                                 text = {
                                     Text(
-                                        if (kind == selected) "✓ ${kind.title}" else kind.title,
-                                        fontWeight = if (kind == selected) FontWeight.Bold else FontWeight.Normal,
+                                        if (isSelectedItem) "✓ $label" else label,
+                                        fontWeight = if (isSelectedItem) FontWeight.Bold else FontWeight.Normal,
                                     )
                                 },
                                 onClick = {
-                                    onSelect(kind)
+                                    onChoose(item)
                                     choosing = false
                                 },
-                                trailingIcon = { PeopleBadge(kind.playerLimit(maxPlayers)) },
+                                trailingIcon = { PeopleBadge(item.playerLimit(maxPlayers)) },
                             )
                         }
                     }

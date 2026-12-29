@@ -57,6 +57,13 @@ internal data class GuideLimb(
     val lowerForward: Boolean = false,
     val aim: ArmAim? = null,
 ) {
+    /** Translate the entire limb when the torso moves its shoulder. */
+    fun movedTo(p: Point) = copy(
+        start = p,
+        joint = Point(joint.x + p.x - start.x, joint.y + p.y - start.y),
+        end = Point(end.x + p.x - start.x, end.y + p.y - start.y),
+    )
+
     fun mirrored() = GuideLimb(start.mirrored(), joint.mirrored(), end.mirrored(), upperBack, lowerBack, lowerForward, aim)
 
     fun lerp(to: GuideLimb, t: Float): GuideLimb {

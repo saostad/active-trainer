@@ -219,4 +219,56 @@ class MenuGridTest {
         assertTrue(gridStatusCue(1, true, false, GameKind.DESK_RELIEF.title).text.contains("Lower your hands"))
         assertTrue(gridStatusCue(1, true, true, GameKind.DESK_RELIEF.title).text.contains(GameKind.DESK_RELIEF.title))
     }
+
+    @Test
+    fun yogaSessionsGroupIntoOneMainGridCardAndThreeLevelCards() {
+        val grid = MenuCard.sessionsForGrid(GameKind.entries)
+        assertEquals(14, grid.size)
+        val group = grid.first() as MenuCard.YogaGroup
+        assertEquals(listOf(GameKind.YOGA_TRAINER, GameKind.YOGA_FLOW, GameKind.ADVANCED_YOGA), group.levels)
+        assertTrue(grid.none { it is MenuCard.Session && it.kind.isYoga })
+
+        val levels = MenuCard.yogaLevels(GameKind.entries)
+        assertEquals(
+            listOf(
+                MenuCard.Session(GameKind.YOGA_TRAINER),
+                MenuCard.Session(GameKind.YOGA_FLOW),
+                MenuCard.Session(GameKind.ADVANCED_YOGA),
+                MenuCard.Back,
+            ),
+            levels,
+        )
+        assertFalse(MenuGrid.canScroll(levels.size))
+
+        // Only one yoga session available: shown directly without a redundant sub-menu.
+        val singleYoga = MenuCard.sessionsForGrid(listOf(GameKind.YOGA_TRAINER, GameKind.DESK_RELIEF))
+        assertEquals(listOf(MenuCard.Session(GameKind.YOGA_TRAINER), MenuCard.Session(GameKind.DESK_RELIEF)), singleYoga)
+    }
+
+    @Test
+    fun swipingALevelStaysInsideYogaAndSkipsUnavailableSessions() {
+        val all = GameKind.entries
+        val yoga = all.filter { it.isYoga }
+        for (level in yoga) assertEquals(yoga, MenuCard.detailSessions(level, all))
+        val limited = all - GameKind.ADVANCED_YOGA
+        assertEquals(listOf(GameKind.YOGA_TRAINER, GameKind.YOGA_FLOW), MenuCard.detailSessions(GameKind.YOGA_FLOW, limited))
+        assertEquals(all.filterNot { it.isYoga }, MenuCard.detailSessions(GameKind.MORNING_WORKOUT, all))
+        val one = listOf(GameKind.YOGA_TRAINER, GameKind.DESK_RELIEF)
+        assertEquals(one, MenuCard.detailSessions(GameKind.YOGA_TRAINER, one))
+    }
+
+    @Test
+    fun eachLevelAndBackHaveMatchingTouchAndHandTargets() {
+        val all = GameKind.entries.filter { it.isYoga }
+        for (available in listOf(all, all - GameKind.ADVANCED_YOGA)) {
+            val cards = MenuCard.yogaLevels(available)
+            for (cell in cards.indices) {
+                val x = MenuGrid.LEFT + (cell % MenuGrid.VISIBLE_COLUMNS) * MenuGrid.COLUMN_PITCH + MenuGrid.CARD_WIDTH / 2
+                val y = MenuGrid.TOP + (cell / MenuGrid.VISIBLE_COLUMNS) * MenuGrid.ROW_PITCH + MenuGrid.CARD_HEIGHT / 2
+                assertEquals(cards[cell], MenuGrid.cardAtPoint(0f, x, y, cards))
+                assertEquals(cards[cell], MenuGrid.cardInCell(0, cell, cards))
+            }
+            assertEquals(MenuCard.Back, cards.last())
+        }
+    }
 }

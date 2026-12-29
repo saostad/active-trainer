@@ -112,6 +112,7 @@ class GameEngine(
 
     private fun beginPlaySession(kind: GameKind) {
         flushPlaySession()
+        yogaMinutes.clear()
         activeSessionKind = kind
         activeSessionStartedAtMs = System.currentTimeMillis()
         activeSessionDurationMs = 0L
@@ -168,6 +169,19 @@ class GameEngine(
     }
 
     private val guestMemory = CoachMemory.Session()
+    private var timingSettings: AppSettings? = null
+    private val yogaMinutes = mutableMapOf<GameKind, Int?>()
+
+    /** Cache script planning across frames, never across profiles or practice sessions. */
+    internal fun menuMinutes(kind: GameKind): Int? {
+        if (kind != GameKind.YOGA_FLOW && kind != GameKind.ADVANCED_YOGA) return kind.minutes(settings, coachMemory)
+        if (timingSettings !== settings) {
+            timingSettings = settings
+            yogaMinutes.clear()
+        }
+        return yogaMinutes.getOrPut(kind) { kind.coachedMinutes(settings, coachMemory) }
+    }
+
 
     /** Which moves the person training now already had explained. */
     val coachMemory: CoachMemory get() = trainer?.coachMemory ?: guestMemory
@@ -251,8 +265,17 @@ class GameEngine(
 
     /** [next] trains from now on, or nobody in particular: the menu opens on the page that is theirs. */
     internal fun usePerson(next: UserProfile?) {
-        if (next?.id == personId) return
+        if (next?.id == personId) {
+            // An edit to the current profile can remove the selected level.
+            if (next != null && game == null && selectedGame !in sessions) {
+                selectedGame = sessions.first()
+                if (menuView == MenuView.DETAIL) showAllGames()
+            }
+            if (menuView == MenuView.YOGA_LEVELS && yogaSessions.size < 2) showAllGames()
+            return
+        }
         personId = next?.id
+        yogaMinutes.clear()
         explorer.clear()
         menuView = if (next == null) MenuView.GRID else MenuView.HOME
         gridFirstColumn = 0
@@ -335,6 +358,8 @@ class GameEngine(
                 show(MenuView.EXPLORER, null)
             }
             is MenuCard.Session -> pickGame(card.kind)
+            is MenuCard.YogaGroup -> showYogaLevels()
+            MenuCard.Back -> showAllGames()
             is MenuCard.Person -> {
                 trainer?.clearLastAdaptation()
                 trainer?.repository?.selectProfile(card.profile.id)
@@ -371,7 +396,7 @@ class GameEngine(
         notices.clear(KEY_LENGTH)
         touchInteraction()
         sound.play(SoundFx.Sfx.BROWSE)
-        kind.minutes(settings, coachMemory)?.let(::spokenMinutes)?.let(guide::answer)
+        menuMinutes(kind)?.let(::spokenMinutes)?.let(guide::answer)
     }
 
     /** The coach's voice in the menus. */
@@ -383,7 +408,7 @@ class GameEngine(
     }
 
     private fun guideMenu(dtMs: Long, s: AppSettings, signal: Boolean) {
-        val pointing = cards.isNotEmpty()
+        val pointing = gridActive || exploring
         val voice = sound.speaking
         val sight = GuideSight(
             someone = signal && players.any { !it.isCoasting },
@@ -399,13 +424,14 @@ class GameEngine(
 
     private fun guidePage(s: AppSettings): GuidePage? {
         if (!menuVisible || menuSuspended || phoneBusy || painCheck != null) return null
-        game?.let { return GuidePages.finished(it) }
+        game?.let { return GuidePages.finished(it, backToYoga) }
         if (pickerActive) return GuidePages.people(cards.size)
         val person = person
         return when (menuView) {
             MenuView.GRID -> GuidePages.sessions(gridCards.size, canGoBack)
+            MenuView.YOGA_LEVELS -> GuidePages.yogaLevels(yogaSessions)
             MenuView.EXPLORER -> GuidePage(MenuView.EXPLORER, listOf(VoiceCue.GUIDE_HOLD)) { listOf(VoiceCue.GUIDE_EXPLORER) }
-            MenuView.DETAIL -> GuidePages.session(selectedGame, s, coachMemory)
+            MenuView.DETAIL -> GuidePages.session(selectedGame, s, coachMemory, backToYoga, menuMinutes(selectedGame))
             MenuView.HOME -> person?.let { GuidePages.home(it, todayPlan?.takeIf { p -> p.steps.isNotEmpty() }?.estimatedMinutes) }
             MenuView.PROGRESS -> todayPlan?.let { GuidePages.progress(daysThisWeek) }
             MenuView.READY, MenuView.STOPPED -> GuidePages.question(menuView)
@@ -445,16 +471,19 @@ class GameEngine(
             trainer?.repository?.sessionState?.value == ProfileSessionState.Choosing
     private val hasPeople get() = trainer?.repository?.profiles?.value.orEmpty().isNotEmpty()
 
-    private val gridCards: List<MenuCard> get() = withExplorer(sessions.map(MenuCard::Session))
+    private val gridCards: List<MenuCard> get() = withExplorer(MenuCard.sessionsForGrid(sessions))
 
     private fun withExplorer(cards: List<MenuCard>): List<MenuCard> = cards.toMutableList().apply {
         add(if (isEmpty()) 0 else 1, MenuCard.Explorer)
     }
+    internal val yogaSessions: List<GameKind> get() = sessions.filter { it.isYoga }
+    internal val backToYoga: Boolean get() = selectedGame.isYoga && yogaSessions.size >= 2
+    internal val detailSessions: List<GameKind> get() = MenuCard.detailSessions(selectedGame, sessions)
 
     private fun firstColumnFor(kind: GameKind): Int {
         val cards = gridCards
         val index = cards.indexOfFirst { card ->
-            card is MenuCard.Session && card.kind == kind
+            card is MenuCard.SessionOption && card.contains(kind)
         }
         return MenuGrid.firstColumnShowingIndex(index, gridFirstColumn, cards.size)
     }
@@ -465,6 +494,7 @@ class GameEngine(
             menuPage != ArcadePage.GAMES || game != null -> emptyList()
             pickerActive -> MenuCard.people(trainer?.repository?.profiles?.value.orEmpty())
             menuView == MenuView.GRID -> gridCards
+            menuView == MenuView.YOGA_LEVELS -> MenuCard.yogaLevels(sessions)
             menuView == MenuView.CHECK_IN -> MenuCard.efforts(person?.heartCare == true)
             menuView == MenuView.PAIN_AREA -> MenuCard.areas(person?.heartCare == true)
             else -> emptyList()
@@ -476,7 +506,7 @@ class GameEngine(
     private var otherColumn = 0
 
     private val canGoBack: Boolean
-        get() = !pickerActive && (exploring || game?.roundFinished == true || menuView == MenuView.DETAIL || person != null || hasPeople)
+        get() = !pickerActive && (exploring || game?.roundFinished == true || menuView == MenuView.DETAIL || menuView == MenuView.YOGA_LEVELS || person != null || hasPeople)
 
     /** Something on the phone lies over the menu, such as a profile being edited; nobody is guided or watched for gestures then. */
     internal var phoneBusy = false
@@ -762,10 +792,16 @@ class GameEngine(
     fun stopGame() {
         val stopped = flushPlaySession()
         val left = game as? PersonalTrainerGame
+        val leaveYoga = game != null && left == null && practice == null && backToYoga
         if (practice != null && selectedGame !in sessions) selectedGame = sessions.first()
         practice = null
         painCheck = null
-        menuView = if (left != null && person != null) MenuView.HOME else MenuView.GRID
+        menuView = when {
+            left != null && person != null -> MenuView.HOME
+            leaveYoga -> MenuView.YOGA_LEVELS
+            else -> MenuView.GRID
+        }
+        otherColumn = 0
         gridPointer.reset()
         game?.release()
         roundSettingsOverride = null
@@ -792,6 +828,8 @@ class GameEngine(
     internal fun pickGame(kind: GameKind) = openGame(kind, SoundFx.Sfx.SELECT)
 
     private fun openGame(kind: GameKind, sfx: SoundFx.Sfx) {
+        if (kind !in sessions) return
+        gridPointer.reset()
         menuPage = ArcadePage.GAMES
         menuView = MenuView.DETAIL
         selectedGame = kind
@@ -819,6 +857,17 @@ class GameEngine(
         publishStatus(_status.value.trackingFps)
     }
 
+    internal fun showYogaLevels() {
+        if (game != null) stopGame()
+        if (yogaSessions.size < 2) return showAllGames()
+        gridFirstColumn = firstColumnFor(yogaSessions.first())
+        show(MenuView.YOGA_LEVELS, null)
+    }
+
+    internal fun leaveDetail() {
+        if (backToYoga) showYogaLevels() else showAllGames()
+    }
+
     internal fun scrollGrid(columns: Int) {
         touchInteraction()
         if (columns == 0 || !MenuGrid.canScroll(cards.size)) return
@@ -842,7 +891,8 @@ class GameEngine(
             !canGoBack -> Unit
             exploring -> if (!explorer.back()) showAllGames()
             game?.isPersonalSession == true -> showHome()
-            game?.roundFinished == true || menuView == MenuView.DETAIL -> showAllGames()
+            game?.roundFinished == true || menuView == MenuView.DETAIL -> leaveDetail()
+            menuView == MenuView.YOGA_LEVELS -> showAllGames()
             person == null || menuView == MenuView.HOME -> showPeople()
             menuView == MenuView.PAIN_AREA -> show(MenuView.CHECK_IN, null)
             menuView == MenuView.CHECK_IN -> {
@@ -1139,16 +1189,18 @@ class GameEngine(
                 menuSuspended -> Unit
                 game?.isPersonalSession == true -> showHome()
                 else -> when (menuView) {
-                    MenuView.GRID, MenuView.DETAIL -> requestStart(selectedGame, starterTrackId = slot)
+                    MenuView.DETAIL -> requestStart(selectedGame, starterTrackId = slot)
+                    MenuView.GRID -> Unit
                     MenuView.EXPLORER -> Unit
                     MenuView.HOME -> startToday()
                     MenuView.READY, MenuView.STOPPED -> answerFeeling(well = true)
-                    MenuView.UNWELL, MenuView.PROGRESS, MenuView.CHECK_IN, MenuView.PAIN_AREA -> Unit
+                    MenuView.YOGA_LEVELS, MenuView.UNWELL, MenuView.PROGRESS, MenuView.CHECK_IN, MenuView.PAIN_AREA -> Unit
                 }
             }
             MenuGesture.PREVIOUS -> when {
                 game?.isPersonalSession == true || menuView == MenuView.UNWELL || menuView == MenuView.PROGRESS -> showHome()
                 menuView == MenuView.READY || menuView == MenuView.STOPPED -> answerFeeling(well = false)
+                game?.roundFinished == true || menuView == MenuView.DETAIL -> leaveDetail()
                 else -> showAllGames()
             }
             MenuGesture.NEXT -> when {
@@ -1196,7 +1248,9 @@ class GameEngine(
             return
         }
         if (menuView != MenuView.DETAIL) return
-        selectedGame = sessions[(sessions.indexOf(selectedGame) + direction).mod(sessions.size)]
+        val siblings = detailSessions
+        if (siblings.size <= 1 || selectedGame !in siblings) return
+        selectedGame = siblings[(siblings.indexOf(selectedGame) + direction).mod(siblings.size)]
         gridFirstColumn = firstColumnFor(selectedGame)
         game?.release()
         game = null
@@ -1294,6 +1348,9 @@ enum class MenuView {
     EXPLORER,
     /** All sessions. */
     GRID,
+
+    /** The yoga levels (Beginner, Intermediate, Advanced). */
+    YOGA_LEVELS,
 
     /** One session. */
     DETAIL,

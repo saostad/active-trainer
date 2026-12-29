@@ -411,9 +411,8 @@ internal object CareGuides {
         val march = SEATED_MARCH.start
         fun PoseGuide.leaned(trunk: Float): PoseGuide {
             val rad = trunk * PI.toFloat() / 180f
-            fun GuideLimb.from(p: Point) = copy(start = p, joint = Point(joint.x + p.x - start.x, joint.y + p.y - start.y), end = Point(end.x + p.x - start.x, end.y + p.y - start.y))
             val shoulder = Point(cos(rad), -sin(rad))
-            return copy(leftArm = leftArm.from(shoulder), rightArm = rightArm.from(shoulder), pelvisPitch = 90f - trunk)
+            return copy(leftArm = leftArm.movedTo(shoulder), rightArm = rightArm.movedTo(shoulder), pelvisPitch = 90f - trunk)
         }
         mapOf(
             "back_angels" to Mistake(angels, angels.arms(ArmAim.Along(Vec3(0.45f, 0.75f, -0.5f), Vec3(0.35f, 0.75f, -0.6f))), ARMS),
