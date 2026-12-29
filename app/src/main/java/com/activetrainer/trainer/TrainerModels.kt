@@ -171,6 +171,7 @@ data class UserProfile(
     val heartLevel: Int = 1,
     /** Whom to call when something is wrong during exercise. */
     val emergencyPhone: String? = null,
+    val workoutPreferences: Map<String, String> = emptyMap(),
 ) {
     val heartCare: Boolean get() = PhysicalLimitation.HEART in limitations
 
@@ -233,6 +234,8 @@ data class ExerciseLogEntry(
     val judgedReps: Int = 0,
     val durationMs: Long = 0L,
     val stoppedEarly: Boolean = false,
+    val loadKg: Float? = null,
+    val referenceMuscles: String? = null,
 ) {
     val formShare: Float?
         get() = if (judgedReps > 0) (goodFormReps.toFloat() / judgedReps.toFloat()).coerceIn(0f, 1f) else null

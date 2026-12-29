@@ -64,6 +64,7 @@ internal class GameMenuOverlay(private val context: Context? = null) {
         strokeJoin = Paint.Join.ROUND
     }
     private val cardDescriptions = mutableMapOf<GameKind, Studio.Paragraph>()
+    private val explorerDescription = Studio.Paragraph(29f)
     private val detailDescription = Studio.Paragraph(32f, Studio.Weight.REGULAR, 1.3f)
     private val figureShapes = PartyCanvas()
     private val illustrationClip = Path()
@@ -89,6 +90,10 @@ internal class GameMenuOverlay(private val context: Context? = null) {
     fun draw(canvas: Canvas, engine: GameEngine) {
         if (engine.menuSuspended) {
             drawSettingsNotice(canvas)
+            return
+        }
+        if (engine.exploring) {
+            engine.explorer.draw(canvas)
             return
         }
         if (engine.gridActive) {
@@ -253,6 +258,18 @@ internal class GameMenuOverlay(private val context: Context? = null) {
     }
 
     private fun drawCard(canvas: Canvas, engine: GameEngine, shown: MenuCard, bounds: RectF, focus: Boolean, progress: Float) = when (shown) {
+        MenuCard.Explorer -> canvas.onCard(bounds, Studio.ACCENT, Studio.HAIRLINE, focus, progress) {
+            val rtl = AppLocale.isPersian
+            val center = if (rtl) bounds.right - 160f else bounds.left + 160f
+            val x = if (rtl) bounds.right - 310f else bounds.left + 310f
+            val align = if (rtl) Paint.Align.RIGHT else Paint.Align.LEFT
+            com.activetrainer.game.figure.MuscleDiagram.draw(canvas, MuscleExplorer.example,
+                center - 134f, bounds.top + 28f, center + 134f, bounds.bottom - 28f)
+            Studio.eyebrow(canvas, tr("Plan & practice", "برنامه و تمرین"), x, bounds.top + 76f, Studio.ACCENT, 22f, align)
+            Studio.text(canvas, shown.title, x, bounds.top + 145f, 40f, Studio.TEXT, Studio.Weight.SEMIBOLD, align, maxWidth = 345f)
+            explorerDescription.draw(canvas, tr("Custom workout, weekly plan and activity map", "تمرین اختصاصی، برنامهٔ هفتگی و نقشهٔ فعالیت"),
+                if (rtl) bounds.left + 24f else x, bounds.top + 180f, 345, Studio.TEXT_MUTED)
+        }
         is MenuCard.Session -> drawGridCard(canvas, engine, shown.kind, bounds, focus, progress)
         is MenuCard.Person -> drawPersonCard(canvas, shown.profile, bounds, focus, progress)
         MenuCard.Guest, is MenuCard.Effort, is MenuCard.Area -> drawWordCard(canvas, shown, bounds, focus, progress)
@@ -600,7 +617,7 @@ internal class GameMenuOverlay(private val context: Context? = null) {
                 left, 330f, width.toInt(), Studio.WARN,
             )
         } else {
-            val today = tr("Today: about ${plan.estimatedMinutes} min", "تمرین امروز: حدود ${AppLocale.num(plan.estimatedMinutes)} دقیقه")
+            val today = if (plan.steps.isEmpty()) plan.title else tr("Today: about ${plan.estimatedMinutes} min", "تمرین امروز: حدود ${AppLocale.num(plan.estimatedMinutes)} دقیقه")
             Studio.text(canvas, today, x, 350f, Studio.fit(today, width, 60f, 40f), Studio.ACCENT, Studio.Weight.SEMIBOLD, align)
             Studio.text(canvas, plan.focusSummary, x, 420f, Studio.fit(plan.focusSummary, width, 38f, 28f), Studio.TEXT, Studio.Weight.MEDIUM, align, maxWidth = width)
             val news = engine.trainer.lastAdaptation.value?.adaptationNote?.takeIf { it.isNotBlank() }
@@ -612,7 +629,7 @@ internal class GameMenuOverlay(private val context: Context? = null) {
 
         bigControl(canvas, HOME_SESSIONS, tr("‹  Other sessions", "تمرین‌های دیگر  ›"), tr("Left arm out", "دست چپ به کنار"), MenuGesture.PREVIOUS, engine)
         if (!person.needsDoctor) {
-            bigControl(canvas, HOME_START, tr("Start", "شروع"), tr("Raise one hand", "یک دست را بالا ببر"), MenuGesture.CONFIRM, engine, main = true)
+            bigControl(canvas, HOME_START, if (plan.steps.isEmpty()) plan.title else tr("Start", "شروع"), tr("Raise one hand", "یک دست را بالا ببر"), MenuGesture.CONFIRM, engine, main = true)
         }
         bigControl(canvas, HOME_PROGRESS, tr("My progress  ›", "‹  پیشرفت من"), tr("Right arm out", "دست راست به کنار"), MenuGesture.NEXT, engine)
         drawGuidance(canvas, engine)

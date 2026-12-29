@@ -202,6 +202,7 @@ internal class DeskReliefGame(
     private val progressRepo: GameProgressRepository? = null,
     private val memory: CoachMemory = CoachMemory.Session(),
     private val program: ReliefProgram = ReliefProgram.DESK,
+    private val single: DeskExercise? = null,
 ) : Game {
     override val kind = when (program) {
         ReliefProgram.DESK -> GameKind.DESK_RELIEF
@@ -220,8 +221,18 @@ internal class DeskReliefGame(
 
     private val handHoldMs = HandCareSession.holdMs(settings)
     private var language = AppLocale.current
-    private var routine = handRoutine?.let { HandCareSession.plans(it, settings, memory) }.orEmpty()
-    private val planned = when (program) {
+    private val handMoves = single?.let { listOf(it) } ?: handRoutine?.moves.orEmpty()
+    private var routine = handRoutine?.let { HandCareSession.plans(it, settings, memory, moves = handMoves) }.orEmpty()
+    private val planned = if (single != null && !hand) {
+        val seconds = when (program) {
+            ReliefProgram.DESK -> settings.deskReliefWorkSeconds
+            ReliefProgram.KNEE -> settings.kneeCareWorkSeconds
+            ReliefProgram.ADVANCED_YOGA -> settings.advancedYogaHoldSeconds
+            ReliefProgram.STRETCH -> settings.stretchHoldSeconds
+            else -> settings.careWorkSeconds
+        }
+        listOf(ScheduledDeskStep(0, single, (seconds * 1000L * single.workScale).toLong(), 0L))
+    } else when (program) {
         ReliefProgram.DESK -> DeskReliefPlanner.buildSchedule(
             settings.deskReliefDuration, settings.deskReliefWorkSeconds, settings.deskReliefReadySeconds, settings.deskReliefBreakSeconds,
         )
@@ -231,7 +242,7 @@ internal class DeskReliefGame(
     }
 
     private fun handSchedule(settings: AppSettings) =
-        DeskReliefPlanner.handSchedule(handRoutine?.moves.orEmpty(), settings.handCareWorkSeconds) { i, _ -> routine[i].introMs }
+        DeskReliefPlanner.handSchedule(handMoves, settings.handCareWorkSeconds) { i, _ -> routine[i].introMs }
 
     private val voice = SessionVoice(
         steps = planned.map { step ->
@@ -496,7 +507,7 @@ internal class DeskReliefGame(
         language = AppLocale.current
         sound.stopVoice()
         if (handRoutine != null) {
-            routine = HandCareSession.plans(handRoutine, settings, memory)
+            routine = HandCareSession.plans(handRoutine, settings, memory, moves = handMoves)
             coaching = routine
             schedule = handSchedule(settings)
             logic.replan(schedule)

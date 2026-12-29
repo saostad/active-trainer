@@ -156,6 +156,11 @@ internal object TrainerSchema {
             "ALTER TABLE profiles ADD COLUMN heart_level INTEGER NOT NULL DEFAULT 1",
             "ALTER TABLE profiles ADD COLUMN emergency_phone TEXT",
         ),
+        4 to listOf(
+            "ALTER TABLE profiles ADD COLUMN workout_preferences TEXT",
+            "ALTER TABLE exercise_logs ADD COLUMN load_kg REAL",
+            "ALTER TABLE exercise_logs ADD COLUMN reference_muscles TEXT",
+        ),
     )
 }
 
@@ -315,6 +320,13 @@ class SqliteTrainerPersistence(
         false
     }
 
+    private fun invalidWorkout(user: UserProfile, e: Exception): UserProfile {
+        notices.fallback("invalid-workout", tr("Unreadable workout. Using the regular coach. Review My week.",
+            "برنامه خوانده نشد. مربی معمولی فعال است. هفتهٔ من را بررسی کن."),
+            "trainer-db", "read weekly plan", e.javaClass.simpleName, "regular coach")
+        return user.copy(workoutPreferences = emptyMap())
+    }
+
     override fun loadAllProfiles(): List<UserProfile> = try {
         val db = readableDatabase
         val goalsByProfile = LinkedHashMap<String, MutableList<PersonalGoal>>()
@@ -396,7 +408,7 @@ class SqliteTrainerPersistence(
                     }
                 }
                 val goals = goalsByProfile[id].orEmpty().ifEmpty { listOf(PersonalGoal(track = GoalTrack.GENERAL_FITNESS)) }
-                list += UserProfile(
+                val loaded = UserProfile(
                     id = id,
                     name = c.getString(c.getColumnIndexOrThrow("name")),
                     avatarColor = c.getInt(c.getColumnIndexOrThrow("avatar_color")),
@@ -413,12 +425,21 @@ class SqliteTrainerPersistence(
                     createdAtMs = c.getLong(c.getColumnIndexOrThrow("created_at_ms")),
                     lastActiveAtMs = c.getLong(c.getColumnIndexOrThrow("last_active_at_ms")),
                     photo = c.getString(c.getColumnIndexOrThrow("photo")),
+                    workoutPreferences = StyleCodec.decode(c.getString(c.getColumnIndexOrThrow("workout_preferences"))),
                     style = StyleCodec.decode(c.getString(c.getColumnIndexOrThrow("style"))),
                     heartSurgery = surgery,
                     doctorApproved = c.getInt(c.getColumnIndexOrThrow("doctor_approved")) != 0,
                     heartLevel = c.getInt(c.getColumnIndexOrThrow("heart_level")),
                     emergencyPhone = c.getString(c.getColumnIndexOrThrow("emergency_phone")),
                 )
+                list += try {
+                    WorkoutChoices.of(loaded)
+                    loaded
+                } catch (e: IllegalArgumentException) {
+                    invalidWorkout(loaded, e)
+                } catch (e: NoSuchElementException) {
+                    invalidWorkout(loaded, e)
+                }
             }
         }
         notices.clear(KEY_DB_ERROR)
@@ -454,6 +475,7 @@ class SqliteTrainerPersistence(
                 put("created_at_ms", profile.createdAtMs)
                 put("last_active_at_ms", profile.lastActiveAtMs)
                 put("photo", profile.photo)
+                put("workout_preferences", StyleCodec.encode(profile.workoutPreferences))
                 put("style", StyleCodec.encode(profile.style))
                 put("heart_surgery", profile.heartSurgery?.toString())
                 put("doctor_approved", if (profile.doctorApproved) 1 else 0)
@@ -555,6 +577,8 @@ class SqliteTrainerPersistence(
                     goodFormReps = c.getInt(c.getColumnIndexOrThrow("good_form_reps")),
                     judgedReps = c.getInt(c.getColumnIndexOrThrow("judged_reps")),
                     durationMs = c.getLong(c.getColumnIndexOrThrow("duration_ms")),
+                    loadKg = c.getColumnIndexOrThrow("load_kg").let { if (c.isNull(it)) null else c.getFloat(it) },
+                    referenceMuscles = c.getString(c.getColumnIndexOrThrow("reference_muscles")),
                     stoppedEarly = c.getInt(c.getColumnIndexOrThrow("stopped_early")) != 0,
                 )
             }
@@ -650,6 +674,8 @@ class SqliteTrainerPersistence(
                     put("good_form_reps", ex.goodFormReps)
                     put("judged_reps", ex.judgedReps)
                     put("duration_ms", ex.durationMs)
+                    put("load_kg", ex.loadKg)
+                    put("reference_muscles", ex.referenceMuscles)
                     put("stopped_early", if (ex.stoppedEarly) 1 else 0)
                 }
                 db.insertOrThrow("exercise_logs", null, ev)
@@ -743,7 +769,7 @@ class SqliteTrainerPersistence(
 
     companion object {
         const val DB_NAME = "active_trainer_profiles.db"
-        const val DB_VERSION = 3
+        const val DB_VERSION = 4
         private const val META_ACTIVE_PROFILE = "active_profile_id"
         private const val KEY_DB_ERROR = "trainer-db"
     }

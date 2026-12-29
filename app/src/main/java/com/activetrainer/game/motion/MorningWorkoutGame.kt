@@ -204,11 +204,14 @@ internal class MorningWorkoutGame(
     private val sound: SoundFx,
     private val progressRepo: GameProgressRepository? = null,
     memory: CoachMemory = CoachMemory.Session(),
+    private val single: MorningExercise? = null,
 ) : Game {
     override val kind = GameKind.MORNING_WORKOUT
 
     private val demoHoldMs = settings.workoutDemoHoldMs.toLong()
-    private val planned = WorkoutSessionPlanner.buildSchedule(
+    private val planned = if (single != null) {
+        listOf(ScheduledWorkoutStep(0, single, (settings.workoutWorkSeconds * 1000L * single.workScale).toLong(), 0L))
+    } else WorkoutSessionPlanner.buildSchedule(
         duration = settings.workoutDuration,
         workSeconds = settings.workoutWorkSeconds,
         restSeconds = settings.workoutRestSeconds,

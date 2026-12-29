@@ -66,6 +66,7 @@ internal data class MuscleTarget(
 internal data class ExerciseMuscles(
     val primary: List<MuscleTarget>,
     val secondary: List<MuscleTarget> = emptyList(),
+    val palette: Map<MuscleGroup, Int> = emptyMap(),
 ) {
     fun mirrored() = ExerciseMuscles(primary.map { it.mirrored() }, secondary.map { it.mirrored() })
 
@@ -215,6 +216,14 @@ internal class FigureMuscleWeights(asset: FigureAsset) {
         if (muscles == null) return
         accumulate(muscles.primary, primaryAmount)
         accumulate(muscles.secondary, secondaryAmount)
+    }
+
+    /** The strongest anatomical region on each vertex, independent of the current movement. */
+    val region by lazy {
+        Array(vertexCount) { v ->
+            val best = MuscleGroup.entries.maxBy { weights[it.ordinal * vertexCount + v] }
+            best.takeIf { weights[it.ordinal * vertexCount + v] > 0f }
+        }
     }
 
     /** Number of vertices with weight >= 0.3 for [group], useful for unit tests. */

@@ -183,6 +183,7 @@ internal class CircuitGame(
     private val progressRepo: GameProgressRepository? = null,
     memory: CoachMemory = CoachMemory.Session(),
     private val program: CircuitProgram,
+    private val single: CircuitMove? = null,
 ) : Game {
     override val kind = when (program) {
         CircuitProgram.FULL_BODY_BURN -> GameKind.FULL_BODY_BURN
@@ -191,7 +192,11 @@ internal class CircuitGame(
         CircuitProgram.HEART_HEALTH -> GameKind.HEART_HEALTH
     }
 
-    private val planned = CircuitPlanner.build(program, settings)
+    private val planned = if (single == null) CircuitPlanner.build(program, settings) else {
+        val step = CircuitPlanner.build(program, settings).find { it.move == single }
+        listOf(CircuitStep(0, single, step?.workMs ?: settings.workoutWorkSeconds * 1000L, CircuitRest.NONE, 0L,
+            CircuitSection("Practice", "تمرین", Studio.ACCENT, kind.musicMood)))
+    }
     private val voice = SessionVoice(
         steps = planned.map { step ->
             SpokenStep(

@@ -54,15 +54,18 @@ internal object MenuGrid {
     fun <T> cardInCell(firstColumn: Int, cell: Int, cards: List<T>): T? =
         if (cell !in 0 until CELLS) null else cardAt(firstColumn + cell % VISIBLE_COLUMNS, cell / VISIBLE_COLUMNS, cards)
 
-    fun firstColumnShowing(kind: GameKind, current: Int, games: List<GameKind> = GameKind.entries): Int {
-        if (!canScroll(games.size)) return 0
-        val count = columnCount(games.size)
-        val offset = (games.indexOf(kind).coerceAtLeast(0) / ROWS - current).mod(count)
+    fun firstColumnShowingIndex(index: Int, current: Int, total: Int): Int {
+        if (!canScroll(total)) return 0
+        val count = columnCount(total)
+        val offset = (index.coerceAtLeast(0) / ROWS - current).mod(count)
         if (offset < VISIBLE_COLUMNS) return current
         val stepsRight = offset - (VISIBLE_COLUMNS - 1)
         val stepsLeft = count - offset
         return if (stepsLeft < stepsRight) current - stepsLeft else current + stepsRight
     }
+
+    fun firstColumnShowing(kind: GameKind, current: Int, games: List<GameKind> = GameKind.entries): Int =
+        firstColumnShowingIndex(games.indexOf(kind), current, games.size)
 
     fun cardRect(visibleColumn: Float, row: Int, out: RectF): RectF {
         val left = LEFT + visibleColumn * COLUMN_PITCH
@@ -133,6 +136,7 @@ internal data class GridTuning(
     val rowSplitFraction: Float = AppSettings().menuGridRowSplitPercent / 100f,
     /** The cells that hold a card. */
     val filled: Set<Int> = (0 until MenuGrid.CELLS).toSet(),
+    val targetAt: ((Point) -> Int?)? = null,
 )
 
 /**
@@ -293,9 +297,20 @@ internal class MenuGridPointer {
         val margin = tuning.aimToleranceFraction
         val column = twoBand(aim.across, 0f, previous?.rem(MenuGrid.VISIBLE_COLUMNS), margin)
         val row = twoBand(aim.dy, tuning.rowSplitFraction, previous?.div(MenuGrid.VISIBLE_COLUMNS), margin)
-        val pointed = MenuGrid.nearestFilled(row * MenuGrid.VISIBLE_COLUMNS + column, tuning.filled)
+        val free = tuning.targetAt
+        val position = if (free != null) {
+            val width = (aim.shoulder + tuning.scrollReachFraction).coerceAtLeast(0.1f)
+            val height = (1f - tuning.rowFraction - tuning.rowSplitFraction).coerceAtLeast(0.1f)
+            Point(
+                (GameSpace.WIDTH / 2f * (1f + aim.across / width)).coerceIn(0f, GameSpace.WIDTH),
+                (GameSpace.HEIGHT / 2f * (1f + (aim.dy - tuning.rowSplitFraction) / height)).coerceIn(0f, GameSpace.HEIGHT),
+            )
+        } else null
+        val pointed = if (position == null) MenuGrid.nearestFilled(row * MenuGrid.VISIBLE_COLUMNS + column, tuning.filled)
+            else free?.invoke(position)
         if (pointed == null) {
             clearPoint()
+            cursor = position
             return null
         }
 
@@ -320,7 +335,7 @@ internal class MenuGridPointer {
         }
         pointingLeft = aim.left
         cell = pointed
-        cursor = MenuGrid.cursorAt(aim.across, aim.dy, aim.shoulder, pointed, tuning)
+        cursor = position ?: MenuGrid.cursorAt(aim.across, aim.dy, aim.shoulder, pointed, tuning)
         progress = (heldMs.toFloat() / tuning.holdMs.coerceAtLeast(1L)).coerceIn(0f, 1f)
         if (progress < 1f) return null
         armed = false

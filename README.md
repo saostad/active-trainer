@@ -27,6 +27,35 @@ In the three care sessions the coach says when to stop, and what to do if a move
 
 Rounds, work, rest and break lengths for the interval, cardio, core, care and stretch sessions are under Settings. Reps count only when the body moves through a move's key poses, so holding still or doing a different move scores nothing; planks and stretches count held time.
 
+## Muscle Explorer
+
+Choose **Muscle Explorer** under Other sessions. Tap the coach or point with one hand to find exercises for a muscle.
+Swipe the figure to turn it, use the front, side and back views or pick a muscle by name. The phone can also search
+by name. Choose a movement to preview it and practice just that step with its usual voice and camera checks.
+
+With a profile, **Activity** shows logged sets today, this calendar week or this month. Each set with at least one
+repetition or a measured hold counts once per primary or secondary muscle group. Grey means no logged sets, yellow
+means one, green means several and red marks the high-volume threshold in Settings. These counts describe training
+history. They do not measure fatigue.
+
+**My workout** builds a timed camera session with a warm-up and cool-down. Select muscles, duration, level, goal,
+available gear and position. The floor option applies to the main intervals. The coach checks the personal exercise
+catalog against limitations and recent pain reports, then adjusts the intervals using recorded form and effort.
+Time spent on voice introductions and corrections can extend the session. Heart profiles keep their own programme.
+
+**My week** stores training days and swaps for each profile. Tap a day to preview it and the adjacent control to
+switch between training and rest. Choose **Use on Home** to follow that schedule from the start page. A rest day
+opens the week for review. The normal daily coach remains available by switching off the schedule.
+
+**Library** on the phone contains 897 English exercise references. Filter by muscle or gear and add a lift to a
+training day for manual logging. These sets are separate from timed camera intervals. The dumbbell suggestion uses
+the last comfortable weight recorded for that exercise. The app does not estimate load from video.
+
+The offline text comes from [Free Exercise DB](https://github.com/yuhonas/free-exercise-db/tree/a304abf2afcf2d2e89db658431f2a1ae52b5ebf1),
+published under [The Unlicense](https://github.com/yuhonas/free-exercise-db/blob/a304abf2afcf2d2e89db658431f2a1ae52b5ebf1/LICENSE).
+The bundled TSV holds the ID, name, equipment, level, category, primary and secondary muscles and one column per
+instruction. Two source entries have no instructions. No third-party photos, models or videos are included.
+
 ## Everyone's own trainer
 
 A new profile is made with one short question to a page: name, age, sex, a photo (a selfie, the rear camera or the gallery),

@@ -107,6 +107,11 @@ class GameView(
                 val dx = gx - touchDownX
                 val dy = gy - touchDownY
                 when {
+                    engine.exploring -> {
+                        if (abs(dx) > 90f && abs(dx) > abs(dy)) engine.explorer.swipe(touchDownX, dx)
+                        else if (hypot(dx, dy) < 60f) engine.explorer.tap(gx, gy)
+                        performClick()
+                    }
                     asking != null -> if (hypot(dx, dy) < 60f && asking.tap(gx, gy)) performClick()
                     abs(dx) >= 90f && abs(dx) > abs(dy) * 1.2f -> {
                         engine.browseGames(if (dx < 0f) 1 else -1)

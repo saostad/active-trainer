@@ -909,6 +909,24 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
         }
     }
 
+    /** Pick on the same skinned, rotated and projected surface that the user sees. */
+    fun muscleAt(x: Float, y: Float, radius: Float): MuscleGroup? {
+        val regions = muscleWeights.region
+        var best = radius * radius
+        var hit: MuscleGroup? = null
+        for (v in 0 until vertexCount) {
+            if (viewNormal[v * 3 + 2] <= 0f || regions[v] == null) continue
+            val dx = lens.x + view[v * 3] * lens.scale - x
+            val dy = lens.y - view[v * 3 + 1] * lens.scale - y
+            val d = dx * dx + dy * dy
+            if (d < best) {
+                best = d
+                hit = regions[v]
+            }
+        }
+        return hit
+    }
+
     /** Lays [amount] of [color], [by] times as bright, over what [tint] holds for vertex [v]. */
     private fun lay(v: Int, color: Int, amount: Float, by: Float = 1f) {
         val i = v * 4
@@ -946,6 +964,8 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
         // On skin the highlight lets the skin show through; among bare muscles it has to stand out.
         val priGain = if (hasFormStatus) 0.66f else (if (ecorche) 0.84f else 0.62f) + 0.15f * pulse
         val secGain = if (ecorche) 0.60f else if (hasFormStatus) 0.42f else 0.46f
+        val palette = muscles?.palette?.takeIf { it.isNotEmpty() }
+        val regions = if (palette != null) muscleWeights.region else null
         val priArr = muscleWeights.primaryAmount
         val secArr = muscleWeights.secondaryAmount
 
@@ -979,7 +999,10 @@ internal class FigureRenderer(val skeleton: FigureSkeleton) {
                 FigureAsset.WEAR, FigureAsset.LEGGINGS, FigureAsset.SHORTS -> CLOTH_SHOW_THROUGH
                 else -> 0f
             }
-            if (showMuscles && cover > 0f) {
+            val activity = regions?.get(v)?.let { palette?.get(it) }
+            if (activity != null && cover > 0f) {
+                lay(v, activity, priGain, 0.86f + 0.14f * fib)
+            } else if (showMuscles && cover > 0f) {
                 val grain = 0.86f + 0.14f * fib
                 val sw = secArr[v] * secGain * cover
                 if (sw > 0.01f) lay(v, ExerciseMuscles.SECONDARY_COLOR, sw, grain)

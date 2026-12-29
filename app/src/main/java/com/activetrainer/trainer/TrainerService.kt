@@ -7,6 +7,7 @@ import com.activetrainer.settings.AppSettings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.time.DayOfWeek
 import java.time.Instant
 import java.time.Year
 import java.time.YearMonth
@@ -60,8 +61,55 @@ class TrainerService(
     fun suitableSessions(profile: UserProfile, settings: AppSettings): List<GameKind> =
         SuitableSessions.of(profile, settings, YearMonth.from(Instant.ofEpochMilli(clock()).atZone(ZoneId.systemDefault())))
 
+    internal fun saveChoices(personId: String, choices: WorkoutChoices): String? {
+        val person = repository.activeProfile?.takeIf { it.id == personId && !it.heartCare }
+            ?: return tr("Select your profile again.", "دوباره پروفایل را انتخاب کن.")
+        if (choices.days.isEmpty() || choices.minutes !in ProfileValidator.ALLOWED_DURATIONS ||
+            choices.swaps.values.any { ExerciseCatalog.get(it) == null } ||
+            choices.manual.values.flatten().any { it.isBlank() || '\n' in it || '|' in it }) {
+            return tr("Check your workout choices.", "انتخاب‌های تمرین را بررسی کن.")
+        }
+        return repository.saveProfile(person.copy(
+            workoutPreferences = choices.encode(),
+            daysPerWeek = if (choices.scheduled) choices.days.size else person.daysPerWeek,
+        ))
+    }
+
+    internal fun buildWorkout(person: UserProfile, choices: WorkoutChoices, day: DayOfWeek, settings: AppSettings) =
+        WorkoutBuilder.build(person, choices, day, historyFor(person), settings, clock())
+
+    private fun historyFor(person: UserProfile) = if (repository.activeProfile?.id == person.id)
+        repository.activeSessions.value else repository.sessionsFor(person.id)
+
+    internal fun logReferenceSet(personId: String, move: ReferenceExercise, reps: Int, kg: Float?, comfortable: Boolean): Boolean {
+        val person = repository.activeProfile?.takeIf { it.id == personId && !it.heartCare } ?: return false
+        if (reps <= 0 || kg != null && (!kg.isFinite() || kg <= 0f) || move.gear == "dumbbell" && kg == null) return false
+        val now = clock()
+        return repository.recordSession(WorkoutSessionRecord(
+            profileId = person.id, startedAtMs = now, completedAtMs = now, sessionTitle = move.name,
+            mode = TrainerSessionMode.FREE_SESSION, totalReps = reps, goodFormPercent = null, durationMs = 0,
+            provenance = PlanProvenance(PlanSource.HUMAN, "manual-set", now),
+            rpe = if (comfortable) SessionRpe.JUST_RIGHT else SessionRpe.HARD,
+            exercises = listOf(ExerciseLogEntry(move.key, completedReps = reps, loadKg = kg,
+                referenceMuscles = EnumSetCodec.encode(move.groups))),
+        ))
+    }
+
     internal fun buildTodayPlan(profile: UserProfile, settings: AppSettings): PlannedWorkout {
-        val history = repository.sessionsFor(profile.id)
+        val history = historyFor(profile)
+        if (!profile.heartCare && profile.workoutPreferences["scheduled"] == "true") {
+            val day = Instant.ofEpochMilli(clock()).atZone(ZoneId.systemDefault()).dayOfWeek
+            val choices = WorkoutChoices.of(profile)
+            val rest = day !in choices.days
+            if (!rest) buildWorkout(profile, choices, day, settings)?.let { return it.workout }
+            return PlannedWorkout(
+                profileId = profile.id, profileName = profile.name, mode = TrainerSessionMode.DAILY_PLAN,
+                titleEn = "My week", titleFa = "هفتهٔ من",
+                focusSummaryEn = if (rest) "Rest day" else "No compatible workout. Review your choices.",
+                focusSummaryFa = if (rest) "روز استراحت" else "تمرین سازگار نیست. انتخاب‌ها را بررسی کن.",
+                steps = emptyList(), provenance = PlanProvenance(PlanSource.HUMAN, "review-week", clock()),
+            )
+        }
         return TrainerCoach.buildDailyPlan(profile, history, settings, nowMs = clock(), currentYear = currentYear())
     }
 

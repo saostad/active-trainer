@@ -207,10 +207,11 @@ internal class YogaTrainerGame(
     private val sound: SoundFx,
     private val progressRepo: GameProgressRepository? = null,
     memory: CoachMemory = CoachMemory.Session(),
+    private val single: YogaPose? = null,
 ) : Game {
     override val kind = GameKind.YOGA_TRAINER
 
-    private val curriculum = YogaSessionPlanner.buildTrainingCurriculum()
+    private val curriculum = single?.let { listOf(it) } ?: YogaSessionPlanner.buildTrainingCurriculum()
     private val voice = SessionVoice(
         steps = curriculum.map { SpokenStep(it.moveKey, settings.yogaTransitionSeconds * 1000L, settings.yogaAttemptSeconds * 1000L) },
         style = CoachStyle.YOGA,

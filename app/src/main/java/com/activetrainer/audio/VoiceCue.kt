@@ -4,6 +4,7 @@ import com.activetrainer.i18n.AppLanguage
 
 /** The coach's general lines, by name; their words are in `tools/voice/coach_lines.txt`. */
 enum class VoiceCue : VoiceClip {
+    GUIDE_EXPLORER,
     BREATHE_IN, BREATHE_OUT, REST_BREATHE,
 
     COUNT_3, COUNT_2, COUNT_1, COUNT_GO,

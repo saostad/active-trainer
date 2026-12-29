@@ -18,6 +18,9 @@ Everyone chooses a woman's or a man's voice, and its speed, in their profile. Ea
 | Man | English | ZONOS3-Mini, voice `wyatt` | Apache-2.0 | commercial use and redistribution allowed |
 | Man | Persian | the woman's recordings, lowered with Praat | CC BY 4.0 | changed versions allowed with credit |
 
+The new Muscle Explorer cue was recorded in Smart Voices 2.89.0 using Savannah and Wyatt in English and
+tiny-ava v2 Parisa and Dariush in Persian. Dictate 0.21.0 checked all four recordings.
+
 The woman's recordings are in `assets/voice/<language>`, the man's in `assets/voice/man/<language>`.
 
 Credit for the Persian voice: `tiny-ava by Mehdi Allahyari (OncillaAI), licensed under CC BY 4.0.` The recordings are

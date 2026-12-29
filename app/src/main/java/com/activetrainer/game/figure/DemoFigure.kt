@@ -232,6 +232,19 @@ internal object DemoFigure {
         return synchronized(e) { e.lit(demo, key, rest, stretch, cycle) }
     }
 
+    private val mapTones = IntArray(FigureRenderer.GROUPS) { com.activetrainer.game.Studio.FIGURE }
+    private val mapPose = PoseGuide.REST.lerp(PoseGuide.WINGS, 0.48f)
+
+    fun drawMap(canvas: Canvas, x: Float, bottom: Float, height: Float, yaw: Float, muscles: ExerciseMuscles): Boolean {
+        val renderer = current() ?: return false
+        ensureGpu(renderer)
+        val scale = height / renderer.standingHeight
+        renderer.drawGuide(canvas, mapPose, x, bottom - renderer.floorDrop * scale, scale, mapTones, muscles, yawOverrideDegrees = yaw)
+        return true
+    }
+
+    fun pickMuscle(x: Float, y: Float, radius: Float) = current()?.muscleAt(x, y, radius)
+
     /** Draws [guide] in 3D. Returns false when the flat figure should be drawn instead. */
     fun drawGuide(
         canvas: Canvas,

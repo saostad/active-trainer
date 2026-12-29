@@ -255,6 +255,11 @@ data class AppSettings(
     val discLean: DiscLean = DiscLean.NONE,
     /** Minimum good-form rep share required before the personal trainer raises reps or steps up a progression. */
     val trainerGoodFormThresholdPercent: Int = 75,
+    val muscleHighSets: Int = 6,
+    val builderBaseDifficulty: Int = 2,
+    val builderPainHistory: Int = 2,
+    val builderRecoveryHours: Int = 20,
+    val builderIntervalSeconds: Int = 35,
     /** Rest between sets of the same exercise in a personal trainer session. */
     val trainerSetRestSeconds: Int = 45,
     /** Rest when moving to a new exercise in a personal trainer session. */
@@ -1141,6 +1146,31 @@ object SettingSpecs {
         write = { s, v -> s.copy(trainerExerciseRestSeconds = v.roundToInt()) },
     )
     val trainer = listOf(
+        NumberSpec(
+            "builderIntervalSeconds", "Workout interval", "Target work time in a custom workout before adjustments for form and effort.",
+            20f, 60f, 5f, enUnit = " s", faLabel = "زمان هر نوبت تمرین", faHelp = "زمان هدف پیش از تنظیم با توجه به فرم و فشار تمرین.",
+            read = { it.builderIntervalSeconds.toFloat() }, write = { s, v -> s.copy(builderIntervalSeconds = v.roundToInt()) },
+        ),
+        NumberSpec(
+            "builderPainHistory", "Recent pain reports", "Previous guided sessions checked for painful areas in a custom workout.",
+            1f, 10f, 1f, faLabel = "سابقهٔ درد", faHelp = "تعداد جلسات قبلی برای بررسی محل درد در تمرین اختصاصی.",
+            read = { it.builderPainHistory.toFloat() }, write = { s, v -> s.copy(builderPainHistory = v.roundToInt()) },
+        ),
+        NumberSpec(
+            "builderRecoveryHours", "Recovery window", "Hours to give recently trained muscles lower priority in a custom workout.",
+            1f, 72f, 1f, enUnit = " h", faLabel = "فرصت بازیابی", faHelp = "ساعت‌های اولویت کمتر برای عضلاتی که به‌تازگی تمرین کرده‌اند.",
+            read = { it.builderRecoveryHours.toFloat() }, write = { s, v -> s.copy(builderRecoveryHours = v.roundToInt()) },
+        ),
+        NumberSpec(
+            "muscleHighSets", "High activity", "Logged sets per muscle in the selected period to mark high volume.",
+            3f, 60f, 1f, faLabel = "فعالیت زیاد", faHelp = "تعداد ست برای نمایش حجم تمرین زیاد هر عضله در بازهٔ انتخابی.",
+            read = { it.muscleHighSets.toFloat() }, write = { s, v -> s.copy(muscleHighSets = v.roundToInt()) },
+        ),
+        NumberSpec(
+            "builderBaseDifficulty", "Beginner difficulty limit", "The next two levels each allow one more difficulty grade.",
+            1f, 3f, 1f, faLabel = "حد سختی مبتدی", faHelp = "هر سطح بالاتر یک درجه سختی بیشتر دارد.",
+            read = { it.builderBaseDifficulty.toFloat() }, write = { s, v -> s.copy(builderBaseDifficulty = v.roundToInt()) },
+        ),
         NumberSpec(
             "trainerGoodFormThresholdPercent",
             "Form bar to progress",

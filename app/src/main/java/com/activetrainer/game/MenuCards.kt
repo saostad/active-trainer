@@ -23,6 +23,11 @@ internal sealed interface MenuCard {
     val title: String
     val spoken: VoiceClip
 
+    data object Explorer : MenuCard {
+        override val title get() = tr("Muscle Explorer", "انتخاب عضله")
+        override val spoken get() = VoiceCue.GUIDE_EXPLORER
+    }
+
     data class Session(val kind: GameKind) : MenuCard {
         override val title get() = kind.title
         override val spoken get() = kind.spokenName

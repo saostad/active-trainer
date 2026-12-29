@@ -363,3 +363,5 @@ session_body_stretch | Full-Body Stretch. | کشش کل بدن.
 about_body_stretch | These are slow stretches for the whole body, lying down and sitting. | کشش‌های آرامی برای تمام بدن است، خوابیده و نشسته.
 session_advanced_yoga | Advanced Yoga Flow. | تمرین یوگا فلو پیشرفته.
 about_advanced_yoga | A fast twenty-minute full-body flow with lunges, balances, twists, backbends and inversions. | یک کلاس بیست دقیقه‌ای پیشرفته با لانج، تعادل، چرخش، خم به عقب و حرکت وارونه.
+
+guide_explorer | Explore muscles and plan your workout. | انتخاب عضله و برنامهٔ تمرین.

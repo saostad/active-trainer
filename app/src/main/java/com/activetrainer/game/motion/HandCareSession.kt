@@ -33,15 +33,16 @@ internal object HandCareSession {
         memory.timesExplained(family(exercise)) < settings.coachFullExplanations
 
     /** The [routine]'s moves in order, each with its explanation and its work time. */
-    fun plans(routine: HandRoutine, settings: AppSettings, memory: CoachMemory, language: AppLanguage = AppLocale.current): List<HandCoachPlan> =
-        routine.moves.mapIndexed { i, exercise ->
+    fun plans(routine: HandRoutine, settings: AppSettings, memory: CoachMemory, language: AppLanguage = AppLocale.current,
+              moves: List<DeskExercise> = routine.moves): List<HandCoachPlan> =
+        moves.mapIndexed { i, exercise ->
             HandCoachPlan.coached(
                 demo = requireNotNull(HandDemos.of(exercise, holdMs(settings))) { "$exercise has no demonstration" },
                 script = requireNotNull(HandCoachScripts.of(exercise)) { "$exercise has no script" },
                 language = language,
                 opening = when (i) {
                     0 -> routine.opening
-                    routine.moves.lastIndex -> listOf(HandCoachLine.HAND_RELAX_LAST)
+                    moves.lastIndex -> listOf(HandCoachLine.HAND_RELAX_LAST)
                     else -> listOf(HandCoachLine.HAND_RELAX)
                 },
                 start = if (i == 0) HandCoachLine.HAND_FIRST else HandCoachLine.HAND_READY,

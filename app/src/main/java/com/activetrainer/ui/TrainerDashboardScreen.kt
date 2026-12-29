@@ -198,7 +198,7 @@ internal fun TrainerDashboardScreen(
                                     fontWeight = FontWeight.Bold,
                                 )
                                 Text(
-                                    tr(
+                                    if (todayPlan.steps.isEmpty()) todayPlan.title else tr(
                                         "~${todayPlan.estimatedMinutes} min · ${todayPlan.provenance.source.label}",
                                         "حدود ${AppLocale.num(todayPlan.estimatedMinutes)} دقیقه · ${todayPlan.provenance.source.label}",
                                     ),
@@ -262,7 +262,7 @@ internal fun TrainerDashboardScreen(
                                     contentPadding = PaddingValues(vertical = 12.dp),
                                 ) {
                                     Text(
-                                        if (profile.needsDoctor) tr("Open profile", "باز کردن پروفایل") else tr("Start Workout", "شروع تمرین امروز"),
+                                        if (profile.needsDoctor) tr("Open profile", "باز کردن پروفایل") else if (todayPlan.steps.isEmpty()) todayPlan.title else tr("Start Workout", "شروع تمرین امروز"),
                                         maxLines = 1, fontWeight = FontWeight.Bold,
                                     )
                                 }

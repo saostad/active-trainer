@@ -160,7 +160,7 @@ internal object MuscleDiagram {
             drawMusclePad(canvas, cx, top, s, back, target, secColor)
         }
         for (target in muscles.primary) {
-            drawMusclePad(canvas, cx, top, s, back, target, priColor)
+            drawMusclePad(canvas, cx, top, s, back, target, muscles.palette[target.group] ?: priColor)
         }
     }
 

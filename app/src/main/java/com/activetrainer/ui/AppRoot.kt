@@ -365,7 +365,9 @@ private fun HomeScreen(
         }
         Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
             AndroidView(factory = { GameView(it, app.engine) }, modifier = Modifier.fillMaxSize())
-            if (asking) {
+            if (engine.menuView == MenuView.EXPLORER && engine.game == null) {
+                ExplorerControls(app)
+            } else if (asking) {
                 activeProfile?.emergencyPhone?.takeIf { engine.menuView == MenuView.UNWELL }?.let {
                     EmergencyCallButton(it, Modifier.align(AbsoluteAlignment.BottomRight).padding(24.dp))
                 }
