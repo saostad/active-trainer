@@ -33,6 +33,10 @@ import kotlinx.coroutines.flow.StateFlow
 import java.nio.ByteBuffer
 import java.util.concurrent.Executor
 
+/** A front camera selected because there is no rear lens must keep its own zoom. */
+internal fun CameraChoice.usesRearZoom(boundFacing: Int): Boolean =
+    this == CameraChoice.REAR_WIDEST && boundFacing == CameraSelector.LENS_FACING_BACK
+
 /** Opens the chosen camera with CameraX and hands RGBA bitmaps + rotationDegrees to [onBitmap] on [analysisExecutor]. */
 class CameraController(
     private val activity: ComponentActivity,
@@ -155,7 +159,7 @@ class CameraController(
         boundCamera = camera
         val actual = analysis.resolutionInfo?.resolution?.let { "${it.width}×${it.height}" }
         _status.value = Status(active = true, label = label, resolution = actual)
-        if (choice == CameraChoice.REAR_WIDEST) {
+        if (choice.usesRearZoom(camera.cameraInfo.lensFacing)) {
             pendingUltrawideZoom = true
             zoomRetryCount = 0
             val observer = Observer<CameraState> { state ->
@@ -194,8 +198,8 @@ class CameraController(
             val otherFacing = if (wantFront) CameraSelector.LENS_FACING_BACK else CameraSelector.LENS_FACING_FRONT
             notices.fallback(
                 KEY_CHOICE,
-                if (wantFront) tr("The front camera isn't available, so the other camera is used.", "دوربین جلو در دسترس نیست؛ از دوربین پشت استفاده می‌شود.")
-                else tr("The rear camera isn't available, so the other camera is used.", "دوربین پشت در دسترس نیست؛ از دوربین جلو استفاده می‌شود."),
+                if (wantFront) tr("Front camera unavailable. Using the rear camera.", "دوربین جلو در دسترس نیست؛ از دوربین پشت استفاده می‌شود.")
+                else tr("Rear camera unavailable. Using the front camera.", "دوربین پشت در دسترس نیست؛ از دوربین جلو استفاده می‌شود."),
                 "camera", "open ${choice.name}", "no such camera", "opposite camera",
             )
             val fallbackInfo = provider.availableCameraInfos.firstOrNull { it.lensFacing == otherFacing }
