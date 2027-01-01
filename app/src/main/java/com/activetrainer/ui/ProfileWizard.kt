@@ -1,14 +1,10 @@
 package com.activetrainer.ui
 
-import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
-import androidx.activity.compose.BackHandler
-import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -23,14 +19,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -60,13 +54,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -106,17 +96,6 @@ internal fun ProfileWizard(
     onSave: (UserProfile, Bitmap?) -> String?,
     onCancel: () -> Unit,
 ) {
-    // Both entry points share this wizard. Restore the caller's orientation on every exit.
-    val activity = requireNotNull(LocalActivity.current)
-    // Leave large displays and split-screen windows in their current layout.
-    if (LocalConfiguration.current.smallestScreenWidthDp < 600 && !activity.isInMultiWindowMode) {
-        DisposableEffect(activity) {
-            val previous = activity.requestedOrientation
-            activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT
-            onDispose { activity.requestedOrientation = previous }
-        }
-    }
-
     var setup by remember { mutableStateOf(ProfileSetup()) }
     var photo by remember { mutableStateOf<Bitmap?>(null) }
     var step by remember { mutableStateOf(SetupStep.NAME) }
@@ -134,97 +113,69 @@ internal fun ProfileWizard(
         val previous = setup.before(step)
         if (previous != null) step = previous else onCancel()
     }
-    BackHandler(onBack = ::back)
 
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(
-            Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Progress(setup.steps.indexOf(step), setup.steps.size, Modifier.widthIn(max = 640.dp).fillMaxWidth())
-            val away = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
-            AnimatedContent(
-                step, Modifier.weight(1f).fillMaxWidth(), label = "step",
-                transitionSpec = {
-                    val side = if (targetState > initialState) away else -away
-                    (slideInHorizontally { side * it / 4 } + fadeIn()) togetherWith (slideOutHorizontally { -side * it / 4 } + fadeOut())
-                },
-            ) { page ->
-                Column(
-                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 12.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(20.dp),
-                ) {
-                    Text(
-                        question(page), style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
-                    )
-                    when (page) {
-                        SetupStep.NAME -> Answer(setup.name, KeyboardType.Text, onDone = ::next) {
-                            setup = setup.copy(name = it.take(ProfileValidator.MAX_NAME_LENGTH))
-                            error = null
+    val answered = when (step) {
+        SetupStep.SEX -> setup.sex != null
+        SetupStep.GOAL -> setup.goal != null
+        SetupStep.LEVEL -> setup.level != null
+        SetupStep.NAME -> setup.name.isNotBlank()
+        SetupStep.AGE -> setup.age.isNotEmpty()
+        SetupStep.PHOTO, SetupStep.LIMITS, SetupStep.HEART, SetupStep.TIME -> true
+    }
+    val action = when {
+        setup.after(step) == null -> tr("Create profile", "ساخت پروفایل")
+        step == SetupStep.PHOTO && photo == null -> tr("Skip", "بدون عکس")
+        step == SetupStep.LIMITS && setup.limitations.isEmpty() -> tr("None", "ندارم")
+        else -> tr("Next", "بعدی")
+    }
+    ProfileForm(onBack = ::back, action = action, onAction = ::next, error = error, enabled = answered) {
+        Progress(setup.steps.indexOf(step), setup.steps.size, Modifier.widthIn(max = 640.dp).fillMaxWidth())
+        val away = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
+        AnimatedContent(
+            step, Modifier.weight(1f).fillMaxWidth(), label = "step",
+            transitionSpec = {
+                val side = if (targetState > initialState) away else -away
+                (slideInHorizontally { side * it / 4 } + fadeIn()) togetherWith (slideOutHorizontally { -side * it / 4 } + fadeOut())
+            },
+        ) { page ->
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(20.dp),
+            ) {
+                Text(
+                    question(page), style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
+                )
+                when (page) {
+                    SetupStep.NAME -> Answer(setup.name, KeyboardType.Text, onDone = ::next) {
+                        setup = setup.copy(name = it.take(ProfileValidator.MAX_NAME_LENGTH))
+                        error = null
+                    }
+                    SetupStep.AGE -> Answer(setup.age, KeyboardType.Number, onDone = ::next) {
+                        setup = setup.copy(age = it.filter(Char::isDigit).take(3))
+                        error = null
+                    }
+                    SetupStep.SEX -> Choices(
+                        listOf(BiologicalSex.FEMALE, BiologicalSex.MALE, BiologicalSex.UNSPECIFIED), 3, { it.label }, { it == setup.sex },
+                    ) { setup = setup.copy(sex = it); next() }
+                    SetupStep.PHOTO -> PhotoPage(selfie, cameraState, photo) { photo = it }
+                    SetupStep.LIMITS -> Choices(PhysicalLimitation.entries, 5, { it.label }, { it in setup.limitations }) {
+                        setup = setup.copy(limitations = if (it in setup.limitations) setup.limitations - it else setup.limitations + it)
+                    }
+                    SetupStep.HEART -> HeartPage(setup) { setup = it; error = null }
+                    SetupStep.GOAL -> Choices(GoalTrack.entries, 4, { it.title }, { it == setup.goal }) { setup = setup.copy(goal = it); next() }
+                    SetupStep.LEVEL -> Choices(FitnessLevel.entries, 3, { it.label }, { it == setup.level }) { setup = setup.copy(level = it); next() }
+                    SetupStep.TIME -> {
+                        Choices(
+                            ProfileValidator.ALLOWED_DURATIONS, 4, { tr("$it min", "${AppLocale.num(it)} دقیقه") },
+                            { it == setup.minutes }, compactLabels = true,
+                        ) {
+                            setup = setup.copy(minutes = it)
                         }
-                        SetupStep.AGE -> Answer(setup.age, KeyboardType.Number, onDone = ::next) {
-                            setup = setup.copy(age = it.filter(Char::isDigit).take(3))
-                            error = null
-                        }
-                        SetupStep.SEX -> Choices(
-                            listOf(BiologicalSex.FEMALE, BiologicalSex.MALE, BiologicalSex.UNSPECIFIED), 3, { it.label }, { it == setup.sex },
-                        ) { setup = setup.copy(sex = it); next() }
-                        SetupStep.PHOTO -> PhotoPage(selfie, cameraState, photo) { photo = it }
-                        SetupStep.LIMITS -> Choices(PhysicalLimitation.entries, 5, { it.label }, { it in setup.limitations }) {
-                            setup = setup.copy(limitations = if (it in setup.limitations) setup.limitations - it else setup.limitations + it)
-                        }
-                        SetupStep.HEART -> HeartPage(setup) { setup = it; error = null }
-                        SetupStep.GOAL -> Choices(GoalTrack.entries, 4, { it.title }, { it == setup.goal }) { setup = setup.copy(goal = it); next() }
-                        SetupStep.LEVEL -> Choices(FitnessLevel.entries, 3, { it.label }, { it == setup.level }) { setup = setup.copy(level = it); next() }
-                        SetupStep.TIME -> {
-                            Choices(
-                                ProfileValidator.ALLOWED_DURATIONS, 4, { tr("$it min", "${AppLocale.num(it)} دقیقه") },
-                                { it == setup.minutes }, compactLabels = true,
-                            ) {
-                                setup = setup.copy(minutes = it)
-                            }
-                            Choices(DAYS, DAYS.size, { tr("$it days a week", "${AppLocale.num(it)} روز در هفته") }, { it == setup.daysPerWeek }) {
-                                setup = setup.copy(daysPerWeek = it)
-                            }
+                        Choices(DAYS, DAYS.size, { tr("$it days a week", "${AppLocale.num(it)} روز در هفته") }, { it == setup.daysPerWeek }) {
+                            setup = setup.copy(daysPerWeek = it)
                         }
                     }
-                }
-            }
-            // Keep validation visible even when the keyboard has scrolled the question off screen.
-            AnimatedVisibility(visible = error != null) {
-                Text(
-                    error.orEmpty(), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyLarge,
-                    textAlign = TextAlign.Center,
-                )
-            }
-            val answered = when (step) {
-                SetupStep.SEX -> setup.sex != null
-                SetupStep.GOAL -> setup.goal != null
-                SetupStep.LEVEL -> setup.level != null
-                SetupStep.NAME -> setup.name.isNotBlank()
-                SetupStep.AGE -> setup.age.isNotEmpty()
-                SetupStep.PHOTO, SetupStep.LIMITS, SetupStep.HEART, SetupStep.TIME -> true
-            }
-            val action = when {
-                setup.after(step) == null -> tr("Create profile", "ساخت پروفایل")
-                step == SetupStep.PHOTO && photo == null -> tr("Skip", "بدون عکس")
-                step == SetupStep.LIMITS && setup.limitations.isEmpty() -> tr("None", "ندارم")
-                else -> tr("Next", "بعدی")
-            }
-            Row(
-                Modifier.widthIn(max = 640.dp).fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                val padding = PaddingValues(horizontal = 8.dp, vertical = 12.dp)
-                OutlinedButton(onClick = ::back, modifier = Modifier.weight(2f).heightIn(min = 52.dp), contentPadding = padding) {
-                    Text(tr("Back", "بازگشت"), maxLines = 1)
-                }
-                Button(onClick = ::next, enabled = answered, modifier = Modifier.weight(3f).heightIn(min = 52.dp), contentPadding = padding) {
-                    Text(action, maxLines = 1)
                 }
             }
         }

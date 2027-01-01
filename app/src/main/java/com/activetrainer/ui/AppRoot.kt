@@ -205,8 +205,9 @@ fun AppRoot(
                             app.sound.speak(VoiceCue.VOICE_SAMPLE, interrupt = true)
                         },
                         onDelete = { id ->
-                            app.trainer.repository.deleteProfile(id)
-                            editingProfile = null
+                            val deleted = app.trainer.repository.deleteProfile(id)
+                            if (deleted) editingProfile = null
+                            deleted
                         },
                         onCancel = {
                             app.settings.restoreVoice()
