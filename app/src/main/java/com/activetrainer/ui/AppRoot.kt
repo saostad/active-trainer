@@ -410,8 +410,13 @@ private fun HomeScreen(
                     }
                 }
                 if (home && activeProfile.needsDoctor) {
-                    Button(onClick = onEditProfile, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 32.dp).heightIn(min = 64.dp)) {
-                        Text(tr("Open profile", "باز کردن پروفایل"), style = MaterialTheme.typography.titleLarge, maxLines = 1)
+                    // This occupies the centre slot between the two controls drawn by the game.
+                    Button(
+                        onClick = onEditProfile,
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 32.dp).heightIn(min = 56.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                    ) {
+                        Text(tr("Profile", "پروفایل"), style = MaterialTheme.typography.titleMedium, maxLines = 1)
                     }
                 }
                 // Place the stage-advance pill on the open far bottom corner so it never overlaps the Coach Card.

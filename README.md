@@ -63,7 +63,10 @@ instruction. Two source entries have no instructions. No third-party photos, mod
 
 ## Everyone's own trainer
 
-A new profile is made with one short question to a page: name, age, sex, a photo (a selfie, the rear camera or the gallery),
+Creating a profile turns the phone upright. Back and Next stay above the keyboard while the questions scroll.
+Finishing or cancelling returns the phone to landscape.
+
+Each page asks about one thing, including name, age, sex, a photo (a selfie, the rear camera or the gallery),
 pains and limits, goal, fitness and time. With a heart condition the last three make way for one page about the heart.
 Everything can be changed later in the profile, where the coach's look and voice are too.
 
